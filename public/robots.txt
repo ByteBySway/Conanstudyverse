@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://conanstudyverse.vercel.app/sitemap.xml
