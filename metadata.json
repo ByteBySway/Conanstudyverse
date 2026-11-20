@@ -1,0 +1,6 @@
+{
+  "name": "STUDYVERSE — CBSE Class 10",
+  "description": "Luxury obsidian study platform dedicated exclusively to CBSE Class 10 students featuring an interactive 3D study backpack, curated chapter videos, and a personal growth dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

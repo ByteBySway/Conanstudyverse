@@ -1,0 +1,319 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything unless explicitly allowed
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'mallickhimanshusekhar1@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'targetStream', 'watchedVideoIds',
+          'watchMinutes', 'focusMinutes', 'aiQueriesUsed', 'freeQueryLimit',
+          'isProUnlocked', 'quizzesCompleted', 'quizTotalCorrect',
+          'quizTotalQuestions', 'upiReferenceId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'targetStream', 'watchedVideoIds',
+          'watchMinutes', 'focusMinutes', 'aiQueriesUsed', 'freeQueryLimit',
+          'isProUnlocked', 'quizzesCompleted', 'quizTotalCorrect',
+          'quizTotalQuestions', 'upiReferenceId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.targetStream is string && data.targetStream.size() >= 1 && data.targetStream.size() <= 80
+        && data.watchedVideoIds is list && data.watchedVideoIds.size() <= 200
+        && (data.watchedVideoIds.size() == 0 || (data.watchedVideoIds[0] is string && data.watchedVideoIds[0].size() <= 80))
+        && data.watchMinutes is number && data.watchMinutes >= 0 && data.watchMinutes <= 100000
+        && data.focusMinutes is number && data.focusMinutes >= 0 && data.focusMinutes <= 100000
+        && data.aiQueriesUsed is number && data.aiQueriesUsed >= 0 && data.aiQueriesUsed <= 100000
+        && data.freeQueryLimit is number && data.freeQueryLimit >= 1 && data.freeQueryLimit <= 50
+        && data.isProUnlocked is bool
+        && data.quizzesCompleted is number && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 10000
+        && data.quizTotalCorrect is number && data.quizTotalCorrect >= 0 && data.quizTotalCorrect <= 200000
+        && data.quizTotalQuestions is number && data.quizTotalQuestions >= 0 && data.quizTotalQuestions <= 200000
+        && data.upiReferenceId is string && data.upiReferenceId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'targetStream', 'watchMinutes',
+          'focusMinutes', 'quizzesCompleted', 'quizAccuracy',
+          'rankScore', 'rankTier', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'targetStream', 'watchMinutes',
+          'focusMinutes', 'quizzesCompleted', 'quizAccuracy',
+          'rankScore', 'rankTier', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.targetStream is string && data.targetStream.size() >= 1 && data.targetStream.size() <= 80
+        && data.watchMinutes is number && data.watchMinutes >= 0 && data.watchMinutes <= 100000
+        && data.focusMinutes is number && data.focusMinutes >= 0 && data.focusMinutes <= 100000
+        && data.quizzesCompleted is number && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 10000
+        && data.quizAccuracy is number && data.quizAccuracy >= 0 && data.quizAccuracy <= 100
+        && data.rankScore is number && data.rankScore >= 0 && data.rankScore <= 5000000
+        && data.rankTier is string && data.rankTier.size() >= 1 && data.rankTier.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll([
+          'attemptId', 'userId', 'subjectId', 'chapterId', 'chapterTitle',
+          'score', 'totalQuestions', 'accuracyPercent', 'fromWatchedTopic', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'attemptId', 'userId', 'subjectId', 'chapterId', 'chapterTitle',
+          'score', 'totalQuestions', 'accuracyPercent', 'fromWatchedTopic', 'createdAt'
+        ])
+        && isValidId(data.attemptId)
+        && isValidId(data.userId)
+        && data.subjectId in ['maths', 'science', 'social-science']
+        && data.chapterId is string && data.chapterId.size() >= 1 && data.chapterId.size() <= 80
+        && data.chapterTitle is string && data.chapterTitle.size() >= 1 && data.chapterTitle.size() <= 140
+        && data.score is number && data.score >= 0 && data.score <= 20
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 20
+        && data.score <= data.totalQuestions
+        && data.accuracyPercent is number && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && data.fromWatchedTopic is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentSubmission(data) {
+      return data.keys().hasAll([
+          'submissionId', 'userId', 'upiNumber', 'utrReference',
+          'amountInr', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'submissionId', 'userId', 'upiNumber', 'utrReference',
+          'amountInr', 'status', 'createdAt'
+        ])
+        && isValidId(data.submissionId)
+        && isValidId(data.userId)
+        && data.upiNumber is string && data.upiNumber.size() >= 6 && data.upiNumber.size() <= 60
+        && data.utrReference is string && data.utrReference.size() >= 8 && data.utrReference.size() <= 32
+        && data.utrReference.matches('^[a-zA-Z0-9]+$')
+        && data.amountInr is number && data.amountInr >= 1 && data.amountInr <= 10000
+        && data.status in ['recorded', 'verified']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppBillingConfig(data) {
+      return data.keys().hasAll([
+          'upiNumber', 'upiId', 'merchantName', 'amountInr', 'freeQueryLimit', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'upiNumber', 'upiId', 'merchantName', 'amountInr', 'freeQueryLimit', 'updatedAt'
+        ])
+        && data.upiNumber is string && data.upiNumber.size() >= 6 && data.upiNumber.size() <= 40
+        && data.upiId is string && data.upiId.size() >= 3 && data.upiId.size() <= 80
+        && data.merchantName is string && data.merchantName.size() >= 2 && data.merchantName.size() <= 60
+        && data.amountInr is number && data.amountInr >= 1 && data.amountInr <= 5000
+        && data.freeQueryLimit is number && data.freeQueryLimit >= 1 && data.freeQueryLimit <= 50
+        && data.updatedAt is timestamp;
+    }
+
+    // --- 1. USERS (PII-Isolated Private Student Profiles) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().isProUnlocked == false
+        && incoming().aiQueriesUsed == 0
+        && incoming().freeQueryLimit == 5
+        && incoming().upiReferenceId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId) && (
+              // Action 1: Sync study watch time, focus time, or profile focus stream
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'watchedVideoIds', 'watchMinutes', 'focusMinutes', 'targetStream', 'displayName', 'updatedAt'
+                ])
+                && incoming().isProUnlocked == existing().isProUnlocked
+                && incoming().aiQueriesUsed == existing().aiQueriesUsed
+                && incoming().freeQueryLimit == existing().freeQueryLimit
+              )
+              ||
+              // Action 2: Record one Conan AI query within quota (or unlimited if Pro)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['aiQueriesUsed', 'updatedAt'])
+                && incoming().aiQueriesUsed == existing().aiQueriesUsed + 1
+                && (existing().isProUnlocked == true || existing().aiQueriesUsed < existing().freeQueryLimit)
+              )
+              ||
+              // Action 3: Record completed quiz totals
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'quizzesCompleted', 'quizTotalCorrect', 'quizTotalQuestions', 'updatedAt'
+                ])
+                && incoming().quizzesCompleted == existing().quizzesCompleted + 1
+                && incoming().quizTotalCorrect >= existing().quizTotalCorrect
+                && incoming().quizTotalQuestions > existing().quizTotalQuestions
+              )
+              ||
+              // Action 4: Atomic UPI payment submission unlock (requires matching payment_submissions doc)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'isProUnlocked', 'upiReferenceId', 'updatedAt'
+                ])
+                && existing().isProUnlocked == false
+                && incoming().isProUnlocked == true
+                && isValidId(incoming().upiReferenceId)
+                && existsAfter(/databases/$(database)/documents/payment_submissions/$(incoming().upiReferenceId))
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- 2. LEADERBOARD ENTRIES (Public Non-PII Ranking Records) ---
+    match /leaderboard_entries/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().rankScore >= 0;
+      allow list: if isSignedIn() && resource.data.rankScore >= 0;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'targetStream', 'watchMinutes', 'focusMinutes',
+              'quizzesCompleted', 'quizAccuracy', 'rankScore', 'rankTier', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- 3. QUIZ ATTEMPTS (Immutable Quiz Logs) ---
+    match /quiz_attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidQuizAttempt(incoming())
+        && incoming().attemptId == attemptId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update, delete: if false;
+    }
+
+    // --- 4. PAYMENT SUBMISSIONS (UPI UTR Receipts) ---
+    match /payment_submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(submissionId)
+        && isValidPaymentSubmission(incoming())
+        && incoming().submissionId == submissionId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'recorded'
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isAdmin()
+        && isValidId(submissionId)
+        && isValidPaymentSubmission(incoming())
+        && incoming().submissionId == existing().submissionId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && existing().status != 'verified'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if false;
+    }
+
+    // --- 5. APP BILLING CONFIG (Owner-Configurable UPI Payment Details) ---
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn() && resource.data.amountInr >= 1;
+
+      allow create, update: if isAdmin()
+        && isValidId(configId)
+        && isValidAppBillingConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // --- 6. CONNECTION TEST DOCUMENT ---
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

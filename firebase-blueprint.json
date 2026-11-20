@@ -1,0 +1,331 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student study profile, watched lecture progress, focus time, AI query quota, and Pro unlock state.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the student."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Student display name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified student email (PII, owner/admin read only)."
+        },
+        "targetStream": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Class 10 board goal focus."
+        },
+        "watchedVideoIds": {
+          "type": "array",
+          "description": "Bounded list of watched video IDs (max 200)."
+        },
+        "watchMinutes": {
+          "type": "number",
+          "description": "Cumulative minutes of curated lectures watched."
+        },
+        "focusMinutes": {
+          "type": "number",
+          "description": "Cumulative active study focus timer minutes."
+        },
+        "aiQueriesUsed": {
+          "type": "number",
+          "description": "Number of free Conan AI queries/quizzes consumed."
+        },
+        "freeQueryLimit": {
+          "type": "number",
+          "description": "Maximum free queries allowed before UPI unlock."
+        },
+        "isProUnlocked": {
+          "type": "boolean",
+          "description": "Whether the student unlocked unlimited Conan access via UPI."
+        },
+        "quizzesCompleted": {
+          "type": "number",
+          "description": "Total recorded quizzes completed with Conan."
+        },
+        "quizTotalCorrect": {
+          "type": "number",
+          "description": "Total correct answers across all recorded quizzes."
+        },
+        "quizTotalQuestions": {
+          "type": "number",
+          "description": "Total quiz questions answered across all attempts."
+        },
+        "upiReferenceId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Reference ID of the UPI payment submission if Pro is unlocked."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "targetStream",
+        "watchedVideoIds",
+        "watchMinutes",
+        "focusMinutes",
+        "aiQueriesUsed",
+        "freeQueryLimit",
+        "isProUnlocked",
+        "quizzesCompleted",
+        "quizTotalCorrect",
+        "quizTotalQuestions",
+        "upiReferenceId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Non-PII student ranking entry scored from watch time, focus time, and quiz performance.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "targetStream": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "watchMinutes": {
+          "type": "number"
+        },
+        "focusMinutes": {
+          "type": "number"
+        },
+        "quizzesCompleted": {
+          "type": "number"
+        },
+        "quizAccuracy": {
+          "type": "number"
+        },
+        "rankScore": {
+          "type": "number"
+        },
+        "rankTier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "targetStream",
+        "watchMinutes",
+        "focusMinutes",
+        "quizzesCompleted",
+        "quizAccuracy",
+        "rankScore",
+        "rankTier",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Immutable record of a completed Conan Class 10 chapter quiz.",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": ["maths", "science", "social-science"]
+        },
+        "chapterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "chapterTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "score": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "accuracyPercent": {
+          "type": "number"
+        },
+        "fromWatchedTopic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "attemptId",
+        "userId",
+        "subjectId",
+        "chapterId",
+        "chapterTitle",
+        "score",
+        "totalQuestions",
+        "accuracyPercent",
+        "fromWatchedTopic",
+        "createdAt"
+      ]
+    },
+    "PaymentSubmission": {
+      "title": "PaymentSubmission",
+      "description": "UPI transaction UTR submission recorded when unlocking Conan Pro.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "upiNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60
+        },
+        "utrReference": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9]+$",
+          "minLength": 8,
+          "maxLength": 32
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["recorded", "verified"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "submissionId",
+        "userId",
+        "upiNumber",
+        "utrReference",
+        "amountInr",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AppBillingConfig": {
+      "title": "AppBillingConfig",
+      "description": "Owner-configured UPI payment number, UPI ID, and Pro plan amount.",
+      "type": "object",
+      "properties": {
+        "upiNumber": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 40
+        },
+        "upiId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "merchantName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "freeQueryLimit": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "upiNumber",
+        "upiId",
+        "merchantName",
+        "amountInr",
+        "freeQueryLimit",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile and progress metrics (owner/admin only)."
+    },
+    "/leaderboard_entries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII student leaderboard entries ranked by watch time, focus time, and quiz performance."
+    },
+    "/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Immutable quiz attempt history per student."
+    },
+    "/payment_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/PaymentSubmission" },
+      "description": "UPI payment UTR submissions for unlocking Conan Pro."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppBillingConfig" },
+      "description": "Merchant UPI number/ID configuration managed by the app owner."
+    }
+  }
+}
