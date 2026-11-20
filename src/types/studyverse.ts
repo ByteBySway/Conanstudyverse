@@ -113,3 +113,36 @@ export interface BillingConfig {
   amountInr: number;
   freeQueryLimit: number;
 }
+
+export interface DiagramCallout {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+export interface NoteEquationOrFact {
+  title: string;
+  expression: string;
+  note?: string;
+}
+
+export interface NcertQAItem {
+  sourceLabel: string;
+  question: string;
+  solutionSteps: string[];
+  finalAnswer: string;
+}
+
+export interface ChapterNotesData {
+  chapterId: string;
+  rectifiedBadge: string;
+  overview: string;
+  keyPoints: string[];
+  formulasAndFacts: NoteEquationOrFact[];
+  commonTrapsRectified: string[];
+  diagramTitle: string;
+  diagramSubtitle: string;
+  diagramCallouts: DiagramCallout[];
+  ncertSolutionsAndIntext: NcertQAItem[];
+}
+

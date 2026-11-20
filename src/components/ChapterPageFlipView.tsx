@@ -1,25 +1,37 @@
-import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
+import { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ExternalLink,
+  FileText,
   Play,
+  Sparkles,
 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { SUBJECT_THUMBNAILS } from '../data/subjectMedia';
+import { trackVideoClick } from '../lib/analytics';
+import { getChapterPath, getSubjectPath } from '../lib/seo';
 import type { CuratedChannel, SubjectId, WatchedVideoMap } from '../types/studyverse';
+import { AdSlot } from './AdSlot';
+import { ChapterNotesPanel } from './ChapterNotesPanel';
 import { SpotlightCard } from './SpotlightCard';
 
 interface ChapterPageFlipViewProps {
   subjectId: SubjectId;
   chapterId: string;
   watchedVideos: WatchedVideoMap;
+  onBackHome: () => void;
   onBackToChapters: () => void;
+  onSwitchSubject: (subjectId: SubjectId) => void;
   onOpenChapter: (chapterId: string) => void;
   onToggleWatched: (videoId: string) => void;
   onOpenDashboard: () => void;
+  onOpenChapterQuiz: () => void;
 }
 
 const CHANNEL_ACCENTS: Record<CuratedChannel, string> = {
@@ -34,13 +46,25 @@ export function ChapterPageFlipView({
   subjectId,
   chapterId,
   watchedVideos,
+  onBackHome,
   onBackToChapters,
+  onSwitchSubject,
   onOpenChapter,
   onToggleWatched,
   onOpenDashboard,
+  onOpenChapterQuiz,
 }: ChapterPageFlipViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [thumbFailedMap, setThumbFailedMap] = useState<Record<string, boolean>>({});
+  const [notesExpanded, setNotesExpanded] = useState(false);
+  const notesSectionRef = useRef<HTMLDivElement>(null);
+
+  const handleOpenAndScrollToNotes = () => {
+    setNotesExpanded(true);
+    window.setTimeout(() => {
+      notesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
 
   const subject = useMemo(
     () => SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0],
@@ -96,37 +120,78 @@ export function ChapterPageFlipView({
           className="pointer-events-none absolute inset-y-6 left-0 w-1 rounded-r bg-gradient-to-b from-transparent via-[#e5c158]/60 to-transparent"
         />
 
+        {/* Semantic Breadcrumb Navigation */}
+        <nav
+          aria-label="Breadcrumb"
+          className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-400"
+        >
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onBackHome();
+            }}
+            className="transition-colors hover:text-[#e5c158]"
+          >
+            Home
+          </a>
+          <ChevronRight className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+          <a
+            href={getSubjectPath(subject.id)}
+            onClick={(e) => {
+              e.preventDefault();
+              onBackToChapters();
+            }}
+            className="transition-colors hover:text-[#e5c158]"
+          >
+            Class 10 {subject.shortName}
+          </a>
+          <ChevronRight className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+          <span aria-current="page" className="font-medium text-[#f4f1ea]">
+            Ch {String(chapter.number).padStart(2, '0')}: {chapter.title}
+          </span>
+        </nav>
+
         {/* Top Page-Turn Navigation Row */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">
-          <button
-            type="button"
-            onClick={onBackToChapters}
+          <a
+            href={getSubjectPath(subject.id)}
+            onClick={(e) => {
+              e.preventDefault();
+              onBackToChapters();
+            }}
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#05070d] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/50 hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to {subject.shortName} Chapters</span>
-          </button>
+          </a>
 
           <div className="flex items-center gap-2">
             {prevChapter && (
-              <button
-                type="button"
-                onClick={() => onOpenChapter(prevChapter.id)}
+              <a
+                href={getChapterPath(subject.id, prevChapter.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenChapter(prevChapter.id);
+                }}
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/10 bg-[#05070d] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#e5c158]/40 hover:text-[#e5c158]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Ch {String(prevChapter.number).padStart(2, '0')}</span>
-              </button>
+              </a>
             )}
             {nextChapter && (
-              <button
-                type="button"
-                onClick={() => onOpenChapter(nextChapter.id)}
+              <a
+                href={getChapterPath(subject.id, nextChapter.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenChapter(nextChapter.id);
+                }}
                 className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#e5c158]/40 bg-[#e5c158]/10 px-3 py-1.5 text-xs font-medium text-[#e5c158] transition-colors hover:bg-[#e5c158]/20"
               >
                 <span>Next: Ch {String(nextChapter.number).padStart(2, '0')}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              </a>
             )}
           </div>
         </div>
@@ -136,7 +201,9 @@ export function ChapterPageFlipView({
           {!heroImgFailed ? (
             <img
               src={SUBJECT_THUMBNAILS[subject.id]}
-              alt={`${chapter.title} chapter hero visual`}
+              alt={`CBSE Class 10 ${subject.name} Chapter ${chapter.number}: ${chapter.title} study guide backdrop`}
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setHeroImgFailed(true)}
               className="h-56 w-full object-cover opacity-40 sm:h-64"
@@ -186,15 +253,67 @@ export function ChapterPageFlipView({
           </div>
         </div>
 
+        {/* Genuine NCERT Chapter Introduction & Syllabus Focus (Immediately Indexable) */}
+        <section
+          aria-label="Chapter introduction and syllabus focus"
+          className="mt-6 rounded-2xl border border-white/10 bg-[#05070d]/85 p-5 sm:p-6"
+        >
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-3xl">
+              <p className="text-[11px] font-semibold tracking-[0.18em] text-[#e5c158]">
+                NCERT CHAPTER GUIDE · {chapter.unit.toUpperCase()}
+              </p>
+              <h2 className="font-display mt-1 text-xl font-semibold text-[#f4f1ea] sm:text-2xl">
+                What you will master in {chapter.title}
+              </h2>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Chapter {chapter.number} of the rationalised CBSE Class 10 {subject.name} (2026–27)
+                syllabus focuses on <span className="text-[#f4f1ea]">{chapter.keyTopics.join(', ')}</span>.{' '}
+                {chapter.videos[0]?.summary} Every lecture, typed revision note, labelled blueprint
+                diagram, and NCERT question set below is completely free to access without signing in.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenAndScrollToNotes}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5c158]/40 bg-[#e5c158]/10 px-3.5 py-2 text-xs font-semibold text-[#e5c158] transition-colors hover:bg-[#e5c158]/20"
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Notes &amp; Diagrams</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenChapterQuiz}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Practice Quiz</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* 3 Curated YouTube Videos with 16:9 Thumbnails & Direct Links */}
         <div className="mt-8">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-display text-2xl font-semibold text-[#f4f1ea] sm:text-3xl">
               3 Curated Chapter Lectures
             </h2>
-            <span className="font-mono-tabular text-xs text-slate-400">
-              CBSE Class 10 · Curated Channels
-            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleOpenAndScrollToNotes}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#e5c158]/40 bg-[#e5c158]/10 px-3 py-1.5 text-xs font-semibold text-[#e5c158] transition-colors hover:bg-[#e5c158]/20"
+              >
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Jump to Typed Notes & Diagrams</span>
+              </button>
+              <span className="font-mono-tabular hidden text-xs text-slate-400 sm:inline">
+                CBSE Class 10 · Curated Channels
+              </span>
+            </div>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -222,12 +341,15 @@ export function ChapterPageFlipView({
                         href={youtubeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => trackVideoClick(subject.id, chapter.id, video.channel)}
                         className="group/thumb relative block aspect-video w-full overflow-hidden border-b border-white/10 bg-[#05070d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                       >
                         {!thumbFailed ? (
                           <img
                             src={SUBJECT_THUMBNAILS[subject.id]}
-                            alt={`${video.title} — ${video.channel}`}
+                            alt={`${video.title} — Class 10 ${subject.shortName} lecture by ${video.channel}`}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             onError={() =>
                               setThumbFailedMap((prev) => ({ ...prev, [video.id]: true }))
@@ -289,6 +411,7 @@ export function ChapterPageFlipView({
                         href={youtubeUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => trackVideoClick(subject.id, chapter.id, video.channel)}
                         className="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
@@ -315,6 +438,122 @@ export function ChapterPageFlipView({
             })}
           </div>
         </div>
+
+        {/* Animated Notes, Labeled Diagrams & NCERT Solutions Drawer Directly Beneath Chapter Videos */}
+        <div ref={notesSectionRef} className="mt-10 border-t border-white/10 pt-8">
+          <button
+            type="button"
+            aria-expanded={notesExpanded}
+            onClick={() => setNotesExpanded((v) => !v)}
+            className="flex w-full items-center justify-between gap-4 rounded-2xl border border-[#e5c158]/40 bg-[#05070d] p-5 text-left transition-colors hover:border-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e5c158]/40 bg-[#e5c158]/10 text-[#e5c158]">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[11px] font-semibold tracking-[0.16em] text-[#e5c158]">
+                  RECTIFIED CBSE 2026–27 STUDY NOTES
+                </p>
+                <h3 className="font-display mt-0.5 text-xl font-semibold text-[#f4f1ea] sm:text-2xl">
+                  Typed Notes, Labeled NCERT Diagrams & Solutions
+                </h3>
+              </div>
+            </div>
+
+            <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d]">
+              <span>{notesExpanded ? 'Hide Notes' : 'Open Notes'}</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-300 ${
+                  notesExpanded ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </span>
+          </button>
+
+          <AnimatePresence initial={false}>
+            {notesExpanded && (
+              <motion.div
+                key={`inline-notes-${chapter.id}`}
+                initial={{ opacity: 0, y: -12, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.985 }}
+                transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                className="mt-5 rounded-2xl border border-white/10 bg-[#05070d]/60 p-5 sm:p-7"
+              >
+                <ChapterNotesPanel subjectId={subject.id} chapter={chapter} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Reserved Student-Safe Ad Slot Separated From Interactive Tools */}
+        <AdSlot placement="chapter-mid" />
+
+        {/* Internal Linking Strip: Related Chapters, Subjects & Chapter Quiz */}
+        <section
+          aria-label="Related chapters and subjects"
+          className="mt-8 border-t border-white/10 pt-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-xs font-semibold tracking-[0.18em] text-[#e5c158]">
+              CONTINUE IN CLASS 10 {subject.shortName.toUpperCase()}
+            </h3>
+            <button
+              type="button"
+              onClick={onOpenChapterQuiz}
+              className="text-xs font-semibold text-[#e5c158] underline-offset-4 hover:underline"
+            >
+              Take Ch {chapter.number} Competency Quiz →
+            </button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {prevChapter && (
+              <a
+                href={getChapterPath(subject.id, prevChapter.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenChapter(prevChapter.id);
+                }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-[#05070d] px-4 py-3 text-xs text-slate-300 transition-colors hover:border-[#e5c158]/50 hover:text-[#f8e7b0]"
+              >
+                <span>
+                  ← Ch {String(prevChapter.number).padStart(2, '0')}: {prevChapter.title}
+                </span>
+              </a>
+            )}
+            {nextChapter && (
+              <a
+                href={getChapterPath(subject.id, nextChapter.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenChapter(nextChapter.id);
+                }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-[#05070d] px-4 py-3 text-xs text-slate-300 transition-colors hover:border-[#e5c158]/50 hover:text-[#f8e7b0]"
+              >
+                <span>
+                  Ch {String(nextChapter.number).padStart(2, '0')}: {nextChapter.title} →
+                </span>
+              </a>
+            )}
+            {SUBJECTS.filter((s) => s.id !== subject.id).map((otherSubj) => (
+              <a
+                key={otherSubj.id}
+                href={getSubjectPath(otherSubj.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSwitchSubject(otherSubj.id);
+                }}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-[#05070d] px-4 py-3 text-xs text-slate-300 transition-colors hover:border-[#e5c158]/50 hover:text-[#f8e7b0]"
+              >
+                <span>Explore Class 10 {otherSubj.name}</span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </section>
       </motion.article>
     </div>
   );

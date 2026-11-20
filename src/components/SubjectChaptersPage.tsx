@@ -6,12 +6,16 @@ import {
   BookOpen,
   ChevronRight,
   Compass,
+  FileText,
   Globe2,
   Search,
 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { SUBJECT_THUMBNAILS } from '../data/subjectMedia';
+import { getChapterPath, getSubjectPath } from '../lib/seo';
 import type { SubjectConfig, SubjectId, WatchedVideoMap } from '../types/studyverse';
+import { AdSlot } from './AdSlot';
+import { ChapterNotesDrawer } from './ChapterNotesDrawer';
 import { SpotlightCard } from './SpotlightCard';
 
 interface SubjectChaptersPageProps {
@@ -38,6 +42,7 @@ export function SubjectChaptersPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUnit, setSelectedUnit] = useState<string>('All');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+  const [notesChapterId, setNotesChapterId] = useState<string | null>(null);
 
   const subject: SubjectConfig = useMemo(
     () => SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0],
@@ -79,25 +84,50 @@ export function SubjectChaptersPage({
       transition={{ type: 'spring', stiffness: 240, damping: 26 }}
       className="mx-auto max-w-7xl px-4 pb-24 pt-8 sm:px-8"
     >
-      {/* Top Breadcrumb & Subject Switcher */}
+      {/* Semantic Breadcrumb Navigation */}
+      <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onBackHome();
+          }}
+          className="transition-colors hover:text-[#e5c158]"
+        >
+          Home
+        </a>
+        <ChevronRight className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+        <span>Class 10</span>
+        <ChevronRight className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+        <span aria-current="page" className="font-medium text-[#f4f1ea]">
+          {subject.name}
+        </span>
+      </nav>
+
+      {/* Top Back Action & Subject Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <button
-          type="button"
-          onClick={onBackHome}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onBackHome();
+          }}
           className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#0a0d16] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/50 hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Back to 3D Study Bag</span>
-        </button>
+        </a>
 
         <div className="flex flex-wrap items-center gap-2">
           {SUBJECTS.map((s) => {
             const active = s.id === subject.id;
             return (
-              <button
+              <a
                 key={s.id}
-                type="button"
-                onClick={() => {
+                href={getSubjectPath(s.id)}
+                aria-current={active ? 'page' : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
                   setSelectedUnit('All');
                   setSearchQuery('');
                   onSwitchSubject(s.id);
@@ -114,7 +144,7 @@ export function SubjectChaptersPage({
                   aria-hidden="true"
                 />
                 <span>{s.shortName}</span>
-              </button>
+              </a>
             );
           })}
         </div>
@@ -126,6 +156,8 @@ export function SubjectChaptersPage({
           <img
             src={SUBJECT_THUMBNAILS[subject.id]}
             alt={`${subject.name} CBSE Class 10 visual backdrop`}
+            loading="eager"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgFailed(true)}
             className="h-64 w-full object-cover opacity-45 sm:h-72"
@@ -242,45 +274,76 @@ export function SubjectChaptersPage({
                   tiltStrength={6}
                   className="h-full"
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpenChapter(chapter.id)}
-                    className="flex h-full w-full flex-col justify-between p-6 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono-tabular font-semibold text-[#e5c158]">
-                          CHAPTER {String(chapter.number).padStart(2, '0')}
-                        </span>
-                        <span className="text-slate-400">{chapter.unit}</span>
+                  <div className="flex h-full flex-col justify-between p-6">
+                    <a
+                      href={getChapterPath(subject.id, chapter.id)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenChapter(chapter.id);
+                      }}
+                      className="flex flex-1 flex-col justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-mono-tabular font-semibold text-[#e5c158]">
+                            CHAPTER {String(chapter.number).padStart(2, '0')}
+                          </span>
+                          <span className="text-slate-400">{chapter.unit}</span>
+                        </div>
+
+                        <h2 className="font-display mt-3 text-2xl font-semibold leading-snug text-[#f4f1ea] group-hover:text-[#f8e7b0]">
+                          {chapter.title}
+                        </h2>
+
+                        <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                          {chapter.keyTopics.join(' · ')}
+                        </p>
                       </div>
 
-                      <h2 className="font-display mt-3 text-2xl font-semibold leading-snug text-[#f4f1ea] group-hover:text-[#f8e7b0]">
-                        {chapter.title}
-                      </h2>
+                      <div className="mt-6 flex w-full items-center justify-between border-t border-white/10 pt-4 text-xs">
+                        <span className="font-mono-tabular text-slate-400">
+                          {watchedInChapter}/3 Watched
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#e5c158]">
+                          <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Flip Page · 3 Videos</span>
+                          <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                        </span>
+                      </div>
+                    </a>
 
-                      <p className="mt-3 text-xs leading-relaxed text-slate-400">
-                        {chapter.keyTopics.join(' · ')}
-                      </p>
-                    </div>
-
-                    <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4 text-xs">
-                      <span className="font-mono-tabular text-slate-400">
-                        {watchedInChapter}/3 Watched
+                    {/* Dedicated Animated Notes & Labeled Diagrams Button Right Below Chapter Link */}
+                    <button
+                      type="button"
+                      onClick={() => setNotesChapterId(chapter.id)}
+                      className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#e5c158]/30 bg-[#05070d] px-3.5 py-2.5 text-xs font-semibold text-[#f4f1ea] transition-colors hover:border-[#e5c158] hover:bg-[#e5c158]/10 hover:text-[#f8e7b0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <FileText className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                        <span>Notes · Diagrams · NCERT</span>
                       </span>
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#e5c158]">
-                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Flip Page · 3 Videos</span>
-                        <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                      </span>
-                    </div>
-                  </button>
+                      <ChevronRight className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                    </button>
+                  </div>
                 </SpotlightCard>
               </motion.div>
             );
           })}
         </div>
       )}
+
+      {/* Reserved Ad Placement Below Educational Content (Disabled by default) */}
+      <AdSlot placement="subject-bottom" />
+
+      {/* Animated Chapter Notes, Labeled Diagrams & NCERT Solutions Drawer */}
+      <ChapterNotesDrawer
+        isOpen={Boolean(notesChapterId)}
+        subjectId={subject.id}
+        chapterId={notesChapterId}
+        onClose={() => setNotesChapterId(null)}
+        onSelectChapter={(cid) => setNotesChapterId(cid)}
+        onOpenChapterVideos={(cid) => onOpenChapter(cid)}
+      />
     </motion.section>
   );
 }

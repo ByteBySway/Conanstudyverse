@@ -1,28 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion, useScroll } from 'motion/react';
 import {
-  ArrowDown,
   ArrowRight,
   Atom,
   Compass,
   Globe2,
-  Pause,
-  Play,
   Sparkles,
 } from 'lucide-react';
-import { BackpackStage3D } from './components/BackpackStage3D';
-import { ChapterPageFlipView } from './components/ChapterPageFlipView';
+import { AdSlot } from './components/AdSlot';
 import { ComingSoonSection } from './components/ComingSoonSection';
-import { ConanWidget, type ConanTab } from './components/ConanWidget';
+import type { ConanTab } from './components/ConanWidget';
 import { CustomCursor } from './components/CustomCursor';
-import { GrowthDashboardModal } from './components/GrowthDashboardModal';
-import { HomepageBlurLens } from './components/HomepageBlurLens';
+import { HomeHeroStage } from './components/HomeHeroStage';
 import { Navbar } from './components/Navbar';
 import { SideVerticalBadge } from './components/SideVerticalBadge';
+import { SiteFooter } from './components/SiteFooter';
 import { SpotlightCard } from './components/SpotlightCard';
-import { SubjectChaptersPage } from './components/SubjectChaptersPage';
 import { SUBJECTS } from './data/curriculum';
-import { HERO_SANCTUARY_IMAGE, SUBJECT_THUMBNAILS } from './data/subjectMedia';
+import { SUBJECT_THUMBNAILS } from './data/subjectMedia';
+import { initAnalytics, trackChapterVisit, trackPageView } from './lib/analytics';
 import {
   ensureUserCloudProfile,
   fetchBillingConfig,
@@ -31,6 +27,14 @@ import {
   subscribeToAuth,
   syncStudyProgressToCloud,
 } from './lib/firebase';
+import {
+  PRODUCTION_SITE_ORIGIN,
+  type RouteState,
+  getSeoMetadata,
+  getSubjectPath,
+  parseLocationRoute,
+  routeToPath,
+} from './lib/seo';
 import { computeConanRank } from './lib/ranking';
 import type {
   BillingConfig,
@@ -40,6 +44,22 @@ import type {
   WatchedVideoMap,
 } from './types/studyverse';
 
+const SubjectChaptersPage = lazy(() =>
+  import('./components/SubjectChaptersPage').then((m) => ({ default: m.SubjectChaptersPage })),
+);
+const ChapterPageFlipView = lazy(() =>
+  import('./components/ChapterPageFlipView').then((m) => ({ default: m.ChapterPageFlipView })),
+);
+const TrustInfoPage = lazy(() =>
+  import('./components/TrustInfoPage').then((m) => ({ default: m.TrustInfoPage })),
+);
+const GrowthDashboardModal = lazy(() =>
+  import('./components/GrowthDashboardModal').then((m) => ({ default: m.GrowthDashboardModal })),
+);
+const ConanWidget = lazy(() =>
+  import('./components/ConanWidget').then((m) => ({ default: m.ConanWidget })),
+);
+
 const STORAGE_KEYS = {
   student: 'studyverse_student_v1',
   watched: 'studyverse_watched_v1',
@@ -47,33 +67,51 @@ const STORAGE_KEYS = {
   focus: 'studyverse_focus_mins_v1',
 };
 
-type RouteState =
-  | { view: 'home' }
-  | { view: 'subject'; subjectId: SubjectId }
-  | { view: 'chapter'; subjectId: SubjectId; chapterId: string };
+function syncClientSeoHead(route: RouteState) {
+  if (typeof document === 'undefined') return;
+  const origin =
+    typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app')
+      ? window.location.origin
+      : PRODUCTION_SITE_ORIGIN;
+  const seo = getSeoMetadata(route, origin);
 
-function parseHashRoute(): RouteState {
-  if (typeof window === 'undefined') return { view: 'home' };
-  const hash = window.location.hash.replace(/^#\/?/, '');
-  if (!hash) return { view: 'home' };
+  document.title = seo.title;
 
-  const parts = hash.split('/').filter(Boolean);
-  if (parts[0] === 'subject' && parts[1]) {
-    const validSubject = SUBJECTS.find((s) => s.id === parts[1]);
-    if (!validSubject) return { view: 'home' };
-    if (parts[2] === 'chapter' && parts[3]) {
-      const validChapter = validSubject.chapters.find((c) => c.id === parts[3]);
-      if (validChapter) {
-        return {
-          view: 'chapter',
-          subjectId: validSubject.id,
-          chapterId: validChapter.id,
-        };
-      }
+  const setMeta = (selector: string, attr: 'name' | 'property', key: string, content: string) => {
+    let el = document.head.querySelector<HTMLMetaElement>(selector);
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attr, key);
+      document.head.appendChild(el);
     }
-    return { view: 'subject', subjectId: validSubject.id };
+    el.setAttribute('content', content);
+  };
+
+  setMeta('meta[name="description"]', 'name', 'description', seo.description);
+  setMeta('meta[name="robots"]', 'name', 'robots', seo.robots);
+  setMeta('meta[property="og:title"]', 'property', 'og:title', seo.title);
+  setMeta('meta[property="og:description"]', 'property', 'og:description', seo.description);
+  setMeta('meta[property="og:url"]', 'property', 'og:url', seo.canonicalUrl);
+  setMeta('meta[property="og:type"]', 'property', 'og:type', seo.ogType);
+  setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', seo.title);
+  setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', seo.description);
+
+  let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement('link');
+    canonical.setAttribute('rel', 'canonical');
+    document.head.appendChild(canonical);
   }
-  return { view: 'home' };
+  canonical.setAttribute('href', seo.canonicalUrl);
+
+  let jsonLd = document.head.querySelector<HTMLScriptElement>('#studyverse-jsonld');
+  if (!jsonLd) {
+    jsonLd = document.createElement('script');
+    jsonLd.id = 'studyverse-jsonld';
+    jsonLd.type = 'application/ld+json';
+    document.head.appendChild(jsonLd);
+  }
+  jsonLd.textContent = JSON.stringify(seo.schemaJson);
 }
 
 function readJsonStorage<T>(key: string, fallback: T): T {
@@ -111,9 +149,11 @@ export default function App() {
   const [conanOpen, setConanOpen] = useState(false);
   const [conanTab, setConanTab] = useState<ConanTab>('chat');
 
-  const [route, setRoute] = useState<RouteState>(() => parseHashRoute());
+  const [route, setRoute] = useState<RouteState>(() => {
+    if (typeof window === 'undefined') return { view: 'home' };
+    return parseLocationRoute(window.location.pathname, window.location.hash);
+  });
   const [dashboardOpen, setDashboardOpen] = useState(false);
-  const [heroBgFailed, setHeroBgFailed] = useState(false);
 
   const [autoRotateEnabled, setAutoRotateEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -256,25 +296,52 @@ export default function App() {
     focusMinutes,
   ]);
 
-  // Sync browser hash navigation (Back / Forward)
+  // Upgrade legacy hash links (#/subject/...) to clean SEO URLs & sync Back/Forward navigation
   useEffect(() => {
-    const onHashChange = () => {
-      setRoute(parseHashRoute());
+    if (window.location.hash.startsWith('#/subject/')) {
+      const parsed = parseLocationRoute(window.location.pathname, window.location.hash);
+      const cleanPath = routeToPath(parsed);
+      window.history.replaceState(null, '', cleanPath);
+      setRoute(parsed);
+    }
+
+    const syncFromLocation = () => {
+      const parsed = parseLocationRoute(window.location.pathname, window.location.hash);
+      setRoute(parsed);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, []);
 
-  const navigateTo = useCallback((next: RouteState) => {
-    let nextHash = '#/';
-    if (next.view === 'subject') {
-      nextHash = `#/subject/${next.subjectId}`;
-    } else if (next.view === 'chapter') {
-      nextHash = `#/subject/${next.subjectId}/chapter/${next.chapterId}`;
+  // Initialize privacy-safe GA4 once (no-op unless VITE_GA_MEASUREMENT_ID is set)
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+
+  // Update <title>, <meta description>, <link rel="canonical">, OpenGraph, JSON-LD & GA4 page view
+  useEffect(() => {
+    syncClientSeoHead(route);
+    const seo = getSeoMetadata(route);
+    trackPageView(routeToPath(route), seo.title);
+    if (route.view === 'chapter') {
+      const subj = SUBJECTS.find((s) => s.id === route.subjectId);
+      const ch = subj?.chapters.find((c) => c.id === route.chapterId);
+      if (ch) {
+        trackChapterVisit(route.subjectId, ch.number, ch.title);
+      }
     }
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
+  }, [route]);
+
+  const navigateTo = useCallback((next: RouteState) => {
+    const nextPath = routeToPath(next);
+    if (window.location.pathname !== nextPath || window.location.hash) {
+      window.history.pushState(null, '', nextPath);
     }
     setRoute(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -283,7 +350,7 @@ export default function App() {
   const handleNavigateSection = useCallback(
     (sectionId: 'top' | 'videos' | 'more-features') => {
       if (route.view !== 'home') {
-        window.location.hash = '#/';
+        window.history.pushState(null, '', '/');
         setRoute({ view: 'home' });
         window.setTimeout(() => {
           document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -295,17 +362,8 @@ export default function App() {
     [route.view],
   );
 
-  // Scroll-driven 3D backpack scrub progress (0 -> 1)
-  const stageContainerRef = useRef<HTMLDivElement>(null);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const { scrollYProgress } = useScroll({
-    target: stageContainerRef,
-    offset: ['start start', 'end end'],
-  });
-
-  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    setScrollProgress(Math.min(Math.max(latest, 0), 1));
-  });
+  // Global page scroll progress for bottom hairline (no target ref needed)
+  const { scrollYProgress: pageScrollProgress } = useScroll();
 
   useEffect(() => {
     try {
@@ -354,13 +412,6 @@ export default function App() {
     }));
   }, []);
 
-  const handleUnpackScroll = () => {
-    const el = stageContainerRef.current;
-    if (!el) return;
-    const targetY = el.offsetTop + el.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
-  };
-
   const handleGoogleSignIn = useCallback(async () => {
     await signInWithGoogle();
   }, []);
@@ -376,7 +427,32 @@ export default function App() {
   }, []);
 
   const watchedCount = Object.keys(watchedVideos).length;
-  const activeSubject = route.view === 'home' ? null : route.subjectId;
+  const activeSubject =
+    route.view === 'subject' || route.view === 'chapter' ? route.subjectId : null;
+  const activePageContext = useMemo(() => {
+    if (route.view !== 'subject' && route.view !== 'chapter') {
+      return { view: 'home' as const };
+    }
+    const subj = SUBJECTS.find((s) => s.id === route.subjectId);
+    if (!subj) return { view: 'home' as const };
+    if (route.view === 'subject') {
+      return {
+        view: 'subject' as const,
+        subjectId: subj.id,
+        subjectName: subj.shortName,
+      };
+    }
+    const ch = subj.chapters.find((c) => c.id === route.chapterId);
+    return {
+      view: 'chapter' as const,
+      subjectId: subj.id,
+      subjectName: subj.shortName,
+      chapterId: ch?.id,
+      chapterTitle: ch?.title,
+      keyTopics: ch?.keyTopics,
+    };
+  }, [route]);
+
   const rankComputation = useMemo(
     () =>
       computeConanRank({
@@ -396,28 +472,29 @@ export default function App() {
   );
 
   return (
-    <div id="top" className="min-h-screen bg-[#05070d] text-[#f4f1ea]">
-      <CustomCursor />
+    <MotionConfig reducedMotion="user">
+      <div id="top" className="min-h-screen bg-[#05070d] text-[#f4f1ea]">
+        <CustomCursor />
 
-      <Navbar
-        student={student}
-        watchedCount={watchedCount}
-        focusMinutes={focusMinutes}
-        focusActive={focusActive}
-        rankScore={rankComputation.rankScore}
-        onToggleFocus={() => setFocusActive((v) => !v)}
-        onOpenDashboard={() => setDashboardOpen(true)}
-        onOpenLeaderboard={() => {
-          setConanTab('leaderboard');
-          setConanOpen(true);
-        }}
-        onNavigateSection={handleNavigateSection}
-      />
+        <Navbar
+          student={student}
+          watchedCount={watchedCount}
+          focusMinutes={focusMinutes}
+          focusActive={focusActive}
+          rankScore={rankComputation.rankScore}
+          onToggleFocus={() => setFocusActive((v) => !v)}
+          onOpenDashboard={() => setDashboardOpen(true)}
+          onOpenLeaderboard={() => {
+            setConanTab('leaderboard');
+            setConanOpen(true);
+          }}
+          onNavigateSection={handleNavigateSection}
+        />
 
-      <SideVerticalBadge />
+        <SideVerticalBadge />
 
-      <main className="pt-16">
-        <AnimatePresence mode="wait">
+        <main className="pt-16">
+          <AnimatePresence mode="wait">
           {route.view === 'home' && (
             <motion.div
               key="home-view"
@@ -427,131 +504,13 @@ export default function App() {
               transition={{ duration: 0.28 }}
             >
               {/* Scroll-Scrubbed 3D Backpack & 3 Colored Books Stage */}
-              <section
-                ref={stageContainerRef}
-                aria-label="Interactive 3D Study Backpack"
-                className="relative h-[135vh] bg-[#05070d]"
-              >
-                <div className="sticky top-16 flex h-[calc(100vh-4rem)] w-full items-center overflow-hidden bg-[#05070d]">
-                  {/* Subtle Unified Obsidian Backdrop */}
-                  {!heroBgFailed && (
-                    <img
-                      src={HERO_SANCTUARY_IMAGE}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                      onError={() => setHeroBgFailed(true)}
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.07]"
-                    />
-                  )}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 30% 48%, rgba(229, 193, 88, 0.08) 0%, rgba(5, 7, 13, 0.96) 66%)',
-                    }}
-                  />
-
-                  <div className="relative z-10 mx-auto grid h-full w-full max-w-7xl grid-cols-1 items-center gap-4 px-4 py-4 sm:px-8 lg:grid-cols-12 lg:gap-8">
-                    {/* Left Side: Large 3D Study Backpack & Emerging Books */}
-                    <motion.div
-                      initial={{ opacity: 0, x: -24, scale: 0.96 }}
-                      animate={{ opacity: 1, x: 0, scale: 1 }}
-                      transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-                      className="relative h-[52vh] w-full min-h-[380px] lg:col-span-7 lg:h-[calc(100vh-4.5rem)]"
-                    >
-                      <BackpackStage3D
-                        scrollProgress={scrollProgress}
-                        activeSubject={activeSubject}
-                        onSelectSubject={(sid) =>
-                          navigateTo({ view: 'subject', subjectId: sid })
-                        }
-                        autoRotateEnabled={autoRotateEnabled}
-                      />
-                    </motion.div>
-
-                    {/* Right Side: All Text, Subject Pills & Stage Controls */}
-                    <motion.div
-                      initial={{ opacity: 0, x: 24 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ duration: 0.75, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-                      className="flex flex-col justify-center text-left lg:col-span-5"
-                    >
-                      <p className="text-[11px] font-semibold tracking-[0.26em] text-[#e5c158]">
-                        CBSE CLASS 10 (2026–27) · CURATED STUDY SANCTUARY
-                      </p>
-                      <h1 className="font-display mt-3 text-4xl font-semibold tracking-tight text-[#f4f1ea] sm:text-5xl lg:text-6xl text-balance">
-                        Unpack Your Board Year
-                      </h1>
-                      <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-400">
-                        Move your cursor to reveal and animate the emerging Mathematics, Science, and Social Science volumes—scroll to expand further or tap any book to open its CBSE 2027 chapters.
-                      </p>
-
-                      {/* Subject Quick-Open Buttons synced with the 3 Emerged Books */}
-                      <div className="mt-6 flex flex-wrap items-center gap-2.5">
-                        {SUBJECTS.map((subj) => (
-                          <button
-                            key={subj.id}
-                            type="button"
-                            data-cursor="open-book"
-                            onClick={() =>
-                              navigateTo({ view: 'subject', subjectId: subj.id })
-                            }
-                            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#f8e7b0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-                          >
-                            <span
-                              className="h-2.5 w-2.5 rounded-full"
-                              style={{ backgroundColor: subj.colorHex }}
-                              aria-hidden="true"
-                            />
-                            <span>{subj.shortName}</span>
-                            <ArrowRight className="h-3 w-3 text-[#e5c158]" aria-hidden="true" />
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Stage Actions */}
-                      <div className="mt-6 flex flex-wrap items-center gap-3">
-                        {scrollProgress < 0.72 ? (
-                          <button
-                            type="button"
-                            onClick={handleUnpackScroll}
-                            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-                          >
-                            <span>Unpack Books ({Math.round(scrollProgress * 100)}%)</span>
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
-                        ) : (
-                          <a
-                            href="#videos"
-                            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-                          >
-                            <span>Choose a Book Below</span>
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setAutoRotateEnabled((v) => !v)}
-                          className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-[#e5c158]/45 hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-                        >
-                          {autoRotateEnabled ? (
-                            <Pause className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                          ) : (
-                            <Play className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                          )}
-                          <span>3D Rotation: {autoRotateEnabled ? 'On' : 'Paused'}</span>
-                        </button>
-                      </div>
-                    </motion.div>
-                  </div>
-
-                  {/* Blur + circular clear cursor lens scoped strictly to the first homepage hero */}
-                  <HomepageBlurLens active={!dashboardOpen && !conanOpen} />
-                </div>
-              </section>
+              <HomeHeroStage
+                activeSubject={activeSubject}
+                onSelectSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
+                autoRotateEnabled={autoRotateEnabled}
+                onToggleAutoRotate={() => setAutoRotateEnabled((v) => !v)}
+                blurLensActive={!dashboardOpen && !conanOpen}
+              />
 
               {/* 3 Interactive Colored Subject Book Flashcards */}
               <section
@@ -610,11 +569,12 @@ export default function App() {
                           tiltStrength={6}
                           className="h-full"
                         >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigateTo({ view: 'subject', subjectId: subj.id })
-                            }
+                          <a
+                            href={getSubjectPath(subj.id)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              navigateTo({ view: 'subject', subjectId: subj.id });
+                            }}
                             className="flex h-full w-full flex-col justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                           >
                             <div>
@@ -622,7 +582,9 @@ export default function App() {
                               <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-[#05070d]">
                                 <img
                                   src={SUBJECT_THUMBNAILS[subj.id]}
-                                  alt={`${subj.name} cover preview`}
+                                  alt={`CBSE Class 10 ${subj.name} NCERT notes, lectures, and diagrams cover`}
+                                  loading="lazy"
+                                  decoding="async"
                                   referrerPolicy="no-referrer"
                                   className="h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
                                 />
@@ -673,12 +635,15 @@ export default function App() {
                                 </span>
                               </div>
                             </div>
-                          </button>
+                          </a>
                         </SpotlightCard>
                       </motion.div>
                     );
                   })}
                 </div>
+
+                {/* Reserved Non-Personalized Ad Slot (Disabled by default until AdSense approval) */}
+                <AdSlot placement="home-below-subjects" />
               </section>
 
               {/* More Features Coming Soon */}
@@ -690,132 +655,189 @@ export default function App() {
           )}
 
           {route.view === 'subject' && (
-            <SubjectChaptersPage
-              key={`subject-${route.subjectId}`}
-              subjectId={route.subjectId}
-              watchedVideos={watchedVideos}
-              onBackHome={() => navigateTo({ view: 'home' })}
-              onSwitchSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
-              onOpenChapter={(cid) =>
-                navigateTo({
-                  view: 'chapter',
-                  subjectId: route.subjectId,
-                  chapterId: cid,
-                })
-              }
-            />
+            <Suspense
+              key={`suspense-subject-${route.subjectId}`}
+              fallback={<div className="mx-auto min-h-[70vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
+            >
+              <SubjectChaptersPage
+                key={`subject-${route.subjectId}`}
+                subjectId={route.subjectId}
+                watchedVideos={watchedVideos}
+                onBackHome={() => navigateTo({ view: 'home' })}
+                onSwitchSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
+                onOpenChapter={(cid) =>
+                  navigateTo({
+                    view: 'chapter',
+                    subjectId: route.subjectId,
+                    chapterId: cid,
+                  })
+                }
+              />
+            </Suspense>
           )}
 
           {route.view === 'chapter' && (
-            <ChapterPageFlipView
-              key={`chapter-${route.chapterId}`}
-              subjectId={route.subjectId}
-              chapterId={route.chapterId}
-              watchedVideos={watchedVideos}
-              onBackToChapters={() =>
-                navigateTo({ view: 'subject', subjectId: route.subjectId })
-              }
-              onOpenChapter={(cid) =>
-                navigateTo({
-                  view: 'chapter',
-                  subjectId: route.subjectId,
-                  chapterId: cid,
-                })
-              }
-              onToggleWatched={handleToggleWatched}
-              onOpenDashboard={() => setDashboardOpen(true)}
-            />
+            <Suspense
+              key={`suspense-chapter-${route.chapterId}`}
+              fallback={<div className="mx-auto min-h-[75vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
+            >
+              <ChapterPageFlipView
+                key={`chapter-${route.chapterId}`}
+                subjectId={route.subjectId}
+                chapterId={route.chapterId}
+                watchedVideos={watchedVideos}
+                onBackHome={() => navigateTo({ view: 'home' })}
+                onBackToChapters={() =>
+                  navigateTo({ view: 'subject', subjectId: route.subjectId })
+                }
+                onSwitchSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
+                onOpenChapter={(cid) =>
+                  navigateTo({
+                    view: 'chapter',
+                    subjectId: route.subjectId,
+                    chapterId: cid,
+                  })
+                }
+                onToggleWatched={handleToggleWatched}
+                onOpenDashboard={() => setDashboardOpen(true)}
+                onOpenChapterQuiz={() => {
+                  setConanTab('quiz');
+                  setConanOpen(true);
+                }}
+              />
+            </Suspense>
+          )}
+
+          {route.view === 'info' && (
+            <Suspense
+              key={`suspense-info-${route.page}`}
+              fallback={<div className="mx-auto min-h-[65vh] max-w-5xl px-4 py-16 sm:px-8" aria-busy="true" />}
+            >
+              <TrustInfoPage
+                key={`info-${route.page}`}
+                page={route.page}
+                onNavigateHome={() => navigateTo({ view: 'home' })}
+                onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
+                onNavigateSubject={(subjectId) => navigateTo({ view: 'subject', subjectId })}
+              />
+            </Suspense>
+          )}
+
+          {route.view === 'not-found' && (
+            <section
+              key="not-found-view"
+              className="mx-auto flex min-h-[65vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center"
+            >
+              <p className="text-xs font-semibold tracking-[0.22em] text-[#e5c158]">
+                404 · PAGE NOT FOUND
+              </p>
+              <h1 className="font-display mt-3 text-4xl font-semibold text-[#f4f1ea] sm:text-5xl">
+                Chapter or Route Not Found
+              </h1>
+              <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                The page you requested does not exist in our CBSE Class 10 (2026–27) syllabus archive. Choose a subject below to continue studying.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo({ view: 'home' });
+                  }}
+                  className="rounded-lg bg-[#e5c158] px-4 py-2.5 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
+                >
+                  Return to Home
+                </a>
+                {SUBJECTS.map((subj) => (
+                  <a
+                    key={subj.id}
+                    href={getSubjectPath(subj.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateTo({ view: 'subject', subjectId: subj.id });
+                    }}
+                    className="rounded-lg border border-white/15 bg-[#0a0d16] px-4 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                  >
+                    Class 10 {subj.shortName}
+                  </a>
+                ))}
+              </div>
+            </section>
           )}
         </AnimatePresence>
       </main>
 
-      {/* Clean Obsidian Footer */}
-      <footer className="border-t border-white/10 bg-[#05070d] py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:flex-row sm:px-8">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-base font-semibold tracking-[0.14em] text-[#f4f1ea]">
-              STUDYVERSE
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>Exclusively for CBSE Class 10 Students</span>
-          </div>
-          <div className="flex items-center gap-6">
-            <button
-              type="button"
-              onClick={() => handleNavigateSection('videos')}
-              className="hover:text-[#e5c158]"
-            >
-              Videos
-            </button>
-            <button
-              type="button"
-              onClick={() => handleNavigateSection('more-features')}
-              className="hover:text-[#e5c158]"
-            >
-              More Features
-            </button>
-            <button
-              type="button"
-              onClick={() => setDashboardOpen(true)}
-              className="hover:text-[#e5c158]"
-            >
-              Growth Dashboard
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      {/* Student Growth Dashboard & Google Sign-In */}
-      <GrowthDashboardModal
-        isOpen={dashboardOpen}
-        student={student}
-        cloudProgress={cloudProgress}
-        watchedVideos={watchedVideos}
-        focusMinutes={focusMinutes}
-        focusActive={focusActive}
-        onToggleFocus={() => setFocusActive((v) => !v)}
-        onClose={() => setDashboardOpen(false)}
-        onGoogleSignIn={handleGoogleSignIn}
-        onSignOut={handleSignOut}
-        onToggleWatched={handleToggleWatched}
-        onResetProgress={() => setWatchedVideos({})}
-        onJumpToChapter={(subjectId, chapterId) =>
-          navigateTo({ view: 'chapter', subjectId, chapterId })
-        }
-        onOpenConanTab={(tab) => {
-          setConanTab(tab);
+      {/* Authentic Editorial Footer with About, Contact, Privacy Policy & Terms Links */}
+      <SiteFooter
+        onNavigateSubject={(subjectId) => navigateTo({ view: 'subject', subjectId })}
+        onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
+        onNavigateSection={handleNavigateSection}
+        onOpenDashboard={() => setDashboardOpen(true)}
+        onOpenConan={() => {
+          setConanTab('chat');
           setConanOpen(true);
         }}
       />
 
+      {/* Student Growth Dashboard & Google Sign-In */}
+      {dashboardOpen && (
+        <Suspense fallback={null}>
+          <GrowthDashboardModal
+            isOpen={dashboardOpen}
+            student={student}
+            cloudProgress={cloudProgress}
+            watchedVideos={watchedVideos}
+            focusMinutes={focusMinutes}
+            focusActive={focusActive}
+            onToggleFocus={() => setFocusActive((v) => !v)}
+            onClose={() => setDashboardOpen(false)}
+            onGoogleSignIn={handleGoogleSignIn}
+            onSignOut={handleSignOut}
+            onToggleWatched={handleToggleWatched}
+            onResetProgress={() => setWatchedVideos({})}
+            onJumpToChapter={(subjectId, chapterId) =>
+              navigateTo({ view: 'chapter', subjectId, chapterId })
+            }
+            onOpenConanTab={(tab) => {
+              setConanTab(tab);
+              setConanOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* Quizzes & Queries with Conan AI Chatbot Corner + Live Leaderboard */}
-      <ConanWidget
-        isOpen={conanOpen}
-        activeTab={conanTab}
-        onToggleOpen={() => setConanOpen((v) => !v)}
-        onChangeTab={setConanTab}
-        uid={cloudProgress?.uid ?? student?.uid ?? null}
-        userEmail={student?.email ?? cloudProgress?.email ?? null}
-        studentName={student?.name || 'Class 10 Scholar'}
-        targetStream={student?.targetStream || 'Board Exam Mastery'}
-        watchedVideos={watchedVideos}
-        watchMinutes={watchMinutes}
-        focusMinutes={focusMinutes}
-        focusActive={focusActive}
-        onToggleFocus={() => setFocusActive((v) => !v)}
-        cloudProgress={cloudProgress}
-        billingConfig={billingConfig}
-        onBillingUpdated={(cfg) => setBillingConfig(cfg)}
-        onCloudProgressPatch={handleCloudProgressPatch}
-        onSignInWithGoogle={handleGoogleSignIn}
-      />
+      <Suspense fallback={null}>
+        <ConanWidget
+          isOpen={conanOpen}
+          activeTab={conanTab}
+          onToggleOpen={() => setConanOpen((v) => !v)}
+          onChangeTab={setConanTab}
+          uid={cloudProgress?.uid ?? student?.uid ?? null}
+          userEmail={student?.email ?? cloudProgress?.email ?? null}
+          studentName={student?.name || 'Class 10 Scholar'}
+          targetStream={student?.targetStream || 'Board Exam Mastery'}
+          watchedVideos={watchedVideos}
+          watchMinutes={watchMinutes}
+          focusMinutes={focusMinutes}
+          focusActive={focusActive}
+          onToggleFocus={() => setFocusActive((v) => !v)}
+          cloudProgress={cloudProgress}
+          billingConfig={billingConfig}
+          onBillingUpdated={(cfg) => setBillingConfig(cfg)}
+          onCloudProgressPatch={handleCloudProgressPatch}
+          onSignInWithGoogle={handleGoogleSignIn}
+          activePageContext={activePageContext}
+        />
+      </Suspense>
 
       {/* Scroll Progress Hairline */}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none fixed bottom-0 left-0 right-0 z-50 h-0.5 origin-left bg-[#e5c158]/70"
-        style={{ scaleX: scrollYProgress }}
+        style={{ scaleX: pageScrollProgress }}
       />
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

@@ -190,11 +190,10 @@ service cloud.firestore {
                 && incoming().freeQueryLimit == existing().freeQueryLimit
               )
               ||
-              // Action 2: Record one Conan AI query within quota (or unlimited if Pro)
+              // Action 2: Record one Conan AI query (unlimited access enabled)
               (
                 incoming().diff(existing()).affectedKeys().hasOnly(['aiQueriesUsed', 'updatedAt'])
                 && incoming().aiQueriesUsed == existing().aiQueriesUsed + 1
-                && (existing().isProUnlocked == true || existing().aiQueriesUsed < existing().freeQueryLimit)
               )
               ||
               // Action 3: Record completed quiz totals
