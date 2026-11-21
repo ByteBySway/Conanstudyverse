@@ -51,30 +51,10 @@ export interface StudentProfile {
 
 export type WatchedVideoMap = Record<string, string>; // videoId -> ISO timestamp watched
 
-export interface QuizQuestion {
-  question: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-}
-
-export interface GeneratedQuiz {
-  quizTitle: string;
-  topicFocus: string;
-  questions: QuizQuestion[];
-}
-
-export interface QuizAttemptRecord {
-  attemptId: string;
-  userId: string;
-  subjectId: SubjectId;
-  chapterId: string;
-  chapterTitle: string;
-  score: number;
-  totalQuestions: number;
-  accuracyPercent: number;
-  fromWatchedTopic: boolean;
-  createdAt?: unknown;
+export interface FocusLocalStats {
+  focusMinutes: number;
+  focusSessions: number;
+  focusXp: number;
 }
 
 export interface LeaderboardEntry {
@@ -83,6 +63,9 @@ export interface LeaderboardEntry {
   targetStream: string;
   watchMinutes: number;
   focusMinutes: number;
+  focusSessions?: number;
+  focusXp?: number;
+  avgFocusHours?: number;
   quizzesCompleted: number;
   quizAccuracy: number;
   rankScore: number;
@@ -97,6 +80,8 @@ export interface UserCloudProgress {
   watchedVideoIds: string[];
   watchMinutes: number;
   focusMinutes: number;
+  focusSessions: number;
+  focusXp: number;
   aiQueriesUsed: number;
   freeQueryLimit: number;
   isProUnlocked: boolean;
@@ -106,12 +91,12 @@ export interface UserCloudProgress {
   upiReferenceId: string;
 }
 
-export interface BillingConfig {
-  upiNumber: string;
-  upiId: string;
-  merchantName: string;
-  amountInr: number;
-  freeQueryLimit: number;
+export interface VerifiedNotesResource {
+  sourceName: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  verifiedLabel: string;
 }
 
 export interface DiagramCallout {
@@ -145,4 +130,3 @@ export interface ChapterNotesData {
   diagramCallouts: DiagramCallout[];
   ncertSolutionsAndIntext: NcertQAItem[];
 }
-

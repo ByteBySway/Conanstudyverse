@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, ArrowRight, BookOpen, Play, X } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
@@ -14,7 +14,7 @@ interface ChapterNotesDrawerProps {
   onOpenChapterVideos: (chapterId: string) => void;
 }
 
-export function ChapterNotesDrawer({
+export const ChapterNotesDrawer = memo(function ChapterNotesDrawer({
   isOpen,
   subjectId,
   chapterId,
@@ -51,7 +51,7 @@ export function ChapterNotesDrawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-md sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#05070d]/92 p-3 sm:p-6"
           onClick={onClose}
         >
           <motion.div
@@ -139,4 +139,4 @@ export function ChapterNotesDrawer({
       )}
     </AnimatePresence>
   );
-}
+});

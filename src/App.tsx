@@ -9,8 +9,8 @@ import {
 } from 'lucide-react';
 import { AdSlot } from './components/AdSlot';
 import { ComingSoonSection } from './components/ComingSoonSection';
-import type { ConanTab } from './components/ConanWidget';
 import { CustomCursor } from './components/CustomCursor';
+import { FocusFlashCardSection } from './components/FocusFlashCardSection';
 import { HomeHeroStage } from './components/HomeHeroStage';
 import { Navbar } from './components/Navbar';
 import { SideVerticalBadge } from './components/SideVerticalBadge';
@@ -18,10 +18,10 @@ import { SiteFooter } from './components/SiteFooter';
 import { SpotlightCard } from './components/SpotlightCard';
 import { SUBJECTS } from './data/curriculum';
 import { SUBJECT_THUMBNAILS } from './data/subjectMedia';
-import { initAnalytics, trackChapterVisit, trackPageView } from './lib/analytics';
+import { initAnalytics, trackChapterVisit, trackFocusSession, trackPageView } from './lib/analytics';
 import {
   ensureUserCloudProfile,
-  fetchBillingConfig,
+  readCachedCloudProfile,
   signInWithGoogle,
   signOutFirebase,
   subscribeToAuth,
@@ -36,9 +36,9 @@ import {
   parseLocationRoute,
   routeToPath,
 } from './lib/seo';
-import { computeConanRank } from './lib/ranking';
+import { computeFocusXp, computeStudyRank } from './lib/ranking';
 import type {
-  BillingConfig,
+  FocusLocalStats,
   StudentProfile,
   SubjectId,
   UserCloudProgress,
@@ -57,15 +57,15 @@ const TrustInfoPage = lazy(() =>
 const GrowthDashboardModal = lazy(() =>
   import('./components/GrowthDashboardModal').then((m) => ({ default: m.GrowthDashboardModal })),
 );
-const ConanWidget = lazy(() =>
-  import('./components/ConanWidget').then((m) => ({ default: m.ConanWidget })),
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })),
 );
 
 const STORAGE_KEYS = {
   student: 'studyverse_student_v1',
   watched: 'studyverse_watched_v1',
-  bookmarks: 'studyverse_bookmarks_v1',
-  focus: 'studyverse_focus_mins_v1',
+  focusStats: 'studyverse_focus_stats_v1',
+  focusLegacy: 'studyverse_focus_mins_v1',
 };
 
 function syncClientSeoHead(route: RouteState) {
@@ -130,6 +130,27 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function readInitialFocusStats(): FocusLocalStats {
+  const stored = readJsonStorage<FocusLocalStats | null>(STORAGE_KEYS.focusStats, null);
+  if (stored && typeof stored.focusMinutes === 'number') {
+    const mins = Math.max(0, Math.round(stored.focusMinutes));
+    const sessions = Math.max(mins > 0 ? 1 : 0, Math.round(stored.focusSessions || 0));
+    return {
+      focusMinutes: mins,
+      focusSessions: sessions,
+      focusXp: computeFocusXp(mins),
+    };
+  }
+
+  const legacyMins = Math.max(0, Math.round(readJsonStorage<number>(STORAGE_KEYS.focusLegacy, 0)));
+  const sessions = legacyMins > 0 ? 1 : 0;
+  return {
+    focusMinutes: legacyMins,
+    focusSessions: sessions,
+    focusXp: computeFocusXp(legacyMins),
+  };
+}
+
 function SubjectCardIcon({ id, className }: { id: SubjectId; className?: string }) {
   if (id === 'maths') return <Compass className={className} aria-hidden="true" />;
   if (id === 'science') return <Atom className={className} aria-hidden="true" />;
@@ -143,23 +164,20 @@ export default function App() {
   const [watchedVideos, setWatchedVideos] = useState<WatchedVideoMap>(() =>
     readJsonStorage<WatchedVideoMap>(STORAGE_KEYS.watched, {}),
   );
-  const [bookmarkedModules, setBookmarkedModules] = useState<Record<string, boolean>>(() =>
-    readJsonStorage<Record<string, boolean>>(STORAGE_KEYS.bookmarks, {}),
-  );
-  const [focusMinutes, setFocusMinutes] = useState<number>(() =>
-    readJsonStorage<number>(STORAGE_KEYS.focus, 0),
-  );
-  const [focusActive, setFocusActive] = useState<boolean>(true);
+  const [focusStats, setFocusStats] = useState<FocusLocalStats>(readInitialFocusStats);
+
+  // Strictly default Focus Flash Card & Timer to OFF / collapsed on initial load and page reload
+  const [focusPanelOpen, setFocusPanelOpen] = useState<boolean>(false);
+  const [focusRunning, setFocusRunning] = useState<boolean>(false);
+
   const [cloudProgress, setCloudProgress] = useState<UserCloudProgress | null>(null);
-  const [billingConfig, setBillingConfig] = useState<BillingConfig | null>(null);
-  const [conanOpen, setConanOpen] = useState(false);
-  const [conanTab, setConanTab] = useState<ConanTab>('chat');
 
   const [route, setRoute] = useState<RouteState>(() => {
     if (typeof window === 'undefined') return { view: 'home' };
     return parseLocationRoute(window.location.pathname, window.location.hash);
   });
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
 
   const [autoRotateEnabled, setAutoRotateEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -183,32 +201,50 @@ export default function App() {
     return mins;
   }, [watchedVideos]);
 
-  // Refs for latest local values inside auth listener & focus timer
+  // Refs for latest local values inside auth listener
   const watchedRef = useRef(watchedVideos);
   watchedRef.current = watchedVideos;
   const watchMinutesRef = useRef(watchMinutes);
   watchMinutesRef.current = watchMinutes;
-  const focusMinutesRef = useRef(focusMinutes);
-  focusMinutesRef.current = focusMinutes;
+  const focusStatsRef = useRef(focusStats);
+  focusStatsRef.current = focusStats;
 
-  // Firebase Auth listener + Cloud Profile Hydration
+  // Firebase Auth listener + Optimistic Local/Cache Hydration + Cloud Reconciliation
   useEffect(() => {
     const unsub = subscribeToAuth((firebaseUser) => {
       if (!firebaseUser) {
         setCloudProgress(null);
         setStudent((prev) => (prev?.uid ? null : prev));
-        void fetchBillingConfig()
-          .then((cfg) => setBillingConfig(cfg))
-          .catch(() => {});
         return;
       }
 
+      const cachedProfile = readCachedCloudProfile(firebaseUser.uid);
+      if (cachedProfile) {
+        setCloudProgress((prev) => prev ?? cachedProfile);
+      }
+      setStudent((prev) => ({
+        uid: firebaseUser.uid,
+        name:
+          cachedProfile?.displayName ||
+          firebaseUser.displayName ||
+          firebaseUser.email?.split('@')[0] ||
+          prev?.name ||
+          'Class 10 Scholar',
+        email: cachedProfile?.email || firebaseUser.email || prev?.email || '',
+        photoURL: firebaseUser.photoURL || prev?.photoURL,
+        targetStream: cachedProfile?.targetStream || prev?.targetStream || 'Board Exam Mastery',
+        joinedAt: prev?.joinedAt || new Date().toISOString(),
+      }));
+
       const localWatchedIds = Object.keys(watchedRef.current);
+      const localFocus = focusStatsRef.current;
+
       void ensureUserCloudProfile(
         firebaseUser,
         localWatchedIds,
         watchMinutesRef.current,
-        focusMinutesRef.current,
+        localFocus.focusMinutes,
+        localFocus.focusSessions,
       )
         .then((profile) => {
           setCloudProgress(profile);
@@ -221,7 +257,6 @@ export default function App() {
             joinedAt: new Date().toISOString(),
           });
 
-          // Merge cloud watched IDs & max focus time
           if (profile.watchedVideoIds.length > 0) {
             setWatchedVideos((prev) => {
               const merged = { ...prev };
@@ -235,41 +270,46 @@ export default function App() {
               return changed ? merged : prev;
             });
           }
-          if (profile.focusMinutes > focusMinutesRef.current) {
-            setFocusMinutes(profile.focusMinutes);
-          }
+
+          setFocusStats((prev) => {
+            const mergedMins = Math.max(prev.focusMinutes, profile.focusMinutes);
+            const mergedSessions = Math.max(
+              mergedMins > 0 ? 1 : 0,
+              prev.focusSessions,
+              profile.focusSessions ?? 0,
+            );
+            const mergedXp = computeFocusXp(mergedMins);
+            if (
+              mergedMins === prev.focusMinutes &&
+              mergedSessions === prev.focusSessions &&
+              mergedXp === prev.focusXp
+            ) {
+              return prev;
+            }
+            return {
+              focusMinutes: mergedMins,
+              focusSessions: mergedSessions,
+              focusXp: mergedXp,
+            };
+          });
         })
         .catch((err) => {
           console.error('Failed to hydrate cloud profile:', err);
         });
-
-      void fetchBillingConfig()
-        .then((cfg) => setBillingConfig(cfg))
-        .catch(() => {});
     });
     return () => unsub();
   }, []);
 
-  // Active Focus Study Timer (+1 minute every 60s while tab is visible and focus is active)
-  useEffect(() => {
-    if (!focusActive) return;
-    const id = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setFocusMinutes((prev) => prev + 1);
-      }
-    }, 60000);
-    return () => window.clearInterval(id);
-  }, [focusActive]);
-
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.focus, JSON.stringify(focusMinutes));
+      window.localStorage.setItem(STORAGE_KEYS.focusStats, JSON.stringify(focusStats));
+      window.localStorage.setItem(STORAGE_KEYS.focusLegacy, JSON.stringify(focusStats.focusMinutes));
     } catch {
       // Ignore storage errors
     }
-  }, [focusMinutes]);
+  }, [focusStats]);
 
-  // Debounced sync of watched videos & focus time to Firestore
+  // Debounced sync of watched videos & focus time to Firestore (2.5s coalescing)
   useEffect(() => {
     if (!cloudProgress?.uid) return;
     const timer = window.setTimeout(() => {
@@ -279,27 +319,23 @@ export default function App() {
         targetStream: student?.targetStream || cloudProgress.targetStream,
         watchedVideoIds: Object.keys(watchedVideos),
         watchMinutes,
-        focusMinutes,
-        quizzesCompleted: cloudProgress.quizzesCompleted,
-        quizTotalCorrect: cloudProgress.quizTotalCorrect,
-        quizTotalQuestions: cloudProgress.quizTotalQuestions,
+        focusMinutes: focusStats.focusMinutes,
+        focusSessions: focusStats.focusSessions,
+        focusXp: focusStats.focusXp,
       }).catch(() => {
         // Error surfaced cleanly in handleFirestoreError logs
       });
-    }, 1200);
+    }, 2500);
     return () => window.clearTimeout(timer);
   }, [
     cloudProgress?.uid,
     cloudProgress?.displayName,
     cloudProgress?.targetStream,
-    cloudProgress?.quizzesCompleted,
-    cloudProgress?.quizTotalCorrect,
-    cloudProgress?.quizTotalQuestions,
     student?.name,
     student?.targetStream,
     watchedVideos,
     watchMinutes,
-    focusMinutes,
+    focusStats,
   ]);
 
   // Upgrade legacy hash links (#/subject/...) to clean SEO URLs & sync Back/Forward navigation
@@ -325,7 +361,7 @@ export default function App() {
     };
   }, []);
 
-  // Initialize privacy-safe GA4 once (no-op unless VITE_GA_MEASUREMENT_ID is set)
+  // Initialize privacy-safe GA4 once
   useEffect(() => {
     initAnalytics();
   }, []);
@@ -354,7 +390,10 @@ export default function App() {
   }, []);
 
   const handleNavigateSection = useCallback(
-    (sectionId: 'top' | 'videos' | 'more-features') => {
+    (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => {
+      if (sectionId === 'focus-studio') {
+        setFocusPanelOpen(true);
+      }
       if (route.view !== 'home') {
         window.history.pushState(null, '', '/');
         setRoute({ view: 'home' });
@@ -368,7 +407,7 @@ export default function App() {
     [route.view],
   );
 
-  // Global page scroll progress for bottom hairline (no target ref needed)
+  // Global page scroll progress for bottom hairline
   const { scrollYProgress: pageScrollProgress } = useScroll();
 
   useEffect(() => {
@@ -391,14 +430,6 @@ export default function App() {
     }
   }, [watchedVideos]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarkedModules));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [bookmarkedModules]);
-
   const handleToggleWatched = useCallback((videoId: string) => {
     setWatchedVideos((prev) => {
       const next = { ...prev };
@@ -411,11 +442,31 @@ export default function App() {
     });
   }, []);
 
-  const handleToggleBookmark = useCallback((moduleId: string) => {
-    setBookmarkedModules((prev) => ({
-      ...prev,
-      [moduleId]: !prev[moduleId],
-    }));
+  const handleFocusProgress = useCallback((deltaMinutes: number, deltaSessions: number) => {
+    if (deltaMinutes <= 0 && deltaSessions <= 0) return;
+    setFocusStats((prev) => {
+      const nextMins = Math.max(0, prev.focusMinutes + Math.max(0, deltaMinutes));
+      const nextSessions = Math.max(
+        nextMins > 0 ? 1 : 0,
+        prev.focusSessions + Math.max(0, deltaSessions),
+      );
+      return {
+        focusMinutes: nextMins,
+        focusSessions: nextSessions,
+        focusXp: computeFocusXp(nextMins),
+      };
+    });
+    if (deltaMinutes > 0 && deltaSessions > 0) {
+      trackFocusSession(deltaMinutes);
+    }
+  }, []);
+
+  const handleOpenFocusSection = useCallback(() => {
+    handleNavigateSection('focus-studio');
+  }, [handleNavigateSection]);
+
+  const handleToggleFocusPanel = useCallback(() => {
+    setFocusPanelOpen((v) => !v);
   }, []);
 
   const handleGoogleSignIn = useCallback(async () => {
@@ -428,53 +479,52 @@ export default function App() {
     setCloudProgress(null);
   }, []);
 
-  const handleCloudProgressPatch = useCallback((patch: Partial<UserCloudProgress>) => {
-    setCloudProgress((prev) => (prev ? { ...prev, ...patch } : prev));
-  }, []);
+  const handleOpenDashboard = useCallback(() => setDashboardOpen(true), []);
+  const handleCloseDashboard = useCallback(() => setDashboardOpen(false), []);
+  const handleOpenLeaderboard = useCallback(() => setLeaderboardOpen(true), []);
+  const handleCloseLeaderboard = useCallback(() => setLeaderboardOpen(false), []);
+  const handleToggleAutoRotate = useCallback(() => setAutoRotateEnabled((v) => !v), []);
+  const handleResetProgress = useCallback(() => setWatchedVideos({}), []);
+  const handleNavigateHome = useCallback(() => navigateTo({ view: 'home' }), [navigateTo]);
+  const handleNavigateSubject = useCallback(
+    (subjectId: SubjectId) => navigateTo({ view: 'subject', subjectId }),
+    [navigateTo],
+  );
+  const handleJumpToChapter = useCallback(
+    (subjectId: SubjectId, chapterId: string) =>
+      navigateTo({ view: 'chapter', subjectId, chapterId }),
+    [navigateTo],
+  );
 
-  const watchedCount = Object.keys(watchedVideos).length;
   const activeSubject =
     route.view === 'subject' || route.view === 'chapter' ? route.subjectId : null;
-  const activePageContext = useMemo(() => {
-    if (route.view !== 'subject' && route.view !== 'chapter') {
-      return { view: 'home' as const };
-    }
-    const subj = SUBJECTS.find((s) => s.id === route.subjectId);
-    if (!subj) return { view: 'home' as const };
-    if (route.view === 'subject') {
-      return {
-        view: 'subject' as const,
-        subjectId: subj.id,
-        subjectName: subj.shortName,
-      };
-    }
-    const ch = subj.chapters.find((c) => c.id === route.chapterId);
-    return {
-      view: 'chapter' as const,
-      subjectId: subj.id,
-      subjectName: subj.shortName,
-      chapterId: ch?.id,
-      chapterTitle: ch?.title,
-      keyTopics: ch?.keyTopics,
-    };
-  }, [route]);
+  const activeRouteSubjectId =
+    route.view === 'subject' || route.view === 'chapter' ? route.subjectId : 'maths';
+
+  const handleOpenChapterInSubject = useCallback(
+    (cid: string) =>
+      navigateTo({
+        view: 'chapter',
+        subjectId: activeRouteSubjectId,
+        chapterId: cid,
+      }),
+    [navigateTo, activeRouteSubjectId],
+  );
+  const handleBackToActiveSubject = useCallback(
+    () => navigateTo({ view: 'subject', subjectId: activeRouteSubjectId }),
+    [navigateTo, activeRouteSubjectId],
+  );
+
+  const watchedCount = Object.keys(watchedVideos).length;
 
   const rankComputation = useMemo(
     () =>
-      computeConanRank({
+      computeStudyRank({
         watchMinutes,
-        focusMinutes,
-        quizzesCompleted: cloudProgress?.quizzesCompleted ?? 0,
-        quizTotalCorrect: cloudProgress?.quizTotalCorrect ?? 0,
-        quizTotalQuestions: cloudProgress?.quizTotalQuestions ?? 0,
+        focusMinutes: focusStats.focusMinutes,
+        focusXp: focusStats.focusXp,
       }),
-    [
-      watchMinutes,
-      focusMinutes,
-      cloudProgress?.quizzesCompleted,
-      cloudProgress?.quizTotalCorrect,
-      cloudProgress?.quizTotalQuestions,
-    ],
+    [watchMinutes, focusStats.focusMinutes, focusStats.focusXp],
   );
 
   return (
@@ -485,15 +535,12 @@ export default function App() {
         <Navbar
           student={student}
           watchedCount={watchedCount}
-          focusMinutes={focusMinutes}
-          focusActive={focusActive}
+          focusMinutes={focusStats.focusMinutes}
+          focusRunning={focusRunning}
           rankScore={rankComputation.rankScore}
-          onToggleFocus={() => setFocusActive((v) => !v)}
-          onOpenDashboard={() => setDashboardOpen(true)}
-          onOpenLeaderboard={() => {
-            setConanTab('leaderboard');
-            setConanOpen(true);
-          }}
+          onOpenFocusSection={handleOpenFocusSection}
+          onOpenDashboard={handleOpenDashboard}
+          onOpenLeaderboard={handleOpenLeaderboard}
           onNavigateSection={handleNavigateSection}
         />
 
@@ -501,394 +548,376 @@ export default function App() {
 
         <main className="pt-16">
           <AnimatePresence mode="wait">
-          {route.view === 'home' && (
-            <motion.div
-              key="home-view"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.28 }}
-            >
-              {/* Scroll-Scrubbed 3D Backpack & 3 Colored Books Stage */}
-              <HomeHeroStage
-                activeSubject={activeSubject}
-                onSelectSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
-                autoRotateEnabled={autoRotateEnabled}
-                onToggleAutoRotate={() => setAutoRotateEnabled((v) => !v)}
-                blurLensActive={!dashboardOpen && !conanOpen}
-              />
-
-              {/* 3 Interactive Colored Subject Book Flashcards */}
-              <section
-                id="videos"
-                className="relative mx-auto max-w-7xl px-4 py-16 sm:px-8 sm:py-24"
+            {route.view === 'home' && (
+              <motion.div
+                key="home-view"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.25 }}
               >
-                <motion.div
-                  initial={{ opacity: 0, y: 22 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: '-80px' }}
-                  transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
+                {/* Scroll-Scrubbed 3D Backpack & 3 Colored Books Stage */}
+                <HomeHeroStage
+                  activeSubject={activeSubject}
+                  onSelectSubject={handleNavigateSubject}
+                  autoRotateEnabled={autoRotateEnabled}
+                  onToggleAutoRotate={handleToggleAutoRotate}
+                  blurLensActive={!dashboardOpen && !leaderboardOpen}
+                />
+
+                {/* 3 Interactive Colored Subject Book Flashcards */}
+                <section
+                  id="videos"
+                  className="cv-auto relative mx-auto max-w-7xl px-4 py-16 sm:px-8 sm:py-24"
                 >
-                  <div>
-                    <p className="text-xs font-semibold tracking-[0.22em] text-[#e5c158]">
-                      SELECT A SUBJECT VOLUME
-                    </p>
-                    <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#f4f1ea] sm:text-5xl text-balance">
-                      Open Your Class 10 Chapters
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDashboardOpen(true)}
-                    className="inline-flex w-fit items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-[#e5c158]/35 bg-[#0a0d16] px-4 py-2 text-xs font-medium text-[#e5c158] transition-colors hover:border-[#e5c158] hover:bg-[#e5c158]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                  <motion.div
+                    initial={{ opacity: 0, y: 22 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: '-80px' }}
+                    transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
                   >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Open Personal Growth Dashboard</span>
-                  </button>
-                </motion.div>
+                    <div>
+                      <p className="text-xs font-semibold tracking-[0.22em] text-[#e5c158]">
+                        SELECT A SUBJECT VOLUME
+                      </p>
+                      <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[#f4f1ea] sm:text-5xl text-balance">
+                        Open Your Class 10 Chapters
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDashboardOpen(true)}
+                      className="inline-flex w-fit items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-[#e5c158]/35 bg-[#0a0d16] px-4 py-2 text-xs font-medium text-[#e5c158] transition-colors hover:border-[#e5c158] hover:bg-[#e5c158]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Open Personal Growth Dashboard</span>
+                    </button>
+                  </motion.div>
 
-                <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-                  {SUBJECTS.map((subj, idx) => {
-                    const totalVideos = subj.chapters.length * 3;
-                    const subjectWatched = subj.chapters.reduce(
-                      (sum, ch) =>
-                        sum + ch.videos.filter((v) => Boolean(watchedVideos[v.id])).length,
-                      0,
-                    );
+                  <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+                    {SUBJECTS.map((subj, idx) => {
+                      const totalVideos = subj.chapters.length * 3;
+                      const subjectWatched = subj.chapters.reduce(
+                        (sum, ch) =>
+                          sum + ch.videos.filter((v) => Boolean(watchedVideos[v.id])).length,
+                        0,
+                      );
 
-                    return (
-                      <motion.div
-                        key={subj.id}
-                        initial={{ opacity: 0, y: 24 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true, margin: '-60px' }}
-                        transition={{
-                          duration: 0.5,
-                          delay: idx * 0.09,
-                          ease: [0.16, 1, 0.3, 1],
-                        }}
-                      >
-                        <SpotlightCard
-                          spotlightColor={subj.glowRgba}
-                          cursorIntent="open-book"
-                          tiltStrength={6}
-                          className="h-full"
+                      return (
+                        <motion.div
+                          key={subj.id}
+                          initial={{ opacity: 0, y: 24 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true, margin: '-60px' }}
+                          transition={{
+                            duration: 0.5,
+                            delay: idx * 0.09,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
                         >
-                          <a
-                            href={getSubjectPath(subj.id)}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              navigateTo({ view: 'subject', subjectId: subj.id });
-                            }}
-                            className="flex h-full w-full flex-col justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                          <SpotlightCard
+                            spotlightColor={subj.glowRgba}
+                            cursorIntent="open-book"
+                            tiltStrength={6}
+                            className="h-full"
                           >
-                            <div>
-                              {/* Subject 16:9 Thumbnail Cover Preview */}
-                              <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-[#05070d]">
-                                <img
-                                  src={SUBJECT_THUMBNAILS[subj.id]}
-                                  alt={`CBSE Class 10 ${subj.name} NCERT notes, lectures, and diagrams cover`}
-                                  loading="lazy"
-                                  decoding="async"
-                                  referrerPolicy="no-referrer"
-                                  className="h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
-                                />
-                                <div
-                                  aria-hidden="true"
-                                  className="absolute inset-0 bg-gradient-to-t from-[#0a0d16] via-[#0a0d16]/35 to-transparent"
-                                />
-                                <div className="absolute left-4 top-4 flex items-center gap-2">
-                                  <span
-                                    className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${subj.borderClass} bg-[#05070d]/90 ${subj.accentClass}`}
-                                  >
-                                    <SubjectCardIcon id={subj.id} className="h-4 w-4" />
+                            <a
+                              href={getSubjectPath(subj.id)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigateTo({ view: 'subject', subjectId: subj.id });
+                              }}
+                              className="flex h-full w-full flex-col justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                            >
+                              <div>
+                                {/* Subject 16:9 Thumbnail Cover Preview */}
+                                <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-[#05070d]">
+                                  <img
+                                    src={SUBJECT_THUMBNAILS[subj.id]}
+                                    alt={`CBSE Class 10 ${subj.name} NCERT notes, lectures, and diagrams cover`}
+                                    loading="lazy"
+                                    decoding="async"
+                                    referrerPolicy="no-referrer"
+                                    className="h-full w-full object-cover opacity-75 transition-transform duration-500 group-hover:scale-105"
+                                  />
+                                  <div
+                                    aria-hidden="true"
+                                    className="absolute inset-0 bg-gradient-to-t from-[#0a0d16] via-[#0a0d16]/35 to-transparent"
+                                  />
+                                  <div className="absolute left-4 top-4 flex items-center gap-2">
+                                    <span
+                                      className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${subj.borderClass} bg-[#05070d]/90 ${subj.accentClass}`}
+                                    >
+                                      <SubjectCardIcon id={subj.id} className="h-4 w-4" />
+                                    </span>
+                                  </div>
+                                  <span className="font-mono-tabular absolute right-4 top-4 rounded border border-white/15 bg-[#05070d]/90 px-2.5 py-1 text-[11px] text-slate-200">
+                                    {subj.chapters.length} Chapters
                                   </span>
                                 </div>
-                                <span className="font-mono-tabular absolute right-4 top-4 rounded border border-white/15 bg-[#05070d]/90 px-2.5 py-1 text-[11px] text-slate-200">
-                                  {subj.chapters.length} Chapters
-                                </span>
-                              </div>
 
-                              <div className="p-6 pb-3">
-                                <div className="flex items-center gap-2.5">
-                                  <span
-                                    className="h-2.5 w-2.5 rounded-full shrink-0"
-                                    style={{ backgroundColor: subj.colorHex }}
-                                    aria-hidden="true"
-                                  />
-                                  <h3 className="font-display text-3xl font-semibold text-[#f4f1ea]">
-                                    {subj.name}
-                                  </h3>
+                                <div className="p-6 pb-3">
+                                  <div className="flex items-center gap-2.5">
+                                    <span
+                                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                                      style={{ backgroundColor: subj.colorHex }}
+                                      aria-hidden="true"
+                                    />
+                                    <h3 className="font-display text-3xl font-semibold text-[#f4f1ea]">
+                                      {subj.name}
+                                    </h3>
+                                  </div>
+                                  <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                                    {subj.tagline}
+                                  </p>
                                 </div>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                                  {subj.tagline}
-                                </p>
                               </div>
-                            </div>
 
-                            <div className="px-6 pb-6 pt-3">
-                              <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs">
-                                <span className="font-mono-tabular text-slate-400">
-                                  {subjectWatched} / {totalVideos} Watched
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 font-semibold text-[#e5c158]">
-                                  <span>Open Chapters Page</span>
-                                  <ArrowRight
-                                    className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                                    aria-hidden="true"
-                                  />
-                                </span>
+                              <div className="px-6 pb-6 pt-3">
+                                <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs">
+                                  <span className="font-mono-tabular text-slate-400">
+                                    {subjectWatched} / {totalVideos} Watched
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#e5c158]">
+                                    <span>Open Chapters Page</span>
+                                    <ArrowRight
+                                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
+                                      aria-hidden="true"
+                                    />
+                                  </span>
+                                </div>
                               </div>
-                            </div>
-                          </a>
-                        </SpotlightCard>
-                      </motion.div>
-                    );
-                  })}
-                </div>
+                            </a>
+                          </SpotlightCard>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
 
-                {/* Editorial Value & CBSE 2026-27 Study Methodology Overview */}
-                <div className="mt-12 rounded-3xl border border-white/10 bg-[#080b13] p-6 sm:p-8">
-                  <p className="text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
-                    WHY LEARN WITH STUDYVERSE · CBSE 2026–27 EDITION
-                  </p>
-                  <h3 className="font-display mt-2 text-2xl font-semibold text-[#f4f1ea] sm:text-3xl">
-                    49 Rationalised NCERT Chapters, Organised for Board Scoring
-                  </h3>
-                  <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-400 sm:text-sm">
-                    Every Class 10 chapter across Mathematics, Science, and Social Science pairs
-                    structured revision notes and board-marking trap rectifications with labelled
-                    SVG diagrams, NCERT intext Q&amp;A, and distraction-free educator playlists—all
-                    accessible immediately without mandatory sign-in.
-                  </p>
+                  {/* Editorial Value & CBSE 2026-27 Study Methodology Overview */}
+                  <div className="mt-12 rounded-3xl border border-white/10 bg-[#080b13] p-6 sm:p-8">
+                    <p className="text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
+                      WHY LEARN WITH STUDYVERSE · CBSE 2026–27 EDITION
+                    </p>
+                    <h3 className="font-display mt-2 text-2xl font-semibold text-[#f4f1ea] sm:text-3xl">
+                      49 Rationalised NCERT Chapters, Organised for Board Scoring
+                    </h3>
+                    <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-400 sm:text-sm">
+                      Every Class 10 chapter across Mathematics, Science, and Social Science pairs
+                      structured revision notes and board-marking trap rectifications with labelled
+                      SVG diagrams, NCERT intext Q&amp;A, and distraction-free educator playlists—all
+                      accessible immediately without mandatory sign-in.
+                    </p>
 
-                  <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
-                      <h4 className="text-sm font-semibold text-[#f4f1ea]">
-                        Typed Notes &amp; Trap Checks
-                      </h4>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                        Concise derivations, balanced reactions, and historical timelines highlighting
-                        common Class 10 board mistakes rectified straight from NCERT guidelines.
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
-                      <h4 className="text-sm font-semibold text-[#f4f1ea]">
-                        Interactive Blueprint Diagrams
-                      </h4>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                        Zoom-free vector schematics with clickable callouts for nephrons, optics,
-                        electric circuits, geometry proofs, and Social Science map locations.
-                      </p>
-                    </div>
-                    <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
-                      <h4 className="text-sm font-semibold text-[#f4f1ea]">
-                        Chapter Quizzes &amp; Doubt Aid
-                      </h4>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                        Test board readiness with 4-question NCERT competency quizzes via Conan and
-                        track watched lectures across every chapter unit.
-                      </p>
+                    <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+                      <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
+                        <h4 className="text-sm font-semibold text-[#f4f1ea]">
+                          Typed Notes &amp; Trap Checks
+                        </h4>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                          Concise derivations, balanced reactions, and historical timelines highlighting
+                          common Class 10 board mistakes rectified straight from NCERT guidelines.
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
+                        <h4 className="text-sm font-semibold text-[#f4f1ea]">
+                          Interactive Blueprint Diagrams
+                        </h4>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                          Zoom-free vector schematics with clickable callouts for nephrons, optics,
+                          electric circuits, geometry proofs, and Social Science map locations.
+                        </p>
+                      </div>
+                      <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
+                        <h4 className="text-sm font-semibold text-[#f4f1ea]">
+                          Focus Studio &amp; Verified Notes
+                        </h4>
+                        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                          Run Regain-style focus timers (+10 XP per 30 min), compare logged-in
+                          average focus hours, and open top 3 verified free NCERT notes per chapter.
+                        </p>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Reserved Non-Personalized Ad Slot (Disabled by default until AdSense approval) */}
-                <AdSlot placement="home-below-subjects" />
-              </section>
+                  {/* Reserved Non-Personalized Ad Slot (Disabled by default until AdSense approval) */}
+                  <AdSlot placement="home-below-subjects" />
+                </section>
 
-              {/* More Features Coming Soon */}
-              <ComingSoonSection
-                bookmarkedModules={bookmarkedModules}
-                onToggleBookmark={handleToggleBookmark}
-              />
-            </motion.div>
-          )}
+                {/* Dedicated Focus Flash Card Studio + Top Average Focus Hours (Default OFF) */}
+                <FocusFlashCardSection
+                  isOpen={focusPanelOpen}
+                  onToggleOpen={handleToggleFocusPanel}
+                  focusMinutes={focusStats.focusMinutes}
+                  focusSessions={focusStats.focusSessions}
+                  focusXp={focusStats.focusXp}
+                  onFocusProgress={handleFocusProgress}
+                  onFocusRunningChange={setFocusRunning}
+                  uid={cloudProgress?.uid ?? student?.uid ?? null}
+                  studentName={student?.name || 'Class 10 Scholar'}
+                  targetStream={student?.targetStream || 'Board Exam Mastery'}
+                  watchMinutes={watchMinutes}
+                  onSignInWithGoogle={handleGoogleSignIn}
+                />
 
-          {route.view === 'subject' && (
-            <Suspense
-              key={`suspense-subject-${route.subjectId}`}
-              fallback={<div className="mx-auto min-h-[70vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
-            >
-              <SubjectChaptersPage
-                key={`subject-${route.subjectId}`}
-                subjectId={route.subjectId}
-                watchedVideos={watchedVideos}
-                onBackHome={() => navigateTo({ view: 'home' })}
-                onSwitchSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
-                onOpenChapter={(cid) =>
-                  navigateTo({
-                    view: 'chapter',
-                    subjectId: route.subjectId,
-                    chapterId: cid,
-                  })
-                }
-              />
-            </Suspense>
-          )}
+                {/* Top 3 Verified Free Notes Portals */}
+                <ComingSoonSection />
+              </motion.div>
+            )}
 
-          {route.view === 'chapter' && (
-            <Suspense
-              key={`suspense-chapter-${route.chapterId}`}
-              fallback={<div className="mx-auto min-h-[75vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
-            >
-              <ChapterPageFlipView
-                key={`chapter-${route.chapterId}`}
-                subjectId={route.subjectId}
-                chapterId={route.chapterId}
-                watchedVideos={watchedVideos}
-                onBackHome={() => navigateTo({ view: 'home' })}
-                onBackToChapters={() =>
-                  navigateTo({ view: 'subject', subjectId: route.subjectId })
-                }
-                onSwitchSubject={(sid) => navigateTo({ view: 'subject', subjectId: sid })}
-                onOpenChapter={(cid) =>
-                  navigateTo({
-                    view: 'chapter',
-                    subjectId: route.subjectId,
-                    chapterId: cid,
-                  })
-                }
-                onToggleWatched={handleToggleWatched}
-                onOpenDashboard={() => setDashboardOpen(true)}
-                onOpenChapterQuiz={() => {
-                  setConanTab('quiz');
-                  setConanOpen(true);
-                }}
-              />
-            </Suspense>
-          )}
+            {route.view === 'subject' && (
+              <Suspense
+                key={`suspense-subject-${route.subjectId}`}
+                fallback={<div className="mx-auto min-h-[70vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <SubjectChaptersPage
+                  key={`subject-${route.subjectId}`}
+                  subjectId={route.subjectId}
+                  watchedVideos={watchedVideos}
+                  onBackHome={handleNavigateHome}
+                  onSwitchSubject={handleNavigateSubject}
+                  onOpenChapter={handleOpenChapterInSubject}
+                />
+              </Suspense>
+            )}
 
-          {route.view === 'info' && (
-            <Suspense
-              key={`suspense-info-${route.page}`}
-              fallback={<div className="mx-auto min-h-[65vh] max-w-5xl px-4 py-16 sm:px-8" aria-busy="true" />}
-            >
-              <TrustInfoPage
-                key={`info-${route.page}`}
-                page={route.page}
-                onNavigateHome={() => navigateTo({ view: 'home' })}
-                onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
-                onNavigateSubject={(subjectId) => navigateTo({ view: 'subject', subjectId })}
-              />
-            </Suspense>
-          )}
+            {route.view === 'chapter' && (
+              <Suspense
+                key={`suspense-chapter-${route.chapterId}`}
+                fallback={<div className="mx-auto min-h-[75vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <ChapterPageFlipView
+                  key={`chapter-${route.chapterId}`}
+                  subjectId={route.subjectId}
+                  chapterId={route.chapterId}
+                  watchedVideos={watchedVideos}
+                  onBackHome={handleNavigateHome}
+                  onBackToChapters={handleBackToActiveSubject}
+                  onSwitchSubject={handleNavigateSubject}
+                  onOpenChapter={handleOpenChapterInSubject}
+                  onToggleWatched={handleToggleWatched}
+                  onOpenDashboard={handleOpenDashboard}
+                />
+              </Suspense>
+            )}
 
-          {route.view === 'not-found' && (
-            <section
-              key="not-found-view"
-              className="mx-auto flex min-h-[65vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center"
-            >
-              <p className="text-xs font-semibold tracking-[0.22em] text-[#e5c158]">
-                404 · PAGE NOT FOUND
-              </p>
-              <h1 className="font-display mt-3 text-4xl font-semibold text-[#f4f1ea] sm:text-5xl">
-                Chapter or Route Not Found
-              </h1>
-              <p className="mt-3 text-sm leading-relaxed text-slate-400">
-                The page you requested does not exist in our CBSE Class 10 (2026–27) syllabus archive. Choose a subject below to continue studying.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href="/"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigateTo({ view: 'home' });
-                  }}
-                  className="rounded-lg bg-[#e5c158] px-4 py-2.5 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
-                >
-                  Return to Home
-                </a>
-                {SUBJECTS.map((subj) => (
+            {route.view === 'info' && (
+              <Suspense
+                key={`suspense-info-${route.page}`}
+                fallback={<div className="mx-auto min-h-[65vh] max-w-5xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <TrustInfoPage
+                  key={`info-${route.page}`}
+                  page={route.page}
+                  onNavigateHome={handleNavigateHome}
+                  onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
+                  onNavigateSubject={handleNavigateSubject}
+                />
+              </Suspense>
+            )}
+
+            {route.view === 'not-found' && (
+              <section
+                key="not-found-view"
+                className="mx-auto flex min-h-[65vh] max-w-2xl flex-col items-center justify-center px-4 py-20 text-center"
+              >
+                <p className="text-xs font-semibold tracking-[0.22em] text-[#e5c158]">
+                  404 · PAGE NOT FOUND
+                </p>
+                <h1 className="font-display mt-3 text-4xl font-semibold text-[#f4f1ea] sm:text-5xl">
+                  Chapter or Route Not Found
+                </h1>
+                <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                  The page you requested does not exist in our CBSE Class 10 (2026–27) syllabus archive. Choose a subject below to continue studying.
+                </p>
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                   <a
-                    key={subj.id}
-                    href={getSubjectPath(subj.id)}
+                    href="/"
                     onClick={(e) => {
                       e.preventDefault();
-                      navigateTo({ view: 'subject', subjectId: subj.id });
+                      handleNavigateHome();
                     }}
-                    className="rounded-lg border border-white/15 bg-[#0a0d16] px-4 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                    className="rounded-lg bg-[#e5c158] px-4 py-2.5 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
                   >
-                    Class 10 {subj.shortName}
+                    Return to Home
                   </a>
-                ))}
-              </div>
-            </section>
-          )}
-        </AnimatePresence>
-      </main>
+                  {SUBJECTS.map((subj) => (
+                    <a
+                      key={subj.id}
+                      href={getSubjectPath(subj.id)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        handleNavigateSubject(subj.id);
+                      }}
+                      className="rounded-lg border border-white/15 bg-[#0a0d16] px-4 py-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                    >
+                      Class 10 {subj.shortName}
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+          </AnimatePresence>
+        </main>
 
-      {/* Authentic Editorial Footer with About, Contact, Privacy Policy & Terms Links */}
-      <SiteFooter
-        onNavigateSubject={(subjectId) => navigateTo({ view: 'subject', subjectId })}
-        onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
-        onNavigateSection={handleNavigateSection}
-        onOpenDashboard={() => setDashboardOpen(true)}
-        onOpenConan={() => {
-          setConanTab('chat');
-          setConanOpen(true);
-        }}
-      />
-
-      {/* Student Growth Dashboard & Google Sign-In */}
-      {dashboardOpen && (
-        <Suspense fallback={null}>
-          <GrowthDashboardModal
-            isOpen={dashboardOpen}
-            student={student}
-            cloudProgress={cloudProgress}
-            watchedVideos={watchedVideos}
-            focusMinutes={focusMinutes}
-            focusActive={focusActive}
-            onToggleFocus={() => setFocusActive((v) => !v)}
-            onClose={() => setDashboardOpen(false)}
-            onGoogleSignIn={handleGoogleSignIn}
-            onSignOut={handleSignOut}
-            onToggleWatched={handleToggleWatched}
-            onResetProgress={() => setWatchedVideos({})}
-            onJumpToChapter={(subjectId, chapterId) =>
-              navigateTo({ view: 'chapter', subjectId, chapterId })
-            }
-            onOpenConanTab={(tab) => {
-              setConanTab(tab);
-              setConanOpen(true);
-            }}
-          />
-        </Suspense>
-      )}
-
-      {/* Quizzes & Queries with Conan AI Chatbot Corner + Live Leaderboard */}
-      <Suspense fallback={null}>
-        <ConanWidget
-          isOpen={conanOpen}
-          activeTab={conanTab}
-          onToggleOpen={() => setConanOpen((v) => !v)}
-          onChangeTab={setConanTab}
-          uid={cloudProgress?.uid ?? student?.uid ?? null}
-          userEmail={student?.email ?? cloudProgress?.email ?? null}
-          studentName={student?.name || 'Class 10 Scholar'}
-          targetStream={student?.targetStream || 'Board Exam Mastery'}
-          watchedVideos={watchedVideos}
-          watchMinutes={watchMinutes}
-          focusMinutes={focusMinutes}
-          focusActive={focusActive}
-          onToggleFocus={() => setFocusActive((v) => !v)}
-          cloudProgress={cloudProgress}
-          billingConfig={billingConfig}
-          onBillingUpdated={(cfg) => setBillingConfig(cfg)}
-          onCloudProgressPatch={handleCloudProgressPatch}
-          onSignInWithGoogle={handleGoogleSignIn}
-          activePageContext={activePageContext}
+        {/* Authentic Editorial Footer with About, Contact, Privacy Policy & Terms Links */}
+        <SiteFooter
+          onNavigateSubject={handleNavigateSubject}
+          onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
+          onNavigateSection={handleNavigateSection}
+          onOpenDashboard={handleOpenDashboard}
+          onOpenFocusSection={handleOpenFocusSection}
         />
-      </Suspense>
 
-      {/* Scroll Progress Hairline */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none fixed bottom-0 left-0 right-0 z-50 h-0.5 origin-left bg-[#e5c158]/70"
-        style={{ scaleX: pageScrollProgress }}
-      />
+        {/* Student Growth Dashboard & Google Sign-In */}
+        {dashboardOpen && (
+          <Suspense fallback={null}>
+            <GrowthDashboardModal
+              isOpen={dashboardOpen}
+              student={student}
+              watchedVideos={watchedVideos}
+              focusMinutes={focusStats.focusMinutes}
+              focusSessions={focusStats.focusSessions}
+              focusXp={focusStats.focusXp}
+              focusRunning={focusRunning}
+              onOpenFocusSection={handleOpenFocusSection}
+              onClose={handleCloseDashboard}
+              onGoogleSignIn={handleGoogleSignIn}
+              onSignOut={handleSignOut}
+              onToggleWatched={handleToggleWatched}
+              onResetProgress={handleResetProgress}
+              onJumpToChapter={handleJumpToChapter}
+              onOpenLeaderboard={handleOpenLeaderboard}
+            />
+          </Suspense>
+        )}
+
+        {/* Logged-In Student Focus & Study Leaderboard Modal */}
+        {leaderboardOpen && (
+          <Suspense fallback={null}>
+            <LeaderboardModal
+              isOpen={leaderboardOpen}
+              onClose={handleCloseLeaderboard}
+              uid={cloudProgress?.uid ?? student?.uid ?? null}
+              studentName={student?.name || 'Class 10 Scholar'}
+              targetStream={student?.targetStream || 'Board Exam Mastery'}
+              watchMinutes={watchMinutes}
+              focusMinutes={focusStats.focusMinutes}
+              focusSessions={focusStats.focusSessions}
+              focusXp={focusStats.focusXp}
+              onSignInWithGoogle={handleGoogleSignIn}
+              onOpenFocusStudio={handleOpenFocusSection}
+            />
+          </Suspense>
+        )}
+
+        {/* Scroll Progress Hairline */}
+        <motion.div
+          aria-hidden="true"
+          className="pointer-events-none fixed bottom-0 left-0 right-0 z-50 h-0.5 origin-left bg-[#e5c158]/70"
+          style={{ scaleX: pageScrollProgress }}
+        />
       </div>
     </MotionConfig>
   );

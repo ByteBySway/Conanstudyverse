@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useSpring } from 'motion/react';
 
 type CursorIntent = 'default' | 'pointer' | 'open-book' | 'flip-page' | 'watch' | 'card';
@@ -12,11 +12,13 @@ const INTENT_LABELS: Record<CursorIntent, string> = {
   card: 'VIEW',
 };
 
-export function CustomCursor() {
+export const CustomCursor = memo(function CustomCursor() {
   const [enabled, setEnabled] = useState(false);
   const [visible, setVisible] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [intent, setIntent] = useState<CursorIntent>('default');
+  const visibleRef = useRef(false);
+  const intentRef = useRef<CursorIntent>('default');
 
   const rawX = useMotionValue(-100);
   const rawY = useMotionValue(-100);
@@ -27,8 +29,9 @@ export function CustomCursor() {
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const finePointer = window.matchMedia('(pointer: fine)').matches;
+    const desktopViewport = window.matchMedia('(min-width: 768px)').matches;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!finePointer || reducedMotion) return;
+    if (!finePointer || !desktopViewport || reducedMotion) return;
 
     setEnabled(true);
     document.body.classList.add('has-custom-cursor');
@@ -49,14 +52,27 @@ export function CustomCursor() {
     const onMouseMove = (e: MouseEvent) => {
       rawX.set(e.clientX);
       rawY.set(e.clientY);
-      setVisible(true);
-      setIntent(resolveIntent(e.target));
+      if (!visibleRef.current) {
+        visibleRef.current = true;
+        setVisible(true);
+      }
+      const nextIntent = resolveIntent(e.target);
+      if (intentRef.current !== nextIntent) {
+        intentRef.current = nextIntent;
+        setIntent(nextIntent);
+      }
     };
 
     const onMouseDown = () => setPressed(true);
     const onMouseUp = () => setPressed(false);
-    const onMouseLeave = () => setVisible(false);
-    const onMouseEnter = () => setVisible(true);
+    const onMouseLeave = () => {
+      visibleRef.current = false;
+      setVisible(false);
+    };
+    const onMouseEnter = () => {
+      visibleRef.current = true;
+      setVisible(true);
+    };
 
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     window.addEventListener('mousedown', onMouseDown);
@@ -124,4 +140,4 @@ export function CustomCursor() {
       )}
     </div>
   );
-}
+});

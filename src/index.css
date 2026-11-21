@@ -74,3 +74,15 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 640px;
+}
+
+@media (max-width: 767px) {
+  .shadow-2xl {
+    box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.55);
+  }
+}
+

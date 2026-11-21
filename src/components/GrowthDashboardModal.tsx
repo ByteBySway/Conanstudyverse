@@ -1,85 +1,61 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Award,
   BookCheck,
   Clock,
-  Crown,
   LogOut,
-  Pause,
-  Play,
   RotateCcw,
-  Sparkles,
   Trash2,
   Trophy,
   UserCheck,
   X,
+  Zap,
 } from 'lucide-react';
 import { SUBJECTS, TOTAL_CURATED_VIDEOS } from '../data/curriculum';
-import { fetchQuizAttemptsForUser } from '../lib/firebase';
-import { computeConanRank } from '../lib/ranking';
+import { computeAvgFocusHours, computeStudyRank } from '../lib/ranking';
 import type {
-  QuizAttemptRecord,
   StudentProfile,
   SubjectId,
-  UserCloudProgress,
   WatchedVideoMap,
 } from '../types/studyverse';
 
 interface GrowthDashboardModalProps {
   isOpen: boolean;
   student: StudentProfile | null;
-  cloudProgress: UserCloudProgress | null;
   watchedVideos: WatchedVideoMap;
   focusMinutes: number;
-  focusActive: boolean;
-  onToggleFocus: () => void;
+  focusSessions: number;
+  focusXp: number;
+  focusRunning: boolean;
+  onOpenFocusSection: () => void;
   onClose: () => void;
   onGoogleSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onToggleWatched: (videoId: string) => void;
   onResetProgress: () => void;
   onJumpToChapter: (subjectId: SubjectId, chapterId: string) => void;
-  onOpenConanTab: (tab: 'quiz' | 'leaderboard') => void;
+  onOpenLeaderboard: () => void;
 }
 
-export function GrowthDashboardModal({
+export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   isOpen,
   student,
-  cloudProgress,
   watchedVideos,
   focusMinutes,
-  focusActive,
-  onToggleFocus,
+  focusSessions,
+  focusXp,
+  focusRunning,
+  onOpenFocusSection,
   onClose,
   onGoogleSignIn,
   onSignOut,
   onToggleWatched,
   onResetProgress,
   onJumpToChapter,
-  onOpenConanTab,
+  onOpenLeaderboard,
 }: GrowthDashboardModalProps) {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [quizHistory, setQuizHistory] = useState<QuizAttemptRecord[]>([]);
-
-  useEffect(() => {
-    if (!isOpen || !student?.uid) {
-      setQuizHistory([]);
-      return;
-    }
-    let cancelled = false;
-    void fetchQuizAttemptsForUser(student.uid)
-      .then((rows) => {
-        if (!cancelled) setQuizHistory(rows);
-      })
-      .catch(() => {
-        // Error already logged cleanly in handleFirestoreError if critical
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, student?.uid, cloudProgress?.quizzesCompleted]);
 
   const stats = useMemo(() => {
     let totalWatched = 0;
@@ -151,21 +127,15 @@ export function GrowthDashboardModal({
 
   const rank = useMemo(
     () =>
-      computeConanRank({
+      computeStudyRank({
         watchMinutes: stats.totalMinutes,
         focusMinutes,
-        quizzesCompleted: cloudProgress?.quizzesCompleted ?? 0,
-        quizTotalCorrect: cloudProgress?.quizTotalCorrect ?? 0,
-        quizTotalQuestions: cloudProgress?.quizTotalQuestions ?? 0,
+        focusXp,
       }),
-    [
-      stats.totalMinutes,
-      focusMinutes,
-      cloudProgress?.quizzesCompleted,
-      cloudProgress?.quizTotalCorrect,
-      cloudProgress?.quizTotalQuestions,
-    ],
+    [stats.totalMinutes, focusMinutes, focusXp],
   );
+
+  const avgFocusHours = computeAvgFocusHours(focusMinutes, focusSessions);
 
   const handleGoogleLogin = async () => {
     setAuthError(null);
@@ -191,9 +161,8 @@ export function GrowthDashboardModal({
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
           role="dialog"
           aria-modal="true"
-          aria-label="Student Growth Dashboard and Conan Rank"
+          aria-label="Student Growth Dashboard and Focus Rank"
         >
-          {/* Solid obsidian backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -212,24 +181,16 @@ export function GrowthDashboardModal({
             {/* Header */}
             <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-semibold tracking-[0.2em] text-[#e5c158]">
-                    STUDENT GROWTH & CONAN RANK
-                  </p>
-                  {cloudProgress?.isProUnlocked && (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      <Crown className="h-3 w-3" aria-hidden="true" />
-                      CONAN PRO
-                    </span>
-                  )}
-                </div>
+                <p className="text-xs font-semibold tracking-[0.2em] text-[#e5c158]">
+                  STUDENT GROWTH &amp; FOCUS RANK
+                </p>
                 <h2 className="font-display mt-1 text-3xl font-semibold text-[#f4f1ea]">
                   {student ? `${student.name}’s Class 10 Profile` : 'Your Class 10 Study Hub'}
                 </h2>
                 <p className="mt-1 text-xs text-slate-400">
                   {student
-                    ? `${rank.rankTier} · ${rank.rankScore} Conan Score · Synced via Google & Firestore`
-                    : 'Sign in with Google to save watched lectures, focus sessions, and Conan quiz scores to the live Leaderboard.'}
+                    ? `${rank.rankTier} · ${rank.rankScore} Study Score · ID: ${student.uid}`
+                    : 'Sign in with Google to save watched lectures, focus hours, and Focus XP to the live Leaderboard.'}
                 </p>
               </div>
               <button
@@ -251,7 +212,7 @@ export function GrowthDashboardModal({
                       Sign in with Google (Firebase Auth)
                     </h3>
                     <p className="mt-1 text-xs text-slate-400">
-                      Persist your CBSE Class 10 progress, unlock Conan quizzes & compete on the live Leaderboard.
+                      Sync your CBSE Class 10 progress and publish your User ID, Name &amp; Average Focus Hours on the Leaderboard.
                     </p>
                   </div>
                   <button
@@ -288,7 +249,13 @@ export function GrowthDashboardModal({
                 <p className="mt-0.5 text-[11px] text-slate-500">{hoursLabel} watch</p>
               </div>
 
-              <div className="rounded-xl border border-white/10 bg-[#05070d] p-4">
+              <div
+                className={`rounded-xl border p-4 transition-colors ${
+                  focusRunning
+                    ? 'border-emerald-400/40 bg-emerald-950/15'
+                    : 'border-white/10 bg-[#05070d]'
+                }`}
+              >
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <span>Focus Time</span>
                   <Clock className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
@@ -296,41 +263,25 @@ export function GrowthDashboardModal({
                 <p className="font-mono-tabular mt-2 text-xl font-semibold text-[#f4f1ea]">
                   {focusMinutes} mins
                 </p>
-                <button
-                  type="button"
-                  onClick={onToggleFocus}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#e5c158] hover:underline"
-                >
-                  {focusActive ? (
-                    <>
-                      <Pause className="h-2.5 w-2.5" />
-                      <span>Pause Focus</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="h-2.5 w-2.5" />
-                      <span>Start Focus</span>
-                    </>
-                  )}
-                </button>
+                <p className="font-mono-tabular mt-0.5 text-[11px] text-slate-400">
+                  {avgFocusHours.toFixed(2)} hrs avg · {focusSessions} sessions
+                </p>
               </div>
 
               <div className="rounded-xl border border-white/10 bg-[#05070d] p-4">
                 <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Quizzes</span>
-                  <Sparkles className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
+                  <span>Focus XP</span>
+                  <Zap className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
                 </div>
                 <p className="font-mono-tabular mt-2 text-xl font-semibold text-[#f4f1ea]">
-                  {cloudProgress?.quizzesCompleted ?? 0}
+                  {focusXp} XP
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  {rank.quizAccuracy}% accuracy
-                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">+10 XP / 30 min</p>
               </div>
 
               <div className="rounded-xl border border-[#e5c158]/30 bg-[#05070d] p-4">
                 <div className="flex items-center justify-between text-xs text-[#e5c158]">
-                  <span>Conan Rank</span>
+                  <span>Study Rank</span>
                   <Trophy className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <p className="font-mono-tabular mt-2 text-xl font-semibold text-[#e5c158]">
@@ -340,29 +291,29 @@ export function GrowthDashboardModal({
               </div>
             </div>
 
-            {/* Quick Conan Actions */}
+            {/* Quick Focus & Leaderboard Actions */}
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => {
                   onClose();
-                  onOpenConanTab('quiz');
+                  onOpenFocusSection();
                 }}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
               >
-                <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Take Quiz on Watched Topics</span>
+                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Open Focus Studio Flash Card</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   onClose();
-                  onOpenConanTab('leaderboard');
+                  onOpenLeaderboard();
                 }}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#05070d] px-4 py-2 text-xs font-medium text-[#f4f1ea] hover:border-[#e5c158]/60 hover:text-[#e5c158]"
               >
                 <Trophy className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                <span>Open Live Leaderboard</span>
+                <span>Open Top Focus Leaderboard</span>
               </button>
             </div>
 
@@ -391,40 +342,6 @@ export function GrowthDashboardModal({
                 </div>
               ))}
             </div>
-
-            {/* Recorded Conan Quizzes */}
-            {student && (
-              <div className="mt-6 rounded-xl border border-white/10 bg-[#05070d] p-5">
-                <h3 className="text-xs font-semibold tracking-[0.18em] text-slate-400">
-                  RECORDED CONAN QUIZZES
-                </h3>
-                {quizHistory.length === 0 ? (
-                  <p className="mt-3 text-xs text-slate-400">
-                    No quizzes recorded yet. Open <strong className="text-[#e5c158]">Quizzes & Queries with Conan</strong> in the bottom-right corner to generate a quiz from your watched chapters!
-                  </p>
-                ) : (
-                  <ul className="mt-3 divide-y divide-white/10">
-                    {quizHistory.slice(0, 5).map((q) => (
-                      <li
-                        key={q.attemptId}
-                        className="flex items-center justify-between gap-2 py-2.5 text-xs"
-                      >
-                        <div>
-                          <p className="font-medium text-[#f4f1ea]">{q.chapterTitle}</p>
-                          <p className="text-[11px] text-slate-400">
-                            {q.subjectId.toUpperCase()} ·{' '}
-                            {q.fromWatchedTopic ? 'Watched Topic Quiz' : 'Syllabus Practice'}
-                          </p>
-                        </div>
-                        <span className="font-mono-tabular rounded border border-[#e5c158]/35 bg-[#e5c158]/10 px-2.5 py-1 font-semibold text-[#e5c158]">
-                          {q.score}/{q.totalQuestions} ({q.accuracyPercent}%)
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
 
             {/* Recent Watched Activity */}
             <div className="mt-6 rounded-xl border border-white/10 bg-[#05070d] p-5">
@@ -503,4 +420,4 @@ export function GrowthDashboardModal({
       )}
     </AnimatePresence>
   );
-}
+});

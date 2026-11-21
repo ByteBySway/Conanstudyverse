@@ -272,7 +272,7 @@ export function getSeoMetadata(
     const infoMeta: Record<TrustPageKey, { title: string; desc: string; label: string }> = {
       about: {
         title: 'About Us & Editorial Standards | STUDYVERSE CBSE Class 10',
-        desc: 'Learn how STUDYVERSE curates rationalised CBSE Class 10 (2026–27) NCERT notes, labelled diagrams, chapter lectures, and practice quizzes.',
+        desc: 'Learn how STUDYVERSE curates rationalised CBSE Class 10 (2026–27) NCERT notes, labelled diagrams, chapter lectures, and focus study tools.',
         label: 'About Us',
       },
       contact: {
@@ -333,9 +333,9 @@ export function getSeoMetadata(
   }
 
   const canonicalUrl = `${cleanOrigin}/`;
-  const title = 'STUDYVERSE – CBSE Class 10 Notes, NCERT Solutions & Quizzes (2026–27)';
+  const title = 'STUDYVERSE – CBSE Class 10 Notes, NCERT Solutions & Focus Studio (2026–27)';
   const description =
-    'Complete CBSE Class 10 study platform for 2026–27 boards: typed NCERT notes, labelled diagrams, Maths, Science & Social Science solutions, curated lectures, and Conan AI quizzes.';
+    'Complete CBSE Class 10 study platform for 2026–27 boards: typed NCERT notes, labelled diagrams, Maths, Science & Social Science solutions, curated lectures, and Focus Studio.';
 
   return {
     title,
@@ -463,9 +463,9 @@ function buildNoscriptHtml(route: RouteState): string {
       contact:
         '<p>Contact our editorial desk at <a href="mailto:support@conanstudyverse.in">support@conanstudyverse.in</a> for syllabus corrections, formula errata, broken educator links, privacy questions, or copyright notices. Responses are typically sent within 2–3 business days.</p>',
       privacy:
-        '<p>STUDYVERSE follows strict student data minimization. Watched chapters, bookmarks, and focus minutes stay on your own device via browser storage. Google Sign-In is optional and syncs only display name, focus time, and quiz scores. When AdSense is active in the future, strictly non-personalized student-safe ads and Google cookie disclosures apply.</p>',
+        '<p>STUDYVERSE follows strict student data minimization. Watched chapters and focus study stats stay on your own device via browser storage. Google Sign-In is optional and syncs display name, focus hours, and Focus XP. When AdSense is active in the future, strictly non-personalized student-safe ads and Google cookie disclosures apply.</p>',
       terms:
-        '<p>Educational notes, blueprints, and practice quizzes are intended for personal CBSE Class 10 study. Official NCERT textbook names and CBSE curriculum frameworks remain the property of NCERT and CBSE, New Delhi. Curated video links belong to their respective educators.</p>',
+        '<p>Educational notes, blueprints, and revision guides are intended for personal CBSE Class 10 study. Official NCERT textbook names and CBSE curriculum frameworks remain the property of NCERT and CBSE, New Delhi. Curated video links belong to their respective educators.</p>',
     };
     return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms">Terms</a></nav><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p>${bodyByPage[route.page]}<ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li></ul></main>`;
   }

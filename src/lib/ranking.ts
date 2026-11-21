@@ -6,28 +6,40 @@ export interface RankComputation {
   pointsToNextTier: number;
 }
 
-export function computeConanRank(params: {
+export function computeFocusXp(focusMinutes: number): number {
+  const safeMins = Math.max(0, Math.floor(focusMinutes));
+  return Math.floor(safeMins / 30) * 10;
+}
+
+export function computeAvgFocusHours(focusMinutes: number, focusSessions: number): number {
+  const safeMins = Math.max(0, focusMinutes);
+  if (safeMins <= 0) return 0;
+  const effectiveSessions = Math.max(1, Math.round(focusSessions));
+  return Number((safeMins / 60 / effectiveSessions).toFixed(2));
+}
+
+export function computeStudyRank(params: {
   watchMinutes: number;
   focusMinutes: number;
-  quizzesCompleted: number;
-  quizTotalCorrect: number;
-  quizTotalQuestions: number;
+  focusXp?: number;
+  quizzesCompleted?: number;
+  quizTotalCorrect?: number;
+  quizTotalQuestions?: number;
 }): RankComputation {
   const watchMinutes = Math.max(0, Math.round(params.watchMinutes));
   const focusMinutes = Math.max(0, Math.round(params.focusMinutes));
-  const quizzesCompleted = Math.max(0, Math.round(params.quizzesCompleted));
+  const focusXp =
+    typeof params.focusXp === 'number'
+      ? Math.max(0, Math.round(params.focusXp))
+      : computeFocusXp(focusMinutes);
+  const totalQ = params.quizTotalQuestions ?? 0;
+  const totalCorrect = params.quizTotalCorrect ?? 0;
   const quizAccuracy =
-    params.quizTotalQuestions > 0
-      ? Math.min(100, Math.round((params.quizTotalCorrect / params.quizTotalQuestions) * 100))
-      : 0;
+    totalQ > 0 ? Math.min(100, Math.round((totalCorrect / totalQ) * 100)) : 0;
 
-  // Transparent Conan Formula:
-  // Watch Time (2 pts/min) + Active Focus Time (3 pts/min) + Correct Quiz Answers (25 pts) + Quizzes Completed (15 pts)
-  const rankScore =
-    watchMinutes * 2 +
-    focusMinutes * 3 +
-    Math.max(0, params.quizTotalCorrect) * 25 +
-    quizzesCompleted * 15;
+  // Transparent StudyVerse Formula:
+  // Watch Time (2 pts/min) + Active Focus Time (3 pts/min) + Focus Milestone XP (1 pt/XP)
+  const rankScore = watchMinutes * 2 + focusMinutes * 3 + focusXp;
 
   const tiers: Array<{ min: number; label: string }> = [
     { min: 0, label: 'Cadet Scholar' },

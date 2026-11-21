@@ -4,12 +4,15 @@ import {
   AlertTriangle,
   BookMarked,
   CheckCircle2,
+  ExternalLink,
   FileText,
   FunctionSquare,
   Layers,
+  ShieldCheck,
 } from 'lucide-react';
 import type { Chapter, SubjectId } from '../types/studyverse';
 import { getChapterNotes } from '../data/chapterNotes';
+import { getVerifiedChapterNotesLinks } from '../data/verifiedNotesLinks';
 import { ChapterDiagramViewer } from './ChapterDiagramViewer';
 
 export type NotesTabId = 'notes' | 'diagram' | 'solutions';
@@ -27,6 +30,7 @@ export function ChapterNotesPanel({
 }: ChapterNotesPanelProps) {
   const [activeTab, setActiveTab] = useState<NotesTabId>(defaultTab);
   const notes = getChapterNotes(chapter.id);
+  const verifiedLinks = getVerifiedChapterNotesLinks(subjectId, chapter.id, chapter.title);
 
   if (!notes) {
     return (
@@ -125,6 +129,51 @@ export function ChapterNotesPanel({
                 HIGH-YIELD CHAPTER BRIEF
               </p>
               <p className="mt-2 text-sm leading-relaxed text-slate-200">{notes.overview}</p>
+            </div>
+
+            {/* Top 3 Verified Free Notes Websites for This Chapter */}
+            <div className="rounded-2xl border border-[#e5c158]/30 bg-[#05070d] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold tracking-[0.16em] text-[#e5c158]">
+                  TOP 3 VERIFIED FREE NOTES WEBSITES · CH {String(chapter.number).padStart(2, '0')}
+                </p>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Direct External NCERT Access</span>
+                </span>
+              </div>
+
+              <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-3">
+                {verifiedLinks.map((res) => (
+                  <a
+                    key={res.url}
+                    href={res.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-col justify-between rounded-xl border border-white/10 bg-[#0a0d16] p-4 transition-colors hover:border-[#e5c158]/60 hover:bg-[#e5c158]/10"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#f4f1ea]">
+                          {res.sourceName}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                          <span>{res.verifiedLabel}</span>
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs font-medium text-slate-200">{res.title}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                        {res.subtitle}
+                      </p>
+                    </div>
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#e5c158]">
+                      <span>Open Free Notes</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  </a>
+                ))}
+              </div>
             </div>
 
             {/* Two-Column Typed Notes & Formula/Equation Bank */}

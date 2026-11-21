@@ -138,8 +138,9 @@ export function TrustInfoPage({
                   educator playlists per chapter with optional local watch tracking.
                 </li>
                 <li>
-                  <strong className="text-[#f4f1ea]">Conan AI Study Mentor:</strong> Context-aware
-                  doubt explanations and chapter practice quizzes tailored to the chapter you are reading.
+                  <strong className="text-[#f4f1ea]">Focus Studio &amp; Verified Notes:</strong>{' '}
+                  Regain-style focus timers (+10 XP per 30 min), average focus hour tracking for
+                  signed-in students, and direct links to top 3 verified free NCERT notes portals.
                 </li>
               </ul>
             </section>
@@ -242,8 +243,8 @@ export function TrustInfoPage({
                 <p className="mt-1 text-slate-400">
                   Signing in with Google via Firebase Authentication is completely optional. When you
                   choose to sign in, we store only your public display name, Google account UID,
-                  focus minutes, watched video IDs, and quiz totals in Cloud Firestore to sync your
-                  Growth Dashboard and the Class 10 Leaderboard.
+                  focus minutes, session count, Focus XP, and watched video IDs in Cloud Firestore to
+                  sync your Growth Dashboard and the Logged-In Top Focus Hours Leaderboard.
                 </p>
               </div>
 
@@ -253,9 +254,10 @@ export function TrustInfoPage({
                 </h2>
                 <p className="mt-1 text-slate-400">
                   When Google Analytics 4 is configured by the site administrator, only aggregate
-                  academic metrics (page views, chapter visits, quiz starts and completions) are
-                  measured. IP anonymization is enforced, and Google Signals and ad-personalization
-                  data sharing are disabled. No student names, emails, or UIDs are sent to analytics.
+                  academic metrics (page views, chapter visits, focus sessions, and verified notes
+                  clicks) are measured. IP anonymization is enforced, and Google Signals and
+                  ad-personalization data sharing are disabled. No student names, emails, or UIDs are
+                  sent to analytics.
                 </p>
               </div>
 
@@ -286,12 +288,12 @@ export function TrustInfoPage({
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  5. Conan AI Mentor Prompts
+                  5. Verified External Educational Portals
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  Doubts sent to Conan are forwarded only to generate educational explanations and
-                  quizzes for your active chapter. Students must never enter phone numbers, home
-                  addresses, passwords, or private identity documents into chat prompts.
+                  Direct links to external verified notes portals (such as LearnCBSE, Vedantu, and
+                  Physics Wallah) open in a new browser tab. Those external websites operate under
+                  their own respective privacy policies.
                 </p>
               </div>
             </section>
@@ -311,7 +313,7 @@ export function TrustInfoPage({
             </div>
 
             <p>
-              By accessing STUDYVERSE, you agree to use all notes, SVG diagrams, practice quizzes,
+              By accessing STUDYVERSE, you agree to use all notes, SVG diagrams, focus tools,
               and study planners solely for personal, non-commercial educational preparation.
             </p>
 
@@ -347,9 +349,9 @@ export function TrustInfoPage({
                   3. Educational Disclaimer &amp; Fair Use
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  While every formula and NCERT solution is reviewed carefully, AI-assisted quiz
-                  questions and explanations from Conan should complement—not replace—your classroom
-                  teachers and prescribed NCERT textbooks.
+                  While every formula and NCERT solution is reviewed carefully, revision summaries and
+                  external study portals should complement—not replace—your classroom teachers and
+                  prescribed NCERT textbooks.
                 </p>
               </div>
             </section>

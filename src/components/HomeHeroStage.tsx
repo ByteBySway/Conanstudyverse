@@ -1,4 +1,4 @@
-import { Suspense, lazy, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useRef, useState } from 'react';
 import { motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { ArrowDown, ArrowRight, Pause, Play } from 'lucide-react';
 import { HomepageBlurLens } from './HomepageBlurLens';
@@ -19,7 +19,7 @@ interface HomeHeroStageProps {
   blurLensActive: boolean;
 }
 
-export function HomeHeroStage({
+export const HomeHeroStage = memo(function HomeHeroStage({
   activeSubject,
   onSelectSubject,
   autoRotateEnabled,
@@ -27,7 +27,8 @@ export function HomeHeroStage({
   blurLensActive,
 }: HomeHeroStageProps) {
   const stageContainerRef = useRef<HTMLDivElement>(null);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [scrollPct, setScrollPct] = useState(0);
+  const [scrollDone, setScrollDone] = useState(false);
   const [heroBgFailed, setHeroBgFailed] = useState(false);
 
   const { scrollYProgress } = useScroll({
@@ -36,15 +37,19 @@ export function HomeHeroStage({
   });
 
   useMotionValueEvent(scrollYProgress, 'change', (latest) => {
-    setScrollProgress(Math.min(Math.max(latest, 0), 1));
+    const clamped = Math.min(Math.max(latest, 0), 1);
+    const quantized = Math.round(clamped * 20) * 5;
+    const isDone = clamped >= 0.72;
+    setScrollPct((prev) => (prev === quantized ? prev : quantized));
+    setScrollDone((prev) => (prev === isDone ? prev : isDone));
   });
 
-  const handleUnpackScroll = () => {
+  const handleUnpackScroll = useCallback(() => {
     const el = stageContainerRef.current;
     if (!el) return;
     const targetY = el.offsetTop + el.offsetHeight - window.innerHeight;
     window.scrollTo({ top: Math.max(targetY, 0), behavior: 'smooth' });
-  };
+  }, []);
 
   return (
     <section
@@ -84,7 +89,7 @@ export function HomeHeroStage({
           >
             <Suspense fallback={<div className="h-full w-full" aria-hidden="true" />}>
               <BackpackStage3D
-                scrollProgress={scrollProgress}
+                scrollMotionValue={scrollYProgress}
                 activeSubject={activeSubject}
                 onSelectSubject={onSelectSubject}
                 autoRotateEnabled={autoRotateEnabled}
@@ -135,13 +140,13 @@ export function HomeHeroStage({
 
             {/* Stage Actions */}
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              {scrollProgress < 0.72 ? (
+              {!scrollDone ? (
                 <button
                   type="button"
                   onClick={handleUnpackScroll}
                   className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                 >
-                  <span>Unpack Books ({Math.round(scrollProgress * 100)}%)</span>
+                  <span>Unpack Books ({scrollPct}%)</span>
                   <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : (
@@ -175,4 +180,4 @@ export function HomeHeroStage({
       </div>
     </section>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -10,7 +10,6 @@ import {
   ExternalLink,
   FileText,
   Play,
-  Sparkles,
 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { SUBJECT_THUMBNAILS } from '../data/subjectMedia';
@@ -31,7 +30,6 @@ interface ChapterPageFlipViewProps {
   onOpenChapter: (chapterId: string) => void;
   onToggleWatched: (videoId: string) => void;
   onOpenDashboard: () => void;
-  onOpenChapterQuiz: () => void;
 }
 
 const CHANNEL_ACCENTS: Record<CuratedChannel, string> = {
@@ -42,7 +40,7 @@ const CHANNEL_ACCENTS: Record<CuratedChannel, string> = {
   Exphub: 'from-rose-950/75 via-[#05070d]/45 to-[#05070d]/95',
 };
 
-export function ChapterPageFlipView({
+export const ChapterPageFlipView = memo(function ChapterPageFlipView({
   subjectId,
   chapterId,
   watchedVideos,
@@ -52,7 +50,6 @@ export function ChapterPageFlipView({
   onOpenChapter,
   onToggleWatched,
   onOpenDashboard,
-  onOpenChapterQuiz,
 }: ChapterPageFlipViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [thumbFailedMap, setThumbFailedMap] = useState<Record<string, boolean>>({});
@@ -278,18 +275,10 @@ export function ChapterPageFlipView({
               <button
                 type="button"
                 onClick={handleOpenAndScrollToNotes}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5c158]/40 bg-[#e5c158]/10 px-3.5 py-2 text-xs font-semibold text-[#e5c158] transition-colors hover:bg-[#e5c158]/20"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
               >
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Notes &amp; Diagrams</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenChapterQuiz}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Practice Quiz</span>
+                <span>Verified Free Notes &amp; Diagrams</span>
               </button>
             </div>
           </div>
@@ -494,7 +483,7 @@ export function ChapterPageFlipView({
         {/* Internal Linking Strip: Related Chapters, Subjects & Chapter Quiz */}
         <section
           aria-label="Related chapters and subjects"
-          className="mt-8 border-t border-white/10 pt-6"
+          className="cv-auto mt-8 border-t border-white/10 pt-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-xs font-semibold tracking-[0.18em] text-[#e5c158]">
@@ -502,10 +491,10 @@ export function ChapterPageFlipView({
             </h3>
             <button
               type="button"
-              onClick={onOpenChapterQuiz}
+              onClick={handleOpenAndScrollToNotes}
               className="text-xs font-semibold text-[#e5c158] underline-offset-4 hover:underline"
             >
-              Take Ch {chapter.number} Competency Quiz →
+              View Ch {chapter.number} Verified Free Notes ↑
             </button>
           </div>
 
@@ -557,4 +546,4 @@ export function ChapterPageFlipView({
       </motion.article>
     </div>
   );
-}
+});

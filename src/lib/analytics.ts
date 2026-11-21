@@ -107,28 +107,21 @@ export function trackVideoClick(
   });
 }
 
-export function trackQuizStart(
-  subjectId: SubjectId,
-  chapterId: string,
-  fromWatchedTopic: boolean,
-): void {
-  safeEvent('quiz_start', {
-    subject_id: subjectId,
-    chapter_id: chapterId,
-    from_watched_topic: fromWatchedTopic,
+export function trackFocusSession(focusMinutesAdded: number): void {
+  safeEvent('focus_session_logged', {
+    focus_minutes: focusMinutesAdded,
   });
 }
 
-export function trackQuizComplete(
+export function trackVerifiedNotesClick(
   subjectId: SubjectId,
   chapterId: string,
-  score: number,
-  totalQuestions: number,
+  provider: string,
 ): void {
-  safeEvent('quiz_complete', {
+  safeEvent('verified_notes_click', {
     subject_id: subjectId,
     chapter_id: chapterId,
-    score,
-    total_questions: totalQuestions,
+    provider,
   });
 }
+

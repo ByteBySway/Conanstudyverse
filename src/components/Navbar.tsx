@@ -1,25 +1,26 @@
-import { ArrowUpRight, Pause, Play, Trophy, User } from 'lucide-react';
+import { memo } from 'react';
+import { ArrowUpRight, Clock, Trophy, User } from 'lucide-react';
 import type { StudentProfile } from '../types/studyverse';
 
 interface NavbarProps {
   student: StudentProfile | null;
   watchedCount: number;
   focusMinutes: number;
-  focusActive: boolean;
+  focusRunning: boolean;
   rankScore: number;
-  onToggleFocus: () => void;
+  onOpenFocusSection: () => void;
   onOpenDashboard: () => void;
   onOpenLeaderboard: () => void;
-  onNavigateSection: (sectionId: 'top' | 'videos' | 'more-features') => void;
+  onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
 }
 
-export function Navbar({
+export const Navbar = memo(function Navbar({
   student,
   watchedCount,
   focusMinutes,
-  focusActive,
+  focusRunning,
   rankScore,
-  onToggleFocus,
+  onOpenFocusSection,
   onOpenDashboard,
   onOpenLeaderboard,
   onNavigateSection,
@@ -48,7 +49,14 @@ export function Navbar({
             onClick={() => onNavigateSection('videos')}
             className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
           >
-            Videos
+            Subjects
+          </button>
+          <button
+            type="button"
+            onClick={onOpenFocusSection}
+            className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
+          >
+            Focus Studio
           </button>
           <button
             type="button"
@@ -63,11 +71,11 @@ export function Navbar({
             onClick={() => onNavigateSection('more-features')}
             className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
           >
-            More Features
+            Free Notes
           </button>
         </nav>
 
-        {/* Actions: Mobile Leaderboard, Active Focus Timer + Google Sign-In / Growth Dashboard */}
+        {/* Actions: Mobile Leaderboard, Focus Studio Trigger + Google Sign-In / Growth Dashboard */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             type="button"
@@ -80,20 +88,18 @@ export function Navbar({
 
           <button
             type="button"
-            onClick={onToggleFocus}
-            title="Active study focus timer for your Conan Leaderboard Rank"
+            onClick={onOpenFocusSection}
+            title="Open Focus Flash Card Timer (+10 XP / 30 min)"
             className={`hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
-              focusActive
+              focusRunning
                 ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-300'
                 : 'border-white/15 bg-[#0a0d16] text-slate-300 hover:border-[#e5c158]/45 hover:text-[#e5c158]'
             }`}
           >
-            {focusActive ? (
-              <Pause className="h-3 w-3" aria-hidden="true" />
-            ) : (
-              <Play className="h-3 w-3 text-[#e5c158]" aria-hidden="true" />
-            )}
-            <span className="font-mono-tabular">Focus {focusMinutes}m</span>
+            <Clock className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+            <span className="font-mono-tabular">
+              {focusRunning ? `Focusing · ${focusMinutes}m` : `Focus ${focusMinutes}m`}
+            </span>
           </button>
 
           <button
@@ -120,4 +126,4 @@ export function Navbar({
       </div>
     </header>
   );
-}
+});

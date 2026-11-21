@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { BookOpen, Mail, Scale, ShieldCheck } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { getSubjectPath, getTrustPagePath, type TrustPageKey } from '../lib/seo';
@@ -6,22 +7,22 @@ import type { SubjectId } from '../types/studyverse';
 interface SiteFooterProps {
   onNavigateSubject: (subjectId: SubjectId) => void;
   onNavigateTrustPage: (page: TrustPageKey) => void;
-  onNavigateSection: (sectionId: 'top' | 'videos' | 'more-features') => void;
+  onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
   onOpenDashboard: () => void;
-  onOpenConan: () => void;
+  onOpenFocusSection: () => void;
 }
 
-export function SiteFooter({
+export const SiteFooter = memo(function SiteFooter({
   onNavigateSubject,
   onNavigateTrustPage,
   onNavigateSection,
   onOpenDashboard,
-  onOpenConan,
+  onOpenFocusSection,
 }: SiteFooterProps) {
   return (
     <footer
       id="about-privacy"
-      className="border-t border-white/10 bg-[#05070d] text-slate-400"
+      className="cv-auto border-t border-white/10 bg-[#05070d] text-slate-400"
     >
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-8 sm:py-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12 md:gap-8">
@@ -104,10 +105,10 @@ export function SiteFooter({
               <li>
                 <button
                   type="button"
-                  onClick={onOpenConan}
+                  onClick={onOpenFocusSection}
                   className="text-left text-slate-300 transition-colors hover:text-[#e5c158]"
                 >
-                  Conan Study Mentor &amp; Quiz
+                  Focus Studio &amp; Rankings
                 </button>
               </li>
             </ul>
@@ -190,4 +191,4 @@ export function SiteFooter({
       </div>
     </footer>
   );
-}
+});

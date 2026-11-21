@@ -41,6 +41,14 @@
           "type": "number",
           "description": "Cumulative active study focus timer minutes."
         },
+        "focusSessions": {
+          "type": "number",
+          "description": "Total completed or logged focus study sessions."
+        },
+        "focusXp": {
+          "type": "number",
+          "description": "Focus XP earned at +10 XP per 30 focus minutes."
+        },
         "aiQueriesUsed": {
           "type": "number",
           "description": "Number of free Conan AI queries/quizzes consumed."
@@ -124,6 +132,15 @@
           "type": "number"
         },
         "focusMinutes": {
+          "type": "number"
+        },
+        "focusSessions": {
+          "type": "number"
+        },
+        "focusXp": {
+          "type": "number"
+        },
+        "avgFocusHours": {
           "type": "number"
         },
         "quizzesCompleted": {

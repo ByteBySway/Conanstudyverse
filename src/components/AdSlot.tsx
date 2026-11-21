@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
 declare global {
   interface Window {
@@ -58,7 +58,7 @@ function ensureAdSenseScriptLoaded(clientId: string) {
  * - Reserves fixed vertical height when active to prevent Cumulative Layout Shift (CLS).
  * - Never auto-refreshes, never prompts clicks, and marks requests child/teen-safe & non-personalized.
  */
-export function AdSlot({ placement, slotId, className = '' }: AdSlotProps) {
+export const AdSlot = memo(function AdSlot({ placement, slotId, className = '' }: AdSlotProps) {
   const resolvedSlotId = (slotId || ENV_SLOT_IDS[placement] || '').trim();
   const hasValidSlot = /^\d{6,}$/.test(resolvedSlotId);
   const canRenderAd = ADSENSE_ENABLED && VALID_CLIENT_ID && hasValidSlot;
@@ -106,4 +106,4 @@ export function AdSlot({ placement, slotId, className = '' }: AdSlotProps) {
       </div>
     </aside>
   );
-}
+});

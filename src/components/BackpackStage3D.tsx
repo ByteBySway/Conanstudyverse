@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import type { MotionValue } from 'motion/react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { SubjectId } from '../types/studyverse';
@@ -15,7 +16,8 @@ import {
 } from '../scene/backpackMaterials';
 
 interface BackpackStage3DProps {
-  scrollProgress: number; // 0 = backpack closed, 1 = books fully emerged
+  scrollProgress?: number; // 0 = backpack closed, 1 = books fully emerged
+  scrollMotionValue?: MotionValue<number>;
   activeSubject: SubjectId | null;
   onSelectSubject: (subjectId: SubjectId) => void;
   autoRotateEnabled: boolean;
@@ -73,14 +75,15 @@ interface BookAssembly {
   tiltZ: number;
 }
 
-export function BackpackStage3D({
-  scrollProgress,
+export const BackpackStage3D = memo(function BackpackStage3D({
+  scrollProgress = 0,
+  scrollMotionValue,
   activeSubject,
   onSelectSubject,
   autoRotateEnabled,
 }: BackpackStage3DProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef(scrollProgress);
+  const scrollRef = useRef(scrollMotionValue ? scrollMotionValue.get() : scrollProgress);
   const activeSubjectRef = useRef<SubjectId | null>(activeSubject);
   const autoRotateRef = useRef(autoRotateEnabled);
   const onSelectRef = useRef(onSelectSubject);
@@ -90,10 +93,20 @@ export function BackpackStage3D({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const hoveredBookRef = useRef<SubjectId | null>(null);
 
-  scrollRef.current = scrollProgress;
+  if (!scrollMotionValue) {
+    scrollRef.current = scrollProgress;
+  }
   activeSubjectRef.current = activeSubject;
   autoRotateRef.current = autoRotateEnabled;
   onSelectRef.current = onSelectSubject;
+
+  useEffect(() => {
+    if (!scrollMotionValue) return;
+    scrollRef.current = Math.min(Math.max(scrollMotionValue.get(), 0), 1);
+    return scrollMotionValue.on('change', (latest) => {
+      scrollRef.current = Math.min(Math.max(latest, 0), 1);
+    });
+  }, [scrollMotionValue]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -124,6 +137,9 @@ export function BackpackStage3D({
 
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
+    const isMobileViewport =
+      window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const maxDpr = isSoftwareGl ? 1 : isMobileViewport ? 1.25 : Math.min(window.devicePixelRatio, 2);
 
     // 1. Scene
     const scene = new THREE.Scene();
@@ -142,7 +158,7 @@ export function BackpackStage3D({
       alpha: false,
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(maxDpr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.24;
@@ -153,7 +169,7 @@ export function BackpackStage3D({
     renderer.domElement.style.display = 'block';
     container.appendChild(renderer.domElement);
 
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isMobileViewport ? 2 : 4);
 
     // Studio Environment Map
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -173,8 +189,9 @@ export function BackpackStage3D({
     keyLight.position.set(4.5, 6.8, 5.4);
     keyLight.castShadow = !isSoftwareGl;
     if (keyLight.castShadow) {
-      keyLight.shadow.mapSize.width = 1024;
-      keyLight.shadow.mapSize.height = 1024;
+      const shadowSize = isMobileViewport ? 512 : 1024;
+      keyLight.shadow.mapSize.width = shadowSize;
+      keyLight.shadow.mapSize.height = shadowSize;
       keyLight.shadow.camera.near = 1;
       keyLight.shadow.camera.far = 20;
       const d = 4.2;
@@ -740,6 +757,7 @@ export function BackpackStage3D({
     let smoothMouseY = 0;
 
     const handleGlobalPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
       const vw = Math.max(window.innerWidth, 1);
       const vh = Math.max(window.innerHeight, 1);
       targetMouseX = (e.clientX / vw) * 2 - 1;
@@ -749,8 +767,9 @@ export function BackpackStage3D({
 
     let lastMoveCheck = 0;
     const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
       const now = performance.now();
-      if (now - lastMoveCheck < 30) return;
+      if (now - lastMoveCheck < 36) return;
       lastMoveCheck = now;
 
       updatePointer(e.clientX, e.clientY);
@@ -779,7 +798,7 @@ export function BackpackStage3D({
       }
     };
 
-    renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointermove', handlePointerMove, { passive: true });
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
 
     const onContextLost = (e: Event) => {
@@ -792,14 +811,26 @@ export function BackpackStage3D({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
+    let resizeRafId = 0;
     const handleResize = () => {
-      if (!container) return;
-      const w = Math.max(container.clientWidth, 320);
-      const h = Math.max(container.clientHeight, 320);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+      if (resizeRafId) return;
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = 0;
+        if (!container) return;
+        const w = Math.max(container.clientWidth, 320);
+        const h = Math.max(container.clientHeight, 320);
+        const mobileNow =
+          window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+        const nextDpr = isSoftwareGl
+          ? 1
+          : mobileNow
+            ? 1.25
+            : Math.min(window.devicePixelRatio, 2);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(nextDpr);
+      });
     };
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
@@ -808,6 +839,8 @@ export function BackpackStage3D({
     const clock = new THREE.Clock();
     let frameId = 0;
     let disposed = false;
+    let isInViewport = true;
+    let isTabVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
     let smoothScroll = scrollRef.current;
     const _zipPoint = new THREE.Vector3();
 
@@ -840,7 +873,10 @@ export function BackpackStage3D({
     };
 
     const tick = () => {
-      if (disposed) return;
+      if (disposed || !isInViewport || !isTabVisible) {
+        frameId = 0;
+        return;
+      }
 
       const delta = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.getElapsedTime();
@@ -984,6 +1020,31 @@ export function BackpackStage3D({
       }
     };
 
+    const resumeRenderLoopIfActive = () => {
+      if (disposed || !isInViewport || !isTabVisible || frameId !== 0) return;
+      clock.getDelta(); // Discard elapsed pause delta so damp springs stay smooth
+      tick();
+    };
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isInViewport = entries.some((entry) => entry.isIntersecting);
+        if (isInViewport) {
+          resumeRenderLoopIfActive();
+        }
+      },
+      { rootMargin: '120px' },
+    );
+    intersectionObserver.observe(container);
+
+    const handleVisibilityChange = () => {
+      isTabVisible = document.visibilityState === 'visible';
+      if (isTabVisible) {
+        resumeRenderLoopIfActive();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
@@ -992,7 +1053,10 @@ export function BackpackStage3D({
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
+      cancelAnimationFrame(resizeRafId);
       clearTimeout(frameId);
+      intersectionObserver.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       resizeObserver.disconnect();
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
@@ -1036,4 +1100,4 @@ export function BackpackStage3D({
       )}
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -6,12 +6,15 @@ import {
   BookOpen,
   ChevronRight,
   Compass,
+  ExternalLink,
   FileText,
   Globe2,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { SUBJECT_THUMBNAILS } from '../data/subjectMedia';
+import { SUBJECT_VERIFIED_NOTES_HUBS } from '../data/verifiedNotesLinks';
 import { getChapterPath, getSubjectPath } from '../lib/seo';
 import type { SubjectConfig, SubjectId, WatchedVideoMap } from '../types/studyverse';
 import { AdSlot } from './AdSlot';
@@ -32,7 +35,7 @@ function SubjectIcon({ id, className }: { id: SubjectId; className?: string }) {
   return <Globe2 className={className} aria-hidden="true" />;
 }
 
-export function SubjectChaptersPage({
+export const SubjectChaptersPage = memo(function SubjectChaptersPage({
   subjectId,
   watchedVideos,
   onBackHome,
@@ -43,6 +46,7 @@ export function SubjectChaptersPage({
   const [selectedUnit, setSelectedUnit] = useState<string>('All');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [notesChapterId, setNotesChapterId] = useState<string | null>(null);
+  const handleCloseNotes = useCallback(() => setNotesChapterId(null), []);
 
   const subject: SubjectConfig = useMemo(
     () => SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0],
@@ -230,6 +234,36 @@ export function SubjectChaptersPage({
             {subject.chapters.length} Chapters · {totalVideos} Lectures
           </div>
         </div>
+
+        {/* Top 3 Verified Free Notes Websites for this Subject */}
+        <div className="mt-5 border-t border-white/10 pt-5">
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#e5c158]">
+            TOP 3 VERIFIED FREE {subject.shortName.toUpperCase()} NOTES WEBSITES
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+            {SUBJECT_VERIFIED_NOTES_HUBS[subject.id].map((res) => (
+              <a
+                key={res.url}
+                href={res.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05070d] px-4 py-3 text-xs transition-colors hover:border-[#e5c158]/60 hover:bg-[#e5c158]/10"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold text-[#f4f1ea]">{res.sourceName}</span>
+                    <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+                      <span>{res.verifiedLabel}</span>
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-slate-400">{res.title}</p>
+                </div>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#e5c158]" aria-hidden="true" />
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Unit Filter Tabs & Chapter Search */}
@@ -277,7 +311,7 @@ export function SubjectChaptersPage({
           </p>
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="cv-auto mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredChapters.map((chapter, idx) => {
             const watchedInChapter = chapter.videos.filter(
               (v) => Boolean(watchedVideos[v.id]),
@@ -362,10 +396,10 @@ export function SubjectChaptersPage({
         isOpen={Boolean(notesChapterId)}
         subjectId={subject.id}
         chapterId={notesChapterId}
-        onClose={() => setNotesChapterId(null)}
-        onSelectChapter={(cid) => setNotesChapterId(cid)}
-        onOpenChapterVideos={(cid) => onOpenChapter(cid)}
+        onClose={handleCloseNotes}
+        onSelectChapter={setNotesChapterId}
+        onOpenChapterVideos={onOpenChapter}
       />
     </motion.section>
   );
-}
+});
