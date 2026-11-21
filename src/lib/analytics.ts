@@ -7,17 +7,20 @@ declare global {
   }
 }
 
-const GA_MEASUREMENT_ID = (import.meta.env.VITE_GA_MEASUREMENT_ID || '').trim();
+export const DEFAULT_GA_MEASUREMENT_ID = 'G-FZ038QMQEF';
+const GA_MEASUREMENT_ID = (
+  import.meta.env.VITE_GA_MEASUREMENT_ID || DEFAULT_GA_MEASUREMENT_ID
+).trim();
 const VALID_GA_ID = /^(G|AW|DC)-[A-Z0-9]{6,}$/i.test(GA_MEASUREMENT_ID);
 
 let initialized = false;
+let lastTrackedPath = '';
 
 /**
- * Initializes Google Analytics 4 lazily and strictly with child/student privacy safeguards:
- * - No ad personalization
- * - No Google Signals cross-device remarketing
- * - Anonymized IP and restricted data processing
- * - Completely inactive if VITE_GA_MEASUREMENT_ID is unset
+ * Coordinates Google Analytics 4 initialization without creating duplicate tags:
+ * - Detects if the global Google tag (gtag.js) is already installed in index.html.
+ * - Only injects a script/config if a different Measurement ID override is not yet loaded.
+ * - Enforces student privacy flags (anonymized IP, no Google Signals, no ad personalization).
  */
 export function initAnalytics(): void {
   if (typeof window === 'undefined' || initialized || !VALID_GA_ID) {
@@ -25,12 +28,22 @@ export function initAnalytics(): void {
   }
   initialized = true;
 
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: unknown[]) {
-    window.dataLayer?.push(args);
-  };
+  const existingTagForId = document.querySelector(
+    `script[src*="googletagmanager.com/gtag/js"][src*="${encodeURIComponent(GA_MEASUREMENT_ID)}"]`,
+  );
 
-  window.gtag('js', new Date());
+  if (existingTagForId && typeof window.gtag === 'function') {
+    return;
+  }
+
+  window.dataLayer = window.dataLayer || [];
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag(...args: unknown[]) {
+      window.dataLayer?.push(args);
+    };
+    window.gtag('js', new Date());
+  }
+
   window.gtag('config', GA_MEASUREMENT_ID, {
     send_page_view: false,
     anonymize_ip: true,
@@ -39,10 +52,10 @@ export function initAnalytics(): void {
     restricted_data_processing: true,
   });
 
-  const scriptId = 'studyverse-ga4-script';
-  if (!document.getElementById(scriptId)) {
+  const anyGtagScript = document.querySelector('script[src*="googletagmanager.com/gtag/js"]');
+  if (!anyGtagScript && !document.getElementById('studyverse-ga4-script')) {
     const script = document.createElement('script');
-    script.id = scriptId;
+    script.id = 'studyverse-ga4-script';
     script.async = true;
     script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(GA_MEASUREMENT_ID)}`;
     document.head.appendChild(script);
@@ -57,6 +70,11 @@ function safeEvent(eventName: string, params: Record<string, string | number | b
 }
 
 export function trackPageView(pagePath: string, pageTitle: string): void {
+  if (!pagePath || lastTrackedPath === pagePath) {
+    return;
+  }
+  lastTrackedPath = pagePath;
+
   safeEvent('page_view', {
     page_path: pagePath,
     page_title: pageTitle,
