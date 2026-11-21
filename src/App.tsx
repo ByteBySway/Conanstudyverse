@@ -32,6 +32,7 @@ import {
   type RouteState,
   getSeoMetadata,
   getSubjectPath,
+  normalizeAdsenseClientId,
   parseLocationRoute,
   routeToPath,
 } from './lib/seo';
@@ -95,6 +96,11 @@ function syncClientSeoHead(route: RouteState) {
   setMeta('meta[property="og:type"]', 'property', 'og:type', seo.ogType);
   setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', seo.title);
   setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', seo.description);
+
+  const adsenseAccount = normalizeAdsenseClientId(import.meta.env.VITE_ADSENSE_CLIENT_ID);
+  if (adsenseAccount) {
+    setMeta('meta[name="google-adsense-account"]', 'name', 'google-adsense-account', adsenseAccount);
+  }
 
   let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (!canonical) {
@@ -640,6 +646,52 @@ export default function App() {
                       </motion.div>
                     );
                   })}
+                </div>
+
+                {/* Editorial Value & CBSE 2026-27 Study Methodology Overview */}
+                <div className="mt-12 rounded-3xl border border-white/10 bg-[#080b13] p-6 sm:p-8">
+                  <p className="text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
+                    WHY LEARN WITH STUDYVERSE · CBSE 2026–27 EDITION
+                  </p>
+                  <h3 className="font-display mt-2 text-2xl font-semibold text-[#f4f1ea] sm:text-3xl">
+                    49 Rationalised NCERT Chapters, Organised for Board Scoring
+                  </h3>
+                  <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-400 sm:text-sm">
+                    Every Class 10 chapter across Mathematics, Science, and Social Science pairs
+                    structured revision notes and board-marking trap rectifications with labelled
+                    SVG diagrams, NCERT intext Q&amp;A, and distraction-free educator playlists—all
+                    accessible immediately without mandatory sign-in.
+                  </p>
+
+                  <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
+                      <h4 className="text-sm font-semibold text-[#f4f1ea]">
+                        Typed Notes &amp; Trap Checks
+                      </h4>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                        Concise derivations, balanced reactions, and historical timelines highlighting
+                        common Class 10 board mistakes rectified straight from NCERT guidelines.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
+                      <h4 className="text-sm font-semibold text-[#f4f1ea]">
+                        Interactive Blueprint Diagrams
+                      </h4>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                        Zoom-free vector schematics with clickable callouts for nephrons, optics,
+                        electric circuits, geometry proofs, and Social Science map locations.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
+                      <h4 className="text-sm font-semibold text-[#f4f1ea]">
+                        Chapter Quizzes &amp; Doubt Aid
+                      </h4>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                        Test board readiness with 4-question NCERT competency quizzes via Conan and
+                        track watched lectures across every chapter unit.
+                      </p>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Reserved Non-Personalized Ad Slot (Disabled by default until AdSense approval) */}

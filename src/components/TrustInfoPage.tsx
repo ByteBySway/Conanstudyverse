@@ -261,13 +261,26 @@ export function TrustInfoPage({
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  4. Future Advertising Safeguards (Child &amp; Teen Protection)
+                  4. Google AdSense &amp; Child/Teen Advertising Safeguards
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  STUDYVERSE displays zero third-party ads while under review. Should Google AdSense
-                  be enabled in the future, ad units are configured strictly for non-personalized ads
-                  with child-directed (<code className="text-slate-200">TFCD</code>) and under-age
-                  of consent protections enabled—never behavioral profiling or misleading placements.
+                  STUDYVERSE disables third-party ad serving prior to AdSense approval. When Google
+                  AdSense is active on the platform, Google and third-party vendors may use standard
+                  cookies to serve and measure non-personalized ads without storing sensitive personal
+                  profiles. Because STUDYVERSE serves school students, all ad units explicitly enforce
+                  non-personalized serving (<code className="text-slate-200">NPA</code>),
+                  child-directed safeguards (<code className="text-slate-200">TFCD</code>), and
+                  under-age of consent protections. Visitors may also review or manage Google ad
+                  preferences anytime via{' '}
+                  <a
+                    href="https://adssettings.google.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#e5c158] underline-offset-4 hover:underline"
+                  >
+                    Google Ad Settings
+                  </a>{' '}
+                  or disable cookies in browser preferences.
                 </p>
               </div>
 

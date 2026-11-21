@@ -5,17 +5,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
+  DEFAULT_ADSENSE_CLIENT_ID,
   PRODUCTION_SITE_ORIGIN,
+  generateAdsTxt,
   generateSitemapXml,
   injectSeoIntoHtml,
   parseLocationRoute,
-} from './src/lib/seo';
+} from './src/lib/seo.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction =
+  process.env.NODE_ENV === 'production' ||
+  (process.env.npm_lifecycle_event === 'start' &&
+    fs.existsSync(path.join(__dirname, 'dist', 'index.html')));
 
 let cachedAiClient: GoogleGenAI | null = null;
 let cachedApiKey: string | undefined;
@@ -517,7 +522,25 @@ async function startServer() {
         ? `https://${req.get('host')}`
         : PRODUCTION_SITE_ORIGIN);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send(`User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${reqOrigin.replace(/\/+$/, '')}/sitemap.xml\n`);
+    res.send(
+      `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${reqOrigin.replace(/\/+$/, '')}/sitemap.xml\n`,
+    );
+  });
+
+  app.get('/ads.txt', (_req, res) => {
+    const adsenseClientId =
+      process.env.VITE_ADSENSE_CLIENT_ID ||
+      process.env.ADSENSE_CLIENT_ID ||
+      process.env.ADSENSE_PUBLISHER_ID ||
+      DEFAULT_ADSENSE_CLIENT_ID;
+    const body = generateAdsTxt(adsenseClientId);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    if (!body) {
+      res.status(404).send('# AdSense publisher ID not configured.\n');
+      return;
+    }
+    res.send(body);
   });
 
   if (!isProduction) {
@@ -534,15 +557,25 @@ async function startServer() {
       ? fs.readFileSync(distIndexPath, 'utf8')
       : null;
 
-    app.use(express.static(distDir));
-    app.get('/{*splat}', (req, res) => {
+    app.use(express.static(distDir, { index: false, redirect: false }));
+    app.get('*', (req, res) => {
       if (!baseDistHtml) {
         res.status(404).send('App build not found');
         return;
       }
       const route = parseLocationRoute(req.path);
       const status = route.view === 'not-found' ? 404 : 200;
-      const html = injectSeoIntoHtml(baseDistHtml, route, PRODUCTION_SITE_ORIGIN);
+      const adsenseClientId =
+        process.env.VITE_ADSENSE_CLIENT_ID ||
+        process.env.ADSENSE_CLIENT_ID ||
+        process.env.ADSENSE_PUBLISHER_ID ||
+        DEFAULT_ADSENSE_CLIENT_ID;
+      const html = injectSeoIntoHtml(
+        baseDistHtml,
+        route,
+        PRODUCTION_SITE_ORIGIN,
+        adsenseClientId,
+      );
       res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
     });
   }

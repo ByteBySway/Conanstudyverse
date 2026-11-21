@@ -1,7 +1,27 @@
-import { SUBJECTS } from '../data/curriculum';
-import type { SubjectId } from '../types/studyverse';
+import { SUBJECTS } from '../data/curriculum.ts';
+import type { SubjectId } from '../types/studyverse.ts';
 
 export const PRODUCTION_SITE_ORIGIN = 'https://conanstudyverse.vercel.app';
+export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
+
+export function normalizeAdsenseClientId(raw?: string | null): string | null {
+  const cleaned = (raw || '').trim();
+  if (!cleaned) return null;
+  if (/^ca-pub-\d{10,}$/i.test(cleaned)) {
+    return `ca-pub-${cleaned.slice(7)}`;
+  }
+  if (/^pub-\d{10,}$/i.test(cleaned)) {
+    return `ca-${cleaned.toLowerCase()}`;
+  }
+  return null;
+}
+
+export function generateAdsTxt(raw?: string | null): string | null {
+  const normalized = normalizeAdsenseClientId(raw);
+  if (!normalized) return null;
+  const pubId = normalized.replace(/^ca-/i, '');
+  return `google.com, ${pubId}, DIRECT, f08c47fec0942fa0\n`;
+}
 
 export type TrustPageKey = 'about' | 'contact' | 'privacy' | 'terms';
 
@@ -437,19 +457,38 @@ function buildNoscriptHtml(route: RouteState): string {
 
   if (route.view === 'info') {
     const meta = getSeoMetadata(route);
-    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a></nav><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p><p>Contact: <a href="mailto:support@conanstudyverse.in">support@conanstudyverse.in</a></p><ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li></ul></main>`;
+    const bodyByPage: Record<TrustPageKey, string> = {
+      about:
+        '<p>STUDYVERSE is an independent CBSE Class 10 study platform aligned with the rationalised 2026–27 NCERT syllabus across Mathematics (14 chapters), Science (13 chapters), and Social Science (22 chapters). Every chapter features typed revision notes, labelled schematic diagrams, NCERT solutions, and curated video guides free of mandatory sign-in.</p>',
+      contact:
+        '<p>Contact our editorial desk at <a href="mailto:support@conanstudyverse.in">support@conanstudyverse.in</a> for syllabus corrections, formula errata, broken educator links, privacy questions, or copyright notices. Responses are typically sent within 2–3 business days.</p>',
+      privacy:
+        '<p>STUDYVERSE follows strict student data minimization. Watched chapters, bookmarks, and focus minutes stay on your own device via browser storage. Google Sign-In is optional and syncs only display name, focus time, and quiz scores. When AdSense is active in the future, strictly non-personalized student-safe ads and Google cookie disclosures apply.</p>',
+      terms:
+        '<p>Educational notes, blueprints, and practice quizzes are intended for personal CBSE Class 10 study. Official NCERT textbook names and CBSE curriculum frameworks remain the property of NCERT and CBSE, New Delhi. Curated video links belong to their respective educators.</p>',
+    };
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms">Terms</a></nav><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p>${bodyByPage[route.page]}<ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li></ul></main>`;
   }
 
   return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>Curated NCERT chapter notes, labelled diagrams, NCERT solutions, and board revision lectures for CBSE Class 10 Mathematics, Science, and Social Science.</p><ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li></ul><nav><a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms">Terms &amp; Copyright</a></nav></main>`;
 }
 
-export function injectSeoIntoHtml(baseHtml: string, route: RouteState, origin = PRODUCTION_SITE_ORIGIN): string {
+export function injectSeoIntoHtml(
+  baseHtml: string,
+  route: RouteState,
+  origin = PRODUCTION_SITE_ORIGIN,
+  rawAdsenseClientId?: string | null,
+): string {
   const seo = getSeoMetadata(route, origin);
   const safeTitle = escapeHtmlAttr(seo.title);
   const safeDesc = escapeHtmlAttr(seo.description);
   const safeCanonical = escapeHtmlAttr(seo.canonicalUrl);
   const safeRobots = escapeHtmlAttr(seo.robots);
   const jsonLdScript = `<script id="studyverse-jsonld" type="application/ld+json">${JSON.stringify(seo.schemaJson)}</script>`;
+  const adsenseClientId = normalizeAdsenseClientId(rawAdsenseClientId);
+  const adsenseMetaTag = adsenseClientId
+    ? `<meta name="google-adsense-account" content="${escapeHtmlAttr(adsenseClientId)}" />`
+    : '';
 
   let html = baseHtml;
 
@@ -495,6 +534,14 @@ export function injectSeoIntoHtml(baseHtml: string, route: RouteState, origin = 
     html = html.replace(/<script\s+id="studyverse-jsonld"[\s\S]*?<\/script>/i, jsonLdScript);
   } else {
     html = html.replace('</head>', `  ${jsonLdScript}\n  </head>`);
+  }
+
+  if (adsenseMetaTag) {
+    if (/<meta\s+name="google-adsense-account"[^>]*>/i.test(html)) {
+      html = html.replace(/<meta\s+name="google-adsense-account"[^>]*>/i, adsenseMetaTag);
+    } else {
+      html = html.replace('</head>', `  ${adsenseMetaTag}\n  </head>`);
+    }
   }
 
   if (route.view !== 'home' && /<noscript>[\s\S]*?<\/noscript>/i.test(html)) {

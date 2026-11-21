@@ -1,4 +1,4 @@
-import type { Chapter, CuratedChannel, CuratedVideo, SubjectConfig } from '../types/studyverse';
+import type { Chapter, CuratedChannel, CuratedVideo, SubjectConfig } from '../types/studyverse.ts';
 
 function buildVideos(
   chapterId: string,

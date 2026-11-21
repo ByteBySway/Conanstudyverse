@@ -4,12 +4,14 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {
+  DEFAULT_ADSENSE_CLIENT_ID,
   PRODUCTION_SITE_ORIGIN,
+  generateAdsTxt,
   generateSitemapXml,
   getAllIndexableRoutes,
   injectSeoIntoHtml,
   routeToPath,
-} from './src/lib/seo';
+} from './src/lib/seo.ts';
 
 export default defineConfig(() => {
   return {
@@ -18,7 +20,7 @@ export default defineConfig(() => {
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds, and writes pre-rendered SEO HTML + sitemap.xml.
+      // in production builds, and writes pre-rendered SEO HTML + sitemap.xml + ads.txt.
       {
         name: 'copy-unbundled-src-assets-and-seo-prerender',
         apply: 'build',
@@ -33,13 +35,30 @@ export default defineConfig(() => {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
 
+          const adsenseClientId =
+            process.env.VITE_ADSENSE_CLIENT_ID ||
+            process.env.ADSENSE_CLIENT_ID ||
+            process.env.ADSENSE_PUBLISHER_ID ||
+            DEFAULT_ADSENSE_CLIENT_ID;
+
           const baseIndexPath = path.join(distDir, 'index.html');
           if (fs.existsSync(baseIndexPath)) {
             const baseHtml = fs.readFileSync(baseIndexPath, 'utf8');
             const routes = getAllIndexableRoutes();
 
             for (const route of routes) {
-              if (route.view === 'home') continue;
+              if (route.view === 'home') {
+                if (adsenseClientId) {
+                  const homeHtml = injectSeoIntoHtml(
+                    baseHtml,
+                    route,
+                    PRODUCTION_SITE_ORIGIN,
+                    adsenseClientId,
+                  );
+                  fs.writeFileSync(baseIndexPath, homeHtml, 'utf8');
+                }
+                continue;
+              }
               const routePath = routeToPath(route).replace(/^\/+/, '');
               const targetDir = path.join(distDir, routePath);
               fs.mkdirSync(targetDir, {recursive: true});
@@ -47,12 +66,18 @@ export default defineConfig(() => {
                 baseHtml,
                 route,
                 PRODUCTION_SITE_ORIGIN,
+                adsenseClientId,
               );
               fs.writeFileSync(path.join(targetDir, 'index.html'), routeHtml, 'utf8');
             }
 
             const sitemapXml = generateSitemapXml(PRODUCTION_SITE_ORIGIN);
             fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf8');
+
+            const adsTxt = generateAdsTxt(adsenseClientId);
+            if (adsTxt) {
+              fs.writeFileSync(path.join(distDir, 'ads.txt'), adsTxt, 'utf8');
+            }
           }
         },
       },

@@ -56,7 +56,7 @@ export function ChapterPageFlipView({
 }: ChapterPageFlipViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [thumbFailedMap, setThumbFailedMap] = useState<Record<string, boolean>>({});
-  const [notesExpanded, setNotesExpanded] = useState(false);
+  const [notesExpanded, setNotesExpanded] = useState(true);
   const notesSectionRef = useRef<HTMLDivElement>(null);
 
   const handleOpenAndScrollToNotes = () => {

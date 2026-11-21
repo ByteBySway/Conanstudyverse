@@ -14,9 +14,18 @@ interface AdSlotProps {
   className?: string;
 }
 
-const ADSENSE_ENABLED = import.meta.env.VITE_ADSENSE_ENABLED === 'true';
-const ADSENSE_CLIENT_ID = (import.meta.env.VITE_ADSENSE_CLIENT_ID || '').trim();
+const ADSENSE_ENABLED =
+  String(import.meta.env.VITE_ADSENSE_ENABLED || '').trim().toLowerCase() === 'true';
+const ADSENSE_CLIENT_ID = (
+  import.meta.env.VITE_ADSENSE_CLIENT_ID || 'ca-pub-2382170229648190'
+).trim();
 const VALID_CLIENT_ID = /^ca-pub-\d{10,}$/.test(ADSENSE_CLIENT_ID);
+
+const ENV_SLOT_IDS: Record<AdPlacement, string> = {
+  'home-below-subjects': (import.meta.env.VITE_ADSENSE_SLOT_HOME || '').trim(),
+  'subject-bottom': (import.meta.env.VITE_ADSENSE_SLOT_SUBJECT || '').trim(),
+  'chapter-mid': (import.meta.env.VITE_ADSENSE_SLOT_CHAPTER || '').trim(),
+};
 
 let adsenseScriptLoaded = false;
 
@@ -28,7 +37,10 @@ function ensureAdSenseScriptLoaded(clientId: string) {
   window.adsbygoogle = window.adsbygoogle || [];
   window.adsbygoogle.requestNonPersonalizedAds = 1;
 
-  if (!document.getElementById('studyverse-adsense-script')) {
+  const existingScript = document.querySelector(
+    'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+  );
+  if (!existingScript && !document.getElementById('studyverse-adsense-script')) {
     const script = document.createElement('script');
     script.id = 'studyverse-adsense-script';
     script.async = true;
@@ -40,15 +52,20 @@ function ensureAdSenseScriptLoaded(clientId: string) {
 
 /**
  * Configurable, student-safe AdSense container:
- * - Completely disabled by default (renders nothing until VITE_ADSENSE_ENABLED="true" after approval).
+ * - Gracefully disabled when VITE_ADSENSE_ENABLED is false or unset (zero scripts or boxes rendered).
+ * - Ready for activation once approved by setting VITE_ADSENSE_ENABLED="true",
+ *   VITE_ADSENSE_CLIENT_ID, and the corresponding VITE_ADSENSE_SLOT_* env vars (or slotId prop).
  * - Reserves fixed vertical height when active to prevent Cumulative Layout Shift (CLS).
  * - Never auto-refreshes, never prompts clicks, and marks requests child/teen-safe & non-personalized.
  */
 export function AdSlot({ placement, slotId, className = '' }: AdSlotProps) {
+  const resolvedSlotId = (slotId || ENV_SLOT_IDS[placement] || '').trim();
+  const hasValidSlot = /^\d{6,}$/.test(resolvedSlotId);
+  const canRenderAd = ADSENSE_ENABLED && VALID_CLIENT_ID && hasValidSlot;
   const pushedRef = useRef(false);
 
   useEffect(() => {
-    if (!ADSENSE_ENABLED || !VALID_CLIENT_ID || !slotId || pushedRef.current) {
+    if (!canRenderAd || pushedRef.current) {
       return;
     }
     ensureAdSenseScriptLoaded(ADSENSE_CLIENT_ID);
@@ -59,9 +76,9 @@ export function AdSlot({ placement, slotId, className = '' }: AdSlotProps) {
     } catch {
       // Ignore AdSense initialization timing issues safely
     }
-  }, [slotId, placement]);
+  }, [canRenderAd, resolvedSlotId, placement]);
 
-  if (!ADSENSE_ENABLED || !VALID_CLIENT_ID || !slotId) {
+  if (!canRenderAd) {
     return null;
   }
 
@@ -79,7 +96,7 @@ export function AdSlot({ placement, slotId, className = '' }: AdSlotProps) {
           className="adsbygoogle block w-full"
           style={{ display: 'block', minHeight: '90px' }}
           data-ad-client={ADSENSE_CLIENT_ID}
-          data-ad-slot={slotId}
+          data-ad-slot={resolvedSlotId}
           data-ad-format="auto"
           data-full-width-responsive="true"
           data-npa-on-unknown-consent="true"

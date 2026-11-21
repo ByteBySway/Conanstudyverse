@@ -210,6 +210,28 @@ export function SubjectChaptersPage({
         </div>
       </div>
 
+      {/* CBSE 2026-27 Subject Syllabus Overview (Original Publisher Context for Students & Crawlers) */}
+      <div className="mt-6 rounded-2xl border border-white/10 bg-[#080b13] p-5 sm:p-6">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="max-w-3xl">
+            <h2 className="text-xs font-semibold tracking-[0.18em] text-[#e5c158]">
+              CBSE CLASS 10 {subject.shortName.toUpperCase()} · 2026–27 SYLLABUS ROADMAP
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
+              Browse all {subject.chapters.length} rationalised NCERT chapters across{' '}
+              <span className="text-[#f4f1ea]">{units.slice(1).join(', ')}</span>. Tap any chapter
+              title to open full lectures, or click{' '}
+              <span className="font-medium text-[#e5c158]">Notes · Diagrams · NCERT</span> directly
+              below each chapter card for typed revision summaries, labelled schematics, and solved
+              board exercises without sign-in.
+            </p>
+          </div>
+          <div className="font-mono-tabular shrink-0 text-xs text-slate-400">
+            {subject.chapters.length} Chapters · {totalVideos} Lectures
+          </div>
+        </div>
+      </div>
+
       {/* Unit Filter Tabs & Chapter Search */}
       <div className="mt-8 flex flex-col gap-4 border-b border-white/10 pb-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
