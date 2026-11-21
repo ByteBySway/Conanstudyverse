@@ -60,13 +60,32 @@ const GrowthDashboardModal = lazy(() =>
 const LeaderboardModal = lazy(() =>
   import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })),
 );
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
+);
 
 const STORAGE_KEYS = {
   student: 'studyverse_student_v1',
-  watched: 'studyverse_watched_v1',
-  focusStats: 'studyverse_focus_stats_v1',
-  focusLegacy: 'studyverse_focus_mins_v1',
+  watchedGuest: 'studyverse_watched_guest_v1',
+  watchedLegacy: 'studyverse_watched_v1',
+  focusGuest: 'studyverse_focus_guest_v1',
+  focusLegacyStats: 'studyverse_focus_stats_v1',
+  focusLegacyMins: 'studyverse_focus_mins_v1',
 };
+
+const EMPTY_FOCUS_STATS: FocusLocalStats = {
+  focusMinutes: 0,
+  focusSessions: 0,
+  focusXp: 0,
+};
+
+function getWatchedStorageKey(uid: string | null): string {
+  return uid ? `studyverse_watched_u_${uid}` : STORAGE_KEYS.watchedGuest;
+}
+
+function getFocusStorageKey(uid: string | null): string {
+  return uid ? `studyverse_focus_u_${uid}` : STORAGE_KEYS.focusGuest;
+}
 
 function syncClientSeoHead(route: RouteState) {
   if (typeof document === 'undefined') return;
@@ -130,8 +149,36 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   }
 }
 
-function readInitialFocusStats(): FocusLocalStats {
-  const stored = readJsonStorage<FocusLocalStats | null>(STORAGE_KEYS.focusStats, null);
+function writeJsonStorage(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function readWatchedForOwner(uid: string | null): WatchedVideoMap {
+  if (uid) {
+    return readJsonStorage<WatchedVideoMap>(getWatchedStorageKey(uid), {});
+  }
+  const guest = readJsonStorage<WatchedVideoMap | null>(STORAGE_KEYS.watchedGuest, null);
+  if (guest) return guest;
+  const legacy = readJsonStorage<WatchedVideoMap | null>(STORAGE_KEYS.watchedLegacy, null);
+  if (legacy) {
+    writeJsonStorage(STORAGE_KEYS.watchedGuest, legacy);
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.watchedLegacy);
+    } catch {
+      // Ignore
+    }
+    return legacy;
+  }
+  return {};
+}
+
+function readFocusForOwner(uid: string | null): FocusLocalStats {
+  const key = getFocusStorageKey(uid);
+  const stored = readJsonStorage<FocusLocalStats | null>(key, null);
   if (stored && typeof stored.focusMinutes === 'number') {
     const mins = Math.max(0, Math.round(stored.focusMinutes));
     const sessions = Math.max(mins > 0 ? 1 : 0, Math.round(stored.focusSessions || 0));
@@ -141,14 +188,54 @@ function readInitialFocusStats(): FocusLocalStats {
       focusXp: computeFocusXp(mins),
     };
   }
+  if (uid) {
+    return { ...EMPTY_FOCUS_STATS };
+  }
 
-  const legacyMins = Math.max(0, Math.round(readJsonStorage<number>(STORAGE_KEYS.focusLegacy, 0)));
-  const sessions = legacyMins > 0 ? 1 : 0;
-  return {
-    focusMinutes: legacyMins,
-    focusSessions: sessions,
-    focusXp: computeFocusXp(legacyMins),
-  };
+  const legacyStats = readJsonStorage<FocusLocalStats | null>(STORAGE_KEYS.focusLegacyStats, null);
+  if (legacyStats && typeof legacyStats.focusMinutes === 'number') {
+    const mins = Math.max(0, Math.round(legacyStats.focusMinutes));
+    const sessions = Math.max(mins > 0 ? 1 : 0, Math.round(legacyStats.focusSessions || 0));
+    const normalized = {
+      focusMinutes: mins,
+      focusSessions: sessions,
+      focusXp: computeFocusXp(mins),
+    };
+    writeJsonStorage(STORAGE_KEYS.focusGuest, normalized);
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.focusLegacyStats);
+      window.localStorage.removeItem(STORAGE_KEYS.focusLegacyMins);
+    } catch {
+      // Ignore
+    }
+    return normalized;
+  }
+
+  const legacyMins = Math.max(0, Math.round(readJsonStorage<number>(STORAGE_KEYS.focusLegacyMins, 0)));
+  if (legacyMins > 0) {
+    const normalized = {
+      focusMinutes: legacyMins,
+      focusSessions: 1,
+      focusXp: computeFocusXp(legacyMins),
+    };
+    writeJsonStorage(STORAGE_KEYS.focusGuest, normalized);
+    return normalized;
+  }
+  return { ...EMPTY_FOCUS_STATS };
+}
+
+function computeWatchMinutesFromMap(map: WatchedVideoMap): number {
+  let mins = 0;
+  SUBJECTS.forEach((subj) => {
+    subj.chapters.forEach((ch) => {
+      ch.videos.forEach((v) => {
+        if (map[v.id]) {
+          mins += v.durationMinutes;
+        }
+      });
+    });
+  });
+  return mins;
 }
 
 function SubjectCardIcon({ id, className }: { id: SubjectId; className?: string }) {
@@ -158,13 +245,19 @@ function SubjectCardIcon({ id, className }: { id: SubjectId; className?: string 
 }
 
 export default function App() {
-  const [student, setStudent] = useState<StudentProfile | null>(() =>
-    readJsonStorage<StudentProfile | null>(STORAGE_KEYS.student, null),
+  const initialStudent = useMemo(
+    () => readJsonStorage<StudentProfile | null>(STORAGE_KEYS.student, null),
+    [],
   );
+  const initialOwnerUid = initialStudent?.uid ?? null;
+
+  const [student, setStudent] = useState<StudentProfile | null>(initialStudent);
   const [watchedVideos, setWatchedVideos] = useState<WatchedVideoMap>(() =>
-    readJsonStorage<WatchedVideoMap>(STORAGE_KEYS.watched, {}),
+    readWatchedForOwner(initialOwnerUid),
   );
-  const [focusStats, setFocusStats] = useState<FocusLocalStats>(readInitialFocusStats);
+  const [focusStats, setFocusStats] = useState<FocusLocalStats>(() =>
+    readFocusForOwner(initialOwnerUid),
+  );
 
   // Strictly default Focus Flash Card & Timer to OFF / collapsed on initial load and page reload
   const [focusPanelOpen, setFocusPanelOpen] = useState<boolean>(false);
@@ -178,6 +271,9 @@ export default function App() {
   });
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
+  const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null);
 
   const [autoRotateEnabled, setAutoRotateEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -187,66 +283,88 @@ export default function App() {
   });
 
   // Compute live watched minutes from curriculum durations
-  const watchMinutes = useMemo(() => {
-    let mins = 0;
-    SUBJECTS.forEach((subj) => {
-      subj.chapters.forEach((ch) => {
-        ch.videos.forEach((v) => {
-          if (watchedVideos[v.id]) {
-            mins += v.durationMinutes;
-          }
-        });
-      });
-    });
-    return mins;
-  }, [watchedVideos]);
+  const watchMinutes = useMemo(() => computeWatchMinutesFromMap(watchedVideos), [watchedVideos]);
 
-  // Refs for latest local values inside auth listener
+  // Refs to isolate active user progress across multiple accounts on the same browser
+  const activeOwnerUidRef = useRef<string | null>(initialOwnerUid);
   const watchedRef = useRef(watchedVideos);
   watchedRef.current = watchedVideos;
-  const watchMinutesRef = useRef(watchMinutes);
-  watchMinutesRef.current = watchMinutes;
   const focusStatsRef = useRef(focusStats);
   focusStatsRef.current = focusStats;
 
-  // Firebase Auth listener + Optimistic Local/Cache Hydration + Cloud Reconciliation
+  // Firebase Auth listener + Multi-account Isolated Hydration + Cloud Reconciliation
   useEffect(() => {
     const unsub = subscribeToAuth((firebaseUser) => {
       if (!firebaseUser) {
+        activeOwnerUidRef.current = null;
         setCloudProgress(null);
-        setStudent((prev) => (prev?.uid ? null : prev));
+        setStudent(null);
+        setWatchedVideos(readWatchedForOwner(null));
+        setFocusStats(readFocusForOwner(null));
         return;
       }
 
-      const cachedProfile = readCachedCloudProfile(firebaseUser.uid);
+      const uid = firebaseUser.uid;
+      const transitioningFromGuest = activeOwnerUidRef.current === null;
+      const scopedWatched = readWatchedForOwner(uid);
+      const scopedFocus = readFocusForOwner(uid);
+      const hasScopedData =
+        Object.keys(scopedWatched).length > 0 || scopedFocus.focusMinutes > 0;
+
+      // Only carry guest progress over if signing in fresh from guest AND this account has no local scoped cache yet
+      let nextWatched = { ...scopedWatched };
+      let nextFocus = { ...scopedFocus };
+      if (transitioningFromGuest && !hasScopedData) {
+        const guestWatched = watchedRef.current;
+        const guestFocus = focusStatsRef.current;
+        if (Object.keys(guestWatched).length > 0) {
+          nextWatched = { ...guestWatched };
+        }
+        if (guestFocus.focusMinutes > 0) {
+          nextFocus = { ...guestFocus };
+        }
+        // Clear guest cache after adoption so a future different account doesn't inherit it
+        try {
+          window.localStorage.removeItem(STORAGE_KEYS.watchedGuest);
+          window.localStorage.removeItem(STORAGE_KEYS.focusGuest);
+        } catch {
+          // Ignore
+        }
+      }
+
+      activeOwnerUidRef.current = uid;
+      setWatchedVideos(nextWatched);
+      setFocusStats(nextFocus);
+
+      const cachedProfile = readCachedCloudProfile(uid);
       if (cachedProfile) {
-        setCloudProgress((prev) => prev ?? cachedProfile);
+        setCloudProgress(cachedProfile);
       }
       setStudent((prev) => ({
-        uid: firebaseUser.uid,
+        uid,
         name:
           cachedProfile?.displayName ||
           firebaseUser.displayName ||
           firebaseUser.email?.split('@')[0] ||
-          prev?.name ||
+          (prev?.uid === uid ? prev.name : '') ||
           'Class 10 Scholar',
-        email: cachedProfile?.email || firebaseUser.email || prev?.email || '',
-        photoURL: firebaseUser.photoURL || prev?.photoURL,
-        targetStream: cachedProfile?.targetStream || prev?.targetStream || 'Board Exam Mastery',
-        joinedAt: prev?.joinedAt || new Date().toISOString(),
+        email: cachedProfile?.email || firebaseUser.email || '',
+        photoURL: firebaseUser.photoURL || undefined,
+        targetStream: cachedProfile?.targetStream || 'Board Exam Mastery',
+        joinedAt: prev?.uid === uid ? prev.joinedAt : new Date().toISOString(),
       }));
 
-      const localWatchedIds = Object.keys(watchedRef.current);
-      const localFocus = focusStatsRef.current;
+      const localWatchMins = computeWatchMinutesFromMap(nextWatched);
 
       void ensureUserCloudProfile(
         firebaseUser,
-        localWatchedIds,
-        watchMinutesRef.current,
-        localFocus.focusMinutes,
-        localFocus.focusSessions,
+        Object.keys(nextWatched),
+        localWatchMins,
+        nextFocus.focusMinutes,
+        nextFocus.focusSessions,
       )
         .then((profile) => {
+          if (activeOwnerUidRef.current !== uid) return;
           setCloudProgress(profile);
           setStudent({
             uid: profile.uid,
@@ -300,23 +418,37 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  // Scope local persistence strictly to active owner (guest vs uid)
+  useEffect(() => {
+    const ownerUid = activeOwnerUidRef.current;
+    writeJsonStorage(getFocusStorageKey(ownerUid), focusStats);
+  }, [focusStats, student?.uid]);
+
+  useEffect(() => {
+    const ownerUid = activeOwnerUidRef.current;
+    writeJsonStorage(getWatchedStorageKey(ownerUid), watchedVideos);
+  }, [watchedVideos, student?.uid]);
+
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.focusStats, JSON.stringify(focusStats));
-      window.localStorage.setItem(STORAGE_KEYS.focusLegacy, JSON.stringify(focusStats.focusMinutes));
+      if (student?.uid) {
+        window.localStorage.setItem(STORAGE_KEYS.student, JSON.stringify(student));
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.student);
+      }
     } catch {
       // Ignore storage errors
     }
-  }, [focusStats]);
+  }, [student]);
 
   // Debounced sync of watched videos & focus time to Firestore (2.5s coalescing)
   useEffect(() => {
-    if (!cloudProgress?.uid) return;
+    if (!cloudProgress?.uid || !student?.uid || cloudProgress.uid !== student.uid) return;
     const timer = window.setTimeout(() => {
       void syncStudyProgressToCloud({
         uid: cloudProgress.uid,
-        displayName: student?.name || cloudProgress.displayName,
-        targetStream: student?.targetStream || cloudProgress.targetStream,
+        displayName: student.name || cloudProgress.displayName,
+        targetStream: student.targetStream || cloudProgress.targetStream,
         watchedVideoIds: Object.keys(watchedVideos),
         watchMinutes,
         focusMinutes: focusStats.focusMinutes,
@@ -331,6 +463,7 @@ export default function App() {
     cloudProgress?.uid,
     cloudProgress?.displayName,
     cloudProgress?.targetStream,
+    student?.uid,
     student?.name,
     student?.targetStream,
     watchedVideos,
@@ -407,28 +540,7 @@ export default function App() {
     [route.view],
   );
 
-  // Global page scroll progress for bottom hairline
   const { scrollYProgress: pageScrollProgress } = useScroll();
-
-  useEffect(() => {
-    try {
-      if (student) {
-        window.localStorage.setItem(STORAGE_KEYS.student, JSON.stringify(student));
-      } else {
-        window.localStorage.removeItem(STORAGE_KEYS.student);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }, [student]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.watched, JSON.stringify(watchedVideos));
-    } catch {
-      // Ignore storage errors
-    }
-  }, [watchedVideos]);
 
   const handleToggleWatched = useCallback((videoId: string) => {
     setWatchedVideos((prev) => {
@@ -469,14 +581,45 @@ export default function App() {
     setFocusPanelOpen((v) => !v);
   }, []);
 
+  const handleOpenAuth = useCallback((mode: 'login' | 'signup' = 'login') => {
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  }, []);
+
+  const handleCloseAuth = useCallback(() => {
+    setAuthModalOpen(false);
+  }, []);
+
+  const handleAuthSuccess = useCallback((mode: 'login' | 'signup') => {
+    setAuthModalOpen(false);
+    setAuthSuccessMessage(
+      mode === 'signup'
+        ? 'Account created & signed in! Your progress now syncs to your profile and Leaderboard.'
+        : 'Welcome back! Your cloud progress and Focus Rank are synced.',
+    );
+    setDashboardOpen(true);
+  }, []);
+
   const handleGoogleSignIn = useCallback(async () => {
     await signInWithGoogle();
+    setAuthSuccessMessage('Signed in with Google! Your progress now syncs securely.');
   }, []);
 
   const handleSignOut = useCallback(async () => {
+    activeOwnerUidRef.current = null;
     await signOutFirebase();
     setStudent(null);
     setCloudProgress(null);
+    setAuthSuccessMessage(null);
+    setWatchedVideos({});
+    setFocusStats({ ...EMPTY_FOCUS_STATS });
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.student);
+      window.localStorage.removeItem(STORAGE_KEYS.watchedGuest);
+      window.localStorage.removeItem(STORAGE_KEYS.focusGuest);
+    } catch {
+      // Ignore
+    }
   }, []);
 
   const handleOpenDashboard = useCallback(() => setDashboardOpen(true), []);
@@ -540,6 +683,7 @@ export default function App() {
           rankScore={rankComputation.rankScore}
           onOpenFocusSection={handleOpenFocusSection}
           onOpenDashboard={handleOpenDashboard}
+          onOpenAuth={handleOpenAuth}
           onOpenLeaderboard={handleOpenLeaderboard}
           onNavigateSection={handleNavigateSection}
         />
@@ -562,7 +706,7 @@ export default function App() {
                   onSelectSubject={handleNavigateSubject}
                   autoRotateEnabled={autoRotateEnabled}
                   onToggleAutoRotate={handleToggleAutoRotate}
-                  blurLensActive={!dashboardOpen && !leaderboardOpen}
+                  blurLensActive={!dashboardOpen && !leaderboardOpen && !authModalOpen}
                 />
 
                 {/* 3 Interactive Colored Subject Book Flashcards */}
@@ -758,7 +902,7 @@ export default function App() {
                   studentName={student?.name || 'Class 10 Scholar'}
                   targetStream={student?.targetStream || 'Board Exam Mastery'}
                   watchMinutes={watchMinutes}
-                  onSignInWithGoogle={handleGoogleSignIn}
+                  onOpenAuth={handleOpenAuth}
                 />
 
                 {/* Top 3 Verified Free Notes Portals */}
@@ -861,7 +1005,7 @@ export default function App() {
           </AnimatePresence>
         </main>
 
-        {/* Authentic Editorial Footer with About, Contact, Privacy Policy & Terms Links */}
+        {/* Authentic Editorial Footer */}
         <SiteFooter
           onNavigateSubject={handleNavigateSubject}
           onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
@@ -870,7 +1014,20 @@ export default function App() {
           onOpenFocusSection={handleOpenFocusSection}
         />
 
-        {/* Student Growth Dashboard & Google Sign-In */}
+        {/* Student Login / Sign Up Modal */}
+        {authModalOpen && (
+          <Suspense fallback={null}>
+            <AuthModal
+              isOpen={authModalOpen}
+              initialMode={authModalMode}
+              onClose={handleCloseAuth}
+              onGoogleSignIn={handleGoogleSignIn}
+              onAuthSuccess={handleAuthSuccess}
+            />
+          </Suspense>
+        )}
+
+        {/* Student Growth Dashboard & Profile Hub */}
         {dashboardOpen && (
           <Suspense fallback={null}>
             <GrowthDashboardModal
@@ -881,8 +1038,11 @@ export default function App() {
               focusSessions={focusStats.focusSessions}
               focusXp={focusStats.focusXp}
               focusRunning={focusRunning}
+              authSuccessMessage={authSuccessMessage}
+              onDismissAuthMessage={() => setAuthSuccessMessage(null)}
               onOpenFocusSection={handleOpenFocusSection}
               onClose={handleCloseDashboard}
+              onOpenAuth={handleOpenAuth}
               onGoogleSignIn={handleGoogleSignIn}
               onSignOut={handleSignOut}
               onToggleWatched={handleToggleWatched}
@@ -893,7 +1053,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* Logged-In Student Focus & Study Leaderboard Modal */}
+        {/* Focus & Study Leaderboard Modal (Viewable by Guests & Logged-In Users) */}
         {leaderboardOpen && (
           <Suspense fallback={null}>
             <LeaderboardModal
@@ -906,7 +1066,7 @@ export default function App() {
               focusMinutes={focusStats.focusMinutes}
               focusSessions={focusStats.focusSessions}
               focusXp={focusStats.focusXp}
-              onSignInWithGoogle={handleGoogleSignIn}
+              onOpenAuth={handleOpenAuth}
               onOpenFocusStudio={handleOpenFocusSection}
             />
           </Suspense>

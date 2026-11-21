@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ArrowUpRight, Clock, Trophy, User } from 'lucide-react';
+import { ArrowUpRight, Clock, LogIn, Trophy, User } from 'lucide-react';
 import type { StudentProfile } from '../types/studyverse';
 
 interface NavbarProps {
@@ -10,6 +10,7 @@ interface NavbarProps {
   rankScore: number;
   onOpenFocusSection: () => void;
   onOpenDashboard: () => void;
+  onOpenAuth: (mode?: 'login' | 'signup') => void;
   onOpenLeaderboard: () => void;
   onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
 }
@@ -22,6 +23,7 @@ export const Navbar = memo(function Navbar({
   rankScore,
   onOpenFocusSection,
   onOpenDashboard,
+  onOpenAuth,
   onOpenLeaderboard,
   onNavigateSection,
 }: NavbarProps) {
@@ -75,7 +77,7 @@ export const Navbar = memo(function Navbar({
           </button>
         </nav>
 
-        {/* Actions: Mobile Leaderboard, Focus Studio Trigger + Google Sign-In / Growth Dashboard */}
+        {/* Actions: Mobile Leaderboard, Focus Studio Trigger + Login / Growth Dashboard */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <button
             type="button"
@@ -102,26 +104,31 @@ export const Navbar = memo(function Navbar({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenDashboard}
-            className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-lg border border-[#e5c158]/50 bg-[#e5c158] px-3 py-2 sm:px-4 text-xs sm:text-sm font-semibold text-[#05070d] transition-transform duration-150 hover:bg-[#ecd078] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-          >
-            <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {student ? (
-              <>
-                <span className="sm:hidden">
-                  {student.name.split(' ')[0]} · {rankScore}p
-                </span>
-                <span className="hidden sm:inline">
-                  {student.name.split(' ')[0]} · {watchedCount} Watched · {rankScore} pts
-                </span>
-              </>
-            ) : (
-              <span>Sign In</span>
-            )}
-            <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </button>
+          {student ? (
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-lg border border-[#e5c158]/50 bg-[#e5c158] px-3 py-2 sm:px-4 text-xs sm:text-sm font-semibold text-[#05070d] transition-transform duration-150 hover:bg-[#ecd078] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+            >
+              <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sm:hidden">
+                {student.name.split(' ')[0]} · {rankScore}p
+              </span>
+              <span className="hidden sm:inline">
+                {student.name.split(' ')[0]} · {watchedCount} Watched · {rankScore} pts
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              className="inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 rounded-lg border border-[#e5c158]/50 bg-[#e5c158] px-3 py-2 sm:px-4 text-xs sm:text-sm font-semibold text-[#05070d] transition-transform duration-150 hover:bg-[#ecd078] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+            >
+              <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Login / Sign Up</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

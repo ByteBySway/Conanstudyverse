@@ -3,16 +3,21 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronDown,
   Clock,
+  LogIn,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
   Square,
   Trophy,
-  UserCheck,
+  UserPlus,
   Zap,
 } from 'lucide-react';
-import { fetchLeaderboard } from '../lib/firebase';
+import {
+  LEADERBOARD_UPDATED_EVENT,
+  fetchLeaderboard,
+  formatFirestoreUiError,
+} from '../lib/firebase';
 import { computeAvgFocusHours, computeFocusXp } from '../lib/ranking';
 import type { LeaderboardEntry } from '../types/studyverse';
 
@@ -28,7 +33,7 @@ interface FocusFlashCardSectionProps {
   studentName: string;
   targetStream: string;
   watchMinutes: number;
-  onSignInWithGoogle: () => Promise<void>;
+  onOpenAuth: (mode?: 'login' | 'signup') => void;
 }
 
 const PRESET_MINUTES = [25, 30, 45, 60] as const;
@@ -56,7 +61,7 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
   studentName,
   targetStream,
   watchMinutes,
-  onSignInWithGoogle,
+  onOpenAuth,
 }: FocusFlashCardSectionProps) {
   const [durationMins, setDurationMins] = useState<number>(25);
   const [customMinsInput, setCustomMinsInput] = useState<string>('');
@@ -70,7 +75,6 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
   const [leaderboardRows, setLeaderboardRows] = useState<LeaderboardEntry[]>([]);
   const [lbLoading, setLbLoading] = useState(false);
   const [lbError, setLbError] = useState<string | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
 
   // Refs to ensure exact Date.now() delta crediting without duplicate minutes/sessions
   const creditedMinsInSessionRef = useRef<number>(0);
@@ -82,7 +86,6 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
   const remainingSeconds = Math.ceil(Math.max(0, totalTargetMs - totalElapsedMs) / 1000);
   const progressPct = totalTargetMs > 0 ? Math.min(100, (totalElapsedMs / totalTargetMs) * 100) : 0;
 
-  // Notify parent when focus timer runs/stops
   useEffect(() => {
     onFocusRunningChange(isRunning);
   }, [isRunning, onFocusRunningChange]);
@@ -231,35 +234,36 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
     }
   };
 
-  const loadLeaderboard = useCallback(
-    async (force = false) => {
-      if (!uid) return;
-      setLbLoading(true);
-      setLbError(null);
-      try {
-        const list = await fetchLeaderboard(force);
-        setLeaderboardRows(list);
-      } catch (err) {
-        setLbError(err instanceof Error ? err.message : 'Unable to load logged-in focus rankings.');
-      } finally {
-        setLbLoading(false);
-      }
-    },
-    [uid],
-  );
+  const loadLeaderboard = useCallback(async (force = false) => {
+    setLbLoading(true);
+    setLbError(null);
+    try {
+      const list = await fetchLeaderboard(force);
+      setLeaderboardRows(list);
+    } catch (err) {
+      setLbError(formatFirestoreUiError(err, 'Unable to load logged-in focus rankings right now.'));
+    } finally {
+      setLbLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!isOpen || !uid) return;
+    if (!isOpen) return;
     void loadLeaderboard(false);
-  }, [isOpen, uid, loadLeaderboard]);
+
+    const onUpdated = () => {
+      void loadLeaderboard(true);
+    };
+    window.addEventListener(LEADERBOARD_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(LEADERBOARD_UPDATED_EVENT, onUpdated);
+  }, [isOpen, loadLeaderboard]);
 
   const myAvgHours = computeAvgFocusHours(focusMinutes, focusSessions);
   const minsIntoCurrentBlock = focusMinutes % 30;
   const xpProgressPct = Math.round((minsIntoCurrentBlock / 30) * 100);
 
-  // Strictly logged-in users ranked by Average Focus Hours
+  // Registered/Logged-In Users ranked by Average Focus Hours & Focus XP (viewable by guests too)
   const topAvgFocusUsers = useMemo(() => {
-    if (!uid) return [];
     const byId = new Map<string, LeaderboardEntry>();
     for (const row of leaderboardRows) {
       if (!row.uid || !row.displayName) continue;
@@ -269,8 +273,7 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
         typeof row.avgFocusHours === 'number'
           ? row.avgFocusHours
           : computeAvgFocusHours(mins, sessions);
-      const xp =
-        typeof row.focusXp === 'number' ? row.focusXp : computeFocusXp(mins);
+      const xp = typeof row.focusXp === 'number' ? row.focusXp : computeFocusXp(mins);
       byId.set(row.uid, {
         ...row,
         focusMinutes: mins,
@@ -280,25 +283,29 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
       });
     }
 
-    byId.set(uid, {
-      uid,
-      displayName: studentName || 'Class 10 Scholar',
-      targetStream: targetStream || 'Board Exam Mastery',
-      watchMinutes,
-      focusMinutes,
-      focusSessions: Math.max(focusMinutes > 0 ? 1 : 0, focusSessions),
-      focusXp,
-      avgFocusHours: myAvgHours,
-      quizzesCompleted: 0,
-      quizAccuracy: 0,
-      rankScore: 0,
-      rankTier: '',
-    });
+    if (uid) {
+      byId.set(uid, {
+        uid,
+        displayName: studentName || 'Class 10 Scholar',
+        targetStream: targetStream || 'Board Exam Mastery',
+        watchMinutes,
+        focusMinutes,
+        focusSessions: Math.max(focusMinutes > 0 ? 1 : 0, focusSessions),
+        focusXp,
+        avgFocusHours: myAvgHours,
+        quizzesCompleted: 0,
+        quizAccuracy: 0,
+        rankScore: 0,
+        rankTier: '',
+      });
+    }
 
     return Array.from(byId.values())
       .sort((a, b) => {
         const avgDiff = (b.avgFocusHours ?? 0) - (a.avgFocusHours ?? 0);
         if (Math.abs(avgDiff) > 0.001) return avgDiff;
+        const xpDiff = (b.focusXp ?? 0) - (a.focusXp ?? 0);
+        if (xpDiff !== 0) return xpDiff;
         return (b.focusMinutes ?? 0) - (a.focusMinutes ?? 0);
       })
       .slice(0, 10);
@@ -313,18 +320,6 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
     focusXp,
     myAvgHours,
   ]);
-
-  const handleGoogleLogin = async () => {
-    setSigningIn(true);
-    setLbError(null);
-    try {
-      await onSignInWithGoogle();
-    } catch (err) {
-      setLbError(err instanceof Error ? err.message : 'Google Sign-In failed.');
-    } finally {
-      setSigningIn(false);
-    }
-  };
 
   return (
     <section
@@ -362,7 +357,7 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
               <p className="mt-1 text-xs text-slate-400 sm:text-sm">
                 Accurate focus blocks (25 / 30 / 45 / 60m + custom) ·{' '}
                 <strong className="text-[#e5c158]">+10 XP every 30 minutes</strong> · Live
-                logged-in student rankings.
+                registered student rankings.
               </p>
             </div>
           </div>
@@ -574,7 +569,7 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
                 </div>
               </div>
 
-              {/* Right 5 Cols: Top Average Focus Hours (Strictly Logged-In Users with ID & Name) */}
+              {/* Right 5 Cols: Top Average Focus Hours (Viewable by Guests, Synced Only for Signed-In Users) */}
               <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#05070d] p-5 sm:p-6 lg:col-span-5">
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -584,72 +579,78 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
                         <span>TOP AVERAGE FOCUS HOURS</span>
                       </p>
                       <h3 className="font-display mt-1 text-xl font-semibold text-[#f4f1ea]">
-                        Logged-In Student Rankings
+                        Registered Student Rankings
                       </h3>
                     </div>
 
-                    {uid && (
-                      <button
-                        type="button"
-                        disabled={lbLoading}
-                        onClick={() => void loadLeaderboard(true)}
-                        aria-label="Refresh Top Average Focus Hours"
-                        className="rounded-lg border border-white/15 bg-[#0a0d16] p-2 text-slate-300 hover:border-[#e5c158]/50 hover:text-[#e5c158] disabled:opacity-50"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${lbLoading ? 'animate-spin' : ''}`}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={lbLoading}
+                      onClick={() => void loadLeaderboard(true)}
+                      aria-label="Refresh Top Average Focus Hours"
+                      className="rounded-lg border border-white/15 bg-[#0a0d16] p-2 text-slate-300 hover:border-[#e5c158]/50 hover:text-[#e5c158] disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${lbLoading ? 'animate-spin' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
 
-                  {!uid ? (
-                    <div className="mt-5 rounded-xl border border-[#e5c158]/30 bg-[#080b13] p-5">
+                  {/* Guest Prompt Card (shows ABOVE live registered list so guests can browse too) */}
+                  {!uid && (
+                    <div className="mt-4 rounded-xl border border-[#e5c158]/35 bg-[#080b13] p-4">
                       <p className="text-xs font-semibold text-[#f4f1ea]">
-                        Logged-In Users Only (User ID &amp; Name)
+                        Login to save progress &amp; appear on Leaderboard
                       </p>
-                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                        Only signed-in users are ranked here with their verified{' '}
-                        <strong className="text-[#f4f1ea]">User ID</strong>,{' '}
-                        <strong className="text-[#f4f1ea]">Name</strong>, and{' '}
-                        <strong className="text-[#e5c158]">Average Focus Hours</strong>. Sign in
-                        with Google to publish your focus hours and view live peer rankings.
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                        Only signed-in accounts appear on this verified leaderboard with their User
+                        ID, Name, XP &amp; Average Focus Hours.
                       </p>
-
-                      {lbError && (
-                        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
-                          {lbError}
-                        </p>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={signingIn}
-                        onClick={() => void handleGoogleLogin()}
-                        className="mt-4 inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078] disabled:opacity-60"
-                      >
-                        <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{signingIn ? 'Signing in...' : 'Sign In with Google to Rank'}</span>
-                      </button>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenAuth('login')}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#e5c158] px-3 py-1.5 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
+                        >
+                          <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Log In</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenAuth('signup')}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3 py-1.5 text-xs font-semibold text-[#f4f1ea] hover:border-[#e5c158]/50 hover:text-[#e5c158]"
+                        >
+                          <UserPlus className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                          <span>Sign Up</span>
+                        </button>
+                      </div>
                     </div>
-                  ) : (
-                    <div className="mt-4">
-                      {lbError && (
-                        <p className="mb-3 rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
-                          {lbError}
-                        </p>
-                      )}
+                  )}
 
-                      <div className="overflow-hidden rounded-xl border border-white/10 bg-[#080b13]">
-                        <div className="grid grid-cols-12 border-b border-white/10 px-3.5 py-2 text-[10px] font-semibold tracking-wider text-slate-400">
-                          <div className="col-span-2">#</div>
-                          <div className="col-span-6">NAME &amp; USER ID</div>
-                          <div className="col-span-4 text-right">AVG HRS</div>
-                        </div>
+                  <div className="mt-4">
+                    {lbError && (
+                      <p className="mb-3 rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
+                        {lbError}
+                      </p>
+                    )}
+
+                    <div className="overflow-hidden rounded-xl border border-white/10 bg-[#080b13]">
+                      <div className="grid grid-cols-12 border-b border-white/10 px-3.5 py-2 text-[10px] font-semibold tracking-wider text-slate-400">
+                        <div className="col-span-2">#</div>
+                        <div className="col-span-6">NAME &amp; USER ID</div>
+                        <div className="col-span-4 text-right">AVG HRS</div>
+                      </div>
+                      {topAvgFocusUsers.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-xs text-slate-400">
+                          {lbLoading
+                            ? 'Loading verified student leaderboard...'
+                            : 'No registered student entries yet. Sign up to claim #1!'}
+                        </p>
+                      ) : (
                         <ul className="max-h-72 divide-y divide-white/10 overflow-y-auto">
                           {topAvgFocusUsers.map((entry, idx) => {
-                            const isMe = entry.uid === uid;
+                            const isMe = Boolean(uid && entry.uid === uid);
                             return (
                               <li
                                 key={entry.uid}
@@ -685,9 +686,9 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
                             );
                           })}
                         </ul>
-                      </div>
+                      )}
                     </div>
-                  )}
+                  </div>
                 </div>
 
                 <p className="mt-4 text-[11px] leading-relaxed text-slate-500">

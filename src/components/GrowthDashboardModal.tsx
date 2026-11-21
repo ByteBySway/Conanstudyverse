@@ -2,12 +2,15 @@ import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   BookCheck,
+  CheckCircle2,
   Clock,
+  LogIn,
   LogOut,
   RotateCcw,
   Trash2,
   Trophy,
   UserCheck,
+  UserPlus,
   X,
   Zap,
 } from 'lucide-react';
@@ -27,8 +30,11 @@ interface GrowthDashboardModalProps {
   focusSessions: number;
   focusXp: number;
   focusRunning: boolean;
+  authSuccessMessage?: string | null;
+  onDismissAuthMessage?: () => void;
   onOpenFocusSection: () => void;
   onClose: () => void;
+  onOpenAuth: (mode?: 'login' | 'signup') => void;
   onGoogleSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onToggleWatched: (videoId: string) => void;
@@ -45,8 +51,11 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   focusSessions,
   focusXp,
   focusRunning,
+  authSuccessMessage,
+  onDismissAuthMessage,
   onOpenFocusSection,
   onClose,
+  onOpenAuth,
   onGoogleSignIn,
   onSignOut,
   onToggleWatched,
@@ -55,6 +64,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   onOpenLeaderboard,
 }: GrowthDashboardModalProps) {
   const [authLoading, setAuthLoading] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const stats = useMemo(() => {
@@ -149,6 +159,16 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
     }
   };
 
+  const handleSignOutClick = async () => {
+    setSigningOut(true);
+    try {
+      await onSignOut();
+      onDismissAuthMessage?.();
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
   const hoursLabel =
     stats.totalMinutes >= 60
       ? `${(stats.totalMinutes / 60).toFixed(1)} hrs`
@@ -187,10 +207,10 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                 <h2 className="font-display mt-1 text-3xl font-semibold text-[#f4f1ea]">
                   {student ? `${student.name}’s Class 10 Profile` : 'Your Class 10 Study Hub'}
                 </h2>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="font-mono-tabular mt-1 text-xs text-slate-400">
                   {student
                     ? `${rank.rankTier} · ${rank.rankScore} Study Score · ID: ${student.uid}`
-                    : 'Sign in with Google to save watched lectures, focus hours, and Focus XP to the live Leaderboard.'}
+                    : 'Sign up or log in to isolate your personal progress, earn Focus XP, and rank on the Leaderboard.'}
                 </p>
               </div>
               <button
@@ -203,27 +223,70 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
               </button>
             </div>
 
-            {/* Google Sign-In Panel when signed out */}
+            {authSuccessMessage && student && (
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-200">
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <span>{authSuccessMessage}</span>
+                </span>
+                {onDismissAuthMessage && (
+                  <button
+                    type="button"
+                    onClick={onDismissAuthMessage}
+                    className="text-[11px] font-medium text-emerald-300 hover:underline"
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Auth Panel when signed out */}
             {!student && (
               <div className="mt-6 rounded-xl border border-[#e5c158]/30 bg-[#05070d] p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <h3 className="text-sm font-semibold text-[#f4f1ea]">
-                      Sign in with Google (Firebase Auth)
+                      Log In or Create a Free Student Account
                     </h3>
                     <p className="mt-1 text-xs text-slate-400">
-                      Sync your CBSE Class 10 progress and publish your User ID, Name &amp; Average Focus Hours on the Leaderboard.
+                      Save your watched chapters, Focus XP &amp; Average Focus Hours under your own
+                      verified User ID.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    disabled={authLoading}
-                    onClick={() => void handleGoogleLogin()}
-                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-[#e5c158] px-4 py-2.5 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] disabled:opacity-60"
-                  >
-                    <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{authLoading ? 'Signing in...' : 'Continue with Google'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAuth('login');
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
+                    >
+                      <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Log In</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAuth('signup');
+                      }}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-semibold text-[#f4f1ea] transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                    >
+                      <UserPlus className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                      <span>Sign Up</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={() => void handleGoogleLogin()}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158] disabled:opacity-60"
+                    >
+                      <UserCheck className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                      <span>{authLoading ? 'Signing in...' : 'Google'}</span>
+                    </button>
+                  </div>
                 </div>
                 {authError && (
                   <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-950/30 px-3 py-2 text-xs text-rose-300">
@@ -401,17 +464,24 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
 
             {/* Footer Profile Actions */}
             {student && (
-              <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
-                <span className="text-xs text-slate-500">
-                  Signed in as {student.email || student.name}
-                </span>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <div className="text-xs text-slate-400">
+                  Signed in as{' '}
+                  <strong className="text-[#f4f1ea]">{student.email || student.name}</strong>
+                  {student.uid && (
+                    <span className="font-mono-tabular ml-2 text-[11px] text-slate-500">
+                      (UID: {student.uid})
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
-                  onClick={() => void onSignOut()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-[#e5c158]/40 hover:text-[#e5c158]"
+                  disabled={signingOut}
+                  onClick={() => void handleSignOutClick()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-rose-400/50 hover:text-rose-300 disabled:opacity-60"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign Out</span>
+                  <span>{signingOut ? 'Logging out...' : 'Log Out'}</span>
                 </button>
               </div>
             )}

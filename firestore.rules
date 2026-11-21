@@ -162,7 +162,7 @@ service cloud.firestore {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
 
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(userId)
         && isOwner(userId)
         && isValidUserProfile(incoming())
@@ -174,7 +174,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(userId)
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
@@ -231,17 +231,17 @@ service cloud.firestore {
 
     // --- 2. LEADERBOARD ENTRIES (Public Non-PII Ranking Records) ---
     match /leaderboard_entries/{userId} {
-      allow get: if isSignedIn() && isValidId(userId) && existing().rankScore >= 0;
-      allow list: if isSignedIn() && resource.data.rankScore >= 0;
+      allow get: if isValidId(userId) && existing().rankScore >= 0;
+      allow list: if resource.data.rankScore >= 0;
 
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(userId)
         && isOwner(userId)
         && isValidLeaderboardEntry(incoming())
         && incoming().uid == request.auth.uid
         && incoming().updatedAt == request.time;
 
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(userId)
         && isValidLeaderboardEntry(incoming())
         && incoming().uid == existing().uid
