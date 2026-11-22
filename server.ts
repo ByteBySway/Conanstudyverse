@@ -5,12 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_ADSENSE_CLIENT_ID,
-  PRODUCTION_SITE_ORIGIN,
   generateAdsTxt,
+  generateRobotsTxt,
   generateSitemapXml,
   injectSeoIntoHtml,
   parseLocationRoute,
+  resolveSiteOrigin,
 } from './src/lib/seo.ts';
+import { resolveFastPyqPdf } from './server/pyqFastPdf.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,28 +88,70 @@ async function startServer() {
     });
   });
 
+  // Fast CBSE PYQ single-PDF accelerator (streams ~1-3 MB Set-1 PDF from official CBSE ZIPs via HTTP Range requests)
+  app.get('/api/pyq/fast-pdf', async (req, res) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+    const stream = typeof req.query.stream === 'string' ? req.query.stream : '';
+    const suggestedName = typeof req.query.name === 'string' ? req.query.name : '';
+    const forceDownload = req.query.download === '1';
+
+    if (!rawUrl) {
+      res.status(400).json({ ok: false, error: 'Missing url parameter.' });
+      return;
+    }
+
+    const result = await resolveFastPyqPdf({ rawUrl, stream, suggestedName });
+    if (result.kind === 'error') {
+      res.status(result.statusCode || 400).json({ ok: false, error: result.error });
+      return;
+    }
+    if (result.kind === 'redirect' && result.redirectUrl) {
+      res.redirect(302, result.redirectUrl);
+      return;
+    }
+    if (result.kind === 'pdf' && result.buffer) {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `${forceDownload ? 'attachment' : 'inline'}; filename="${result.filename || 'studyverse-cbse-pyq.pdf'}"`,
+      );
+      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+      res.setHeader('Content-Length', String(result.buffer.length));
+      res.send(result.buffer);
+      return;
+    }
+
+    res.status(502).json({ ok: false, error: 'Unable to resolve PDF.' });
+  });
+
   // Dynamic Sitemap & Robots endpoints (serves all populated Class 10 + PYQ + Legal routes)
   app.get('/sitemap.xml', (req, res) => {
-    const reqOrigin =
-      process.env.APP_URL ||
-      (req.get('host')?.includes('vercel.app')
-        ? `https://${req.get('host')}`
-        : PRODUCTION_SITE_ORIGIN);
+    const reqHost = (req.get('host') || '').toLowerCase();
+    const hostOrigin =
+      reqHost &&
+      !reqHost.startsWith('localhost') &&
+      !reqHost.startsWith('127.0.0.1') &&
+      !reqHost.includes('.run.app')
+        ? `https://${reqHost}`
+        : undefined;
+    const reqOrigin = resolveSiteOrigin(hostOrigin);
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.send(generateSitemapXml(reqOrigin));
   });
 
   app.get('/robots.txt', (req, res) => {
-    const reqOrigin =
-      process.env.APP_URL ||
-      (req.get('host')?.includes('vercel.app')
-        ? `https://${req.get('host')}`
-        : PRODUCTION_SITE_ORIGIN);
+    const reqHost = (req.get('host') || '').toLowerCase();
+    const hostOrigin =
+      reqHost &&
+      !reqHost.startsWith('localhost') &&
+      !reqHost.startsWith('127.0.0.1') &&
+      !reqHost.includes('.run.app')
+        ? `https://${reqHost}`
+        : undefined;
+    const reqOrigin = resolveSiteOrigin(hostOrigin);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send(
-      `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /parental-consent\n\nSitemap: ${reqOrigin.replace(/\/+$/, '')}/sitemap.xml\n`,
-    );
+    res.send(generateRobotsTxt(reqOrigin));
   });
 
   app.get('/ads.txt', (_req, res) => {
@@ -153,10 +197,18 @@ async function startServer() {
         process.env.ADSENSE_CLIENT_ID ||
         process.env.ADSENSE_PUBLISHER_ID ||
         DEFAULT_ADSENSE_CLIENT_ID;
+      const reqHost = (req.get('host') || '').toLowerCase();
+      const hostOrigin =
+        reqHost &&
+        !reqHost.startsWith('localhost') &&
+        !reqHost.startsWith('127.0.0.1') &&
+        !reqHost.includes('.run.app')
+          ? `https://${reqHost}`
+          : undefined;
       const html = injectSeoIntoHtml(
         baseDistHtml,
         route,
-        PRODUCTION_SITE_ORIGIN,
+        resolveSiteOrigin(hostOrigin),
         adsenseClientId,
       );
       res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);

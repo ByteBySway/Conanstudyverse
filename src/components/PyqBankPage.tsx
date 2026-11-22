@@ -16,12 +16,18 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  Target,
 } from 'lucide-react';
 import { PYQ_SUBJECT_CARDS, slugToPyqSubjectName } from '../data/pyqCatalog';
 import { trackPyqPaperDownload } from '../lib/analytics';
 import { fetchPublishedPyqPapers } from '../lib/firebase';
-import { getPyqSubjectPath } from '../lib/seo';
-import type { PyqExamType, PyqPaperRecord, PyqSubjectSlug } from '../types/studyverse';
+import { getPyqSubjectPath, getTestSkillPath } from '../lib/seo';
+import type {
+  PyqExamType,
+  PyqPaperRecord,
+  PyqSubjectSlug,
+  SubjectId,
+} from '../types/studyverse';
 
 interface PyqBankPageProps {
   activeSubjectSlug: PyqSubjectSlug | null;
@@ -29,6 +35,7 @@ interface PyqBankPageProps {
   onNavigateHome: () => void;
   onNavigatePyqHub: () => void;
   onNavigatePyqSubject: (slug: PyqSubjectSlug) => void;
+  onNavigateTestSkill: (subjectId?: SubjectId) => void;
   onNavigateAdminPyq: () => void;
 }
 
@@ -51,6 +58,7 @@ export const PyqBankPage = memo(function PyqBankPage({
   onNavigateHome,
   onNavigatePyqHub,
   onNavigatePyqSubject,
+  onNavigateTestSkill,
   onNavigateAdminPyq,
 }: PyqBankPageProps) {
   const [papers, setPapers] = useState<PyqPaperRecord[]>([]);
@@ -303,6 +311,33 @@ export const PyqBankPage = memo(function PyqBankPage({
             );
           })}
         </div>
+
+        {/* Cross-Link to Interactive Test Skill PYQ Quizzes */}
+        <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-[#e5c158]/35 bg-[#080b13] p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-[#e5c158]">
+              <Target className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>PRACTICE INTERACTIVELY (+5 XP / ANSWER)</span>
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-semibold text-[#f4f1ea]">
+              Ready to Test Your Skill on Chapter-Wise PYQs?
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Try our Top 20 PYQs across every Class 10 chapter with instant mistake explanations.
+            </p>
+          </div>
+          <a
+            href="/test-skill"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateTestSkill('maths');
+            }}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#e5c158] px-5 py-2.5 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
+          >
+            <span>Open Test Skill Quizzes</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
       </section>
     );
   }
@@ -379,6 +414,23 @@ export const PyqBankPage = memo(function PyqBankPage({
               </a>
             );
           })}
+          {(() => {
+            const mappedSubjectId: SubjectId =
+              activeSubjectSlug === 'mathematics' ? 'maths' : activeSubjectSlug;
+            return (
+              <a
+                href={getTestSkillPath(mappedSubjectId)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateTestSkill(mappedSubjectId);
+                }}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
+              >
+                <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Test Skill Quizzes</span>
+              </a>
+            );
+          })()}
           {isAdmin && (
             <a
               href="/admin/pyq"
@@ -546,7 +598,19 @@ export const PyqBankPage = memo(function PyqBankPage({
       {!loading && !error && filteredPapers.length > 0 && (
         <div className="mt-6 space-y-3">
           {filteredPapers.map((paper) => {
-            const isPdf = paper.downloadUrl.toLowerCase().includes('.pdf') || paper.downloadType === 'storage_pdf';
+            const lowerUrl = paper.downloadUrl.toLowerCase();
+            const isZipArchive =
+              paper.downloadType === 'official_link' && lowerUrl.endsWith('.zip');
+            const isStoragePdf = paper.downloadType === 'storage_pdf';
+            const fastPdfHref = isStoragePdf
+              ? paper.downloadUrl
+              : `/api/pyq/fast-pdf?url=${encodeURIComponent(paper.downloadUrl)}&stream=${encodeURIComponent((paper.mathematicsType || '').toLowerCase())}&name=${encodeURIComponent(`${paper.id}.pdf`)}`;
+            const fastMsHref = paper.markingSchemeUrl
+              ? paper.markingSchemeUrl.includes('firebasestorage')
+                ? paper.markingSchemeUrl
+                : `/api/pyq/fast-pdf?url=${encodeURIComponent(paper.markingSchemeUrl)}&name=${encodeURIComponent(`${paper.id}-marking-scheme.pdf`)}`
+              : null;
+
             return (
               <div
                 key={paper.id}
@@ -567,7 +631,7 @@ export const PyqBankPage = memo(function PyqBankPage({
                     )}
                     <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
                       <FileCheck2 className="h-3 w-3" aria-hidden="true" />
-                      <span>Verified Available</span>
+                      <span>{isZipArchive ? 'Fast PDF Ready' : 'Verified Available'}</span>
                     </span>
                   </div>
 
@@ -576,7 +640,9 @@ export const PyqBankPage = memo(function PyqBankPage({
                   </h2>
 
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                    <span className="font-mono-tabular">{paper.fileSize}</span>
+                    <span className="font-mono-tabular">
+                      {isZipArchive ? `~1–3 MB Fast PDF (Full Bundle: ${paper.fileSize})` : paper.fileSize}
+                    </span>
                     <span>
                       Source:{' '}
                       <a
@@ -591,11 +657,11 @@ export const PyqBankPage = memo(function PyqBankPage({
                   </div>
                 </div>
 
-                {/* Desktop & Android Safe Download / Open Actions */}
+                {/* Desktop & Android Safe Fast PDF + Official Source Actions */}
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                  {paper.markingSchemeUrl && (
+                  {fastMsHref && (
                     <a
-                      href={paper.markingSchemeUrl}
+                      href={fastMsHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() =>
@@ -612,22 +678,37 @@ export const PyqBankPage = memo(function PyqBankPage({
                     </a>
                   )}
 
+                  {isZipArchive && (
+                    <a
+                      href={paper.downloadUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() =>
+                        trackPyqPaperDownload(
+                          paper.subjectSlug,
+                          paper.year,
+                          `${paper.examinationType} Full ZIP`,
+                        )
+                      }
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#05070d] px-3.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-[#e5c158]/50 hover:text-[#e5c158]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                      <span>Full ZIP ({paper.fileSize})</span>
+                    </a>
+                  )}
+
                   <a
-                    href={paper.downloadUrl}
+                    href={fastPdfHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    download={paper.downloadType === 'storage_pdf' ? `${paper.id}.pdf` : undefined}
+                    download={isStoragePdf ? `${paper.id}.pdf` : undefined}
                     onClick={() =>
                       trackPyqPaperDownload(paper.subjectSlug, paper.year, paper.examinationType)
                     }
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
                   >
-                    {isPdf ? (
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>{isPdf ? 'Open / Download PDF' : 'Download Official ZIP'}</span>
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isZipArchive ? 'Fast Set-1 PDF' : 'Open / Download PDF'}</span>
                   </a>
                 </div>
               </div>

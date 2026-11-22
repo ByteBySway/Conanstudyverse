@@ -10,25 +10,48 @@ import {
   ExternalLink,
   FileText,
   Play,
+  Target,
 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { SUBJECT_THUMBNAILS } from '../data/subjectMedia';
 import { trackVideoClick } from '../lib/analytics';
 import { getChapterPath, getSubjectPath } from '../lib/seo';
-import type { CuratedChannel, SubjectId, WatchedVideoMap } from '../types/studyverse';
+import type {
+  Chapter,
+  CuratedChannel,
+  SubjectId,
+  TestSkillLocalState,
+  WatchedVideoMap,
+} from '../types/studyverse';
 import { AdSlot } from './AdSlot';
 import { ChapterNotesPanel } from './ChapterNotesPanel';
 import { SpotlightCard } from './SpotlightCard';
+import { TestSkillQuizPlayer } from './TestSkillQuizPlayer';
 
 interface ChapterPageFlipViewProps {
   subjectId: SubjectId;
   chapterId: string;
   watchedVideos: WatchedVideoMap;
+  quizState: TestSkillLocalState;
+  isSignedIn: boolean;
   onBackHome: () => void;
   onBackToChapters: () => void;
   onSwitchSubject: (subjectId: SubjectId) => void;
   onOpenChapter: (chapterId: string) => void;
   onToggleWatched: (videoId: string) => void;
+  onAnswerQuestion: (args: {
+    subjectId: SubjectId;
+    chapterId: string;
+    questionId: string;
+    isCorrect: boolean;
+  }) => { awardedXp: number; alreadyBanked: boolean };
+  onCompleteChapterQuiz: (args: {
+    subjectId: SubjectId;
+    chapter: Chapter;
+    sessionScore: number;
+    sessionQuestions: number;
+  }) => void;
+  onOpenAuth: (mode?: 'login' | 'signup') => void;
   onOpenDashboard: () => void;
 }
 
@@ -44,11 +67,16 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
   subjectId,
   chapterId,
   watchedVideos,
+  quizState,
+  isSignedIn,
   onBackHome,
   onBackToChapters,
   onSwitchSubject,
   onOpenChapter,
   onToggleWatched,
+  onAnswerQuestion,
+  onCompleteChapterQuiz,
+  onOpenAuth,
   onOpenDashboard,
 }: ChapterPageFlipViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
@@ -61,6 +89,10 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
     window.setTimeout(() => {
       notesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
+  };
+
+  const handleScrollToTestSkill = () => {
+    document.getElementById('test-skill')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const subject = useMemo(
@@ -274,10 +306,18 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleOpenAndScrollToNotes}
+                onClick={handleScrollToTestSkill}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
               >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Test Skill · 20 PYQs (+5 XP)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenAndScrollToNotes}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
                 <span>Verified Free Notes &amp; Diagrams</span>
               </button>
             </div>
@@ -475,6 +515,22 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
               </motion.div>
             )}
           </AnimatePresence>
+        </div>
+
+        {/* Embedded Chapter Test Skill Top 20 PYQ Quiz (+5 XP/Answer + Incorrect Reasons) */}
+        <div className="mt-10 border-t border-white/10 pt-8">
+          <TestSkillQuizPlayer
+            subjectId={subject.id}
+            subjectName={subject.name}
+            chapter={chapter}
+            quizState={quizState}
+            isSignedIn={isSignedIn}
+            onAnswerQuestion={onAnswerQuestion}
+            onCompleteChapterQuiz={onCompleteChapterQuiz}
+            onOpenAuth={onOpenAuth}
+            onNextChapter={nextChapter ? () => onOpenChapter(nextChapter.id) : undefined}
+            nextChapterTitle={nextChapter ? `Ch ${nextChapter.number}` : undefined}
+          />
         </div>
 
         {/* Reserved Student-Safe Ad Slot Separated From Interactive Tools */}

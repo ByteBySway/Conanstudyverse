@@ -8,6 +8,7 @@ import {
   LogOut,
   RotateCcw,
   ShieldCheck,
+  Target,
   Trash2,
   Trophy,
   UserCheck,
@@ -16,6 +17,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { SUBJECTS, TOTAL_CURATED_VIDEOS } from '../data/curriculum';
+import { TEST_SKILL_TOTAL_QUESTIONS } from '../data/testSkill';
 import { computeAvgFocusHours, computeStudyRank } from '../lib/ranking';
 import type {
   StudentProfile,
@@ -33,9 +35,14 @@ interface GrowthDashboardModalProps {
   focusSessions: number;
   focusXp: number;
   focusRunning: boolean;
+  quizXp: number;
+  quizMasteredCount: number;
+  quizzesCompleted: number;
+  quizTotalQuestions: number;
   authSuccessMessage?: string | null;
   onDismissAuthMessage?: () => void;
   onOpenFocusSection: () => void;
+  onOpenTestSkill: () => void;
   onClose: () => void;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
   onGoogleSignIn: () => Promise<void>;
@@ -56,9 +63,14 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   focusSessions,
   focusXp,
   focusRunning,
+  quizXp,
+  quizMasteredCount,
+  quizzesCompleted,
+  quizTotalQuestions,
   authSuccessMessage,
   onDismissAuthMessage,
   onOpenFocusSection,
+  onOpenTestSkill,
   onClose,
   onOpenAuth,
   onGoogleSignIn,
@@ -148,8 +160,20 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
         watchMinutes: stats.totalMinutes,
         focusMinutes,
         focusXp,
+        quizXp,
+        quizzesCompleted,
+        quizTotalCorrect: quizMasteredCount,
+        quizTotalQuestions,
       }),
-    [stats.totalMinutes, focusMinutes, focusXp],
+    [
+      stats.totalMinutes,
+      focusMinutes,
+      focusXp,
+      quizXp,
+      quizzesCompleted,
+      quizMasteredCount,
+      quizTotalQuestions,
+    ],
   );
 
   const avgFocusHours = computeAvgFocusHours(focusMinutes, focusSessions);
@@ -314,14 +338,23 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
+                          disabled={authLoading}
+                          onClick={() => void handleGoogleLogin()}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] disabled:opacity-60"
+                        >
+                          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{authLoading ? 'Signing in...' : 'Continue with Google'}</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => {
                             onClose();
                             onOpenAuth('login');
                           }}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-semibold text-[#f4f1ea] transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
                         >
-                          <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Log In</span>
+                          <LogIn className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                          <span>Email Log In</span>
                         </button>
                         <button
                           type="button"
@@ -329,19 +362,10 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                             onClose();
                             onOpenAuth('signup');
                           }}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-semibold text-[#f4f1ea] transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
                         >
                           <UserPlus className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
                           <span>Sign Up</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={authLoading}
-                          onClick={() => void handleGoogleLogin()}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158] disabled:opacity-60"
-                        >
-                          <UserCheck className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                          <span>{authLoading ? 'Signing in...' : 'Google'}</span>
                         </button>
                       </div>
                     </div>
@@ -390,13 +414,15 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
 
                   <div className="rounded-xl border border-white/10 bg-[#05070d] p-4">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Focus XP</span>
+                      <span>Focus &amp; Quiz XP</span>
                       <Zap className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
                     </div>
                     <p className="font-mono-tabular mt-2 text-xl font-semibold text-[#f4f1ea]">
-                      {focusXp} XP
+                      {focusXp + quizXp} XP
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">+10 XP / 30 min</p>
+                    <p className="font-mono-tabular mt-0.5 text-[11px] text-slate-400">
+                      {focusXp} Focus · {quizXp} Quiz ({quizMasteredCount}/{TEST_SKILL_TOTAL_QUESTIONS})
+                    </p>
                   </div>
 
                   <div className="rounded-xl border border-[#e5c158]/30 bg-[#05070d] p-4">
@@ -411,18 +437,29 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                   </div>
                 </div>
 
-                {/* Quick Focus & Leaderboard Actions */}
+                {/* Quick Focus, Test Skill & Leaderboard Actions */}
                 <div className="mt-4 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenTestSkill();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
+                  >
+                    <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Open Test Skill PYQs (+5 XP)</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       onClose();
                       onOpenFocusSection();
                     }}
-                    className="inline-flex items-center gap-2 rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#05070d] px-4 py-2 text-xs font-medium text-[#f4f1ea] hover:border-[#e5c158]/60 hover:text-[#e5c158]"
                   >
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Open Focus Studio Flash Card</span>
+                    <Clock className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                    <span>Focus Timer</span>
                   </button>
                   <button
                     type="button"
@@ -433,7 +470,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                     className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#05070d] px-4 py-2 text-xs font-medium text-[#f4f1ea] hover:border-[#e5c158]/60 hover:text-[#e5c158]"
                   >
                     <Trophy className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                    <span>Open Top Focus Leaderboard</span>
+                    <span>Leaderboard</span>
                   </button>
                 </div>
 

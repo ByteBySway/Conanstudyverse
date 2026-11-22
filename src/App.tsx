@@ -17,13 +17,16 @@ import { PyqBankFlashcard } from './components/PyqBankFlashcard';
 import { SideVerticalBadge } from './components/SideVerticalBadge';
 import { SiteFooter } from './components/SiteFooter';
 import { SpotlightCard } from './components/SpotlightCard';
+import { TestSkillHomeCard } from './components/TestSkillHomeCard';
 import { SUBJECTS } from './data/curriculum';
+import { TEST_SKILL_XP_PER_CORRECT } from './data/testSkill';
 import { SUBJECT_THUMBNAILS } from './data/subjectMedia';
 import { initAnalytics, trackChapterVisit, trackFocusSession, trackPageView } from './lib/analytics';
 import {
   checkIsAdminUser,
   ensureUserCloudProfile,
   readCachedCloudProfile,
+  recordQuizAttemptToCloud,
   signInWithGoogle,
   signOutFirebase,
   subscribeToAuth,
@@ -38,12 +41,14 @@ import {
   parseLocationRoute,
   routeToPath,
 } from './lib/seo';
-import { computeFocusXp, computeStudyRank } from './lib/ranking';
+import { computeFocusXp, computeQuizXp, computeStudyRank } from './lib/ranking';
 import type {
+  Chapter,
   FocusLocalStats,
   PyqSubjectSlug,
   StudentProfile,
   SubjectId,
+  TestSkillLocalState,
   UserCloudProgress,
   WatchedVideoMap,
 } from './types/studyverse';
@@ -56,6 +61,9 @@ const ChapterPageFlipView = lazy(() =>
 );
 const PyqBankPage = lazy(() =>
   import('./components/PyqBankPage').then((m) => ({ default: m.PyqBankPage })),
+);
+const TestSkillHubPage = lazy(() =>
+  import('./components/TestSkillHubPage').then((m) => ({ default: m.TestSkillHubPage })),
 );
 const AdminPyqPage = lazy(() =>
   import('./components/AdminPyqPage').then((m) => ({ default: m.AdminPyqPage })),
@@ -83,12 +91,21 @@ const STORAGE_KEYS = {
   focusGuest: 'studyverse_focus_guest_v1',
   focusLegacyStats: 'studyverse_focus_stats_v1',
   focusLegacyMins: 'studyverse_focus_mins_v1',
+  quizGuest: 'studyverse_quiz_guest_v1',
 };
 
 const EMPTY_FOCUS_STATS: FocusLocalStats = {
   focusMinutes: 0,
   focusSessions: 0,
   focusXp: 0,
+};
+
+const EMPTY_QUIZ_STATE: TestSkillLocalState = {
+  version: 1,
+  bankedQuestionIds: [],
+  quizzesCompleted: 0,
+  totalQuestionsAttempted: 0,
+  chapters: {},
 };
 
 function getWatchedStorageKey(uid: string | null): string {
@@ -99,12 +116,21 @@ function getFocusStorageKey(uid: string | null): string {
   return uid ? `studyverse_focus_u_${uid}` : STORAGE_KEYS.focusGuest;
 }
 
+function getQuizStorageKey(uid: string | null): string {
+  return uid ? `studyverse_quiz_u_${uid}` : STORAGE_KEYS.quizGuest;
+}
+
 function syncClientSeoHead(route: RouteState) {
   if (typeof document === 'undefined') return;
-  const origin =
-    typeof window !== 'undefined' && window.location.hostname.endsWith('vercel.app')
-      ? window.location.origin
-      : PRODUCTION_SITE_ORIGIN;
+  const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  const isCustomOrProdHost =
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    host !== '' &&
+    host !== 'localhost' &&
+    host !== '127.0.0.1' &&
+    !host.endsWith('.run.app');
+  const origin = isCustomOrProdHost ? window.location.origin : PRODUCTION_SITE_ORIGIN;
   const seo = getSeoMetadata(route, origin);
 
   document.title = seo.title;
@@ -236,6 +262,44 @@ function readFocusForOwner(uid: string | null): FocusLocalStats {
   return { ...EMPTY_FOCUS_STATS };
 }
 
+function readQuizForOwner(uid: string | null): TestSkillLocalState {
+  const stored = readJsonStorage<Partial<TestSkillLocalState> | null>(
+    getQuizStorageKey(uid),
+    null,
+  );
+  if (!stored || typeof stored !== 'object') {
+    return { ...EMPTY_QUIZ_STATE, bankedQuestionIds: [], chapters: {} };
+  }
+  const banked = Array.isArray(stored.bankedQuestionIds)
+    ? Array.from(new Set(stored.bankedQuestionIds.filter((id) => typeof id === 'string')))
+    : [];
+  const chapters: TestSkillLocalState['chapters'] = {};
+  if (stored.chapters && typeof stored.chapters === 'object') {
+    Object.entries(stored.chapters).forEach(([chId, val]) => {
+      if (!val || typeof val !== 'object') return;
+      chapters[chId] = {
+        bestScore: Math.max(0, Number(val.bestScore || 0)),
+        lastScore: Math.max(0, Number(val.lastScore || 0)),
+        attempts: Math.max(0, Number(val.attempts || 0)),
+        masteredQuestionIds: Array.isArray(val.masteredQuestionIds)
+          ? Array.from(new Set(val.masteredQuestionIds.filter((x) => typeof x === 'string')))
+          : [],
+        lastAttemptedAt: typeof val.lastAttemptedAt === 'string' ? val.lastAttemptedAt : undefined,
+      };
+    });
+  }
+  return {
+    version: 1,
+    bankedQuestionIds: banked,
+    quizzesCompleted: Math.max(0, Math.round(Number(stored.quizzesCompleted || 0))),
+    totalQuestionsAttempted: Math.max(
+      banked.length,
+      Math.round(Number(stored.totalQuestionsAttempted || 0)),
+    ),
+    chapters,
+  };
+}
+
 function computeWatchMinutesFromMap(map: WatchedVideoMap): number {
   let mins = 0;
   SUBJECTS.forEach((subj) => {
@@ -269,6 +333,9 @@ export default function App() {
   );
   const [focusStats, setFocusStats] = useState<FocusLocalStats>(() =>
     readFocusForOwner(initialOwnerUid),
+  );
+  const [quizState, setQuizState] = useState<TestSkillLocalState>(() =>
+    readQuizForOwner(initialOwnerUid),
   );
 
   // Strictly default Focus Flash Card & Timer to OFF / collapsed on initial load and page reload
@@ -306,6 +373,8 @@ export default function App() {
   watchedRef.current = watchedVideos;
   const focusStatsRef = useRef(focusStats);
   focusStatsRef.current = focusStats;
+  const quizStateRef = useRef(quizState);
+  quizStateRef.current = quizState;
 
   // Firebase Auth listener + Multi-account Isolated Hydration + Cloud Reconciliation
   useEffect(() => {
@@ -318,6 +387,7 @@ export default function App() {
         setEmailVerified(false);
         setWatchedVideos(readWatchedForOwner(null));
         setFocusStats(readFocusForOwner(null));
+        setQuizState(readQuizForOwner(null));
         return;
       }
 
@@ -332,25 +402,39 @@ export default function App() {
       const transitioningFromGuest = activeOwnerUidRef.current === null;
       const scopedWatched = readWatchedForOwner(uid);
       const scopedFocus = readFocusForOwner(uid);
+      const scopedQuiz = readQuizForOwner(uid);
       const hasScopedData =
-        Object.keys(scopedWatched).length > 0 || scopedFocus.focusMinutes > 0;
+        Object.keys(scopedWatched).length > 0 ||
+        scopedFocus.focusMinutes > 0 ||
+        scopedQuiz.bankedQuestionIds.length > 0 ||
+        scopedQuiz.quizzesCompleted > 0;
 
       // Only carry guest progress over if signing in fresh from guest AND this account has no local scoped cache yet
       let nextWatched = { ...scopedWatched };
       let nextFocus = { ...scopedFocus };
+      let nextQuiz = scopedQuiz;
       if (transitioningFromGuest && !hasScopedData) {
         const guestWatched = watchedRef.current;
         const guestFocus = focusStatsRef.current;
+        const guestQuiz = quizStateRef.current;
         if (Object.keys(guestWatched).length > 0) {
           nextWatched = { ...guestWatched };
         }
         if (guestFocus.focusMinutes > 0) {
           nextFocus = { ...guestFocus };
         }
+        if (
+          guestQuiz.bankedQuestionIds.length > 0 ||
+          guestQuiz.quizzesCompleted > 0 ||
+          guestQuiz.totalQuestionsAttempted > 0
+        ) {
+          nextQuiz = guestQuiz;
+        }
         // Clear guest cache after adoption so a future different account doesn't inherit it
         try {
           window.localStorage.removeItem(STORAGE_KEYS.watchedGuest);
           window.localStorage.removeItem(STORAGE_KEYS.focusGuest);
+          window.localStorage.removeItem(STORAGE_KEYS.quizGuest);
         } catch {
           // Ignore
         }
@@ -359,6 +443,7 @@ export default function App() {
       activeOwnerUidRef.current = uid;
       setWatchedVideos(nextWatched);
       setFocusStats(nextFocus);
+      setQuizState(nextQuiz);
 
       const cachedProfile = readCachedCloudProfile(uid);
       if (cachedProfile) {
@@ -444,6 +529,25 @@ export default function App() {
               focusXp: mergedXp,
             };
           });
+
+          setQuizState((prev) => {
+            const nextCompleted = Math.max(prev.quizzesCompleted, profile.quizzesCompleted || 0);
+            const nextTotalQ = Math.max(
+              prev.totalQuestionsAttempted,
+              profile.quizTotalQuestions || 0,
+            );
+            if (
+              nextCompleted === prev.quizzesCompleted &&
+              nextTotalQ === prev.totalQuestionsAttempted
+            ) {
+              return prev;
+            }
+            return {
+              ...prev,
+              quizzesCompleted: nextCompleted,
+              totalQuestionsAttempted: nextTotalQ,
+            };
+          });
         })
         .catch((err) => {
           console.error('Failed to hydrate cloud profile:', err);
@@ -464,6 +568,11 @@ export default function App() {
   }, [watchedVideos, student?.uid]);
 
   useEffect(() => {
+    const ownerUid = activeOwnerUidRef.current;
+    writeJsonStorage(getQuizStorageKey(ownerUid), quizState);
+  }, [quizState, student?.uid]);
+
+  useEffect(() => {
     try {
       if (student?.uid) {
         window.localStorage.setItem(STORAGE_KEYS.student, JSON.stringify(student));
@@ -475,9 +584,23 @@ export default function App() {
     }
   }, [student]);
 
-  // Debounced sync of watched videos & focus time to Firestore (2.5s coalescing)
+  // Debounced sync of watched videos, focus time & quiz rank metrics to Firestore (2.5s coalescing)
   useEffect(() => {
     if (!cloudProgress?.uid || !student?.uid || cloudProgress.uid !== student.uid) return;
+    const totalCorrectCount = Math.max(
+      cloudProgress.quizTotalCorrect || 0,
+      quizState.bankedQuestionIds.length,
+    );
+    const totalAttemptedQuestions = Math.max(
+      cloudProgress.quizTotalQuestions || 0,
+      quizState.totalQuestionsAttempted,
+      totalCorrectCount,
+    );
+    const completedCount = Math.max(
+      cloudProgress.quizzesCompleted || 0,
+      quizState.quizzesCompleted,
+    );
+
     const timer = window.setTimeout(() => {
       void syncStudyProgressToCloud({
         uid: cloudProgress.uid,
@@ -488,6 +611,9 @@ export default function App() {
         focusMinutes: focusStats.focusMinutes,
         focusSessions: focusStats.focusSessions,
         focusXp: focusStats.focusXp,
+        quizzesCompleted: completedCount,
+        quizTotalCorrect: totalCorrectCount,
+        quizTotalQuestions: totalAttemptedQuestions,
       }).catch(() => {
         // Error surfaced cleanly in handleFirestoreError logs
       });
@@ -497,12 +623,16 @@ export default function App() {
     cloudProgress?.uid,
     cloudProgress?.displayName,
     cloudProgress?.targetStream,
+    cloudProgress?.quizzesCompleted,
+    cloudProgress?.quizTotalCorrect,
+    cloudProgress?.quizTotalQuestions,
     student?.uid,
     student?.name,
     student?.targetStream,
     watchedVideos,
     watchMinutes,
     focusStats,
+    quizState,
   ]);
 
   // Upgrade legacy hash links (#/subject/...) to clean SEO URLs & sync Back/Forward navigation
@@ -650,14 +780,152 @@ export default function App() {
     setAuthSuccessMessage(null);
     setWatchedVideos({});
     setFocusStats({ ...EMPTY_FOCUS_STATS });
+    setQuizState({ ...EMPTY_QUIZ_STATE, bankedQuestionIds: [], chapters: {} });
     try {
       window.localStorage.removeItem(STORAGE_KEYS.student);
       window.localStorage.removeItem(STORAGE_KEYS.watchedGuest);
       window.localStorage.removeItem(STORAGE_KEYS.focusGuest);
+      window.localStorage.removeItem(STORAGE_KEYS.quizGuest);
     } catch {
       // Ignore
     }
   }, []);
+
+  const handleAnswerTestSkillQuestion = useCallback(
+    (args: {
+      subjectId: SubjectId;
+      chapterId: string;
+      questionId: string;
+      isCorrect: boolean;
+    }): { awardedXp: number; alreadyBanked: boolean } => {
+      const current = quizStateRef.current;
+      const alreadyBanked = current.bankedQuestionIds.includes(args.questionId);
+      const awardedXp = args.isCorrect && !alreadyBanked ? TEST_SKILL_XP_PER_CORRECT : 0;
+
+      setQuizState((prev) => {
+        const nextBanked =
+          args.isCorrect && !prev.bankedQuestionIds.includes(args.questionId)
+            ? [...prev.bankedQuestionIds, args.questionId]
+            : prev.bankedQuestionIds;
+
+        const existingCh = prev.chapters[args.chapterId] ?? {
+          bestScore: 0,
+          lastScore: 0,
+          attempts: 0,
+          masteredQuestionIds: [],
+        };
+
+        const nextMasteredCh =
+          args.isCorrect && !existingCh.masteredQuestionIds.includes(args.questionId)
+            ? [...existingCh.masteredQuestionIds, args.questionId]
+            : existingCh.masteredQuestionIds;
+
+        return {
+          ...prev,
+          bankedQuestionIds: nextBanked,
+          totalQuestionsAttempted: prev.totalQuestionsAttempted + 1,
+          chapters: {
+            ...prev.chapters,
+            [args.chapterId]: {
+              ...existingCh,
+              masteredQuestionIds: nextMasteredCh,
+            },
+          },
+        };
+      });
+
+      return { awardedXp, alreadyBanked };
+    },
+    [],
+  );
+
+  const handleCompleteChapterQuiz = useCallback(
+    (args: {
+      subjectId: SubjectId;
+      chapter: Chapter;
+      sessionScore: number;
+      sessionQuestions: number;
+    }) => {
+      const latestQuiz = quizStateRef.current;
+      const nextCompleted = latestQuiz.quizzesCompleted + 1;
+      const totalUniqueCorrect = Math.max(
+        cloudProgress?.quizTotalCorrect || 0,
+        latestQuiz.bankedQuestionIds.length,
+      );
+      const totalQuestionsAttempted = Math.max(
+        cloudProgress?.quizTotalQuestions || 0,
+        latestQuiz.totalQuestionsAttempted,
+        totalUniqueCorrect,
+      );
+
+      setQuizState((prev) => {
+        const existingCh = prev.chapters[args.chapter.id] ?? {
+          bestScore: 0,
+          lastScore: 0,
+          attempts: 0,
+          masteredQuestionIds: [],
+        };
+        return {
+          ...prev,
+          quizzesCompleted: prev.quizzesCompleted + 1,
+          chapters: {
+            ...prev.chapters,
+            [args.chapter.id]: {
+              ...existingCh,
+              bestScore: Math.max(existingCh.bestScore, args.sessionScore),
+              lastScore: args.sessionScore,
+              attempts: existingCh.attempts + 1,
+              lastAttemptedAt: new Date().toISOString(),
+            },
+          },
+        };
+      });
+
+      const activeUid = cloudProgress?.uid ?? student?.uid;
+      if (activeUid) {
+        const hasWatchedChapterVideo = args.chapter.videos.some((v) =>
+          Boolean(watchedRef.current[v.id]),
+        );
+        void recordQuizAttemptToCloud({
+          uid: activeUid,
+          displayName: student?.name || cloudProgress?.displayName || 'Class 10 Scholar',
+          targetStream:
+            student?.targetStream || cloudProgress?.targetStream || 'Board Exam Mastery',
+          watchMinutes,
+          focusMinutes: focusStatsRef.current.focusMinutes,
+          focusSessions: focusStatsRef.current.focusSessions,
+          focusXp: focusStatsRef.current.focusXp,
+          subjectId: args.subjectId,
+          chapterId: args.chapter.id,
+          chapterTitle: args.chapter.title,
+          sessionScore: args.sessionScore,
+          sessionQuestions: args.sessionQuestions,
+          totalUniqueCorrect,
+          totalQuestionsAttempted,
+          fromWatchedTopic: hasWatchedChapterVideo,
+        })
+          .then(() => {
+            setCloudProgress((prev) =>
+              prev && prev.uid === activeUid
+                ? {
+                    ...prev,
+                    quizzesCompleted: nextCompleted,
+                    quizTotalCorrect: Math.max(prev.quizTotalCorrect, totalUniqueCorrect),
+                    quizTotalQuestions: Math.max(
+                      prev.quizTotalQuestions,
+                      totalQuestionsAttempted,
+                    ),
+                  }
+                : prev,
+            );
+          })
+          .catch(() => {
+            // Logged internally via handleFirestoreError
+          });
+      }
+    },
+    [cloudProgress, student, watchMinutes],
+  );
 
   const handleOpenDashboard = useCallback(() => {
     setDashboardTab('progress');
@@ -680,6 +948,11 @@ export default function App() {
   const handleNavigatePyqHub = useCallback(() => navigateTo({ view: 'pyq-hub' }), [navigateTo]);
   const handleNavigatePyqSubject = useCallback(
     (pyqSubject: PyqSubjectSlug) => navigateTo({ view: 'pyq-subject', pyqSubject }),
+    [navigateTo],
+  );
+  const handleNavigateTestSkill = useCallback(
+    (subjectId?: SubjectId, chapterId?: string) =>
+      navigateTo({ view: 'test-skill', subjectId, chapterId }),
     [navigateTo],
   );
   const handleNavigateAdminPyq = useCallback(() => navigateTo({ view: 'admin-pyq' }), [navigateTo]);
@@ -716,6 +989,20 @@ export default function App() {
   );
 
   const watchedCount = Object.keys(watchedVideos).length;
+  const effectiveQuizCorrect = Math.max(
+    cloudProgress?.quizTotalCorrect || 0,
+    quizState.bankedQuestionIds.length,
+  );
+  const effectiveQuizQuestions = Math.max(
+    cloudProgress?.quizTotalQuestions || 0,
+    quizState.totalQuestionsAttempted,
+    effectiveQuizCorrect,
+  );
+  const effectiveQuizzesCompleted = Math.max(
+    cloudProgress?.quizzesCompleted || 0,
+    quizState.quizzesCompleted,
+  );
+  const quizXp = computeQuizXp(effectiveQuizCorrect);
 
   const rankComputation = useMemo(
     () =>
@@ -723,8 +1010,20 @@ export default function App() {
         watchMinutes,
         focusMinutes: focusStats.focusMinutes,
         focusXp: focusStats.focusXp,
+        quizXp,
+        quizzesCompleted: effectiveQuizzesCompleted,
+        quizTotalCorrect: effectiveQuizCorrect,
+        quizTotalQuestions: effectiveQuizQuestions,
       }),
-    [watchMinutes, focusStats.focusMinutes, focusStats.focusXp],
+    [
+      watchMinutes,
+      focusStats.focusMinutes,
+      focusStats.focusXp,
+      quizXp,
+      effectiveQuizzesCompleted,
+      effectiveQuizCorrect,
+      effectiveQuizQuestions,
+    ],
   );
 
   return (
@@ -740,6 +1039,7 @@ export default function App() {
           rankScore={rankComputation.rankScore}
           onOpenFocusSection={handleOpenFocusSection}
           onOpenPyqBank={handleNavigatePyqHub}
+          onOpenTestSkill={() => handleNavigateTestSkill('maths')}
           onOpenDashboard={handleOpenDashboard}
           onOpenAuth={handleOpenAuth}
           onOpenLeaderboard={handleOpenLeaderboard}
@@ -950,6 +1250,13 @@ export default function App() {
                 {/* Part 1: 10 YEARS PYQ BANK Homepage Flashcard */}
                 <PyqBankFlashcard onExplorePyqBank={handleNavigatePyqHub} />
 
+                {/* Test Skill PYQ Analysis + Top 20 Chapter Quizzes Flashcard */}
+                <TestSkillHomeCard
+                  quizXp={quizXp}
+                  masteredQuestionsCount={effectiveQuizCorrect}
+                  onExploreTestSkill={(sid) => handleNavigateTestSkill(sid)}
+                />
+
                 {/* Dedicated Focus Flash Card Studio + Top Average Focus Hours (Default OFF) */}
                 <FocusFlashCardSection
                   isOpen={focusPanelOpen}
@@ -980,9 +1287,11 @@ export default function App() {
                   key={`subject-${route.subjectId}`}
                   subjectId={route.subjectId}
                   watchedVideos={watchedVideos}
+                  quizState={quizState}
                   onBackHome={handleNavigateHome}
                   onSwitchSubject={handleNavigateSubject}
                   onOpenChapter={handleOpenChapterInSubject}
+                  onOpenTestSkill={handleNavigateTestSkill}
                 />
               </Suspense>
             )}
@@ -997,11 +1306,16 @@ export default function App() {
                   subjectId={route.subjectId}
                   chapterId={route.chapterId}
                   watchedVideos={watchedVideos}
+                  quizState={quizState}
+                  isSignedIn={Boolean(student?.uid)}
                   onBackHome={handleNavigateHome}
                   onBackToChapters={handleBackToActiveSubject}
                   onSwitchSubject={handleNavigateSubject}
                   onOpenChapter={handleOpenChapterInSubject}
                   onToggleWatched={handleToggleWatched}
+                  onAnswerQuestion={handleAnswerTestSkillQuestion}
+                  onCompleteChapterQuiz={handleCompleteChapterQuiz}
+                  onOpenAuth={handleOpenAuth}
                   onOpenDashboard={handleOpenDashboard}
                 />
               </Suspense>
@@ -1018,7 +1332,28 @@ export default function App() {
                   onNavigateHome={handleNavigateHome}
                   onNavigatePyqHub={handleNavigatePyqHub}
                   onNavigatePyqSubject={handleNavigatePyqSubject}
+                  onNavigateTestSkill={(sid) => handleNavigateTestSkill(sid)}
                   onNavigateAdminPyq={handleNavigateAdminPyq}
+                />
+              </Suspense>
+            )}
+
+            {route.view === 'test-skill' && (
+              <Suspense
+                key={`suspense-test-skill-${route.subjectId || 'all'}-${route.chapterId || 'hub'}`}
+                fallback={<div className="mx-auto min-h-[75vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <TestSkillHubPage
+                  activeSubjectId={route.subjectId}
+                  activeChapterId={route.chapterId}
+                  quizState={quizState}
+                  isSignedIn={Boolean(student?.uid)}
+                  onNavigateHome={handleNavigateHome}
+                  onSelectRoute={handleNavigateTestSkill}
+                  onOpenChapterStudyPage={handleJumpToChapter}
+                  onAnswerQuestion={handleAnswerTestSkillQuestion}
+                  onCompleteChapterQuiz={handleCompleteChapterQuiz}
+                  onOpenAuth={handleOpenAuth}
                 />
               </Suspense>
             )}
@@ -1120,6 +1455,7 @@ export default function App() {
           onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
           onNavigateSection={handleNavigateSection}
           onOpenPyqBank={handleNavigatePyqHub}
+          onOpenTestSkill={() => handleNavigateTestSkill('maths')}
           onOpenDashboard={handleOpenDashboard}
           onOpenFocusSection={handleOpenFocusSection}
         />
@@ -1153,9 +1489,14 @@ export default function App() {
               focusSessions={focusStats.focusSessions}
               focusXp={focusStats.focusXp}
               focusRunning={focusRunning}
+              quizXp={quizXp}
+              quizMasteredCount={effectiveQuizCorrect}
+              quizzesCompleted={effectiveQuizzesCompleted}
+              quizTotalQuestions={effectiveQuizQuestions}
               authSuccessMessage={authSuccessMessage}
               onDismissAuthMessage={() => setAuthSuccessMessage(null)}
               onOpenFocusSection={handleOpenFocusSection}
+              onOpenTestSkill={() => handleNavigateTestSkill('maths')}
               onClose={handleCloseDashboard}
               onOpenAuth={handleOpenAuth}
               onGoogleSignIn={handleGoogleSignIn}
@@ -1182,6 +1523,10 @@ export default function App() {
               focusMinutes={focusStats.focusMinutes}
               focusSessions={focusStats.focusSessions}
               focusXp={focusStats.focusXp}
+              quizXp={quizXp}
+              quizzesCompleted={effectiveQuizzesCompleted}
+              quizTotalCorrect={effectiveQuizCorrect}
+              quizTotalQuestions={effectiveQuizQuestions}
               onOpenAuth={handleOpenAuth}
               onOpenFocusStudio={handleOpenFocusSection}
             />

@@ -5,6 +5,48 @@ import type { PyqSubjectSlug, SubjectId } from '../types/studyverse.ts';
 export const PRODUCTION_SITE_ORIGIN = 'https://conanstudyverse.vercel.app';
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
 
+export function resolveSiteOrigin(explicitOrigin?: string | null): string {
+  const candidates: Array<string | undefined | null> = [
+    explicitOrigin,
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? (import.meta.env.VITE_SITE_URL as string | undefined)
+      : undefined,
+    typeof process !== 'undefined' ? process.env.VITE_SITE_URL : undefined,
+    typeof process !== 'undefined' ? process.env.SITE_URL : undefined,
+    typeof process !== 'undefined' && process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL'
+      ? process.env.APP_URL
+      : undefined,
+    typeof process !== 'undefined' && process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+  ];
+
+  for (const raw of candidates) {
+    const trimmed = (raw || '').trim().replace(/\/+$/, '');
+    if (/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  return PRODUCTION_SITE_ORIGIN;
+}
+
+export function generateRobotsTxt(origin = PRODUCTION_SITE_ORIGIN): string {
+  const cleanOrigin = resolveSiteOrigin(origin);
+  return [
+    'User-agent: Mediapartners-Google',
+    'Allow: /',
+    '',
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /admin/',
+    'Disallow: /parental-consent',
+    '',
+    `Sitemap: ${cleanOrigin}/sitemap.xml`,
+    '',
+  ].join('\n');
+}
+
 export function normalizeAdsenseClientId(raw?: string | null): string | null {
   const cleaned = (raw || '').trim();
   if (!cleaned) return null;
@@ -32,6 +74,7 @@ export type RouteState =
   | { view: 'chapter'; subjectId: SubjectId; chapterId: string }
   | { view: 'pyq-hub' }
   | { view: 'pyq-subject'; pyqSubject: PyqSubjectSlug }
+  | { view: 'test-skill'; subjectId?: SubjectId; chapterId?: string }
   | { view: 'parental-consent' }
   | { view: 'admin-pyq' }
   | { view: 'info'; page: TrustPageKey }
@@ -72,11 +115,21 @@ export function getChapterPath(subjectId: SubjectId, chapterId: string): string 
   return `/class-10/${subjectId}/${slug}`;
 }
 
+export function getTestSkillPath(subjectId?: SubjectId, chapterId?: string): string {
+  if (!subjectId) return '/test-skill';
+  if (!chapterId) return `/test-skill/${subjectId}`;
+  const subj = SUBJECTS.find((s) => s.id === subjectId);
+  const ch = subj?.chapters.find((c) => c.id === chapterId);
+  const slug = ch ? slugifyTitle(ch.title) : chapterId;
+  return `/test-skill/${subjectId}/${slug}`;
+}
+
 export function routeToPath(route: RouteState): string {
   if (route.view === 'subject') return getSubjectPath(route.subjectId);
   if (route.view === 'chapter') return getChapterPath(route.subjectId, route.chapterId);
   if (route.view === 'pyq-hub') return '/pyq-bank';
   if (route.view === 'pyq-subject') return getPyqSubjectPath(route.pyqSubject);
+  if (route.view === 'test-skill') return getTestSkillPath(route.subjectId, route.chapterId);
   if (route.view === 'parental-consent') return '/parental-consent';
   if (route.view === 'admin-pyq') return '/admin/pyq';
   if (route.view === 'info') return getTrustPagePath(route.page);
@@ -128,6 +181,9 @@ export function parseLocationRoute(pathname: string, hash = ''): RouteState {
   if (normalized === '/pyq-bank') {
     return { view: 'pyq-hub' };
   }
+  if (normalized === '/test-skill') {
+    return { view: 'test-skill' };
+  }
   if (normalized === '/parental-consent') {
     return { view: 'parental-consent' };
   }
@@ -164,6 +220,27 @@ export function parseLocationRoute(pathname: string, hash = ''): RouteState {
       return { view: 'pyq-subject', pyqSubject: pSlug };
     }
     return { view: 'not-found', path: normalized };
+  }
+
+  if (parts[0] === 'test-skill' && parts[1]) {
+    const sid = resolveSubjectId(parts[1]);
+    if (!sid) {
+      return { view: 'not-found', path: normalized };
+    }
+    const subj = SUBJECTS.find((s) => s.id === sid)!;
+    if (parts.length === 2) {
+      return { view: 'test-skill', subjectId: sid };
+    }
+    if (parts.length === 3) {
+      const targetSlug = parts[2].toLowerCase();
+      const ch = subj.chapters.find(
+        (c) => slugifyTitle(c.title) === targetSlug || c.id.toLowerCase() === targetSlug,
+      );
+      if (ch) {
+        return { view: 'test-skill', subjectId: sid, chapterId: ch.id };
+      }
+      return { view: 'not-found', path: normalized };
+    }
   }
 
   if (parts[0] === 'class-10' && parts[1]) {
@@ -206,6 +283,69 @@ export function getSeoMetadata(
   origin = PRODUCTION_SITE_ORIGIN,
 ): SeoMetadata {
   const cleanOrigin = origin.replace(/\/+$/, '');
+
+  if (route.view === 'test-skill') {
+    const subj = route.subjectId ? SUBJECTS.find((s) => s.id === route.subjectId) : undefined;
+    const ch =
+      subj && route.chapterId
+        ? subj.chapters.find((c) => c.id === route.chapterId)
+        : undefined;
+    const canonicalUrl = `${cleanOrigin}${getTestSkillPath(route.subjectId, route.chapterId)}`;
+    const title = ch && subj
+      ? `${ch.title} Top 20 PYQ Quiz (+5 XP) – Class 10 ${subj.shortName} Test Skill | STUDYVERSE`
+      : subj
+        ? `Class 10 ${subj.name} Test Skill – Top 20 PYQs per Chapter & PYQ Analysis | STUDYVERSE`
+        : 'Test Skill – Class 10 PYQ Analysis & Top 20 Chapter Quizzes (+5 XP) | STUDYVERSE';
+    const description = ch && subj
+      ? `Practice Top 20 CBSE Class 10 PYQ questions for ${ch.title} (${subj.name}). Earn +5 XP per correct answer with instant distractor explanations.`
+      : 'Explore 10-year CBSE Class 10 PYQ chapter analysis and master 980 Top 20 PYQ quizzes across Mathematics, Science, and Social Science (+5 XP per correct answer).';
+    return {
+      title,
+      description,
+      canonicalUrl,
+      robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+      ogType: 'website',
+      schemaJson: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Quiz',
+            name: title,
+            description,
+            url: canonicalUrl,
+            educationalLevel: 'CBSE Class 10',
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+              { '@type': 'ListItem', position: 2, name: 'Test Skill', item: `${cleanOrigin}/test-skill` },
+              ...(subj
+                ? [
+                    {
+                      '@type': 'ListItem',
+                      position: 3,
+                      name: subj.name,
+                      item: `${cleanOrigin}${getTestSkillPath(subj.id)}`,
+                    },
+                  ]
+                : []),
+              ...(ch && subj
+                ? [
+                    {
+                      '@type': 'ListItem',
+                      position: 4,
+                      name: ch.title,
+                      item: canonicalUrl,
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ],
+      },
+    };
+  }
 
   if (route.view === 'pyq-hub') {
     const canonicalUrl = `${cleanOrigin}/pyq-bank`;
@@ -517,6 +657,7 @@ export function getAllIndexableRoutes(): RouteState[] {
   const routes: RouteState[] = [
     { view: 'home' },
     { view: 'pyq-hub' },
+    { view: 'test-skill' },
     ...PYQ_SUBJECT_CARDS.map((card) => ({
       view: 'pyq-subject' as const,
       pyqSubject: card.slug,
@@ -529,6 +670,7 @@ export function getAllIndexableRoutes(): RouteState[] {
   ];
   for (const subj of SUBJECTS) {
     routes.push({ view: 'subject', subjectId: subj.id });
+    routes.push({ view: 'test-skill', subjectId: subj.id });
     for (const ch of subj.chapters) {
       routes.push({ view: 'chapter', subjectId: subj.id, chapterId: ch.id });
     }
@@ -546,7 +688,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2
       const priority =
         r.view === 'home'
           ? '1.0'
-          : r.view === 'pyq-hub' || r.view === 'subject' || r.view === 'pyq-subject'
+          : r.view === 'pyq-hub' || r.view === 'subject' || r.view === 'pyq-subject' || r.view === 'test-skill'
             ? '0.9'
             : r.view === 'chapter'
               ? '0.8'
@@ -579,6 +721,10 @@ function escapeHtmlText(value: string): string {
 }
 
 function buildNoscriptHtml(route: RouteState): string {
+  if (route.view === 'test-skill') {
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a></nav><h1>Test Skill — CBSE Class 10 PYQ Analysis &amp; Top 20 Chapter Quizzes</h1><p>Practice Top 20 CBSE Previous Year Questions per chapter across all 49 Class 10 chapters (+5 XP per correct answer with detailed wrong-option reasoning).</p></main>`;
+  }
+
   if (route.view === 'pyq-hub') {
     return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a></nav><h1>10 Years PYQ Bank — CBSE Class 10</h1><p>Explore official CBSE Class 10 question papers and sample question papers (2017–2026):</p><ul><li><a href="/pyq-bank/science">Class 10 Science PYQ Papers</a></li><li><a href="/pyq-bank/mathematics">Class 10 Mathematics (Standard &amp; Basic) PYQ Papers</a></li><li><a href="/pyq-bank/social-science">Class 10 Social Science PYQ Papers</a></li></ul></main>`;
   }
@@ -617,7 +763,7 @@ function buildNoscriptHtml(route: RouteState): string {
     return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms &amp; Conditions</a> · <a href="/data-deletion">Data Deletion</a></nav><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p></main>`;
   }
 
-  return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>Curated NCERT chapter notes, labelled diagrams, NCERT solutions, and 10 Years PYQ Bank for CBSE Class 10 Mathematics, Science, and Social Science.</p><ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li><li><a href="/pyq-bank">10 Years PYQ Bank (2017–2026)</a></li></ul></main>`;
+  return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>Curated NCERT chapter notes, labelled diagrams, NCERT solutions, and 10 Years PYQ Bank for CBSE Class 10 Mathematics, Science, and Social Science.</p><ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li><li><a href="/pyq-bank">10 Years PYQ Bank (2017–2026)</a></li><li><a href="/about">About</a></li><li><a href="/privacy-policy">Privacy Policy</a></li><li><a href="/terms-and-conditions">Terms &amp; Conditions</a></li><li><a href="/contact">Contact</a></li></ul></main>`;
 }
 
 export function injectSeoIntoHtml(

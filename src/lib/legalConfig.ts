@@ -17,10 +17,16 @@ export const LEGAL_ORG_CONFIG = {
     import.meta.env.VITE_PRIVACY_CONTACT_EMAIL || 'support@conanstudyverse.in'
   ).trim(),
   registeredJurisdiction: (
-    import.meta.env.VITE_ORG_JURISDICTION || 'India (Configure registered postal details via VITE_ORG_JURISDICTION)'
+    import.meta.env.VITE_ORG_JURISDICTION || 'India'
   ).trim(),
   postalAddressConfigured: Boolean(import.meta.env.VITE_ORG_POSTAL_ADDRESS?.trim()),
   postalAddress: (import.meta.env.VITE_ORG_POSTAL_ADDRESS || '').trim(),
-  websiteOrigin: 'https://conanstudyverse.vercel.app',
+  websiteOrigin:
+    (import.meta.env.VITE_SITE_URL || '').trim().replace(/\/+$/, '') ||
+    (typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    !window.location.hostname.endsWith('.run.app')
+      ? window.location.origin
+      : 'https://conanstudyverse.vercel.app'),
   grievanceAckHours: '72 hours (with full resolution target under 30 days)',
 } as const;

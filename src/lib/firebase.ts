@@ -57,6 +57,7 @@ import type {
   PyqPaperRecord,
   PyqSubjectSlug,
   SecurityIncidentNotice,
+  SubjectId,
   UserCloudProgress,
 } from '../types/studyverse';
 import { setAnalyticsConsent } from './analytics';
@@ -204,15 +205,23 @@ export function formatFirebaseAuthError(error: unknown): string {
       ? String((error as { code?: unknown }).code || '')
       : '';
   const msg = error instanceof Error ? error.message : String(error ?? '');
+  const upperMsg = msg.toUpperCase();
 
+  if (
+    code === 'auth/operation-not-allowed' ||
+    upperMsg.includes('PASSWORD_LOGIN_DISABLED') ||
+    upperMsg.includes('OPERATION_NOT_ALLOWED')
+  ) {
+    return 'Email/Password login is disabled in Firebase Console right now (PASSWORD_LOGIN_DISABLED). Use "Continue with Google" above for instant 1-click Sign Up / Log In, or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+  }
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
     return 'Incorrect email or password. Please double-check your credentials and try again.';
   }
   if (code === 'auth/user-not-found') {
-    return 'No StudyVerse account exists with this email. Switch to Sign Up to create a free account.';
+    return 'No StudyVerse account exists with this email. Switch to Sign Up or use Continue with Google.';
   }
   if (code === 'auth/email-already-in-use') {
-    return 'An account with this email already exists. Please switch to Log In instead.';
+    return 'An account with this email already exists. Switch to Log In or use Continue with Google.';
   }
   if (code === 'auth/invalid-email') {
     return 'Please enter a valid email address (for example: student@gmail.com).';
@@ -232,18 +241,15 @@ export function formatFirebaseAuthError(error: unknown): string {
   if (code === 'auth/network-request-failed') {
     return 'Network error while reaching Firebase Auth. Check your internet connection and retry.';
   }
-  if (code === 'auth/popup-blocked') {
-    return 'Google Sign-In popup was blocked by your browser. Please allow popups for this site or log in with Email & Password.';
+  if (code === 'auth/popup-blocked' || upperMsg.includes('POPUP_BLOCKED')) {
+    return 'Google Sign-In popup was blocked by the browser or preview frame. Allow popups or open StudyVerse in a new browser tab to sign in cleanly.';
   }
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-    return 'Google Sign-In popup was closed before completing login. Try again or use Email & Password.';
+    return 'Google Sign-In popup was closed before completing login. Click Continue with Google to retry.';
   }
-  if (code === 'auth/unauthorized-domain') {
+  if (code === 'auth/unauthorized-domain' || upperMsg.includes('UNAUTHORIZED_DOMAIN')) {
     const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-    return `Domain "${host}" is not authorized in Firebase Auth yet. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains, or contact the site owner.`;
-  }
-  if (code === 'auth/operation-not-allowed') {
-    return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method → Email/Password). Use Google Sign-In or enable Email/Password in Firebase Console.';
+    return `Domain "${host}" is not authorized in Firebase Auth yet. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`;
   }
   return msg || 'Authentication failed. Please try again.';
 }
@@ -491,6 +497,10 @@ export async function ensureUserCloudProfile(
         privacyPolicyVersion: d.privacyPolicyVersion ? String(d.privacyPolicyVersion) : DPDP_POLICY_VERSION,
       };
 
+      const existingQuizzesCompleted = Number(d.quizzesCompleted || 0);
+      const existingQuizTotalCorrect = Number(d.quizTotalCorrect || 0);
+      const existingQuizTotalQuestions = Number(d.quizTotalQuestions || 0);
+
       // Guarantee existing registered user has a matching leaderboard entry
       try {
         const lbSnap = await getDoc(leaderboardRef);
@@ -499,6 +509,9 @@ export async function ensureUserCloudProfile(
             watchMinutes: watchMins,
             focusMinutes: mins,
             focusXp,
+            quizzesCompleted: existingQuizzesCompleted,
+            quizTotalCorrect: existingQuizTotalCorrect,
+            quizTotalQuestions: existingQuizTotalQuestions,
           });
           await setDoc(leaderboardRef, {
             uid: user.uid,
@@ -509,8 +522,8 @@ export async function ensureUserCloudProfile(
             focusSessions: sessions,
             focusXp,
             avgFocusHours: computeAvgFocusHours(mins, sessions),
-            quizzesCompleted: 0,
-            quizAccuracy: 0,
+            quizzesCompleted: existingQuizzesCompleted,
+            quizAccuracy: rank.quizAccuracy,
             rankScore: rank.rankScore,
             rankTier: rank.rankTier,
             updatedAt: serverTimestamp(),
@@ -689,6 +702,9 @@ export async function syncStudyProgressToCloud(params: {
   focusMinutes: number;
   focusSessions: number;
   focusXp: number;
+  quizzesCompleted?: number;
+  quizTotalCorrect?: number;
+  quizTotalQuestions?: number;
 }): Promise<void> {
   if (!auth.currentUser || auth.currentUser.uid !== params.uid) {
     return;
@@ -706,7 +722,27 @@ export async function syncStudyProgressToCloud(params: {
   const safeFocusXp = Math.max(0, Math.min(100000, Math.round(params.focusXp)));
   const avgFocusHours = computeAvgFocusHours(safeFocusMins, safeFocusSessions);
 
-  const signature = `${safeName}|${safeStream}|${safeWatchMins}|${safeFocusMins}|${safeFocusSessions}|${safeFocusXp}|${safeWatched.join(',')}`;
+  const cachedProfile = readCachedCloudProfile(params.uid);
+  const safeQuizzesCompleted = Math.max(
+    0,
+    Math.min(10000, Math.round(params.quizzesCompleted ?? cachedProfile?.quizzesCompleted ?? 0)),
+  );
+  const safeQuizTotalCorrect = Math.max(
+    0,
+    Math.min(
+      200000,
+      Math.round(params.quizTotalCorrect ?? cachedProfile?.quizTotalCorrect ?? 0),
+    ),
+  );
+  const safeQuizTotalQuestions = Math.max(
+    safeQuizTotalCorrect,
+    Math.min(
+      200000,
+      Math.round(params.quizTotalQuestions ?? cachedProfile?.quizTotalQuestions ?? 0),
+    ),
+  );
+
+  const signature = `${safeName}|${safeStream}|${safeWatchMins}|${safeFocusMins}|${safeFocusSessions}|${safeFocusXp}|${safeQuizzesCompleted}|${safeQuizTotalCorrect}|${safeQuizTotalQuestions}|${safeWatched.join(',')}`;
   if (lastSyncedSignatures.get(params.uid) === signature) {
     return;
   }
@@ -715,6 +751,9 @@ export async function syncStudyProgressToCloud(params: {
     watchMinutes: safeWatchMins,
     focusMinutes: safeFocusMins,
     focusXp: safeFocusXp,
+    quizzesCompleted: safeQuizzesCompleted,
+    quizTotalCorrect: safeQuizTotalCorrect,
+    quizTotalQuestions: safeQuizTotalQuestions,
   });
 
   const batch = writeBatch(db);
@@ -738,8 +777,8 @@ export async function syncStudyProgressToCloud(params: {
     focusSessions: safeFocusSessions,
     focusXp: safeFocusXp,
     avgFocusHours,
-    quizzesCompleted: 0,
-    quizAccuracy: 0,
+    quizzesCompleted: safeQuizzesCompleted,
+    quizAccuracy: rank.quizAccuracy,
     rankScore: rank.rankScore,
     rankTier: rank.rankTier,
     updatedAt: serverTimestamp(),
@@ -754,6 +793,139 @@ export async function syncStudyProgressToCloud(params: {
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `users/${params.uid}`);
+  }
+}
+
+export async function recordQuizAttemptToCloud(params: {
+  uid: string;
+  displayName: string;
+  targetStream: string;
+  watchMinutes: number;
+  focusMinutes: number;
+  focusSessions: number;
+  focusXp: number;
+  subjectId: SubjectId;
+  chapterId: string;
+  chapterTitle: string;
+  sessionScore: number;
+  sessionQuestions: number;
+  totalUniqueCorrect: number;
+  totalQuestionsAttempted: number;
+  fromWatchedTopic?: boolean;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== params.uid) {
+    return;
+  }
+
+  const userRef = doc(db, 'users', params.uid);
+  const leaderboardRef = doc(db, 'leaderboard_entries', params.uid);
+
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(userRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, `users/${params.uid}`);
+  }
+
+  if (!existingSnap.exists()) {
+    return;
+  }
+
+  const d = existingSnap.data();
+  const prevCompleted = Math.max(0, Number(d.quizzesCompleted || 0));
+  const prevCorrect = Math.max(0, Number(d.quizTotalCorrect || 0));
+  const prevQuestions = Math.max(0, Number(d.quizTotalQuestions || 0));
+
+  const safeSessionQuestions = Math.max(1, Math.min(20, Math.round(params.sessionQuestions)));
+  const safeSessionScore = Math.max(0, Math.min(safeSessionQuestions, Math.round(params.sessionScore)));
+
+  const nextCompleted = Math.min(10000, prevCompleted + 1);
+  const nextCorrect = Math.min(200000, Math.max(prevCorrect, Math.round(params.totalUniqueCorrect)));
+  const nextQuestions = Math.min(
+    200000,
+    Math.max(prevQuestions + safeSessionQuestions, Math.round(params.totalQuestionsAttempted), nextCorrect),
+  );
+
+  const safeName = params.displayName.trim().slice(0, 60) || 'Class 10 Scholar';
+  const safeStream = params.targetStream.trim().slice(0, 80) || 'Board Exam Mastery';
+  const safeWatchMins = Math.max(0, Math.min(100000, Math.round(params.watchMinutes)));
+  const safeFocusMins = Math.max(0, Math.min(100000, Math.round(params.focusMinutes)));
+  const safeFocusSessions = Math.max(
+    safeFocusMins > 0 ? 1 : 0,
+    Math.min(100000, Math.round(params.focusSessions)),
+  );
+  const safeFocusXp = Math.max(0, Math.min(100000, Math.round(params.focusXp)));
+  const avgFocusHours = computeAvgFocusHours(safeFocusMins, safeFocusSessions);
+
+  const rank = computeStudyRank({
+    watchMinutes: safeWatchMins,
+    focusMinutes: safeFocusMins,
+    focusXp: safeFocusXp,
+    quizzesCompleted: nextCompleted,
+    quizTotalCorrect: nextCorrect,
+    quizTotalQuestions: nextQuestions,
+  });
+
+  const batch = writeBatch(db);
+  batch.update(userRef, {
+    quizzesCompleted: nextCompleted,
+    quizTotalCorrect: nextCorrect,
+    quizTotalQuestions: nextQuestions,
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.set(leaderboardRef, {
+    uid: params.uid,
+    displayName: safeName,
+    targetStream: safeStream,
+    watchMinutes: safeWatchMins,
+    focusMinutes: safeFocusMins,
+    focusSessions: safeFocusSessions,
+    focusXp: safeFocusXp,
+    avgFocusHours,
+    quizzesCompleted: nextCompleted,
+    quizAccuracy: rank.quizAccuracy,
+    rankScore: rank.rankScore,
+    rankTier: rank.rankTier,
+    updatedAt: serverTimestamp(),
+  });
+
+  if (currentUser.emailVerified) {
+    const attemptId = `q_${params.chapterId}_${Date.now()}`
+      .replace(/[^a-zA-Z0-9_-]/g, '-')
+      .slice(0, 120);
+    batch.set(doc(db, 'quiz_attempts', attemptId), {
+      attemptId,
+      userId: params.uid,
+      subjectId: params.subjectId,
+      chapterId: params.chapterId.slice(0, 80),
+      chapterTitle: params.chapterTitle.trim().slice(0, 140) || params.chapterId,
+      score: safeSessionScore,
+      totalQuestions: safeSessionQuestions,
+      accuracyPercent: Math.min(100, Math.round((safeSessionScore / safeSessionQuestions) * 100)),
+      fromWatchedTopic: Boolean(params.fromWatchedTopic),
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+    const cached = readCachedCloudProfile(params.uid);
+    if (cached) {
+      writeCachedCloudProfile({
+        ...cached,
+        quizzesCompleted: nextCompleted,
+        quizTotalCorrect: nextCorrect,
+        quizTotalQuestions: nextQuestions,
+      });
+    }
+    invalidateCacheKey(LEADERBOARD_CACHE_KEY);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(LEADERBOARD_UPDATED_EVENT));
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${params.uid}`);
   }
 }
 

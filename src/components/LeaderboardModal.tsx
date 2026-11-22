@@ -19,6 +19,10 @@ interface LeaderboardModalProps {
   focusMinutes: number;
   focusSessions: number;
   focusXp: number;
+  quizXp: number;
+  quizzesCompleted: number;
+  quizTotalCorrect: number;
+  quizTotalQuestions: number;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
   onOpenFocusStudio: () => void;
 }
@@ -35,6 +39,10 @@ export const LeaderboardModal = memo(function LeaderboardModal({
   focusMinutes,
   focusSessions,
   focusXp,
+  quizXp,
+  quizzesCompleted,
+  quizTotalCorrect,
+  quizTotalQuestions,
   onOpenAuth,
   onOpenFocusStudio,
 }: LeaderboardModalProps) {
@@ -73,8 +81,20 @@ export const LeaderboardModal = memo(function LeaderboardModal({
         watchMinutes,
         focusMinutes,
         focusXp,
+        quizXp,
+        quizzesCompleted,
+        quizTotalCorrect,
+        quizTotalQuestions,
       }),
-    [watchMinutes, focusMinutes, focusXp],
+    [
+      watchMinutes,
+      focusMinutes,
+      focusXp,
+      quizXp,
+      quizzesCompleted,
+      quizTotalCorrect,
+      quizTotalQuestions,
+    ],
   );
 
   const mergedRows = useMemo(() => {
@@ -107,8 +127,8 @@ export const LeaderboardModal = memo(function LeaderboardModal({
         focusSessions: Math.max(focusMinutes > 0 ? 1 : 0, focusSessions),
         focusXp,
         avgFocusHours: myAvgHours,
-        quizzesCompleted: 0,
-        quizAccuracy: 0,
+        quizzesCompleted,
+        quizAccuracy: myRank.quizAccuracy,
         rankScore: myRank.rankScore,
         rankTier: myRank.rankTier,
       });
@@ -132,7 +152,19 @@ export const LeaderboardModal = memo(function LeaderboardModal({
       });
     }
     return list.sort((a, b) => b.rankScore - a.rankScore);
-  }, [rows, uid, studentName, targetStream, watchMinutes, focusMinutes, focusSessions, focusXp, myRank, mode]);
+  }, [
+    rows,
+    uid,
+    studentName,
+    targetStream,
+    watchMinutes,
+    focusMinutes,
+    focusSessions,
+    focusXp,
+    quizzesCompleted,
+    myRank,
+    mode,
+  ]);
 
   return (
     <AnimatePresence>
@@ -356,6 +388,9 @@ export const LeaderboardModal = memo(function LeaderboardModal({
                                 </p>
                                 <p className="mt-0.5 text-[11px] text-slate-400">
                                   {entry.rankTier} · {entry.focusMinutes}m focus
+                                  {entry.quizzesCompleted > 0
+                                    ? ` · ${entry.quizzesCompleted} quizzes (${entry.quizAccuracy}%)`
+                                    : ''}
                                 </p>
                               </div>
                             ) : (

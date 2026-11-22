@@ -9,6 +9,7 @@ interface SiteFooterProps {
   onNavigateTrustPage: (page: TrustPageKey) => void;
   onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
   onOpenPyqBank: () => void;
+  onOpenTestSkill: () => void;
   onOpenDashboard: () => void;
   onOpenFocusSection: () => void;
 }
@@ -18,6 +19,7 @@ export const SiteFooter = memo(function SiteFooter({
   onNavigateTrustPage,
   onNavigateSection,
   onOpenPyqBank,
+  onOpenTestSkill,
   onOpenDashboard,
   onOpenFocusSection,
 }: SiteFooterProps) {
@@ -86,6 +88,18 @@ export const SiteFooter = memo(function SiteFooter({
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href="/test-skill"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenTestSkill();
+                  }}
+                  className="inline-block text-left font-medium text-[#e5c158] transition-colors hover:underline"
+                >
+                  Test Skill · 980 PYQ Quizzes (+5 XP)
+                </a>
+              </li>
               <li>
                 <a
                   href="/pyq-bank"

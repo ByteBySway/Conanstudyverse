@@ -1,5 +1,6 @@
 export interface RankComputation {
   rankScore: number;
+  quizXp: number;
   quizAccuracy: number;
   rankTier: string;
   nextTierLabel: string;
@@ -9,6 +10,11 @@ export interface RankComputation {
 export function computeFocusXp(focusMinutes: number): number {
   const safeMins = Math.max(0, Math.floor(focusMinutes));
   return Math.floor(safeMins / 30) * 10;
+}
+
+export function computeQuizXp(correctCount: number): number {
+  const safeCount = Math.max(0, Math.floor(correctCount));
+  return safeCount * 5;
 }
 
 export function computeAvgFocusHours(focusMinutes: number, focusSessions: number): number {
@@ -22,6 +28,7 @@ export function computeStudyRank(params: {
   watchMinutes: number;
   focusMinutes: number;
   focusXp?: number;
+  quizXp?: number;
   quizzesCompleted?: number;
   quizTotalCorrect?: number;
   quizTotalQuestions?: number;
@@ -32,14 +39,18 @@ export function computeStudyRank(params: {
     typeof params.focusXp === 'number'
       ? Math.max(0, Math.round(params.focusXp))
       : computeFocusXp(focusMinutes);
-  const totalQ = params.quizTotalQuestions ?? 0;
-  const totalCorrect = params.quizTotalCorrect ?? 0;
+  const totalQ = Math.max(0, Math.round(params.quizTotalQuestions ?? 0));
+  const totalCorrect = Math.max(0, Math.round(params.quizTotalCorrect ?? 0));
+  const quizXp =
+    typeof params.quizXp === 'number'
+      ? Math.max(0, Math.round(params.quizXp))
+      : computeQuizXp(totalCorrect);
   const quizAccuracy =
     totalQ > 0 ? Math.min(100, Math.round((totalCorrect / totalQ) * 100)) : 0;
 
   // Transparent StudyVerse Formula:
-  // Watch Time (2 pts/min) + Active Focus Time (3 pts/min) + Focus Milestone XP (1 pt/XP)
-  const rankScore = watchMinutes * 2 + focusMinutes * 3 + focusXp;
+  // Watch Time (2 pts/min) + Active Focus Time (3 pts/min) + Focus Milestone XP (1 pt/XP) + Test Skill PYQ XP (+5 XP/answer)
+  const rankScore = watchMinutes * 2 + focusMinutes * 3 + focusXp + quizXp;
 
   const tiers: Array<{ min: number; label: string }> = [
     { min: 0, label: 'Cadet Scholar' },
@@ -60,6 +71,7 @@ export function computeStudyRank(params: {
 
   return {
     rankScore,
+    quizXp,
     quizAccuracy,
     rankTier: tiers[currentIdx].label,
     nextTierLabel: nextTier ? nextTier.label : 'Apex Achieved',

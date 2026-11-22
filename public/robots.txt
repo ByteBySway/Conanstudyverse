@@ -4,5 +4,7 @@ Allow: /
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin/
+Disallow: /parental-consent
 
 Sitemap: https://conanstudyverse.vercel.app/sitemap.xml

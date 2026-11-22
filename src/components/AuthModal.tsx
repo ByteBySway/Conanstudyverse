@@ -2,6 +2,7 @@ import { memo, useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
@@ -256,47 +257,102 @@ export const AuthModal = memo(function AuthModal({
 
             {/* Mode Switcher */}
             {mode !== 'reset' && (
-              <div
-                role="tablist"
-                aria-label="Authentication Mode"
-                className="mt-5 grid grid-cols-2 rounded-xl border border-white/10 bg-[#05070d] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
-                  onClick={() => switchMode('login')}
-                  className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
-                    mode === 'login'
-                      ? 'bg-[#e5c158] text-[#05070d]'
-                      : 'text-slate-300 hover:text-[#f4f1ea]'
-                  }`}
+              <>
+                {/* Primary 1-Click Google Sign-In / Sign-Up */}
+                <div className="mt-5 rounded-xl border border-[#e5c158]/35 bg-[#05070d] p-3.5">
+                  <button
+                    type="button"
+                    disabled={submitting || googleSubmitting}
+                    onClick={() => void handleGoogleClick()}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#e5c158] px-4 py-2.5 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] disabled:opacity-60"
+                  >
+                    <UserCheck className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {googleSubmitting
+                        ? 'Connecting Google Account...'
+                        : mode === 'signup'
+                          ? 'Continue with Google (Instant Sign Up)'
+                          : 'Continue with Google (Instant Log In)'}
+                    </span>
+                  </button>
+                  <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-400">
+                    Fastest 1-click access for both new &amp; returning students — automatically syncs
+                    progress &amp; Leaderboard score.
+                  </p>
+                </div>
+
+                <div className="my-4 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-white/10" />
+                  <span className="text-[10px] font-semibold tracking-[0.18em] text-slate-500">
+                    OR EMAIL &amp; PASSWORD
+                  </span>
+                  <div className="h-px flex-1 bg-white/10" />
+                </div>
+
+                <div
+                  role="tablist"
+                  aria-label="Authentication Mode"
+                  className="grid grid-cols-2 rounded-xl border border-white/10 bg-[#05070d] p-1"
                 >
-                  Log In
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signup'}
-                  onClick={() => switchMode('signup')}
-                  className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
-                    mode === 'signup'
-                      ? 'bg-[#e5c158] text-[#05070d]'
-                      : 'text-slate-300 hover:text-[#f4f1ea]'
-                  }`}
-                >
-                  Sign Up
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'login'}
+                    onClick={() => switchMode('login')}
+                    className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+                      mode === 'login'
+                        ? 'bg-[#e5c158] text-[#05070d]'
+                        : 'text-slate-300 hover:text-[#f4f1ea]'
+                    }`}
+                  >
+                    Log In
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'signup'}
+                    onClick={() => switchMode('signup')}
+                    className={`min-h-[38px] rounded-lg text-xs font-semibold transition-colors ${
+                      mode === 'signup'
+                        ? 'bg-[#e5c158] text-[#05070d]'
+                        : 'text-slate-300 hover:text-[#f4f1ea]'
+                    }`}
+                  >
+                    Sign Up
+                  </button>
+                </div>
+              </>
             )}
 
             {/* Status / Error Banner */}
             {error && (
               <div
                 role="alert"
-                className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/35 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200"
+                className="mt-4 space-y-2.5 rounded-xl border border-rose-500/40 bg-rose-950/35 px-3.5 py-3 text-xs leading-relaxed text-rose-200"
               >
-                {error}
+                <p>{error}</p>
+                {error.includes('PASSWORD_LOGIN_DISABLED') && (
+                  <button
+                    type="button"
+                    disabled={submitting || googleSubmitting}
+                    onClick={() => void handleGoogleClick()}
+                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-2 rounded-lg bg-[#e5c158] px-3 py-1.5 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078] disabled:opacity-60"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Continue with Google Instead</span>
+                  </button>
+                )}
+                {error.toLowerCase().includes('popup was blocked') && typeof window !== 'undefined' && (
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-2 rounded-lg border border-rose-300/40 bg-[#05070d]/80 px-3 py-1.5 text-xs font-semibold text-[#f4f1ea] hover:border-[#e5c158]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                    <span>Open StudyVerse in New Tab</span>
+                  </a>
+                )}
               </div>
             )}
 
@@ -606,29 +662,6 @@ export const AuthModal = memo(function AuthModal({
                 </button>
               )}
             </form>
-
-            {/* Divider & Google Sign-In */}
-            {mode !== 'reset' && (
-              <>
-                <div className="my-5 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-white/10" />
-                  <span className="text-[10px] font-semibold tracking-[0.18em] text-slate-500">
-                    OR QUICK SIGN-IN
-                  </span>
-                  <div className="h-px flex-1 bg-white/10" />
-                </div>
-
-                <button
-                  type="button"
-                  disabled={submitting || googleSubmitting}
-                  onClick={() => void handleGoogleClick()}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#05070d] px-4 py-2.5 text-xs font-semibold text-[#f4f1ea] transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158] disabled:opacity-60"
-                >
-                  <UserCheck className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
-                  <span>{googleSubmitting ? 'Connecting Google...' : 'Continue with Google'}</span>
-                </button>
-              </>
-            )}
           </motion.div>
         </div>
       )}

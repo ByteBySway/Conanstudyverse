@@ -133,6 +133,22 @@ export interface FocusLocalStats {
   focusXp: number;
 }
 
+export interface ChapterTestSkillProgress {
+  bestScore: number;
+  lastScore: number;
+  attempts: number;
+  masteredQuestionIds: string[];
+  lastAttemptedAt?: string;
+}
+
+export interface TestSkillLocalState {
+  version: 1;
+  bankedQuestionIds: string[];
+  quizzesCompleted: number;
+  totalQuestionsAttempted: number;
+  chapters: Record<string, ChapterTestSkillProgress>;
+}
+
 export interface LeaderboardEntry {
   uid: string;
   displayName: string;

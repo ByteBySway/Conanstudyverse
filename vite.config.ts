@@ -5,11 +5,12 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {
   DEFAULT_ADSENSE_CLIENT_ID,
-  PRODUCTION_SITE_ORIGIN,
   generateAdsTxt,
+  generateRobotsTxt,
   generateSitemapXml,
   getAllIndexableRoutes,
   injectSeoIntoHtml,
+  resolveSiteOrigin,
   routeToPath,
 } from './src/lib/seo.ts';
 
@@ -20,7 +21,7 @@ export default defineConfig(() => {
       tailwindcss(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds, and writes pre-rendered SEO HTML + sitemap.xml + ads.txt.
+      // in production builds, and writes pre-rendered SEO HTML + sitemap.xml + robots.txt + ads.txt.
       {
         name: 'copy-unbundled-src-assets-and-seo-prerender',
         apply: 'build',
@@ -35,6 +36,7 @@ export default defineConfig(() => {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
 
+          const siteOrigin = resolveSiteOrigin();
           const adsenseClientId =
             process.env.VITE_ADSENSE_CLIENT_ID ||
             process.env.ADSENSE_CLIENT_ID ||
@@ -48,15 +50,13 @@ export default defineConfig(() => {
 
             for (const route of routes) {
               if (route.view === 'home') {
-                if (adsenseClientId) {
-                  const homeHtml = injectSeoIntoHtml(
-                    baseHtml,
-                    route,
-                    PRODUCTION_SITE_ORIGIN,
-                    adsenseClientId,
-                  );
-                  fs.writeFileSync(baseIndexPath, homeHtml, 'utf8');
-                }
+                const homeHtml = injectSeoIntoHtml(
+                  baseHtml,
+                  route,
+                  siteOrigin,
+                  adsenseClientId,
+                );
+                fs.writeFileSync(baseIndexPath, homeHtml, 'utf8');
                 continue;
               }
               const routePath = routeToPath(route).replace(/^\/+/, '');
@@ -65,14 +65,17 @@ export default defineConfig(() => {
               const routeHtml = injectSeoIntoHtml(
                 baseHtml,
                 route,
-                PRODUCTION_SITE_ORIGIN,
+                siteOrigin,
                 adsenseClientId,
               );
               fs.writeFileSync(path.join(targetDir, 'index.html'), routeHtml, 'utf8');
             }
 
-            const sitemapXml = generateSitemapXml(PRODUCTION_SITE_ORIGIN);
+            const sitemapXml = generateSitemapXml(siteOrigin);
             fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf8');
+
+            const robotsTxt = generateRobotsTxt(siteOrigin);
+            fs.writeFileSync(path.join(distDir, 'robots.txt'), robotsTxt, 'utf8');
 
             const adsTxt = generateAdsTxt(adsenseClientId);
             if (adsTxt) {
