@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { BookOpen, Mail, Scale, ShieldCheck } from 'lucide-react';
+import { BookOpen, Mail, Scale, ShieldCheck, Trash2 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
 import { getSubjectPath, getTrustPagePath, type TrustPageKey } from '../lib/seo';
 import type { SubjectId } from '../types/studyverse';
@@ -8,6 +8,7 @@ interface SiteFooterProps {
   onNavigateSubject: (subjectId: SubjectId) => void;
   onNavigateTrustPage: (page: TrustPageKey) => void;
   onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
+  onOpenPyqBank: () => void;
   onOpenDashboard: () => void;
   onOpenFocusSection: () => void;
 }
@@ -16,6 +17,7 @@ export const SiteFooter = memo(function SiteFooter({
   onNavigateSubject,
   onNavigateTrustPage,
   onNavigateSection,
+  onOpenPyqBank,
   onOpenDashboard,
   onOpenFocusSection,
 }: SiteFooterProps) {
@@ -84,6 +86,18 @@ export const SiteFooter = memo(function SiteFooter({
                   </a>
                 </li>
               ))}
+              <li>
+                <a
+                  href="/pyq-bank"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenPyqBank();
+                  }}
+                  className="inline-block text-left font-medium text-[#e5c158] transition-colors hover:underline"
+                >
+                  10 Years PYQ Bank (2017–2026)
+                </a>
+              </li>
               <li>
                 <button
                   type="button"
@@ -168,7 +182,18 @@ export const SiteFooter = memo(function SiteFooter({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
               >
                 <Scale className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                <span>Terms &amp; Copyright</span>
+                <span>Terms &amp; Conditions</span>
+              </a>
+              <a
+                href={getTrustPagePath('deletion')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateTrustPage('deletion');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#0a0d16] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+              >
+                <Trash2 className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                <span>Data Deletion</span>
               </a>
             </div>
           </div>

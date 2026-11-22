@@ -1,5 +1,6 @@
 import { SUBJECTS } from '../data/curriculum.ts';
-import type { SubjectId } from '../types/studyverse.ts';
+import { PYQ_SUBJECT_CARDS, slugToPyqSubjectName } from '../data/pyqCatalog.ts';
+import type { PyqSubjectSlug, SubjectId } from '../types/studyverse.ts';
 
 export const PRODUCTION_SITE_ORIGIN = 'https://conanstudyverse.vercel.app';
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
@@ -23,12 +24,16 @@ export function generateAdsTxt(raw?: string | null): string | null {
   return `google.com, ${pubId}, DIRECT, f08c47fec0942fa0\n`;
 }
 
-export type TrustPageKey = 'about' | 'contact' | 'privacy' | 'terms';
+export type TrustPageKey = 'about' | 'contact' | 'privacy' | 'terms' | 'deletion';
 
 export type RouteState =
   | { view: 'home' }
   | { view: 'subject'; subjectId: SubjectId }
   | { view: 'chapter'; subjectId: SubjectId; chapterId: string }
+  | { view: 'pyq-hub' }
+  | { view: 'pyq-subject'; pyqSubject: PyqSubjectSlug }
+  | { view: 'parental-consent' }
+  | { view: 'admin-pyq' }
   | { view: 'info'; page: TrustPageKey }
   | { view: 'not-found'; path: string };
 
@@ -36,11 +41,16 @@ const TRUST_PAGE_PATHS: Record<TrustPageKey, string> = {
   about: '/about',
   contact: '/contact',
   privacy: '/privacy-policy',
-  terms: '/terms',
+  terms: '/terms-and-conditions',
+  deletion: '/data-deletion',
 };
 
 export function getTrustPagePath(page: TrustPageKey): string {
   return TRUST_PAGE_PATHS[page];
+}
+
+export function getPyqSubjectPath(slug: PyqSubjectSlug): string {
+  return `/pyq-bank/${slug}`;
 }
 
 export function slugifyTitle(title: string): string {
@@ -65,6 +75,10 @@ export function getChapterPath(subjectId: SubjectId, chapterId: string): string 
 export function routeToPath(route: RouteState): string {
   if (route.view === 'subject') return getSubjectPath(route.subjectId);
   if (route.view === 'chapter') return getChapterPath(route.subjectId, route.chapterId);
+  if (route.view === 'pyq-hub') return '/pyq-bank';
+  if (route.view === 'pyq-subject') return getPyqSubjectPath(route.pyqSubject);
+  if (route.view === 'parental-consent') return '/parental-consent';
+  if (route.view === 'admin-pyq') return '/admin/pyq';
   if (route.view === 'info') return getTrustPagePath(route.page);
   if (route.view === 'not-found') return route.path || '/404';
   return '/';
@@ -75,6 +89,14 @@ function resolveSubjectId(raw: string): SubjectId | null {
   if (norm === 'sst' || norm === 'social-science') return 'social-science';
   if (norm === 'maths' || norm === 'mathematics') return 'maths';
   if (norm === 'science') return 'science';
+  return null;
+}
+
+function resolvePyqSubjectSlug(raw: string): PyqSubjectSlug | null {
+  const norm = raw.toLowerCase().trim();
+  if (norm === 'science') return 'science';
+  if (norm === 'mathematics' || norm === 'maths') return 'mathematics';
+  if (norm === 'social-science' || norm === 'sst') return 'social-science';
   return null;
 }
 
@@ -103,6 +125,16 @@ export function parseLocationRoute(pathname: string, hash = ''): RouteState {
     return { view: 'home' };
   }
 
+  if (normalized === '/pyq-bank') {
+    return { view: 'pyq-hub' };
+  }
+  if (normalized === '/parental-consent') {
+    return { view: 'parental-consent' };
+  }
+  if (normalized === '/admin/pyq') {
+    return { view: 'admin-pyq' };
+  }
+
   if (normalized === '/about' || normalized === '/about-us') {
     return { view: 'info', page: 'about' };
   }
@@ -112,11 +144,28 @@ export function parseLocationRoute(pathname: string, hash = ''): RouteState {
   if (normalized === '/privacy-policy' || normalized === '/privacy') {
     return { view: 'info', page: 'privacy' };
   }
-  if (normalized === '/terms' || normalized === '/terms-of-use' || normalized === '/copyright') {
+  if (
+    normalized === '/terms-and-conditions' ||
+    normalized === '/terms' ||
+    normalized === '/terms-of-use' ||
+    normalized === '/copyright'
+  ) {
     return { view: 'info', page: 'terms' };
+  }
+  if (normalized === '/data-deletion') {
+    return { view: 'info', page: 'deletion' };
   }
 
   const parts = normalized.split('/').filter(Boolean);
+
+  if (parts[0] === 'pyq-bank' && parts.length === 2) {
+    const pSlug = resolvePyqSubjectSlug(parts[1]);
+    if (pSlug) {
+      return { view: 'pyq-subject', pyqSubject: pSlug };
+    }
+    return { view: 'not-found', path: normalized };
+  }
+
   if (parts[0] === 'class-10' && parts[1]) {
     const sid = resolveSubjectId(parts[1]);
     if (!sid) {
@@ -158,6 +207,103 @@ export function getSeoMetadata(
 ): SeoMetadata {
   const cleanOrigin = origin.replace(/\/+$/, '');
 
+  if (route.view === 'pyq-hub') {
+    const canonicalUrl = `${cleanOrigin}/pyq-bank`;
+    const title = '10 Years PYQ Bank – CBSE Class 10 Question Papers (2017–2026) | STUDYVERSE';
+    const description =
+      'Explore 10 years of CBSE Class 10 Previous Year Question Papers (2017–2026) for Science, Mathematics Standard & Basic, and Social Science from official CBSE archives.';
+    return {
+      title,
+      description,
+      canonicalUrl,
+      robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+      ogType: 'website',
+      schemaJson: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'CollectionPage',
+            name: '10 Years PYQ Bank — CBSE Class 10',
+            description,
+            url: canonicalUrl,
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+              { '@type': 'ListItem', position: 2, name: '10 Years PYQ Bank', item: canonicalUrl },
+            ],
+          },
+        ],
+      },
+    };
+  }
+
+  if (route.view === 'pyq-subject') {
+    const subjName = slugToPyqSubjectName(route.pyqSubject);
+    const canonicalUrl = `${cleanOrigin}${getPyqSubjectPath(route.pyqSubject)}`;
+    const title = `Class 10 ${subjName} 10 Years PYQ Papers (2017–2026) | STUDYVERSE`;
+    const description = `Download verified CBSE Class 10 ${subjName} previous year board question papers, compartment sets, and official CBSE sample papers with marking schemes (2017–2026).`;
+    return {
+      title,
+      description,
+      canonicalUrl,
+      robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+      ogType: 'website',
+      schemaJson: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'LearningResource',
+            name: `CBSE Class 10 ${subjName} 10 Years Question Papers`,
+            description,
+            url: canonicalUrl,
+            educationalLevel: 'CBSE Class 10',
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: '10 Years PYQ Bank',
+                item: `${cleanOrigin}/pyq-bank`,
+              },
+              { '@type': 'ListItem', position: 3, name: subjName, item: canonicalUrl },
+            ],
+          },
+        ],
+      },
+    };
+  }
+
+  if (route.view === 'admin-pyq') {
+    return {
+      title: 'Admin PYQ & Security Console | STUDYVERSE',
+      description: 'Authorised STUDYVERSE administration console.',
+      canonicalUrl: `${cleanOrigin}/admin/pyq`,
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      schemaJson: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Admin Console' },
+    };
+  }
+
+  if (route.view === 'parental-consent') {
+    return {
+      title: 'Verifiable Parental Consent (DPDP Act) | STUDYVERSE',
+      description: 'Verify or withdraw parent/guardian consent for a minor student on STUDYVERSE.',
+      canonicalUrl: `${cleanOrigin}/parental-consent`,
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      schemaJson: {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: 'Parental Consent Verification',
+      },
+    };
+  }
+
   if (route.view === 'subject') {
     const subj = SUBJECTS.find((s) => s.id === route.subjectId) || SUBJECTS[0];
     const path = getSubjectPath(subj.id);
@@ -189,18 +335,8 @@ export function getSeoMetadata(
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              {
-                '@type': 'ListItem',
-                position: 1,
-                name: 'Home',
-                item: `${cleanOrigin}/`,
-              },
-              {
-                '@type': 'ListItem',
-                position: 2,
-                name: `Class 10 ${subj.name}`,
-                item: canonicalUrl,
-              },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+              { '@type': 'ListItem', position: 2, name: `Class 10 ${subj.name}`, item: canonicalUrl },
             ],
           },
         ],
@@ -243,24 +379,14 @@ export function getSeoMetadata(
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              {
-                '@type': 'ListItem',
-                position: 1,
-                name: 'Home',
-                item: `${cleanOrigin}/`,
-              },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
               {
                 '@type': 'ListItem',
                 position: 2,
                 name: `Class 10 ${subj.name}`,
                 item: `${cleanOrigin}${getSubjectPath(subj.id)}`,
               },
-              {
-                '@type': 'ListItem',
-                position: 3,
-                name: ch.title,
-                item: canonicalUrl,
-              },
+              { '@type': 'ListItem', position: 3, name: ch.title, item: canonicalUrl },
             ],
           },
         ],
@@ -272,23 +398,28 @@ export function getSeoMetadata(
     const infoMeta: Record<TrustPageKey, { title: string; desc: string; label: string }> = {
       about: {
         title: 'About Us & Editorial Standards | STUDYVERSE CBSE Class 10',
-        desc: 'Learn how STUDYVERSE curates rationalised CBSE Class 10 (2026–27) NCERT notes, labelled diagrams, chapter lectures, and focus study tools.',
+        desc: 'Learn how STUDYVERSE curates rationalised CBSE Class 10 (2026–27) NCERT notes, 10 Years PYQ Bank links, labelled diagrams, and focus study tools.',
         label: 'About Us',
       },
       contact: {
-        title: 'Contact & Syllabus Corrections | STUDYVERSE CBSE Class 10',
-        desc: 'Reach the STUDYVERSE team for Class 10 syllabus corrections, academic feedback, copyright notices, or student support.',
+        title: 'Contact & Privacy Grievance Desk | STUDYVERSE',
+        desc: 'Contact STUDYVERSE for CBSE Class 10 syllabus corrections, copyright attribution, verifiable parental consent help, or DPDP data privacy requests.',
         label: 'Contact',
       },
       privacy: {
-        title: 'Privacy Policy & Student Data Protection | STUDYVERSE',
-        desc: 'Read how STUDYVERSE protects Class 10 students with local-first progress tracking, optional Google Sign-In, and child-safe privacy standards.',
+        title: 'Privacy Policy & India DPDP Act Compliance | STUDYVERSE',
+        desc: 'Read STUDYVERSE Privacy Policy explaining minimal student data collection, Firebase Auth/Firestore/Storage, child protection safeguards, consent withdrawal, and data rights.',
         label: 'Privacy Policy',
       },
       terms: {
-        title: 'Terms of Use, Copyright & NCERT Attribution | STUDYVERSE',
-        desc: 'Terms of use, educational fair-use copyright notice, and official NCERT/CBSE syllabus attribution for STUDYVERSE.',
-        label: 'Terms & Copyright',
+        title: 'Terms & Conditions, Copyright & CBSE Attribution | STUDYVERSE',
+        desc: 'Terms & conditions, educational fair use, and official CBSE/NCERT attribution for STUDYVERSE notes and 10 Years PYQ Bank.',
+        label: 'Terms & Conditions',
+      },
+      deletion: {
+        title: 'Account & Personal Data Deletion Guide | STUDYVERSE',
+        desc: 'Step-by-step instructions to export your data, withdraw DPDP consent, or permanently erase your STUDYVERSE account and cloud study profile.',
+        label: 'Data Deletion',
       },
     };
     const meta = infoMeta[route.page];
@@ -320,7 +451,7 @@ export function getSeoMetadata(
     return {
       title: 'Page Not Found | STUDYVERSE — CBSE Class 10',
       description:
-        'The requested Class 10 chapter or study page was not found. Explore Mathematics, Science, and Social Science modules on STUDYVERSE.',
+        'The requested Class 10 chapter or study page was not found. Explore Mathematics, Science, Social Science, and 10 Years PYQ Bank on STUDYVERSE.',
       canonicalUrl: `${cleanOrigin}/`,
       robots: 'noindex, follow',
       ogType: 'website',
@@ -333,9 +464,9 @@ export function getSeoMetadata(
   }
 
   const canonicalUrl = `${cleanOrigin}/`;
-  const title = 'STUDYVERSE – CBSE Class 10 Notes, NCERT Solutions & Focus Studio (2026–27)';
+  const title = 'STUDYVERSE – CBSE Class 10 Notes, 10 Years PYQ Bank & Focus Studio (2026–27)';
   const description =
-    'Complete CBSE Class 10 study platform for 2026–27 boards: typed NCERT notes, labelled diagrams, Maths, Science & Social Science solutions, curated lectures, and Focus Studio.';
+    'Complete CBSE Class 10 study platform for 2026–27 boards: typed NCERT notes, labelled diagrams, 10 Years PYQ Bank (2017–2026), curated lectures, and Focus Studio.';
 
   return {
     title,
@@ -361,13 +492,21 @@ export function getSeoMetadata(
         },
         {
           '@type': 'ItemList',
-          name: 'CBSE Class 10 Subjects (2026–27)',
-          itemListElement: SUBJECTS.map((s, idx) => ({
-            '@type': 'ListItem',
-            position: idx + 1,
-            name: `Class 10 ${s.name}`,
-            url: `${cleanOrigin}${getSubjectPath(s.id)}`,
-          })),
+          name: 'CBSE Class 10 Subjects & 10 Years PYQ Bank',
+          itemListElement: [
+            ...SUBJECTS.map((s, idx) => ({
+              '@type': 'ListItem',
+              position: idx + 1,
+              name: `Class 10 ${s.name}`,
+              url: `${cleanOrigin}${getSubjectPath(s.id)}`,
+            })),
+            {
+              '@type': 'ListItem',
+              position: SUBJECTS.length + 1,
+              name: '10 Years PYQ Bank',
+              url: `${cleanOrigin}/pyq-bank`,
+            },
+          ],
         },
       ],
     },
@@ -377,10 +516,16 @@ export function getSeoMetadata(
 export function getAllIndexableRoutes(): RouteState[] {
   const routes: RouteState[] = [
     { view: 'home' },
+    { view: 'pyq-hub' },
+    ...PYQ_SUBJECT_CARDS.map((card) => ({
+      view: 'pyq-subject' as const,
+      pyqSubject: card.slug,
+    })),
     { view: 'info', page: 'about' },
     { view: 'info', page: 'contact' },
     { view: 'info', page: 'privacy' },
     { view: 'info', page: 'terms' },
+    { view: 'info', page: 'deletion' },
   ];
   for (const subj of SUBJECTS) {
     routes.push({ view: 'subject', subjectId: subj.id });
@@ -391,7 +536,7 @@ export function getAllIndexableRoutes(): RouteState[] {
   return routes;
 }
 
-export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2026-11-20'): string {
+export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2026-11-22'): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
   const routes = getAllIndexableRoutes();
 
@@ -401,7 +546,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2
       const priority =
         r.view === 'home'
           ? '1.0'
-          : r.view === 'subject'
+          : r.view === 'pyq-hub' || r.view === 'subject' || r.view === 'pyq-subject'
             ? '0.9'
             : r.view === 'chapter'
               ? '0.8'
@@ -434,6 +579,15 @@ function escapeHtmlText(value: string): string {
 }
 
 function buildNoscriptHtml(route: RouteState): string {
+  if (route.view === 'pyq-hub') {
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a></nav><h1>10 Years PYQ Bank — CBSE Class 10</h1><p>Explore official CBSE Class 10 question papers and sample question papers (2017–2026):</p><ul><li><a href="/pyq-bank/science">Class 10 Science PYQ Papers</a></li><li><a href="/pyq-bank/mathematics">Class 10 Mathematics (Standard &amp; Basic) PYQ Papers</a></li><li><a href="/pyq-bank/social-science">Class 10 Social Science PYQ Papers</a></li></ul></main>`;
+  }
+
+  if (route.view === 'pyq-subject') {
+    const name = slugToPyqSubjectName(route.pyqSubject);
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="/pyq-bank">10 Years PYQ Bank</a></nav><h1>Class 10 ${escapeHtmlText(name)} 10 Years PYQ Papers (2017–2026)</h1><p>Verified links to official CBSE board, compartment, and sample question papers with marking schemes.</p></main>`;
+  }
+
   if (route.view === 'subject') {
     const subj = SUBJECTS.find((s) => s.id === route.subjectId) || SUBJECTS[0];
     const items = subj.chapters
@@ -442,7 +596,7 @@ function buildNoscriptHtml(route: RouteState): string {
           `<li><a href="${getChapterPath(subj.id, ch.id)}">Chapter ${ch.number}: ${escapeHtmlText(ch.title)}</a> — ${escapeHtmlText(ch.keyTopics.join(', '))}</li>`,
       )
       .join('');
-    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>CBSE Class 10 ${escapeHtmlText(subj.name)} (2026–27)</h1><p>${escapeHtmlText(subj.tagline)} (${subj.chapters.length} NCERT chapters with revision notes, labelled diagrams, and solutions).</p><nav><a href="/">Home</a></nav><ul>${items}</ul></main>`;
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>CBSE Class 10 ${escapeHtmlText(subj.name)} (2026–27)</h1><p>${escapeHtmlText(subj.tagline)} (${subj.chapters.length} NCERT chapters with revision notes, labelled diagrams, and solutions).</p><nav><a href="/">Home</a> · <a href="/pyq-bank">10 Years PYQ Bank</a></nav><ul>${items}</ul></main>`;
   }
 
   if (route.view === 'chapter') {
@@ -450,27 +604,20 @@ function buildNoscriptHtml(route: RouteState): string {
     const ch = subj.chapters.find((c) => c.id === route.chapterId) || subj.chapters[0];
     const topics = ch.keyTopics.map((t) => `<li>${escapeHtmlText(t)}</li>`).join('');
     const vids = ch.videos
-      .map((v) => `<li><strong>${escapeHtmlText(v.title)}</strong> (${escapeHtmlText(v.channel)}) — ${escapeHtmlText(v.summary)}</li>`)
+      .map(
+        (v) =>
+          `<li><strong>${escapeHtmlText(v.title)}</strong> (${escapeHtmlText(v.channel)}) — ${escapeHtmlText(v.summary)}</li>`,
+      )
       .join('');
     return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="${getSubjectPath(subj.id)}">Class 10 ${escapeHtmlText(subj.name)}</a></nav><h1>Chapter ${ch.number}: ${escapeHtmlText(ch.title)}</h1><p>Unit: ${escapeHtmlText(ch.unit)} · CBSE Class 10 (2026–27)</p><h2>Key Syllabus Topics</h2><ul>${topics}</ul><h2>Curated Chapter Lectures</h2><ul>${vids}</ul></main>`;
   }
 
   if (route.view === 'info') {
     const meta = getSeoMetadata(route);
-    const bodyByPage: Record<TrustPageKey, string> = {
-      about:
-        '<p>STUDYVERSE is an independent CBSE Class 10 study platform aligned with the rationalised 2026–27 NCERT syllabus across Mathematics (14 chapters), Science (13 chapters), and Social Science (22 chapters). Every chapter features typed revision notes, labelled schematic diagrams, NCERT solutions, and curated video guides free of mandatory sign-in.</p>',
-      contact:
-        '<p>Contact our editorial desk at <a href="mailto:support@conanstudyverse.in">support@conanstudyverse.in</a> for syllabus corrections, formula errata, broken educator links, privacy questions, or copyright notices. Responses are typically sent within 2–3 business days.</p>',
-      privacy:
-        '<p>STUDYVERSE follows strict student data minimization. Watched chapters and focus study stats stay on your own device via browser storage. Google Sign-In is optional and syncs display name, focus hours, and Focus XP. When AdSense is active in the future, strictly non-personalized student-safe ads and Google cookie disclosures apply.</p>',
-      terms:
-        '<p>Educational notes, blueprints, and revision guides are intended for personal CBSE Class 10 study. Official NCERT textbook names and CBSE curriculum frameworks remain the property of NCERT and CBSE, New Delhi. Curated video links belong to their respective educators.</p>',
-    };
-    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms">Terms</a></nav><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p>${bodyByPage[route.page]}<ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li></ul></main>`;
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms &amp; Conditions</a> · <a href="/data-deletion">Data Deletion</a></nav><h1>${escapeHtmlText(meta.title)}</h1><p>${escapeHtmlText(meta.description)}</p></main>`;
   }
 
-  return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>Curated NCERT chapter notes, labelled diagrams, NCERT solutions, and board revision lectures for CBSE Class 10 Mathematics, Science, and Social Science.</p><ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li></ul><nav><a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms">Terms &amp; Copyright</a></nav></main>`;
+  return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>Curated NCERT chapter notes, labelled diagrams, NCERT solutions, and 10 Years PYQ Bank for CBSE Class 10 Mathematics, Science, and Social Science.</p><ul><li><a href="/class-10/maths">Class 10 Mathematics</a></li><li><a href="/class-10/science">Class 10 Science</a></li><li><a href="/class-10/social-science">Class 10 Social Science</a></li><li><a href="/pyq-bank">10 Years PYQ Bank (2017–2026)</a></li></ul></main>`;
 }
 
 export function injectSeoIntoHtml(

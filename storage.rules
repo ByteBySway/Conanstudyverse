@@ -1,0 +1,27 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Deny all storage access by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isAuthorizedAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'mallickhimanshusekhar1@gmail.com';
+    }
+
+    // Authorised Admin PDF uploads for 10 Years PYQ Bank
+    match /pyq_papers/{subjectSlug}/{fileName} {
+      allow read: if subjectSlug in ['science', 'mathematics', 'social-science'];
+      allow write: if isAuthorizedAdmin()
+        && subjectSlug in ['science', 'mathematics', 'social-science']
+        && request.resource != null
+        && request.resource.size <= 25 * 1024 * 1024
+        && request.resource.contentType == 'application/pdf';
+      allow delete: if isAuthorizedAdmin();
+    }
+  }
+}

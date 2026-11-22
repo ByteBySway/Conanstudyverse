@@ -7,6 +7,7 @@ import {
   KeyRound,
   Lock,
   Mail,
+  ShieldCheck,
   User,
   UserCheck,
   X,
@@ -16,6 +17,7 @@ import {
   signInWithEmailPassword,
   signUpWithEmailPassword,
 } from '../lib/firebase';
+import type { AgeCategory } from '../types/studyverse';
 
 export type AuthModalMode = 'login' | 'signup' | 'reset';
 
@@ -25,6 +27,7 @@ interface AuthModalProps {
   onClose: () => void;
   onGoogleSignIn: () => Promise<void>;
   onAuthSuccess: (mode: 'login' | 'signup') => void;
+  onOpenPrivacyPolicy?: () => void;
 }
 
 const TARGET_STREAMS = [
@@ -40,6 +43,7 @@ export const AuthModal = memo(function AuthModal({
   onClose,
   onGoogleSignIn,
   onAuthSuccess,
+  onOpenPrivacyPolicy,
 }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [name, setName] = useState('');
@@ -48,6 +52,13 @@ export const AuthModal = memo(function AuthModal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [targetStream, setTargetStream] = useState<string>(TARGET_STREAMS[0]);
   const [showPassword, setShowPassword] = useState(false);
+
+  // DPDP Registration & Child-Protection States (NEVER preselected for marketing or privacy consent)
+  const [ageCategory, setAgeCategory] = useState<AgeCategory>('under_18');
+  const [parentEmail, setParentEmail] = useState('');
+  const [essentialConsentAccepted, setEssentialConsentAccepted] = useState(false);
+  const [analyticsConsentAccepted, setAnalyticsConsentAccepted] = useState(false);
+  const [marketingConsentAccepted, setMarketingConsentAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
@@ -62,6 +73,9 @@ export const AuthModal = memo(function AuthModal({
       setPassword('');
       setConfirmPassword('');
       setShowPassword(false);
+      setEssentialConsentAccepted(false);
+      setAnalyticsConsentAccepted(false);
+      setMarketingConsentAccepted(false);
     }
   }, [isOpen, initialMode]);
 
@@ -112,6 +126,25 @@ export const AuthModal = memo(function AuthModal({
         setError('Passwords do not match. Please re-enter the same password.');
         return;
       }
+      if (!essentialConsentAccepted) {
+        setError(
+          'Please tick the explicit Account & Privacy Consent checkbox to create a cloud-synced account.',
+        );
+        return;
+      }
+      if (ageCategory === 'under_18') {
+        const cleanParent = parentEmail.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanParent)) {
+          setError(
+            'Under-18 students must enter a Parent or Guardian email address for Verifiable Parental Consent.',
+          );
+          return;
+        }
+        if (cleanParent === trimmedEmail.toLowerCase()) {
+          setError('Parent / Guardian email cannot be the same as the student email.');
+          return;
+        }
+      }
 
       setSubmitting(true);
       try {
@@ -120,6 +153,14 @@ export const AuthModal = memo(function AuthModal({
           email: trimmedEmail,
           password,
           targetStream,
+          ageCategory,
+          parentEmail: ageCategory === 'under_18' ? parentEmail.trim() : undefined,
+          consentPrefs: {
+            essentialAccount: true,
+            cloudSync: essentialConsentAccepted,
+            analyticsMeasurement: analyticsConsentAccepted,
+            marketingUpdates: ageCategory === 'under_18' ? false : marketingConsentAccepted,
+          },
         });
         onAuthSuccess('signup');
       } catch (err) {
@@ -419,11 +460,121 @@ export const AuthModal = memo(function AuthModal({
                     </select>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed text-slate-400">
-                    Your unique verified <strong className="text-[#f4f1ea]">User ID</strong> is
-                    created automatically so only your account can update your Focus XP and
-                    Leaderboard rank.
-                  </p>
+                  {/* India DPDP Child Protection Age Category */}
+                  <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#05070d] p-3.5">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#e5c158]">
+                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>DATA MINIMIZATION &amp; AGE CHECK (DPDP ACT)</span>
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAgeCategory('under_18');
+                          setMarketingConsentAccepted(false);
+                        }}
+                        className={`min-h-[38px] rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                          ageCategory === 'under_18'
+                            ? 'border-[#e5c158] bg-[#e5c158]/15 text-[#e5c158]'
+                            : 'border-white/10 text-slate-400'
+                        }`}
+                      >
+                        Student Under 18
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAgeCategory('adult_18_plus')}
+                        className={`min-h-[38px] rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                          ageCategory === 'adult_18_plus'
+                            ? 'border-[#e5c158] bg-[#e5c158]/15 text-[#e5c158]'
+                            : 'border-white/10 text-slate-400'
+                        }`}
+                      >
+                        18 Years or Above
+                      </button>
+                    </div>
+
+                    {ageCategory === 'under_18' && (
+                      <div>
+                        <label
+                          htmlFor="auth-parent-email"
+                          className="block text-[11px] font-medium text-slate-300"
+                        >
+                          Parent / Guardian Email (For Verifiable Consent)
+                        </label>
+                        <input
+                          id="auth-parent-email"
+                          type="email"
+                          required
+                          maxLength={120}
+                          value={parentEmail}
+                          onChange={(e) => setParentEmail(e.target.value)}
+                          placeholder="parent.guardian@gmail.com"
+                          className="mt-1 min-h-[40px] w-full rounded-lg border border-white/15 bg-[#0a0d16] px-3 text-xs text-[#f4f1ea] placeholder:text-slate-500 focus:border-[#e5c158] focus:outline-none"
+                        />
+                        <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
+                          We never collect phone numbers, home addresses, or Aadhaar. Targeted ads
+                          and marketing are disabled automatically for Under-18 accounts.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Explicit Unselected DPDP Consent Checkboxes */}
+                  <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#05070d] p-3.5 text-[11px] leading-relaxed text-slate-300">
+                    <label className="flex items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={essentialConsentAccepted}
+                        onChange={(e) => setEssentialConsentAccepted(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                      />
+                      <span>
+                        <strong className="text-[#f4f1ea]">Required Consent:</strong> I consent to
+                        StudyVerse processing only my name, email, study goal, and Focus stats for
+                        cloud account sync under the{' '}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenPrivacyPolicy?.();
+                          }}
+                          className="font-semibold text-[#e5c158] underline-offset-2 hover:underline"
+                        >
+                          DPDP Privacy Policy
+                        </button>
+                        .
+                      </span>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 text-slate-400">
+                      <input
+                        type="checkbox"
+                        checked={analyticsConsentAccepted}
+                        onChange={(e) => setAnalyticsConsentAccepted(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0"
+                      />
+                      <span>
+                        <strong className="text-slate-200">Optional Analytics:</strong> Allow
+                        anonymized study usage measurement (no ads or PII tracking).
+                      </span>
+                    </label>
+
+                    {ageCategory === 'adult_18_plus' && (
+                      <label className="flex items-start gap-2.5 text-slate-400">
+                        <input
+                          type="checkbox"
+                          checked={marketingConsentAccepted}
+                          onChange={(e) => setMarketingConsentAccepted(e.target.checked)}
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                        />
+                        <span>
+                          <strong className="text-slate-200">Optional Updates:</strong> Receive
+                          exam release updates (optional, withdrawable anytime).
+                        </span>
+                      </label>
+                    )}
+                  </div>
                 </>
               )}
 

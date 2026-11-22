@@ -1,9 +1,10 @@
-import type { SubjectId } from '../types/studyverse';
+import type { PyqSubjectSlug, SubjectId } from '../types/studyverse';
 
 declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
+    [key: `ga-disable-${string}`]: boolean | undefined;
   }
 }
 
@@ -12,15 +13,56 @@ const GA_MEASUREMENT_ID = (
   import.meta.env.VITE_GA_MEASUREMENT_ID || DEFAULT_GA_MEASUREMENT_ID
 ).trim();
 const VALID_GA_ID = /^(G|AW|DC)-[A-Z0-9]{6,}$/i.test(GA_MEASUREMENT_ID);
+const CONSENT_STORAGE_KEY = 'studyverse_analytics_consent_v1';
 
 let initialized = false;
 let lastTrackedPath = '';
+let analyticsConsented = true;
+
+try {
+  if (typeof window !== 'undefined') {
+    const stored = window.localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (stored === 'false') {
+      analyticsConsented = false;
+      if (VALID_GA_ID) {
+        window[`ga-disable-${GA_MEASUREMENT_ID}`] = true;
+      }
+    }
+  }
+} catch {
+  // Ignore storage access errors
+}
+
+export function setAnalyticsConsent(granted: boolean): void {
+  analyticsConsented = granted;
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CONSENT_STORAGE_KEY, granted ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+  if (VALID_GA_ID) {
+    window[`ga-disable-${GA_MEASUREMENT_ID}`] = !granted;
+  }
+  if (typeof window.gtag === 'function') {
+    window.gtag('consent', 'update', {
+      analytics_storage: granted ? 'granted' : 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
+  }
+}
+
+export function getAnalyticsConsent(): boolean {
+  return analyticsConsented;
+}
 
 /**
  * Coordinates Google Analytics 4 initialization without creating duplicate tags:
  * - Detects if the global Google tag (gtag.js) is already installed in index.html.
  * - Only injects a script/config if a different Measurement ID override is not yet loaded.
- * - Enforces student privacy flags (anonymized IP, no Google Signals, no ad personalization).
+ * - Enforces student privacy flags & DPDP analytics consent state.
  */
 export function initAnalytics(): void {
   if (typeof window === 'undefined' || initialized || !VALID_GA_ID) {
@@ -28,11 +70,19 @@ export function initAnalytics(): void {
   }
   initialized = true;
 
+  window[`ga-disable-${GA_MEASUREMENT_ID}`] = !analyticsConsented;
+
   const existingTagForId = document.querySelector(
     `script[src*="googletagmanager.com/gtag/js"][src*="${encodeURIComponent(GA_MEASUREMENT_ID)}"]`,
   );
 
   if (existingTagForId && typeof window.gtag === 'function') {
+    window.gtag('consent', 'update', {
+      analytics_storage: analyticsConsented ? 'granted' : 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+    });
     return;
   }
 
@@ -43,6 +93,13 @@ export function initAnalytics(): void {
     };
     window.gtag('js', new Date());
   }
+
+  window.gtag('consent', 'default', {
+    analytics_storage: analyticsConsented ? 'granted' : 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  });
 
   window.gtag('config', GA_MEASUREMENT_ID, {
     send_page_view: false,
@@ -63,7 +120,12 @@ export function initAnalytics(): void {
 }
 
 function safeEvent(eventName: string, params: Record<string, string | number | boolean>): void {
-  if (typeof window === 'undefined' || !VALID_GA_ID || typeof window.gtag !== 'function') {
+  if (
+    typeof window === 'undefined' ||
+    !VALID_GA_ID ||
+    !analyticsConsented ||
+    typeof window.gtag !== 'function'
+  ) {
     return;
   }
   window.gtag('event', eventName, params);
@@ -125,3 +187,14 @@ export function trackVerifiedNotesClick(
   });
 }
 
+export function trackPyqPaperDownload(
+  subjectSlug: PyqSubjectSlug,
+  year: number,
+  examinationType: string,
+): void {
+  safeEvent('pyq_paper_open', {
+    subject_slug: subjectSlug,
+    exam_year: year,
+    exam_type: examinationType,
+  });
+}

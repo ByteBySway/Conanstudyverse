@@ -13,6 +13,7 @@ import { CustomCursor } from './components/CustomCursor';
 import { FocusFlashCardSection } from './components/FocusFlashCardSection';
 import { HomeHeroStage } from './components/HomeHeroStage';
 import { Navbar } from './components/Navbar';
+import { PyqBankFlashcard } from './components/PyqBankFlashcard';
 import { SideVerticalBadge } from './components/SideVerticalBadge';
 import { SiteFooter } from './components/SiteFooter';
 import { SpotlightCard } from './components/SpotlightCard';
@@ -20,6 +21,7 @@ import { SUBJECTS } from './data/curriculum';
 import { SUBJECT_THUMBNAILS } from './data/subjectMedia';
 import { initAnalytics, trackChapterVisit, trackFocusSession, trackPageView } from './lib/analytics';
 import {
+  checkIsAdminUser,
   ensureUserCloudProfile,
   readCachedCloudProfile,
   signInWithGoogle,
@@ -39,6 +41,7 @@ import {
 import { computeFocusXp, computeStudyRank } from './lib/ranking';
 import type {
   FocusLocalStats,
+  PyqSubjectSlug,
   StudentProfile,
   SubjectId,
   UserCloudProgress,
@@ -50,6 +53,15 @@ const SubjectChaptersPage = lazy(() =>
 );
 const ChapterPageFlipView = lazy(() =>
   import('./components/ChapterPageFlipView').then((m) => ({ default: m.ChapterPageFlipView })),
+);
+const PyqBankPage = lazy(() =>
+  import('./components/PyqBankPage').then((m) => ({ default: m.PyqBankPage })),
+);
+const AdminPyqPage = lazy(() =>
+  import('./components/AdminPyqPage').then((m) => ({ default: m.AdminPyqPage })),
+);
+const ParentalConsentPage = lazy(() =>
+  import('./components/ParentalConsentPage').then((m) => ({ default: m.ParentalConsentPage })),
 );
 const TrustInfoPage = lazy(() =>
   import('./components/TrustInfoPage').then((m) => ({ default: m.TrustInfoPage })),
@@ -270,10 +282,13 @@ export default function App() {
     return parseLocationRoute(window.location.pathname, window.location.hash);
   });
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [dashboardTab, setDashboardTab] = useState<'progress' | 'privacy'>('progress');
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup'>('login');
   const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
 
   const [autoRotateEnabled, setAutoRotateEnabled] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -299,12 +314,21 @@ export default function App() {
         activeOwnerUidRef.current = null;
         setCloudProgress(null);
         setStudent(null);
+        setIsAdmin(false);
+        setEmailVerified(false);
         setWatchedVideos(readWatchedForOwner(null));
         setFocusStats(readFocusForOwner(null));
         return;
       }
 
       const uid = firebaseUser.uid;
+      setEmailVerified(Boolean(firebaseUser.emailVerified));
+      void checkIsAdminUser(firebaseUser).then((flag) => {
+        if (activeOwnerUidRef.current === uid) {
+          setIsAdmin(flag);
+        }
+      });
+
       const transitioningFromGuest = activeOwnerUidRef.current === null;
       const scopedWatched = readWatchedForOwner(uid);
       const scopedFocus = readFocusForOwner(uid);
@@ -352,6 +376,11 @@ export default function App() {
         photoURL: firebaseUser.photoURL || undefined,
         targetStream: cachedProfile?.targetStream || 'Board Exam Mastery',
         joinedAt: prev?.uid === uid ? prev.joinedAt : new Date().toISOString(),
+        ageCategory: cachedProfile?.ageCategory,
+        parentalConsentStatus: cachedProfile?.parentalConsentStatus,
+        parentEmail: cachedProfile?.parentEmail,
+        consentPrefs: cachedProfile?.consentPrefs,
+        privacyPolicyVersion: cachedProfile?.privacyPolicyVersion,
       }));
 
       const localWatchMins = computeWatchMinutesFromMap(nextWatched);
@@ -373,6 +402,11 @@ export default function App() {
             photoURL: firebaseUser.photoURL || undefined,
             targetStream: profile.targetStream,
             joinedAt: new Date().toISOString(),
+            ageCategory: profile.ageCategory,
+            parentalConsentStatus: profile.parentalConsentStatus,
+            parentEmail: profile.parentEmail,
+            consentPrefs: profile.consentPrefs,
+            privacyPolicyVersion: profile.privacyPolicyVersion,
           });
 
           if (profile.watchedVideoIds.length > 0) {
@@ -597,6 +631,7 @@ export default function App() {
         ? 'Account created & signed in! Your progress now syncs to your profile and Leaderboard.'
         : 'Welcome back! Your cloud progress and Focus Rank are synced.',
     );
+    setDashboardTab('progress');
     setDashboardOpen(true);
   }, []);
 
@@ -610,6 +645,8 @@ export default function App() {
     await signOutFirebase();
     setStudent(null);
     setCloudProgress(null);
+    setIsAdmin(false);
+    setEmailVerified(false);
     setAuthSuccessMessage(null);
     setWatchedVideos({});
     setFocusStats({ ...EMPTY_FOCUS_STATS });
@@ -622,7 +659,14 @@ export default function App() {
     }
   }, []);
 
-  const handleOpenDashboard = useCallback(() => setDashboardOpen(true), []);
+  const handleOpenDashboard = useCallback(() => {
+    setDashboardTab('progress');
+    setDashboardOpen(true);
+  }, []);
+  const handleOpenPrivacyControls = useCallback(() => {
+    setDashboardTab('privacy');
+    setDashboardOpen(true);
+  }, []);
   const handleCloseDashboard = useCallback(() => setDashboardOpen(false), []);
   const handleOpenLeaderboard = useCallback(() => setLeaderboardOpen(true), []);
   const handleCloseLeaderboard = useCallback(() => setLeaderboardOpen(false), []);
@@ -633,6 +677,19 @@ export default function App() {
     (subjectId: SubjectId) => navigateTo({ view: 'subject', subjectId }),
     [navigateTo],
   );
+  const handleNavigatePyqHub = useCallback(() => navigateTo({ view: 'pyq-hub' }), [navigateTo]);
+  const handleNavigatePyqSubject = useCallback(
+    (pyqSubject: PyqSubjectSlug) => navigateTo({ view: 'pyq-subject', pyqSubject }),
+    [navigateTo],
+  );
+  const handleNavigateAdminPyq = useCallback(() => navigateTo({ view: 'admin-pyq' }), [navigateTo]);
+  const handleOpenParentalPortal = useCallback((childUid: string) => {
+    setDashboardOpen(false);
+    const next = `/parental-consent?requestId=${encodeURIComponent(childUid)}`;
+    window.history.pushState(null, '', next);
+    setRoute({ view: 'parental-consent' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
   const handleJumpToChapter = useCallback(
     (subjectId: SubjectId, chapterId: string) =>
       navigateTo({ view: 'chapter', subjectId, chapterId }),
@@ -682,6 +739,7 @@ export default function App() {
           focusRunning={focusRunning}
           rankScore={rankComputation.rankScore}
           onOpenFocusSection={handleOpenFocusSection}
+          onOpenPyqBank={handleNavigatePyqHub}
           onOpenDashboard={handleOpenDashboard}
           onOpenAuth={handleOpenAuth}
           onOpenLeaderboard={handleOpenLeaderboard}
@@ -731,7 +789,7 @@ export default function App() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setDashboardOpen(true)}
+                      onClick={handleOpenDashboard}
                       className="inline-flex w-fit items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-[#e5c158]/35 bg-[#0a0d16] px-4 py-2 text-xs font-medium text-[#e5c158] transition-colors hover:border-[#e5c158] hover:bg-[#e5c158]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                     >
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -889,6 +947,9 @@ export default function App() {
                   <AdSlot placement="home-below-subjects" />
                 </section>
 
+                {/* Part 1: 10 YEARS PYQ BANK Homepage Flashcard */}
+                <PyqBankFlashcard onExplorePyqBank={handleNavigatePyqHub} />
+
                 {/* Dedicated Focus Flash Card Studio + Top Average Focus Hours (Default OFF) */}
                 <FocusFlashCardSection
                   isOpen={focusPanelOpen}
@@ -946,6 +1007,53 @@ export default function App() {
               </Suspense>
             )}
 
+            {(route.view === 'pyq-hub' || route.view === 'pyq-subject') && (
+              <Suspense
+                key={`suspense-pyq-${route.view === 'pyq-subject' ? route.pyqSubject : 'hub'}`}
+                fallback={<div className="mx-auto min-h-[75vh] max-w-7xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <PyqBankPage
+                  activeSubjectSlug={route.view === 'pyq-subject' ? route.pyqSubject : null}
+                  isAdmin={isAdmin}
+                  onNavigateHome={handleNavigateHome}
+                  onNavigatePyqHub={handleNavigatePyqHub}
+                  onNavigatePyqSubject={handleNavigatePyqSubject}
+                  onNavigateAdminPyq={handleNavigateAdminPyq}
+                />
+              </Suspense>
+            )}
+
+            {route.view === 'admin-pyq' && (
+              <Suspense
+                key="suspense-admin-pyq"
+                fallback={<div className="mx-auto min-h-[75vh] max-w-6xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <AdminPyqPage
+                  isAdmin={isAdmin}
+                  isSignedIn={Boolean(student?.uid)}
+                  onNavigateHome={handleNavigateHome}
+                  onNavigatePyqHub={handleNavigatePyqHub}
+                  onOpenAuth={handleOpenAuth}
+                />
+              </Suspense>
+            )}
+
+            {route.view === 'parental-consent' && (
+              <Suspense
+                key="suspense-parental-consent"
+                fallback={<div className="mx-auto min-h-[70vh] max-w-3xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <ParentalConsentPage
+                  currentUid={student?.uid ?? null}
+                  currentEmail={student?.email ?? null}
+                  emailVerified={emailVerified}
+                  onNavigateHome={handleNavigateHome}
+                  onOpenAuth={handleOpenAuth}
+                  onGoogleSignIn={handleGoogleSignIn}
+                />
+              </Suspense>
+            )}
+
             {route.view === 'info' && (
               <Suspense
                 key={`suspense-info-${route.page}`}
@@ -957,6 +1065,7 @@ export default function App() {
                   onNavigateHome={handleNavigateHome}
                   onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
                   onNavigateSubject={handleNavigateSubject}
+                  onOpenPrivacyControls={handleOpenPrivacyControls}
                 />
               </Suspense>
             )}
@@ -1010,6 +1119,7 @@ export default function App() {
           onNavigateSubject={handleNavigateSubject}
           onNavigateTrustPage={(page) => navigateTo({ view: 'info', page })}
           onNavigateSection={handleNavigateSection}
+          onOpenPyqBank={handleNavigatePyqHub}
           onOpenDashboard={handleOpenDashboard}
           onOpenFocusSection={handleOpenFocusSection}
         />
@@ -1023,6 +1133,10 @@ export default function App() {
               onClose={handleCloseAuth}
               onGoogleSignIn={handleGoogleSignIn}
               onAuthSuccess={handleAuthSuccess}
+              onOpenPrivacyPolicy={() => {
+                setAuthModalOpen(false);
+                navigateTo({ view: 'info', page: 'privacy' });
+              }}
             />
           </Suspense>
         )}
@@ -1032,6 +1146,7 @@ export default function App() {
           <Suspense fallback={null}>
             <GrowthDashboardModal
               isOpen={dashboardOpen}
+              initialTab={dashboardTab}
               student={student}
               watchedVideos={watchedVideos}
               focusMinutes={focusStats.focusMinutes}
@@ -1049,6 +1164,7 @@ export default function App() {
               onResetProgress={handleResetProgress}
               onJumpToChapter={handleJumpToChapter}
               onOpenLeaderboard={handleOpenLeaderboard}
+              onOpenParentalPortal={handleOpenParentalPortal}
             />
           </Suspense>
         )}

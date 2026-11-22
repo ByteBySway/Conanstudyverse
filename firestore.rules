@@ -52,7 +52,9 @@ service cloud.firestore {
           'uid', 'displayName', 'email', 'targetStream', 'watchedVideoIds',
           'watchMinutes', 'focusMinutes', 'focusSessions', 'focusXp', 'aiQueriesUsed',
           'freeQueryLimit', 'isProUnlocked', 'quizzesCompleted', 'quizTotalCorrect',
-          'quizTotalQuestions', 'upiReferenceId', 'createdAt', 'updatedAt'
+          'quizTotalQuestions', 'upiReferenceId',
+          'ageCategory', 'parentalConsentStatus', 'parentEmail', 'consentPrefs', 'privacyPolicyVersion',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
@@ -71,6 +73,19 @@ service cloud.firestore {
         && data.quizTotalCorrect is number && data.quizTotalCorrect >= 0 && data.quizTotalCorrect <= 200000
         && data.quizTotalQuestions is number && data.quizTotalQuestions >= 0 && data.quizTotalQuestions <= 200000
         && data.upiReferenceId is string && data.upiReferenceId.size() <= 128
+        && (!('ageCategory' in data) || data.ageCategory in ['under_18', 'adult_18_plus'])
+        && (!('parentalConsentStatus' in data) || data.parentalConsentStatus in ['not_required', 'pending', 'verified', 'revoked'])
+        && (!('parentEmail' in data) || (data.parentEmail is string && data.parentEmail.size() <= 120))
+        && (!('privacyPolicyVersion' in data) || (data.privacyPolicyVersion is string && data.privacyPolicyVersion.size() <= 32))
+        && (!('consentPrefs' in data) || (
+          data.consentPrefs is map
+          && data.consentPrefs.keys().hasAll(['essentialAccount', 'cloudSync', 'analyticsMeasurement', 'marketingUpdates'])
+          && data.consentPrefs.keys().hasOnly(['essentialAccount', 'cloudSync', 'analyticsMeasurement', 'marketingUpdates', 'updatedAt'])
+          && data.consentPrefs.essentialAccount is bool
+          && data.consentPrefs.cloudSync is bool
+          && data.consentPrefs.analyticsMeasurement is bool
+          && data.consentPrefs.marketingUpdates is bool
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -99,6 +114,129 @@ service cloud.firestore {
         && data.rankScore is number && data.rankScore >= 0 && data.rankScore <= 5000000
         && data.rankTier is string && data.rankTier.size() >= 1 && data.rankTier.size() <= 40
         && data.updatedAt is timestamp;
+    }
+
+    function isValidPyqPaper(data) {
+      return data.keys().hasAll([
+          'id', 'subject', 'subjectSlug', 'class', 'year', 'examinationType',
+          'paperSet', 'downloadType', 'downloadUrl', 'sourceUrl',
+          'sourceAttribution', 'fileSize', 'isVerified', 'isPublished', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'subject', 'subjectSlug', 'class', 'year', 'examinationType',
+          'paperSet', 'mathematicsType', 'downloadType', 'downloadUrl', 'sourceUrl',
+          'sourceAttribution', 'markingSchemeUrl', 'storagePath', 'fileSize',
+          'isVerified', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.subject in ['Science', 'Mathematics', 'Social Science']
+        && data.subjectSlug in ['science', 'mathematics', 'social-science']
+        && data.class == 10
+        && data.year is number && data.year >= 2010 && data.year <= 2035
+        && data.examinationType in ['Main Board', 'Compartment', 'Sample Paper']
+        && data.paperSet is string && data.paperSet.size() >= 1 && data.paperSet.size() <= 120
+        && (!('mathematicsType' in data) || data.mathematicsType == null || data.mathematicsType in ['Standard', 'Basic'])
+        && data.downloadType in ['official_link', 'storage_pdf']
+        && data.downloadUrl is string && data.downloadUrl.size() >= 8 && data.downloadUrl.size() <= 1000
+        && data.sourceUrl is string && data.sourceUrl.size() >= 8 && data.sourceUrl.size() <= 1000
+        && data.sourceAttribution is string && data.sourceAttribution.size() >= 2 && data.sourceAttribution.size() <= 200
+        && (!('markingSchemeUrl' in data) || (data.markingSchemeUrl is string && data.markingSchemeUrl.size() <= 1000))
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 300))
+        && data.fileSize is string && data.fileSize.size() >= 1 && data.fileSize.size() <= 40
+        && data.isVerified is bool
+        && data.isPublished is bool
+        && data.createdAt is string && data.createdAt.size() >= 10 && data.createdAt.size() <= 40
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidConsentLog(data) {
+      return data.keys().hasAll([
+          'id', 'category', 'granted', 'source', 'policyVersion', 'timestampIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'category', 'granted', 'source', 'policyVersion', 'timestampIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.category in ['essential_account', 'cloud_sync', 'analytics_measurement', 'marketing_updates']
+        && data.granted is bool
+        && data.source in ['signup', 'privacy_center', 'parental_consent', 'account_deletion']
+        && data.policyVersion is string && data.policyVersion.size() >= 1 && data.policyVersion.size() <= 32
+        && data.timestampIso is string && data.timestampIso.size() >= 10 && data.timestampIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidParentalConsent(data) {
+      return data.keys().hasAll([
+          'consentId', 'childUid', 'childDisplayName', 'parentEmail',
+          'parentConfirmedAdult', 'verificationMethod', 'status',
+          'purposeSummary', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'consentId', 'childUid', 'childDisplayName', 'parentEmail',
+          'parentUid', 'parentConfirmedAdult', 'verificationMethod', 'status',
+          'purposeSummary', 'createdAtIso', 'verifiedAtIso', 'revokedAtIso',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.consentId)
+        && isValidId(data.childUid)
+        && data.childDisplayName is string && data.childDisplayName.size() >= 1 && data.childDisplayName.size() <= 80
+        && data.parentEmail is string && data.parentEmail.size() >= 5 && data.parentEmail.size() <= 120
+        && (!('parentUid' in data) || isValidId(data.parentUid))
+        && data.parentConfirmedAdult is bool
+        && data.verificationMethod == 'adult_email_auth_match'
+        && data.status in ['pending', 'verified', 'revoked']
+        && data.purposeSummary is string && data.purposeSummary.size() >= 10 && data.purposeSummary.size() <= 300
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && (!('verifiedAtIso' in data) || (data.verifiedAtIso is string && data.verifiedAtIso.size() <= 40))
+        && (!('revokedAtIso' in data) || (data.revokedAtIso is string && data.revokedAtIso.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeletionRequest(data) {
+      return data.keys().hasAll(['requestId', 'userId', 'email', 'reason', 'status', 'createdAtIso', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'email', 'reason', 'status', 'createdAtIso', 'completedAtIso', 'createdAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.userId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 240
+        && data.status in ['requested', 'pending_reauth', 'completed']
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && (!('completedAtIso' in data) || (data.completedAtIso is string && data.completedAtIso.size() <= 40))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDataExportRequest(data) {
+      return data.keys().hasAll(['requestId', 'userId', 'status', 'exportedAtIso', 'sectionsIncluded', 'createdAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'status', 'exportedAtIso', 'sectionsIncluded', 'createdAt'])
+        && isValidId(data.requestId)
+        && isValidId(data.userId)
+        && data.status == 'completed'
+        && data.exportedAtIso is string && data.exportedAtIso.size() >= 10 && data.exportedAtIso.size() <= 40
+        && data.sectionsIncluded is list && data.sectionsIncluded.size() <= 20
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSecurityIncident(data) {
+      return data.keys().hasAll([
+          'incidentId', 'title', 'severity', 'summary',
+          'affectedDataCategories', 'remediationSteps',
+          'isPublicNotice', 'reportedAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'incidentId', 'title', 'severity', 'summary',
+          'affectedDataCategories', 'remediationSteps',
+          'isPublicNotice', 'reportedAtIso', 'createdAt'
+        ])
+        && isValidId(data.incidentId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 140
+        && data.severity in ['low', 'moderate', 'high']
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 800
+        && data.affectedDataCategories is list && data.affectedDataCategories.size() <= 12
+        && data.remediationSteps is string && data.remediationSteps.size() >= 5 && data.remediationSteps.size() <= 800
+        && data.isPublicNotice is bool
+        && data.reportedAtIso is string && data.reportedAtIso.size() >= 10 && data.reportedAtIso.size() <= 40
+        && data.createdAt is timestamp;
     }
 
     function isValidQuizAttempt(data) {
@@ -157,7 +295,7 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // --- 1. USERS (PII-Isolated Private Student Profiles) ---
+    // --- 1. USERS (PII-Isolated Private Student Profiles & DPDP Consent State) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
@@ -171,6 +309,7 @@ service cloud.firestore {
         && incoming().aiQueriesUsed == 0
         && incoming().freeQueryLimit == 5
         && incoming().upiReferenceId == ''
+        && (!('parentalConsentStatus' in incoming()) || incoming().parentalConsentStatus in ['not_required', 'pending'])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -196,7 +335,7 @@ service cloud.firestore {
                 && incoming().freeQueryLimit == existing().freeQueryLimit
               )
               ||
-              // Action 2: Record one Conan AI query (unlimited access enabled)
+              // Action 2: Record one query counter increment
               (
                 incoming().diff(existing()).affectedKeys().hasOnly(['aiQueriesUsed', 'updatedAt'])
                 && incoming().aiQueriesUsed == existing().aiQueriesUsed + 1
@@ -212,7 +351,7 @@ service cloud.firestore {
                 && incoming().quizTotalQuestions > existing().quizTotalQuestions
               )
               ||
-              // Action 4: Atomic UPI payment submission unlock (requires matching payment_submissions doc)
+              // Action 4: Atomic UPI payment submission unlock
               (
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'isProUnlocked', 'upiReferenceId', 'updatedAt'
@@ -222,11 +361,50 @@ service cloud.firestore {
                 && isValidId(incoming().upiReferenceId)
                 && existsAfter(/databases/$(database)/documents/payment_submissions/$(incoming().upiReferenceId))
               )
+              ||
+              // Action 5: Update DPDP privacy/consent preferences (under-18 cannot self-verify parental consent)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'ageCategory', 'parentalConsentStatus', 'parentEmail',
+                  'consentPrefs', 'privacyPolicyVersion', 'updatedAt'
+                ])
+                && (
+                  !('parentalConsentStatus' in incoming())
+                  || incoming().parentalConsentStatus != 'verified'
+                  || (
+                    exists(/databases/$(database)/documents/parental_consents/$(userId))
+                    && get(/databases/$(database)/documents/parental_consents/$(userId)).data.status == 'verified'
+                  )
+                )
+              )
             )
+          )
+          ||
+          // Action 6: Verified adult parent syncing parentalConsentStatus back to minor profile
+          (
+            isVerifiedUser()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['parentalConsentStatus', 'updatedAt'])
+            && exists(/databases/$(database)/documents/parental_consents/$(userId))
+            && get(/databases/$(database)/documents/parental_consents/$(userId)).data.parentEmail == request.auth.token.email
+            && request.auth.uid != userId
           )
         );
 
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Immutable Consent Audit History inside /users/{userId}/consent_logs
+      match /consent_logs/{logId} {
+        allow get, list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidConsentLog(incoming())
+          && incoming().id == logId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
     }
 
     // --- 2. LEADERBOARD ENTRIES (Public Non-PII Ranking Records) ---
@@ -258,10 +436,130 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
     }
 
-    // --- 3. QUIZ ATTEMPTS (Immutable Quiz Logs) ---
+    // --- 3. 10 YEARS PYQ BANK (/pyqPapers) ---
+    match /pyqPapers/{paperId} {
+      allow get: if isValidId(paperId) && (
+        (existing().isPublished == true && existing().isVerified == true) || isAdmin()
+      );
+      allow list: if (resource.data.isPublished == true && resource.data.isVerified == true) || isAdmin();
+
+      allow create, update: if isAdmin()
+        && isValidId(paperId)
+        && isValidPyqPaper(incoming())
+        && incoming().id == paperId;
+
+      allow delete: if isAdmin() && isValidId(paperId);
+    }
+
+    // --- 4. VERIFIABLE PARENTAL CONSENT (/parental_consents) ---
+    match /parental_consents/{consentId} {
+      allow get: if isSignedIn() && isValidId(consentId) && (
+        consentId == request.auth.uid ||
+        existing().childUid == request.auth.uid ||
+        ('parentUid' in existing() && existing().parentUid == request.auth.uid) ||
+        (isVerifiedUser() && existing().parentEmail == request.auth.token.email) ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.childUid == request.auth.uid ||
+        ('parentUid' in resource.data && resource.data.parentUid == request.auth.uid) ||
+        (isVerifiedUser() && resource.data.parentEmail == request.auth.token.email) ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn()
+        && isValidId(consentId)
+        && isOwner(consentId)
+        && isValidParentalConsent(incoming())
+        && incoming().consentId == consentId
+        && incoming().childUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().parentConfirmedAdult == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(consentId)
+        && isValidParentalConsent(incoming())
+        && incoming().consentId == existing().consentId
+        && incoming().childUid == existing().childUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            // Adult Parent/Guardian (must NOT be child's own UID, must have verified matching email)
+            isVerifiedUser()
+            && request.auth.token.email == existing().parentEmail
+            && request.auth.uid != existing().childUid
+            && incoming().parentUid == request.auth.uid
+            && incoming().parentConfirmedAdult == true
+            && incoming().status in ['verified', 'revoked']
+          )
+          || (
+            // Child updating parentEmail while pending, or revoking consent
+            isOwner(existing().childUid)
+            && (
+              (incoming().status == 'pending' && incoming().parentConfirmedAdult == false)
+              || incoming().status == 'revoked'
+            )
+          )
+        );
+
+      allow delete: if isValidId(consentId) && (isOwner(consentId) || isAdmin());
+    }
+
+    // --- 5. DPDP DELETION & DATA EXPORT REQUEST LOGS ---
+    match /deletion_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidDeletionRequest(incoming())
+        && incoming().requestId == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(requestId)
+        && isValidDeletionRequest(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (existing().userId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    match /data_export_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidDataExportRequest(incoming())
+        && incoming().requestId == requestId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- 6. SECURITY INCIDENTS & DPDP BREACH PREPAREDNESS ---
+    match /security_incidents/{incidentId} {
+      allow get: if isValidId(incidentId) && (existing().isPublicNotice == true || isAdmin());
+      allow list: if resource.data.isPublicNotice == true || isAdmin();
+      allow create, update: if isAdmin() && isValidId(incidentId) && isValidSecurityIncident(incoming());
+      allow delete: if isAdmin() && isValidId(incidentId);
+    }
+
+    // --- 7. ADMIN DIRECTORY ---
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, write: if isAdmin();
+    }
+
+    // --- 8. QUIZ ATTEMPTS (Legacy Immutable Quiz Logs) ---
     match /quiz_attempts/{attemptId} {
       allow get: if isSignedIn() && isValidId(attemptId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
@@ -277,7 +575,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // --- 4. PAYMENT SUBMISSIONS (UPI UTR Receipts) ---
+    // --- 9. PAYMENT SUBMISSIONS (Legacy UPI Receipts) ---
     match /payment_submissions/{submissionId} {
       allow get: if isSignedIn() && isValidId(submissionId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
@@ -303,7 +601,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // --- 5. APP BILLING CONFIG (Owner-Configurable UPI Payment Details) ---
+    // --- 10. APP BILLING CONFIG ---
     match /app_config/{configId} {
       allow get: if isSignedIn() && isValidId(configId);
       allow list: if isSignedIn() && resource.data.amountInr >= 1;
@@ -316,7 +614,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // --- 6. CONNECTION TEST DOCUMENT ---
+    // --- 11. CONNECTION TEST DOCUMENT ---
     match /test/{docId} {
       allow get: if docId == 'connection';
       allow list, write: if false;

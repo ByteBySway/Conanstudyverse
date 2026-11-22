@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ArrowUpRight, Clock, LogIn, Trophy, User } from 'lucide-react';
+import { Archive, ArrowUpRight, Clock, LogIn, Trophy, User } from 'lucide-react';
 import type { StudentProfile } from '../types/studyverse';
 
 interface NavbarProps {
@@ -9,6 +9,7 @@ interface NavbarProps {
   focusRunning: boolean;
   rankScore: number;
   onOpenFocusSection: () => void;
+  onOpenPyqBank: () => void;
   onOpenDashboard: () => void;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
   onOpenLeaderboard: () => void;
@@ -22,6 +23,7 @@ export const Navbar = memo(function Navbar({
   focusRunning,
   rankScore,
   onOpenFocusSection,
+  onOpenPyqBank,
   onOpenDashboard,
   onOpenAuth,
   onOpenLeaderboard,
@@ -45,7 +47,7 @@ export const Navbar = memo(function Navbar({
         </button>
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300">
+        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
           <button
             type="button"
             onClick={() => onNavigateSection('videos')}
@@ -53,6 +55,17 @@ export const Navbar = memo(function Navbar({
           >
             Subjects
           </button>
+          <a
+            href="/pyq-bank"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenPyqBank();
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
+          >
+            <Archive className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+            <span>PYQ Bank</span>
+          </a>
           <button
             type="button"
             onClick={onOpenFocusSection}
@@ -77,8 +90,21 @@ export const Navbar = memo(function Navbar({
           </button>
         </nav>
 
-        {/* Actions: Mobile Leaderboard, Focus Studio Trigger + Login / Growth Dashboard */}
+        {/* Actions: Mobile PYQ & Leaderboard, Focus Studio Trigger + Login / Growth Dashboard */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <a
+            href="/pyq-bank"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenPyqBank();
+            }}
+            aria-label="Open 10 Years PYQ Bank"
+            className="md:hidden inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/15 bg-[#0a0d16] px-2 text-[11px] font-semibold text-[#e5c158] transition-colors hover:border-[#e5c158]/50"
+          >
+            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>PYQ</span>
+          </a>
+
           <button
             type="button"
             onClick={onOpenLeaderboard}

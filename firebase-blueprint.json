@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private student study profile, watched lecture progress, focus time, AI query quota, and Pro unlock state.",
+      "description": "Private student study profile, watched lecture progress, focus time, AI query quota, Pro state, and DPDP consent preferences.",
       "type": "object",
       "properties": {
         "uid": {
@@ -51,32 +51,56 @@
         },
         "aiQueriesUsed": {
           "type": "number",
-          "description": "Number of free Conan AI queries/quizzes consumed."
+          "description": "Legacy counter preserved for schema compatibility."
         },
         "freeQueryLimit": {
           "type": "number",
-          "description": "Maximum free queries allowed before UPI unlock."
+          "description": "Legacy field preserved for schema compatibility."
         },
         "isProUnlocked": {
           "type": "boolean",
-          "description": "Whether the student unlocked unlimited Conan access via UPI."
+          "description": "Legacy flag preserved for schema compatibility."
         },
         "quizzesCompleted": {
           "type": "number",
-          "description": "Total recorded quizzes completed with Conan."
+          "description": "Total recorded quizzes completed."
         },
         "quizTotalCorrect": {
           "type": "number",
-          "description": "Total correct answers across all recorded quizzes."
+          "description": "Total correct answers across quizzes."
         },
         "quizTotalQuestions": {
           "type": "number",
-          "description": "Total quiz questions answered across all attempts."
+          "description": "Total quiz questions answered."
         },
         "upiReferenceId": {
           "type": "string",
           "maxLength": 128,
-          "description": "Reference ID of the UPI payment submission if Pro is unlocked."
+          "description": "Legacy field preserved for schema compatibility."
+        },
+        "ageCategory": {
+          "type": "string",
+          "enum": ["under_18", "adult_18_plus"],
+          "description": "DPDP child-protection age status selected during registration."
+        },
+        "parentalConsentStatus": {
+          "type": "string",
+          "enum": ["not_required", "pending", "verified", "revoked"],
+          "description": "Verifiable parental consent workflow status for under-18 students."
+        },
+        "parentEmail": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Verified parent/guardian email for minor consent approval."
+        },
+        "consentPrefs": {
+          "type": "object",
+          "description": "Granular purpose-specific consent toggles under India DPDP Act 2023."
+        },
+        "privacyPolicyVersion": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Version identifier of the DPDP privacy notice accepted."
         },
         "createdAt": {
           "type": "string",
@@ -110,57 +134,22 @@
     },
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",
-      "description": "Non-PII student ranking entry scored from watch time, focus time, and quiz performance.",
+      "description": "Non-PII student ranking entry scored from watch time and focus time.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "maxLength": 128
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "targetStream": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "watchMinutes": {
-          "type": "number"
-        },
-        "focusMinutes": {
-          "type": "number"
-        },
-        "focusSessions": {
-          "type": "number"
-        },
-        "focusXp": {
-          "type": "number"
-        },
-        "avgFocusHours": {
-          "type": "number"
-        },
-        "quizzesCompleted": {
-          "type": "number"
-        },
-        "quizAccuracy": {
-          "type": "number"
-        },
-        "rankScore": {
-          "type": "number"
-        },
-        "rankTier": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 40
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetStream": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "watchMinutes": { "type": "number" },
+        "focusMinutes": { "type": "number" },
+        "focusSessions": { "type": "number" },
+        "focusXp": { "type": "number" },
+        "avgFocusHours": { "type": "number" },
+        "quizzesCompleted": { "type": "number" },
+        "quizAccuracy": { "type": "number" },
+        "rankScore": { "type": "number" },
+        "rankTier": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "uid",
@@ -175,51 +164,186 @@
         "updatedAt"
       ]
     },
-    "QuizAttempt": {
-      "title": "QuizAttempt",
-      "description": "Immutable record of a completed Conan Class 10 chapter quiz.",
+    "PyqPaper": {
+      "title": "PyqPaper",
+      "description": "Verified Class 10 Previous Year Question Paper record referencing either official CBSE archives or Admin-authorized Firebase Storage PDFs.",
       "type": "object",
       "properties": {
-        "attemptId": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "subject": { "type": "string", "enum": ["Science", "Mathematics", "Social Science"] },
+        "subjectSlug": { "type": "string", "enum": ["science", "mathematics", "social-science"] },
+        "class": { "type": "number" },
+        "year": { "type": "number" },
+        "examinationType": { "type": "string", "enum": ["Main Board", "Compartment", "Sample Paper"] },
+        "paperSet": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mathematicsType": { "type": ["string", "null"], "enum": ["Standard", "Basic", null] },
+        "downloadType": { "type": "string", "enum": ["official_link", "storage_pdf"] },
+        "downloadUrl": { "type": "string", "minLength": 8, "maxLength": 1000 },
+        "sourceUrl": { "type": "string", "minLength": 8, "maxLength": 1000 },
+        "sourceAttribution": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "markingSchemeUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "fileSize": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isVerified": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "subject",
+        "subjectSlug",
+        "class",
+        "year",
+        "examinationType",
+        "paperSet",
+        "downloadType",
+        "downloadUrl",
+        "sourceUrl",
+        "sourceAttribution",
+        "fileSize",
+        "isVerified",
+        "isPublished",
+        "createdAt"
+      ]
+    },
+    "ConsentHistoryEntry": {
+      "title": "ConsentHistoryEntry",
+      "description": "Immutable append-only DPDP consent change audit entry inside users/{uid}/consent_logs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "category": {
           "type": "string",
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "maxLength": 128
+          "enum": ["essential_account", "cloud_sync", "analytics_measurement", "marketing_updates"]
         },
-        "userId": {
+        "granted": { "type": "boolean" },
+        "source": {
           "type": "string",
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "maxLength": 128
+          "enum": ["signup", "privacy_center", "parental_consent", "account_deletion"]
         },
-        "subjectId": {
-          "type": "string",
-          "enum": ["maths", "science", "social-science"]
-        },
-        "chapterId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "chapterTitle": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 140
-        },
-        "score": {
-          "type": "number"
-        },
-        "totalQuestions": {
-          "type": "number"
-        },
-        "accuracyPercent": {
-          "type": "number"
-        },
-        "fromWatchedTopic": {
-          "type": "boolean"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "policyVersion": { "type": "string", "maxLength": 32 },
+        "timestampIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "granted", "source", "policyVersion", "timestampIso", "createdAt"]
+    },
+    "ParentalConsent": {
+      "title": "ParentalConsent",
+      "description": "Verifiable Parent/Guardian consent record for Under-18 students.",
+      "type": "object",
+      "properties": {
+        "consentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "childUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "childDisplayName": { "type": "string", "maxLength": 80 },
+        "parentEmail": { "type": "string", "maxLength": 120 },
+        "parentUid": { "type": "string", "maxLength": 128 },
+        "parentConfirmedAdult": { "type": "boolean" },
+        "verificationMethod": { "type": "string", "enum": ["adult_email_auth_match"] },
+        "status": { "type": "string", "enum": ["pending", "verified", "revoked"] },
+        "purposeSummary": { "type": "string", "maxLength": 300 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "verifiedAtIso": { "type": "string", "maxLength": 40 },
+        "revokedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "consentId",
+        "childUid",
+        "childDisplayName",
+        "parentEmail",
+        "parentConfirmedAdult",
+        "verificationMethod",
+        "status",
+        "purposeSummary",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeletionRequest": {
+      "title": "DeletionRequest",
+      "description": "Audit log of DPDP user account and personal data erasure requests.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 120 },
+        "reason": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["requested", "pending_reauth", "completed"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "completedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "email", "reason", "status", "createdAtIso", "createdAt"]
+    },
+    "DataExportRequest": {
+      "title": "DataExportRequest",
+      "description": "Audit log of DPDP Right to Access personal data JSON exports.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["completed"] },
+        "exportedAtIso": { "type": "string", "maxLength": 40 },
+        "sectionsIncluded": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "status", "exportedAtIso", "sectionsIncluded", "createdAt"]
+    },
+    "SecurityIncident": {
+      "title": "SecurityIncident",
+      "description": "DPDP data breach / security incident preparedness record and public notice banner.",
+      "type": "object",
+      "properties": {
+        "incidentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "severity": { "type": "string", "enum": ["low", "moderate", "high"] },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "affectedDataCategories": { "type": "array" },
+        "remediationSteps": { "type": "string", "minLength": 5, "maxLength": 800 },
+        "isPublicNotice": { "type": "boolean" },
+        "reportedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "incidentId",
+        "title",
+        "severity",
+        "summary",
+        "affectedDataCategories",
+        "remediationSteps",
+        "isPublicNotice",
+        "reportedAtIso",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorised StudyVerse administrator directory.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["uid", "role"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Legacy immutable quiz attempt record.",
+      "type": "object",
+      "properties": {
+        "attemptId": { "type": "string" },
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string", "enum": ["maths", "science", "social-science"] },
+        "chapterId": { "type": "string" },
+        "chapterTitle": { "type": "string" },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "accuracyPercent": { "type": "number" },
+        "fromWatchedTopic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "attemptId",
@@ -236,113 +360,82 @@
     },
     "PaymentSubmission": {
       "title": "PaymentSubmission",
-      "description": "UPI transaction UTR submission recorded when unlocking Conan Pro.",
+      "description": "Legacy UPI receipt record.",
       "type": "object",
       "properties": {
-        "submissionId": {
-          "type": "string",
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "maxLength": 128
-        },
-        "userId": {
-          "type": "string",
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "maxLength": 128
-        },
-        "upiNumber": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 60
-        },
-        "utrReference": {
-          "type": "string",
-          "pattern": "^[a-zA-Z0-9]+$",
-          "minLength": 8,
-          "maxLength": 32
-        },
-        "amountInr": {
-          "type": "number"
-        },
-        "status": {
-          "type": "string",
-          "enum": ["recorded", "verified"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "submissionId": { "type": "string" },
+        "userId": { "type": "string" },
+        "upiNumber": { "type": "string" },
+        "utrReference": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["recorded", "verified"] },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "submissionId",
-        "userId",
-        "upiNumber",
-        "utrReference",
-        "amountInr",
-        "status",
-        "createdAt"
-      ]
+      "required": ["submissionId", "userId", "upiNumber", "utrReference", "amountInr", "status", "createdAt"]
     },
     "AppBillingConfig": {
       "title": "AppBillingConfig",
-      "description": "Owner-configured UPI payment number, UPI ID, and Pro plan amount.",
+      "description": "Legacy billing configuration.",
       "type": "object",
       "properties": {
-        "upiNumber": {
-          "type": "string",
-          "minLength": 6,
-          "maxLength": 40
-        },
-        "upiId": {
-          "type": "string",
-          "minLength": 3,
-          "maxLength": 80
-        },
-        "merchantName": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 60
-        },
-        "amountInr": {
-          "type": "number"
-        },
-        "freeQueryLimit": {
-          "type": "number"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "upiNumber": { "type": "string" },
+        "upiId": { "type": "string" },
+        "merchantName": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "freeQueryLimit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "upiNumber",
-        "upiId",
-        "merchantName",
-        "amountInr",
-        "freeQueryLimit",
-        "updatedAt"
-      ]
+      "required": ["upiNumber", "upiId", "merchantName", "amountInr", "freeQueryLimit", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private student profile and progress metrics (owner/admin only)."
+      "description": "Private student profile, study metrics, and DPDP consent state (owner/admin only)."
+    },
+    "/users/{userId}/consent_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ConsentHistoryEntry" },
+      "description": "Immutable timestamped DPDP consent history per user."
     },
     "/leaderboard_entries/{userId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
-      "description": "Public non-PII student leaderboard entries ranked by watch time, focus time, and quiz performance."
+      "description": "Public non-PII student leaderboard entries."
+    },
+    "/pyqPapers/{paperId}": {
+      "schema": { "$ref": "#/entities/PyqPaper" },
+      "description": "Verified Class 10 Previous Year Question Papers managed by authorised Admins."
+    },
+    "/parental_consents/{consentId}": {
+      "schema": { "$ref": "#/entities/ParentalConsent" },
+      "description": "Verifiable Parent/Guardian consent records keyed by child UID."
+    },
+    "/deletion_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/DeletionRequest" },
+      "description": "User-initiated DPDP account/data erasure requests and audit timestamps."
+    },
+    "/data_export_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/DataExportRequest" },
+      "description": "User-initiated DPDP data access export logs."
+    },
+    "/security_incidents/{incidentId}": {
+      "schema": { "$ref": "#/entities/SecurityIncident" },
+      "description": "Security incident / DPDP breach preparedness notices."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorised Admin users directory."
     },
     "/quiz_attempts/{attemptId}": {
       "schema": { "$ref": "#/entities/QuizAttempt" },
-      "description": "Immutable quiz attempt history per student."
+      "description": "Legacy quiz attempts collection."
     },
     "/payment_submissions/{submissionId}": {
       "schema": { "$ref": "#/entities/PaymentSubmission" },
-      "description": "UPI payment UTR submissions for unlocking Conan Pro."
+      "description": "Legacy payment submissions collection."
     },
     "/app_config/{configId}": {
       "schema": { "$ref": "#/entities/AppBillingConfig" },
-      "description": "Merchant UPI number/ID configuration managed by the app owner."
+      "description": "Legacy app configuration collection."
     }
   }
 }

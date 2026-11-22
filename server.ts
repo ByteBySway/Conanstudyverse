@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,16 +21,72 @@ const isProduction =
   (process.env.npm_lifecycle_event === 'start' &&
     fs.existsSync(path.join(__dirname, 'dist', 'index.html')));
 
+// Lightweight in-memory sliding-window rate limiter for API routes (no PII logged)
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 60;
+const apiRateHits = new Map<string, number[]>();
+
+function apiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  const clientKey = (req.ip || req.socket.remoteAddress || 'unknown').slice(0, 64);
+  const now = Date.now();
+  const timestamps = (apiRateHits.get(clientKey) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+
+  if (timestamps.length >= RATE_MAX_REQUESTS) {
+    res.setHeader('Retry-After', '60');
+    res.status(429).json({
+      ok: false,
+      error: 'Too many requests. Please wait a minute and retry.',
+    });
+    return;
+  }
+
+  timestamps.push(now);
+  apiRateHits.set(clientKey, timestamps);
+
+  // Periodic cleanup to keep memory bounded
+  if (apiRateHits.size > 1000) {
+    for (const [key, list] of apiRateHits.entries()) {
+      if (list.every((ts) => now - ts >= RATE_WINDOW_MS)) {
+        apiRateHits.delete(key);
+      }
+    }
+  }
+  next();
+}
+
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
+
+  // Basic security headers for hosted responses
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
+
+  app.use('/api/', apiRateLimiter);
 
   // Lightweight health check
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
   });
 
-  // Dynamic Sitemap & Robots endpoints (serves all real Class 10 routes)
+  // Public non-sensitive DPDP security & compliance posture endpoint
+  app.get('/api/privacy/status', (_req, res) => {
+    res.json({
+      ok: true,
+      framework: 'India DPDP Act, 2023 & DPDP Rules, 2025 (Phased Readiness)',
+      dataMinimizationEnforced: true,
+      targetedAdsForMinorsDisabled: true,
+      rateLimitWindowSeconds: 60,
+      rateLimitMaxPerIp: RATE_MAX_REQUESTS,
+    });
+  });
+
+  // Dynamic Sitemap & Robots endpoints (serves all populated Class 10 + PYQ + Legal routes)
   app.get('/sitemap.xml', (req, res) => {
     const reqOrigin =
       process.env.APP_URL ||
@@ -50,7 +106,7 @@ async function startServer() {
         : PRODUCTION_SITE_ORIGIN);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.send(
-      `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${reqOrigin.replace(/\/+$/, '')}/sitemap.xml\n`,
+      `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /parental-consent\n\nSitemap: ${reqOrigin.replace(/\/+$/, '')}/sitemap.xml\n`,
     );
   });
 

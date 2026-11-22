@@ -1,5 +1,6 @@
-import { ArrowLeft, BookOpen, ChevronRight, Mail, Scale, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronRight, Mail, Scale, ShieldCheck, Trash2 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
+import { DPDP_POLICY_VERSION, LEGAL_ORG_CONFIG } from '../lib/legalConfig';
 import {
   type TrustPageKey,
   getSubjectPath,
@@ -12,13 +13,15 @@ interface TrustInfoPageProps {
   onNavigateHome: () => void;
   onNavigateTrustPage: (page: TrustPageKey) => void;
   onNavigateSubject: (subjectId: SubjectId) => void;
+  onOpenPrivacyControls: () => void;
 }
 
 const TRUST_TABS: { key: TrustPageKey; label: string }[] = [
-  { key: 'about', label: 'About Us' },
-  { key: 'contact', label: 'Contact' },
+  { key: 'about', label: 'About' },
   { key: 'privacy', label: 'Privacy Policy' },
-  { key: 'terms', label: 'Terms & Copyright' },
+  { key: 'terms', label: 'Terms & Conditions' },
+  { key: 'deletion', label: 'Data Deletion' },
+  { key: 'contact', label: 'Contact' },
 ];
 
 export function TrustInfoPage({
@@ -26,6 +29,7 @@ export function TrustInfoPage({
   onNavigateHome,
   onNavigateTrustPage,
   onNavigateSubject,
+  onOpenPrivacyControls,
 }: TrustInfoPageProps) {
   const activeTab = TRUST_TABS.find((t) => t.key === page) ?? TRUST_TABS[0];
 
@@ -104,43 +108,33 @@ export function TrustInfoPage({
 
             <p>
               STUDYVERSE (hosted at{' '}
-              <span className="text-[#f4f1ea]">conanstudyverse.vercel.app</span>) was built to solve a
-              practical problem faced by CBSE Class 10 board students across India: switching
-              constantly between heavy PDF portals, cluttered blogs, and scattered video playlists just
-              to revise a single NCERT chapter.
-            </p>
-
-            <p>
-              Every module across <strong className="text-[#f4f1ea]">Mathematics (14 chapters)</strong>,{' '}
-              <strong className="text-[#f4f1ea]">Science (13 chapters)</strong>, and{' '}
-              <strong className="text-[#f4f1ea]">Social Science (22 chapters)</strong> is organised
-              strictly around the rationalised <strong className="text-[#f4f1ea]">2026–27 CBSE &amp; NCERT</strong>{' '}
-              syllabus—readable completely free with no mandatory login wall.
+              <span className="text-[#f4f1ea]">conanstudyverse.vercel.app</span>) helps CBSE Class 10
+              board students prepare from one distraction-free desk across{' '}
+              <strong className="text-[#f4f1ea]">Mathematics (14 chapters)</strong>,{' '}
+              <strong className="text-[#f4f1ea]">Science (13 chapters)</strong>,{' '}
+              <strong className="text-[#f4f1ea]">Social Science (22 chapters)</strong>, and our{' '}
+              <strong className="text-[#f4f1ea]">10 Years PYQ Bank (2017–2026)</strong>.
             </p>
 
             <section className="border-t border-white/10 pt-6">
               <h2 className="font-display text-2xl font-semibold text-[#f4f1ea]">
-                Editorial &amp; Educational Quality Standards
+                Editorial &amp; Educational Standards
               </h2>
               <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-300">
                 <li>
-                  <strong className="text-[#f4f1ea]">Typed NCERT Revision Notes:</strong> Verified
-                  definitions, formulas, balanced chemical equations, and timeline tables aligned with
-                  CBSE board marking schemes.
+                  <strong className="text-[#f4f1ea]">Typed NCERT Revision Notes &amp; Diagrams:</strong>{' '}
+                  Concise derivations, balanced chemical equations, board-trap checks, and labelled
+                  SVG schematics aligned with the rationalised 2026–27 CBSE &amp; NCERT syllabus.
                 </li>
                 <li>
-                  <strong className="text-[#f4f1ea]">Labelled Interactive Blueprints:</strong>{' '}
-                  Clean SVG schematics with callouts for human physiology, ray optics, circuits,
-                  trigonometry, and Social Science board map work.
+                  <strong className="text-[#f4f1ea]">10 Years PYQ Bank:</strong> Verified direct links
+                  to official CBSE board archives and CBSE Academic Sample Question Papers with Marking
+                  Schemes, alongside Admin-authorized study uploads.
                 </li>
                 <li>
-                  <strong className="text-[#f4f1ea]">Curated Chapter Lectures:</strong> Three focused
-                  educator playlists per chapter with optional local watch tracking.
-                </li>
-                <li>
-                  <strong className="text-[#f4f1ea]">Focus Studio &amp; Verified Notes:</strong>{' '}
-                  Regain-style focus timers (+10 XP per 30 min), average focus hour tracking for
-                  signed-in students, and direct links to top 3 verified free NCERT notes portals.
+                  <strong className="text-[#f4f1ea]">Focus Studio &amp; Child-Safe Design:</strong>{' '}
+                  Regain-style focus timer (+10 XP per 30 minutes) built with strict DPDP data
+                  minimization and zero behavioral ad targeting for school students.
                 </li>
               </ul>
             </section>
@@ -152,148 +146,170 @@ export function TrustInfoPage({
             <div>
               <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
                 <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>CONTACT &amp; ACADEMIC SUPPORT</span>
+                <span>CONTACT · GRIEVANCE &amp; ACADEMIC SUPPORT</span>
               </p>
               <h1 className="font-display mt-2 text-3xl font-semibold text-[#f4f1ea] sm:text-5xl">
-                Contact the STUDYVERSE Editorial Desk
+                Contact &amp; Privacy Grievance Desk
               </h1>
             </div>
-
-            <p>
-              We review student bug reports, formula corrections, broken educator links, and
-              copyright notices continuously throughout the CBSE academic year.
-            </p>
 
             <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
               <div className="rounded-2xl border border-white/10 bg-[#05070d] p-5">
                 <h2 className="text-sm font-semibold text-[#f4f1ea]">
-                  Syllabus Corrections &amp; General Inquiries
+                  Data Fiduciary &amp; Grievance Officer
                 </h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                  Include the subject name, chapter number, and section title so our team can verify
-                  and update the NCERT reference quickly.
+                  Organization: <strong className="text-slate-200">{LEGAL_ORG_CONFIG.legalEntityName}</strong>
+                  <br />
+                  Grievance Officer: <strong className="text-slate-200">{LEGAL_ORG_CONFIG.grievanceOfficerName}</strong>
+                  <br />
+                  Jurisdiction: <span className="text-slate-300">{LEGAL_ORG_CONFIG.registeredJurisdiction}</span>
+                  {LEGAL_ORG_CONFIG.postalAddressConfigured && (
+                    <>
+                      <br />
+                      Address: <span className="text-slate-300">{LEGAL_ORG_CONFIG.postalAddress}</span>
+                    </>
+                  )}
                 </p>
                 <a
-                  href="mailto:support@conanstudyverse.in"
+                  href={`mailto:${LEGAL_ORG_CONFIG.privacyContactEmail}?subject=STUDYVERSE%20Privacy%20Grievance`}
                   className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#e5c158] underline-offset-4 hover:underline"
                 >
                   <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>support@conanstudyverse.in</span>
+                  <span>{LEGAL_ORG_CONFIG.privacyContactEmail}</span>
                 </a>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-[#05070d] p-5">
                 <h2 className="text-sm font-semibold text-[#f4f1ea]">
-                  Privacy, Copyright &amp; Attribution Requests
+                  Syllabus, PYQ Attribution &amp; Parental Consent Help
                 </h2>
                 <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                  Educators, parents, or rights holders can reach our moderation desk for attribution
-                  adjustments, account data deletion, or content takedown requests.
+                  Report broken CBSE links, formula errata, copyright notices, or request assistance
+                  with Verifiable Parental Consent or personal data erasure. Acknowledgment window:{' '}
+                  {LEGAL_ORG_CONFIG.grievanceAckHours}.
                 </p>
-                <a
-                  href="mailto:support@conanstudyverse.in?subject=STUDYVERSE%20Privacy%20%2F%20Copyright%20Notice"
-                  className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#e5c158] underline-offset-4 hover:underline"
+                <button
+                  type="button"
+                  onClick={onOpenPrivacyControls}
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d]"
                 >
-                  <span>Email Privacy &amp; Rights Desk</span>
-                </a>
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Open Privacy &amp; Data Controls</span>
+                </button>
               </div>
             </div>
-
-            <p className="text-xs text-slate-400">
-              Typical response window: 2–3 business days. Please avoid sending sensitive personal
-              phone numbers or home addresses by email.
-            </p>
           </div>
         )}
 
         {page === 'privacy' && (
           <div className="space-y-6 text-sm leading-relaxed text-slate-300">
-            <div>
-              <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>EFFECTIVE NOVEMBER 2026 · CHILD &amp; TEEN SAFETY</span>
-              </p>
-              <h1 className="font-display mt-2 text-3xl font-semibold text-[#f4f1ea] sm:text-5xl">
-                Privacy Policy
-              </h1>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>POLICY VERSION {DPDP_POLICY_VERSION} · INDIA DPDP ACT READINESS</span>
+                </p>
+                <h1 className="font-display mt-2 text-3xl font-semibold text-[#f4f1ea] sm:text-5xl">
+                  Privacy Policy &amp; DPDP Notice
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenPrivacyControls}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d]"
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Manage My Data &amp; Consent</span>
+              </button>
             </div>
 
             <p>
-              STUDYVERSE serves Class 10 school students (typically ages 14–16), so we apply strict
-              data-minimization and teen/child safety safeguards across every part of the platform.
-              All educational notes, diagrams, and chapter pages work without requiring sign-in.
+              This Privacy Policy describes how <strong className="text-[#f4f1ea]">{LEGAL_ORG_CONFIG.legalEntityName}</strong>{' '}
+              (&ldquo;STUDYVERSE&rdquo;) collects, uses, stores, and protects personal data in line
+              with India&apos;s <strong className="text-[#f4f1ea]">Digital Personal Data Protection (DPDP) Act, 2023</strong>{' '}
+              and the <strong className="text-[#f4f1ea]">DPDP Rules, 2025</strong> (implemented across
+              their phased statutory commencement schedule; StudyVerse presents its technical
+              controls transparently without claiming third-party regulatory certification).
             </p>
 
             <section className="space-y-4 border-t border-white/10 pt-6">
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  1. Browser Local Storage (On-Device Progress)
+                  1. Data Minimization: Strictly What We Collect (and Never Collect)
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  Watched chapter toggles, bookmarked modules, and focus study minutes are stored
-                  locally inside your own browser&apos;s storage so your study progress remains intact
-                  when you return. You can reset this local data anytime from the Growth Dashboard.
+                  We collect only the minimum data needed to run your Class 10 study desk: optional
+                  name, email address, Class 10 goal track, Under-18/Adult age status (plus Parent
+                  Email when Under-18), watched chapter video IDs, and Focus Studio study minutes/XP.{' '}
+                  <strong className="text-slate-200">
+                    STUDYVERSE never collects phone numbers, residential or school street addresses,
+                    precise GPS geolocation, biometric data, or Aadhaar / government ID uploads.
+                  </strong>
                 </p>
               </div>
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  2. Optional Google Sign-In &amp; Cloud Sync
+                  2. How Actual Platform Integrations Process Data
+                </h2>
+                <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-slate-400">
+                  <li>
+                    <strong className="text-slate-200">Firebase Authentication &amp; Cloud Firestore:</strong>{' '}
+                    Handles optional account sign-in (Email/Password or Google) and owner-isolated
+                    cloud sync for your profile, leaderboard metrics, and immutable DPDP consent
+                    audit logs.
+                  </li>
+                  <li>
+                    <strong className="text-slate-200">Firebase Storage:</strong> Used exclusively to
+                    serve authorised educational PYQ PDFs uploaded by verified StudyVerse
+                    administrators. Student uploads are disabled.
+                  </li>
+                  <li>
+                    <strong className="text-slate-200">AI Prompt Disclosure:</strong> STUDYVERSE does
+                    not currently operate an active AI chatbot or collect conversational AI prompts.
+                    If optional AI tools are added in future updates, prompts will be disclosed
+                    explicitly before opt-in.
+                  </li>
+                  <li>
+                    <strong className="text-slate-200">Google Analytics 4 (G-FZ038QMQEF):</strong>{' '}
+                    Configured with anonymized IPs, Google Signals disabled, ad personalization
+                    disabled, and toggleable directly from your Privacy Center.
+                  </li>
+                  <li>
+                    <strong className="text-slate-200">Google AdSense (ca-pub-2382170229648190):</strong>{' '}
+                    When ad placements are enabled, StudyVerse requests strictly non-personalized
+                    ads (<code className="text-slate-200">requestNonPersonalizedAds = 1</code>) and
+                    prohibits behavioral profiling or targeted ads directed at minors under 18.
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h2 className="text-base font-semibold text-[#f4f1ea]">
+                  3. Children&apos;s Data Protection &amp; Verifiable Parental Consent
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  Signing in with Google via Firebase Authentication is completely optional. When you
-                  choose to sign in, we store only your public display name, Google account UID,
-                  focus minutes, session count, Focus XP, and watched video IDs in Cloud Firestore to
-                  sync your Growth Dashboard and the Logged-In Top Focus Hours Leaderboard.
+                  Under DPDP Act Section 9, accounts marked <strong className="text-slate-200">Under 18</strong>{' '}
+                  enter Child-Protected Mode automatically: optional marketing is locked off, ad
+                  personalization is disabled, and the student nominates a Parent/Guardian email.
+                  A child cannot self-approve parental consent; the Parent/Guardian must sign in with
+                  their own verified Google/Email account via{' '}
+                  <span className="text-[#f4f1ea]">/parental-consent</span> to verify or revoke
+                  consent.
                 </p>
               </div>
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  3. Privacy-Safe Analytics (Google Analytics 4)
+                  4. Your Data Principal Rights, Retention &amp; Breach Preparedness
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  When Google Analytics 4 is configured by the site administrator, only aggregate
-                  academic metrics (page views, chapter visits, focus sessions, and verified notes
-                  clicks) are measured. IP anonymization is enforced, and Google Signals and
-                  ad-personalization data sharing are disabled. No student names, emails, or UIDs are
-                  sent to analytics.
-                </p>
-              </div>
-
-              <div>
-                <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  4. Google AdSense &amp; Child/Teen Advertising Safeguards
-                </h2>
-                <p className="mt-1 text-slate-400">
-                  STUDYVERSE disables third-party ad serving prior to AdSense approval. When Google
-                  AdSense is active on the platform, Google and third-party vendors may use standard
-                  cookies to serve and measure non-personalized ads without storing sensitive personal
-                  profiles. Because STUDYVERSE serves school students, all ad units explicitly enforce
-                  non-personalized serving (<code className="text-slate-200">NPA</code>),
-                  child-directed safeguards (<code className="text-slate-200">TFCD</code>), and
-                  under-age of consent protections. Visitors may also review or manage Google ad
-                  preferences anytime via{' '}
-                  <a
-                    href="https://adssettings.google.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#e5c158] underline-offset-4 hover:underline"
-                  >
-                    Google Ad Settings
-                  </a>{' '}
-                  or disable cookies in browser preferences.
-                </p>
-              </div>
-
-              <div>
-                <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  5. Verified External Educational Portals
-                </h2>
-                <p className="mt-1 text-slate-400">
-                  Direct links to external verified notes portals (such as LearnCBSE, Vedantu, and
-                  Physics Wallah) open in a new browser tab. Those external websites operate under
-                  their own respective privacy policies.
+                  From the in-app <strong className="text-slate-200">Privacy &amp; Data (DPDP)</strong>{' '}
+                  dashboard, you can view consent history, withdraw consent anytime, export your data
+                  as JSON, or permanently delete your account. Deleted user profiles and consent
+                  logs are removed immediately; security incident notices are surfaced transparently
+                  both in Privacy Center and via Grievance support ({LEGAL_ORG_CONFIG.privacyContactEmail}).
                 </p>
               </div>
             </section>
@@ -305,56 +321,108 @@ export function TrustInfoPage({
             <div>
               <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
                 <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>TERMS OF USE · COPYRIGHT · NCERT ATTRIBUTION</span>
+                <span>TERMS &amp; CONDITIONS · COPYRIGHT · CBSE ATTRIBUTION</span>
               </p>
               <h1 className="font-display mt-2 text-3xl font-semibold text-[#f4f1ea] sm:text-5xl">
-                Terms of Use &amp; Copyright Notice
+                Terms &amp; Conditions
               </h1>
             </div>
-
-            <p>
-              By accessing STUDYVERSE, you agree to use all notes, SVG diagrams, focus tools,
-              and study planners solely for personal, non-commercial educational preparation.
-            </p>
 
             <section className="space-y-4 border-t border-white/10 pt-6">
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  1. Official NCERT &amp; CBSE Attribution
+                  1. Educational Fair Use &amp; 10 Years PYQ Bank Copyright Policy
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  Textbook names, chapter sequences, and prescribed syllabus competencies referenced on
-                  STUDYVERSE belong to the National Council of Educational Research and Training
-                  (NCERT) and the Central Board of Secondary Education (CBSE), New Delhi. STUDYVERSE
-                  is an independent study aid and is not officially endorsed by or affiliated with
-                  CBSE or NCERT. Always verify official board circulars on{' '}
-                  <span className="text-[#f4f1ea]">cbseacademic.nic.in</span>.
+                  Official Class 10 Question Papers, Compartment papers, and Sample Question Papers
+                  linked in the 10 Years PYQ Bank remain the copyright of the{' '}
+                  <strong className="text-slate-200">Central Board of Secondary Education (CBSE), New Delhi</strong>.
+                  STUDYVERSE links directly to official{' '}
+                  <span className="text-slate-200">cbse.gov.in</span> and{' '}
+                  <span className="text-slate-200">cbseacademic.nic.in</span> portals (or hosts only
+                  administrator-authorized PDFs) solely for personal, non-commercial board exam study.
                 </p>
               </div>
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  2. Original Notes, Diagrams &amp; Third-Party Video Links
+                  2. Original Notes, Diagrams &amp; NCERT Syllabus Attribution
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  Original revision summaries, SVG schematic diagrams, interface code, and platform
-                  branding are © {new Date().getFullYear()} ConanStudyVerse. Curated lecture links
-                  direct students to external YouTube educators and remain the intellectual property of
-                  their respective channels and creators.
+                  Typed NCERT summaries and SVG schematics are © {new Date().getFullYear()}{' '}
+                  {LEGAL_ORG_CONFIG.legalEntityName}. Prescribed textbook names and syllabus sequences
+                  belong to NCERT &amp; CBSE.
                 </p>
               </div>
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  3. Educational Disclaimer &amp; Fair Use
+                  3. Acceptable Use &amp; Account Integrity
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  While every formula and NCERT solution is reviewed carefully, revision summaries and
-                  external study portals should complement—not replace—your classroom teachers and
-                  prescribed NCERT textbooks.
+                  Users must not automate scraping, attempt unauthorized Admin/Storage writes, or
+                  submit false parental consent attestations. Accounts violating security rules may
+                  be suspended or removed.
                 </p>
               </div>
             </section>
+          </div>
+        )}
+
+        {page === 'deletion' && (
+          <div className="space-y-6 text-sm leading-relaxed text-slate-300">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>RIGHT TO ERASURE · INDIA DPDP ACT</span>
+                </p>
+                <h1 className="font-display mt-2 text-3xl font-semibold text-[#f4f1ea] sm:text-5xl">
+                  Account &amp; Data Deletion
+                </h1>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenPrivacyControls}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d]"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Open Account Deletion Tool</span>
+              </button>
+            </div>
+
+            <p>
+              You have full control over your study data on STUDYVERSE and may erase both on-device
+              browser data and your cloud account at any time.
+            </p>
+
+            <ol className="list-decimal space-y-3 border-t border-white/10 pl-5 pt-5 text-slate-400">
+              <li>
+                <strong className="text-slate-200">Self-Service Cloud Erasure:</strong> Open your
+                Study Hub → <strong className="text-[#f4f1ea]">Privacy &amp; Data (DPDP)</strong>{' '}
+                tab, download an optional JSON backup first if desired, type{' '}
+                <code className="text-[#e5c158]">DELETE</code>, and confirm{' '}
+                <em>Delete My Account</em>. This immediately erases your Firestore user profile,
+                consent history logs, parental consent link, leaderboard row, and Firebase
+                Authentication user record.
+              </li>
+              <li>
+                <strong className="text-slate-200">On-Device Guest Data:</strong> Use{' '}
+                <em>Clear On-Device Study Data</em> in the Privacy &amp; Data tab or clear browser
+                localStorage to wipe locally cached watched videos and focus minutes.
+              </li>
+              <li>
+                <strong className="text-slate-200">Email Deletion Assistance:</strong> If you cannot
+                access your sign-in method, write from your registered email to{' '}
+                <a
+                  href={`mailto:${LEGAL_ORG_CONFIG.privacyContactEmail}?subject=STUDYVERSE%20Account%20Deletion%20Request`}
+                  className="font-semibold text-[#e5c158] underline-offset-4 hover:underline"
+                >
+                  {LEGAL_ORG_CONFIG.privacyContactEmail}
+                </a>
+                .
+              </li>
+            </ol>
           </div>
         )}
       </div>
