@@ -25,6 +25,7 @@ import { initAnalytics, trackChapterVisit, trackFocusSession, trackPageView } fr
 import {
   checkIsAdminUser,
   ensureUserCloudProfile,
+  isFirestoreOfflineError,
   readCachedCloudProfile,
   recordQuizAttemptToCloud,
   signInWithGoogle,
@@ -35,8 +36,11 @@ import {
 import {
   PRODUCTION_SITE_ORIGIN,
   type RouteState,
+  getChapterPath,
+  getPyqSubjectPath,
   getSeoMetadata,
   getSubjectPath,
+  getTestSkillPath,
   normalizeAdsenseClientId,
   parseLocationRoute,
   routeToPath,
@@ -129,7 +133,9 @@ function syncClientSeoHead(route: RouteState) {
     host !== '' &&
     host !== 'localhost' &&
     host !== '127.0.0.1' &&
-    !host.endsWith('.run.app');
+    !host.endsWith('.run.app') &&
+    !host.endsWith('.vercel.app') &&
+    host !== 'www.conanstudy.co.in';
   const origin = isCustomOrProdHost ? window.location.origin : PRODUCTION_SITE_ORIGIN;
   const seo = getSeoMetadata(route, origin);
 
@@ -146,13 +152,18 @@ function syncClientSeoHead(route: RouteState) {
   };
 
   setMeta('meta[name="description"]', 'name', 'description', seo.description);
+  setMeta('meta[name="keywords"]', 'name', 'keywords', seo.keywords);
   setMeta('meta[name="robots"]', 'name', 'robots', seo.robots);
   setMeta('meta[property="og:title"]', 'property', 'og:title', seo.title);
   setMeta('meta[property="og:description"]', 'property', 'og:description', seo.description);
   setMeta('meta[property="og:url"]', 'property', 'og:url', seo.canonicalUrl);
   setMeta('meta[property="og:type"]', 'property', 'og:type', seo.ogType);
+  setMeta('meta[property="og:image"]', 'property', 'og:image', seo.ogImage);
+  setMeta('meta[property="og:image:alt"]', 'property', 'og:image:alt', seo.ogImageAlt);
   setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', seo.title);
   setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', seo.description);
+  setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', seo.ogImage);
+  setMeta('meta[name="twitter:image:alt"]', 'name', 'twitter:image:alt', seo.ogImageAlt);
 
   const adsenseAccount = normalizeAdsenseClientId(import.meta.env.VITE_ADSENSE_CLIENT_ID);
   if (adsenseAccount) {
@@ -550,6 +561,10 @@ export default function App() {
           });
         })
         .catch((err) => {
+          if (isFirestoreOfflineError(err)) {
+            console.warn('Cloud profile hydration deferred while Firestore is offline.');
+            return;
+          }
           console.error('Failed to hydrate cloud profile:', err);
         });
     });
@@ -1138,6 +1153,8 @@ export default function App() {
                                   <img
                                     src={SUBJECT_THUMBNAILS[subj.id]}
                                     alt={`CBSE Class 10 ${subj.name} NCERT notes, lectures, and diagrams cover`}
+                                    width={1376}
+                                    height={768}
                                     loading="lazy"
                                     decoding="async"
                                     referrerPolicy="no-referrer"
@@ -1243,6 +1260,101 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* Crawlable CBSE Class 10 Complete 49-Chapter Directory */}
+                  <nav
+                    aria-label="CBSE Class 10 Complete Chapter Directory"
+                    className="mt-8 rounded-3xl border border-white/10 bg-[#080b13] p-6 sm:p-8"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className="text-[11px] font-semibold tracking-[0.2em] text-[#e5c158]">
+                          CBSE CLASS 10 COMPLETE NCERT SYLLABUS INDEX
+                        </p>
+                        <h3 className="font-display mt-1 text-2xl font-semibold text-[#f4f1ea]">
+                          Quick Jump to All 49 Chapters, PYQs &amp; Quizzes
+                        </h3>
+                      </div>
+                      <span className="font-mono-tabular text-xs text-slate-400">
+                        Maths · Science · Social Science (2026–27)
+                      </span>
+                    </div>
+
+                    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                      {SUBJECTS.map((subj) => {
+                        const pyqSlug: PyqSubjectSlug =
+                          subj.id === 'maths' ? 'mathematics' : subj.id;
+                        return (
+                          <div
+                            key={subj.id}
+                            className="rounded-2xl border border-white/10 bg-[#05070d] p-4"
+                          >
+                            <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+                              <a
+                                href={getSubjectPath(subj.id)}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  navigateTo({ view: 'subject', subjectId: subj.id });
+                                }}
+                                className="font-display text-xl font-semibold text-[#f4f1ea] transition-colors hover:text-[#e5c158]"
+                              >
+                                {subj.name}
+                              </a>
+                              <div className="flex items-center gap-2 text-[11px]">
+                                <a
+                                  href={getTestSkillPath(subj.id)}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    handleNavigateTestSkill(subj.id);
+                                  }}
+                                  className="text-[#e5c158] hover:underline"
+                                >
+                                  Quizzes
+                                </a>
+                                <span aria-hidden="true" className="text-slate-600">
+                                  ·
+                                </span>
+                                <a
+                                  href={getPyqSubjectPath(pyqSlug)}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    handleNavigatePyqSubject(pyqSlug);
+                                  }}
+                                  className="text-slate-300 hover:text-[#e5c158]"
+                                >
+                                  PYQs
+                                </a>
+                              </div>
+                            </div>
+
+                            <ul className="mt-3 space-y-1.5 text-xs">
+                              {subj.chapters.map((ch) => (
+                                <li key={ch.id}>
+                                  <a
+                                    href={getChapterPath(subj.id, ch.id)}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      navigateTo({
+                                        view: 'chapter',
+                                        subjectId: subj.id,
+                                        chapterId: ch.id,
+                                      });
+                                    }}
+                                    className="flex items-baseline gap-2 rounded py-0.5 text-slate-400 transition-colors hover:text-[#f8e7b0]"
+                                  >
+                                    <span className="font-mono-tabular shrink-0 text-[10px] text-[#e5c158]">
+                                      {String(ch.number).padStart(2, '0')}
+                                    </span>
+                                    <span className="truncate">{ch.title}</span>
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </nav>
+
                   {/* Reserved Non-Personalized Ad Slot (Disabled by default until AdSense approval) */}
                   <AdSlot placement="home-below-subjects" />
                 </section>
@@ -1292,6 +1404,7 @@ export default function App() {
                   onSwitchSubject={handleNavigateSubject}
                   onOpenChapter={handleOpenChapterInSubject}
                   onOpenTestSkill={handleNavigateTestSkill}
+                  onOpenPyqSubject={handleNavigatePyqSubject}
                 />
               </Suspense>
             )}
@@ -1317,6 +1430,8 @@ export default function App() {
                   onCompleteChapterQuiz={handleCompleteChapterQuiz}
                   onOpenAuth={handleOpenAuth}
                   onOpenDashboard={handleOpenDashboard}
+                  onOpenTestSkill={handleNavigateTestSkill}
+                  onOpenPyqSubject={handleNavigatePyqSubject}
                 />
               </Suspense>
             )}
@@ -1332,6 +1447,7 @@ export default function App() {
                   onNavigateHome={handleNavigateHome}
                   onNavigatePyqHub={handleNavigatePyqHub}
                   onNavigatePyqSubject={handleNavigatePyqSubject}
+                  onNavigateSubject={handleNavigateSubject}
                   onNavigateTestSkill={(sid) => handleNavigateTestSkill(sid)}
                   onNavigateAdminPyq={handleNavigateAdminPyq}
                 />
@@ -1350,6 +1466,7 @@ export default function App() {
                   isSignedIn={Boolean(student?.uid)}
                   onNavigateHome={handleNavigateHome}
                   onSelectRoute={handleNavigateTestSkill}
+                  onOpenSubjectPage={handleNavigateSubject}
                   onOpenChapterStudyPage={handleJumpToChapter}
                   onAnswerQuestion={handleAnswerTestSkillQuestion}
                   onCompleteChapterQuiz={handleCompleteChapterQuiz}

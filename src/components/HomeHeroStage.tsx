@@ -63,6 +63,8 @@ export const HomeHeroStage = memo(function HomeHeroStage({
           <img
             src={HERO_SANCTUARY_IMAGE}
             alt=""
+            width={1376}
+            height={768}
             aria-hidden="true"
             decoding="async"
             referrerPolicy="no-referrer"

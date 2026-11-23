@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Atom,
+  BookOpen,
   ChevronRight,
   Compass,
   Download,
@@ -21,7 +22,7 @@ import {
 import { PYQ_SUBJECT_CARDS, slugToPyqSubjectName } from '../data/pyqCatalog';
 import { trackPyqPaperDownload } from '../lib/analytics';
 import { fetchPublishedPyqPapers } from '../lib/firebase';
-import { getPyqSubjectPath, getTestSkillPath } from '../lib/seo';
+import { getPyqSubjectPath, getSubjectPath, getTestSkillPath } from '../lib/seo';
 import type {
   PyqExamType,
   PyqPaperRecord,
@@ -35,6 +36,7 @@ interface PyqBankPageProps {
   onNavigateHome: () => void;
   onNavigatePyqHub: () => void;
   onNavigatePyqSubject: (slug: PyqSubjectSlug) => void;
+  onNavigateSubject?: (subjectId: SubjectId) => void;
   onNavigateTestSkill: (subjectId?: SubjectId) => void;
   onNavigateAdminPyq: () => void;
 }
@@ -58,6 +60,7 @@ export const PyqBankPage = memo(function PyqBankPage({
   onNavigateHome,
   onNavigatePyqHub,
   onNavigatePyqSubject,
+  onNavigateSubject,
   onNavigateTestSkill,
   onNavigateAdminPyq,
 }: PyqBankPageProps) {
@@ -418,17 +421,32 @@ export const PyqBankPage = memo(function PyqBankPage({
             const mappedSubjectId: SubjectId =
               activeSubjectSlug === 'mathematics' ? 'maths' : activeSubjectSlug;
             return (
-              <a
-                href={getTestSkillPath(mappedSubjectId)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateTestSkill(mappedSubjectId);
-                }}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
-              >
-                <Target className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Test Skill Quizzes</span>
-              </a>
+              <>
+                {onNavigateSubject && (
+                  <a
+                    href={getSubjectPath(mappedSubjectId)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigateSubject(mappedSubjectId);
+                    }}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#0a0d16] px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-[#e5c158]/50 hover:text-[#e5c158]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                    <span>{activeSubjectCard.name} Notes</span>
+                  </a>
+                )}
+                <a
+                  href={getTestSkillPath(mappedSubjectId)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateTestSkill(mappedSubjectId);
+                  }}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#e5c158] px-3.5 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
+                >
+                  <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Test Skill Quizzes</span>
+                </a>
+              </>
             );
           })()}
           {isAdmin && (

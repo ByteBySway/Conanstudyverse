@@ -35,9 +35,12 @@ export const Navbar = memo(function Navbar({
     <header className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#05070d]/95">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8">
         {/* Brand + CLASS 10 Badge */}
-        <button
-          type="button"
-          onClick={() => onNavigateSection('top')}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigateSection('top');
+          }}
           className="flex items-center gap-2 sm:gap-3 whitespace-nowrap shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
         >
           <span className="font-display text-xl sm:text-2xl font-semibold tracking-[0.12em] sm:tracking-[0.14em] text-[#f4f1ea]">
@@ -46,17 +49,20 @@ export const Navbar = memo(function Navbar({
           <span className="hidden min-[390px]:inline-block rounded border border-[#e5c158]/45 bg-[#e5c158]/10 px-1.5 py-0.5 sm:px-2 text-[9px] sm:text-[10px] font-semibold tracking-[0.16em] sm:tracking-[0.18em] text-[#e5c158]">
             CLASS 10
           </span>
-        </button>
+        </a>
 
         {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-          <button
-            type="button"
-            onClick={() => onNavigateSection('videos')}
+        <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+          <a
+            href="/#videos"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateSection('videos');
+            }}
             className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
           >
             Subjects
-          </button>
+          </a>
           <a
             href="/pyq-bank"
             onClick={(e) => {
@@ -79,13 +85,16 @@ export const Navbar = memo(function Navbar({
             <Target className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
             <span>Test Skill</span>
           </a>
-          <button
-            type="button"
-            onClick={onOpenFocusSection}
+          <a
+            href="/#focus-studio"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenFocusSection();
+            }}
             className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
           >
             Focus Studio
-          </button>
+          </a>
           <button
             type="button"
             onClick={onOpenLeaderboard}
@@ -94,13 +103,16 @@ export const Navbar = memo(function Navbar({
             <Trophy className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
             <span>Leaderboard</span>
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigateSection('more-features')}
+          <a
+            href="/#more-features"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigateSection('more-features');
+            }}
             className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
           >
             Free Notes
-          </button>
+          </a>
         </nav>
 
         {/* Actions: Mobile PYQ, Test Skill & Leaderboard, Focus Studio Trigger + Login / Growth Dashboard */}

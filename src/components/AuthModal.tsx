@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type FormEvent } from 'react';
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
@@ -65,6 +65,7 @@ export const AuthModal = memo(function AuthModal({
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const modalScrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -79,6 +80,12 @@ export const AuthModal = memo(function AuthModal({
       setMarketingConsentAccepted(false);
     }
   }, [isOpen, initialMode]);
+
+  useEffect(() => {
+    if ((error || infoMessage) && modalScrollRef.current) {
+      modalScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [error, infoMessage]);
 
   const switchMode = (next: AuthModalMode) => {
     setMode(next);
@@ -225,6 +232,7 @@ export const AuthModal = memo(function AuthModal({
           />
 
           <motion.div
+            ref={modalScrollRef}
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -632,6 +640,15 @@ export const AuthModal = memo(function AuthModal({
                     )}
                   </div>
                 </>
+              )}
+
+              {error && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-500/40 bg-rose-950/35 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200"
+                >
+                  {error}
+                </div>
               )}
 
               <button

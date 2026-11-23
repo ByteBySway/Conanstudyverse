@@ -23,7 +23,6 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
-  initializeFirestore,
   limit,
   orderBy,
   query,
@@ -32,7 +31,6 @@ import {
   updateDoc,
   where,
   writeBatch,
-  type FirestoreSettings,
   type Unsubscribe,
 } from 'firebase/firestore';
 import {
@@ -101,27 +99,7 @@ function writeCachedCloudProfile(profile: UserCloudProgress): void {
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
-type ExtendedFirestoreSettings = FirestoreSettings & {
-  useFetchStreams?: boolean;
-};
-
-function createFirestoreClient() {
-  const settings: ExtendedFirestoreSettings = {
-    experimentalForceLongPolling: true,
-    useFetchStreams: false,
-  };
-  try {
-    return initializeFirestore(
-      app,
-      settings,
-      firebaseConfig.firestoreDatabaseId,
-    );
-  } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
-  }
-}
-
-export const db = createFirestoreClient();
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
@@ -159,6 +137,23 @@ export interface FirestoreErrorInfo {
       email?: string | null;
     }[];
   };
+}
+
+export function isFirestoreOfflineError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '').toLowerCase()
+      : '';
+  const msg = (error instanceof Error ? error.message : String(error ?? '')).toLowerCase();
+  return (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    msg.includes('client is offline') ||
+    msg.includes("backend didn't respond") ||
+    msg.includes('unavailable') ||
+    msg.includes('network error') ||
+    msg.includes('failed to fetch')
+  );
 }
 
 export function handleFirestoreError(
@@ -261,8 +256,8 @@ async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration (client is offline).');
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Firestore backend unreachable right now; continuing with local cache.');
     }
   }
 }
@@ -446,6 +441,57 @@ export async function ensureUserCloudProfile(
     try {
       existingSnap = await getDoc(userRef);
     } catch (error) {
+      if (isFirestoreOfflineError(error)) {
+        const cached = readCachedCloudProfile(user.uid);
+        if (cached) {
+          console.warn('Firestore offline during profile load; using cached cloud profile.');
+          return cached;
+        }
+        const safeName =
+          (
+            resolvedOverrideName ||
+            user.displayName ||
+            user.email?.split('@')[0] ||
+            'Class 10 Scholar'
+          )
+            .trim()
+            .slice(0, 80) || 'Class 10 Scholar';
+        const safeStream =
+          (resolvedOverrideStream || 'Board Exam Mastery').trim().slice(0, 80) ||
+          'Board Exam Mastery';
+        const safeFocusMins = Math.max(0, Math.min(100000, Math.round(localFocusMinutes)));
+        const safeFocusSessions = Math.max(
+          safeFocusMins > 0 ? 1 : 0,
+          Math.min(100000, Math.round(localFocusSessions)),
+        );
+        console.warn('Firestore offline during profile load; operating with local profile state.');
+        return {
+          uid: user.uid,
+          displayName: safeName,
+          email: (user.email || 'student@studyverse.app').slice(0, 120),
+          targetStream: safeStream,
+          watchedVideoIds: localWatchedIds.slice(0, 200),
+          watchMinutes: Math.max(0, Math.min(100000, Math.round(localWatchMinutes))),
+          focusMinutes: safeFocusMins,
+          focusSessions: safeFocusSessions,
+          focusXp: computeFocusXp(safeFocusMins),
+          aiQueriesUsed: 0,
+          freeQueryLimit: DEFAULT_FREE_QUERY_LIMIT,
+          isProUnlocked: false,
+          quizzesCompleted: 0,
+          quizTotalCorrect: 0,
+          quizTotalQuestions: 0,
+          upiReferenceId: '',
+          ageCategory: pendingMeta?.ageCategory || 'under_18',
+          parentalConsentStatus:
+            pendingMeta?.ageCategory === 'under_18' && pendingMeta?.parentEmail
+              ? 'pending'
+              : 'not_required',
+          parentEmail: pendingMeta?.parentEmail || undefined,
+          consentPrefs: pendingMeta?.consentPrefs || buildDefaultConsentPrefs(),
+          privacyPolicyVersion: DPDP_POLICY_VERSION,
+        };
+      }
       handleFirestoreError(error, OperationType.GET, userPath);
     }
 
@@ -658,7 +704,10 @@ export async function ensureUserCloudProfile(
     try {
       await batch.commit();
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, userPath);
+      if (!isFirestoreOfflineError(error)) {
+        handleFirestoreError(error, OperationType.WRITE, userPath);
+      }
+      console.warn('Firestore offline during new profile write; local state retained for sync.');
     }
 
     const created: UserCloudProgress = {
@@ -792,6 +841,10 @@ export async function syncStudyProgressToCloud(params: {
       window.dispatchEvent(new CustomEvent(LEADERBOARD_UPDATED_EVENT));
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Study progress cloud sync deferred while Firestore is offline.');
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, `users/${params.uid}`);
   }
 }
@@ -825,6 +878,10 @@ export async function recordQuizAttemptToCloud(params: {
   try {
     existingSnap = await getDoc(userRef);
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Quiz attempt cloud sync deferred while Firestore is offline.');
+      return;
+    }
     handleFirestoreError(error, OperationType.GET, `users/${params.uid}`);
   }
 
@@ -925,6 +982,10 @@ export async function recordQuizAttemptToCloud(params: {
       window.dispatchEvent(new CustomEvent(LEADERBOARD_UPDATED_EVENT));
     }
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Quiz attempt cloud commit deferred while Firestore is offline.');
+      return;
+    }
     handleFirestoreError(error, OperationType.WRITE, `users/${params.uid}`);
   }
 }
@@ -969,6 +1030,10 @@ export async function fetchLeaderboard(forceRefresh = false): Promise<Leaderboar
       setCachedValue(LEADERBOARD_CACHE_KEY, rows, LEADERBOARD_TTL_MS, 'session');
       return rows;
     } catch (error) {
+      if (isFirestoreOfflineError(error)) {
+        console.warn('Leaderboard fetch skipped while Firestore is offline.');
+        return getCachedValue<LeaderboardEntry[]>(LEADERBOARD_CACHE_KEY, 'session') || [];
+      }
       handleFirestoreError(error, OperationType.LIST, path);
     }
   });
@@ -1355,7 +1420,7 @@ export async function exportMyStudyData(
       requestId: reqId,
       exportedAtIso,
       dpdpPolicyVersion: DPDP_POLICY_VERSION,
-      platform: 'STUDYVERSE (conanstudyverse.vercel.app)',
+      platform: 'STUDYVERSE (conanstudy.co.in)',
     },
     cloudProfile: profileSnap.exists() ? profileSnap.data() : null,
     leaderboardEntry: lbSnap.exists() ? lbSnap.data() : null,

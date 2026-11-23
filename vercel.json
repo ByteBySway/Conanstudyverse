@@ -32,6 +32,30 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.conanstudy.co.in"
+        }
+      ],
+      "destination": "https://conanstudy.co.in/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "conanstudyverse.vercel.app"
+        }
+      ],
+      "destination": "https://conanstudy.co.in/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/|sitemap\\.xml|robots\\.txt|ads\\.txt|sw\\.js|favicon\\.ico|assets/|src/assets/).*)",

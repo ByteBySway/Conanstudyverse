@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  Archive,
   ArrowLeft,
   Atom,
   BookOpen,
@@ -21,8 +22,14 @@ import {
   TEST_SKILL_XP_PER_CORRECT,
 } from '../data/testSkill';
 import { SUBJECT_VERIFIED_NOTES_HUBS } from '../data/verifiedNotesLinks';
-import { getChapterPath, getSubjectPath, getTestSkillPath } from '../lib/seo';
+import {
+  getChapterPath,
+  getPyqSubjectPath,
+  getSubjectPath,
+  getTestSkillPath,
+} from '../lib/seo';
 import type {
+  PyqSubjectSlug,
   SubjectConfig,
   SubjectId,
   TestSkillLocalState,
@@ -40,6 +47,7 @@ interface SubjectChaptersPageProps {
   onSwitchSubject: (subjectId: SubjectId) => void;
   onOpenChapter: (chapterId: string) => void;
   onOpenTestSkill: (subjectId: SubjectId, chapterId?: string) => void;
+  onOpenPyqSubject: (pyqSubject: PyqSubjectSlug) => void;
 }
 
 function SubjectIcon({ id, className }: { id: SubjectId; className?: string }) {
@@ -56,6 +64,7 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
   onSwitchSubject,
   onOpenChapter,
   onOpenTestSkill,
+  onOpenPyqSubject,
 }: SubjectChaptersPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUnit, setSelectedUnit] = useState<string>('All');
@@ -175,6 +184,8 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
           <img
             src={SUBJECT_THUMBNAILS[subject.id]}
             alt={`${subject.name} CBSE Class 10 visual backdrop`}
+            width={1376}
+            height={768}
             loading="eager"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -249,6 +260,23 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
             <span className="font-mono-tabular text-xs text-slate-400">
               {subject.chapters.length} Chapters · {totalVideos} Lectures
             </span>
+            {(() => {
+              const pyqSlug: PyqSubjectSlug =
+                subject.id === 'maths' ? 'mathematics' : subject.id;
+              return (
+                <a
+                  href={getPyqSubjectPath(pyqSlug)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenPyqSubject(pyqSlug);
+                  }}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#05070d] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                >
+                  <Archive className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                  <span>10 Years PYQ Papers</span>
+                </a>
+              );
+            })()}
             <a
               href={getTestSkillPath(subject.id)}
               onClick={(e) => {

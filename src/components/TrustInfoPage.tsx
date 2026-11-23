@@ -108,7 +108,7 @@ export function TrustInfoPage({
 
             <p>
               STUDYVERSE (hosted at{' '}
-              <span className="text-[#f4f1ea]">conanstudyverse.vercel.app</span>) helps CBSE Class 10
+              <span className="text-[#f4f1ea]">conanstudy.co.in</span>) helps CBSE Class 10
               board students prepare from one distraction-free desk across{' '}
               <strong className="text-[#f4f1ea]">Mathematics (14 chapters)</strong>,{' '}
               <strong className="text-[#f4f1ea]">Science (13 chapters)</strong>,{' '}

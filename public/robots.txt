@@ -7,4 +7,4 @@ Disallow: /api/
 Disallow: /admin/
 Disallow: /parental-consent
 
-Sitemap: https://conanstudyverse.vercel.app/sitemap.xml
+Sitemap: https://conanstudy.co.in/sitemap.xml

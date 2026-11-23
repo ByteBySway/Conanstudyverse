@@ -61,13 +61,16 @@ export default defineConfig(() => {
               }
               const routePath = routeToPath(route).replace(/^\/+/, '');
               const targetDir = path.join(distDir, routePath);
+              const cleanHtmlFile = path.join(distDir, `${routePath}.html`);
               fs.mkdirSync(targetDir, {recursive: true});
+              fs.mkdirSync(path.dirname(cleanHtmlFile), {recursive: true});
               const routeHtml = injectSeoIntoHtml(
                 baseHtml,
                 route,
                 siteOrigin,
                 adsenseClientId,
               );
+              fs.writeFileSync(cleanHtmlFile, routeHtml, 'utf8');
               fs.writeFileSync(path.join(targetDir, 'index.html'), routeHtml, 'utf8');
             }
 

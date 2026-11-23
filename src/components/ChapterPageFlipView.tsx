@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  Archive,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -15,10 +16,16 @@ import {
 import { SUBJECTS } from '../data/curriculum';
 import { SUBJECT_THUMBNAILS } from '../data/subjectMedia';
 import { trackVideoClick } from '../lib/analytics';
-import { getChapterPath, getSubjectPath } from '../lib/seo';
+import {
+  getChapterPath,
+  getPyqSubjectPath,
+  getSubjectPath,
+  getTestSkillPath,
+} from '../lib/seo';
 import type {
   Chapter,
   CuratedChannel,
+  PyqSubjectSlug,
   SubjectId,
   TestSkillLocalState,
   WatchedVideoMap,
@@ -53,6 +60,8 @@ interface ChapterPageFlipViewProps {
   }) => void;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
   onOpenDashboard: () => void;
+  onOpenTestSkill: (subjectId: SubjectId, chapterId?: string) => void;
+  onOpenPyqSubject: (pyqSubject: PyqSubjectSlug) => void;
 }
 
 const CHANNEL_ACCENTS: Record<CuratedChannel, string> = {
@@ -78,6 +87,8 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
   onCompleteChapterQuiz,
   onOpenAuth,
   onOpenDashboard,
+  onOpenTestSkill,
+  onOpenPyqSubject,
 }: ChapterPageFlipViewProps) {
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [thumbFailedMap, setThumbFailedMap] = useState<Record<string, boolean>>({});
@@ -231,6 +242,8 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
             <img
               src={SUBJECT_THUMBNAILS[subject.id]}
               alt={`CBSE Class 10 ${subject.name} Chapter ${chapter.number}: ${chapter.title} study guide backdrop`}
+              width={1376}
+              height={768}
               loading="eager"
               decoding="async"
               referrerPolicy="no-referrer"
@@ -377,6 +390,8 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
                           <img
                             src={SUBJECT_THUMBNAILS[subject.id]}
                             alt={`${video.title} — Class 10 ${subject.shortName} lecture by ${video.channel}`}
+                            width={1376}
+                            height={768}
                             loading="lazy"
                             decoding="async"
                             referrerPolicy="no-referrer"
@@ -583,6 +598,40 @@ export const ChapterPageFlipView = memo(function ChapterPageFlipView({
                 </span>
               </a>
             )}
+            <a
+              href={getTestSkillPath(subject.id, chapter.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenTestSkill(subject.id, chapter.id);
+              }}
+              className="flex items-center justify-between rounded-xl border border-[#e5c158]/35 bg-[#e5c158]/10 px-4 py-3 text-xs font-semibold text-[#f8e7b0] transition-colors hover:border-[#e5c158]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Target className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                <span>Ch {String(chapter.number).padStart(2, '0')} Top 20 PYQ Quiz</span>
+              </span>
+              <ChevronRight className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+            </a>
+            {(() => {
+              const pyqSlug: PyqSubjectSlug =
+                subject.id === 'maths' ? 'mathematics' : subject.id;
+              return (
+                <a
+                  href={getPyqSubjectPath(pyqSlug)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenPyqSubject(pyqSlug);
+                  }}
+                  className="flex items-center justify-between rounded-xl border border-white/10 bg-[#05070d] px-4 py-3 text-xs text-slate-300 transition-colors hover:border-[#e5c158]/50 hover:text-[#f8e7b0]"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Archive className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                    <span>Class 10 {subject.shortName} 10 Years PYQ Papers</span>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                </a>
+              );
+            })()}
             {SUBJECTS.filter((s) => s.id !== subject.id).map((otherSubj) => (
               <a
                 key={otherSubj.id}

@@ -25,8 +25,9 @@ export const LEGAL_ORG_CONFIG = {
     (import.meta.env.VITE_SITE_URL || '').trim().replace(/\/+$/, '') ||
     (typeof window !== 'undefined' &&
     window.location.protocol === 'https:' &&
-    !window.location.hostname.endsWith('.run.app')
+    !window.location.hostname.endsWith('.run.app') &&
+    !window.location.hostname.endsWith('.vercel.app')
       ? window.location.origin
-      : 'https://conanstudyverse.vercel.app'),
+      : 'https://conanstudy.co.in'),
   grievanceAckHours: '72 hours (with full resolution target under 30 days)',
 } as const;

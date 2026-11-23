@@ -23,7 +23,7 @@ import {
   TEST_SKILL_TOTAL_QUESTIONS,
   TEST_SKILL_XP_PER_CORRECT,
 } from '../data/testSkill';
-import { getTestSkillPath } from '../lib/seo';
+import { getChapterPath, getSubjectPath, getTestSkillPath } from '../lib/seo';
 import type { Chapter, SubjectId, TestSkillLocalState } from '../types/studyverse';
 import { TestSkillQuizPlayer } from './TestSkillQuizPlayer';
 
@@ -34,6 +34,7 @@ interface TestSkillHubPageProps {
   isSignedIn: boolean;
   onNavigateHome: () => void;
   onSelectRoute: (subjectId?: SubjectId, chapterId?: string) => void;
+  onOpenSubjectPage?: (subjectId: SubjectId) => void;
   onOpenChapterStudyPage: (subjectId: SubjectId, chapterId: string) => void;
   onAnswerQuestion: (args: {
     subjectId: SubjectId;
@@ -63,6 +64,7 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
   isSignedIn,
   onNavigateHome,
   onSelectRoute,
+  onOpenSubjectPage,
   onOpenChapterStudyPage,
   onAnswerQuestion,
   onCompleteChapterQuiz,
@@ -297,23 +299,29 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
       {activeChapter && (
         <div className="mt-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => onSelectRoute(activeSubject.id, undefined)}
+            <a
+              href={getTestSkillPath(activeSubject.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                onSelectRoute(activeSubject.id, undefined);
+              }}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/15 bg-[#080b13] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>All {activeSubject.shortName} Chapters</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => onOpenChapterStudyPage(activeSubject.id, activeChapter.id)}
+            <a
+              href={getChapterPath(activeSubject.id, activeChapter.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenChapterStudyPage(activeSubject.id, activeChapter.id);
+              }}
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#080b13] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
             >
               <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
               <span>Open Notes &amp; Videos for Ch {activeChapter.number}</span>
-            </button>
+            </a>
           </div>
 
           <TestSkillQuizPlayer
@@ -350,9 +358,24 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
               {subjectOverview.blueprintSummary}
             </p>
           </div>
-          <span className="font-mono-tabular shrink-0 text-xs text-[#e5c158]">
-            {subjectOverview.totalQuestions} Top PYQs · Max {subjectOverview.maxXp} XP
-          </span>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <span className="font-mono-tabular text-xs text-[#e5c158]">
+              {subjectOverview.totalQuestions} Top PYQs · Max {subjectOverview.maxXp} XP
+            </span>
+            {onOpenSubjectPage && (
+              <a
+                href={getSubjectPath(activeSubject.id)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenSubjectPage(activeSubject.id);
+                }}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#05070d] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                <span>{activeSubject.shortName} NCERT Notes</span>
+              </a>
+            )}
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -500,6 +523,18 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
                     <Target className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{isSelected ? 'Practicing Top 20' : 'Start Top 20 PYQ Quiz'}</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={getChapterPath(activeSubject.id, ch.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenChapterStudyPage(activeSubject.id, ch.id);
+                    }}
+                    title={`Open ${ch.title} NCERT Notes & Lectures`}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/15 bg-[#05070d] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                    <span>Notes</span>
                   </a>
                 </div>
               </div>
