@@ -443,7 +443,7 @@ export function createStudyCircleRouter(): Router {
     requireVerifiedEmailMiddleware,
     noteUploadLimiter,
     express.raw({
-      type: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'],
+      type: '*/*',
       limit: '11mb',
     }),
     async (req: AuthedRequest, res) => {
@@ -577,7 +577,7 @@ export function createStudyCircleRouter(): Router {
     requireActiveAccountMiddleware,
     mediaUploadLimiter,
     express.raw({
-      type: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'],
+      type: '*/*',
       limit: '11mb',
     }),
     async (req: AuthedRequest, res) => {
@@ -595,10 +595,14 @@ export function createStudyCircleRouter(): Router {
           req.headers['content-type'] === 'application/pdf'
             ? 'pdf'
             : 'image';
-        const rawName =
-          typeof req.headers['x-media-name'] === 'string'
-            ? decodeURIComponent(req.headers['x-media-name'])
-            : 'studyverse_upload';
+        let rawName = 'studyverse_upload';
+        if (typeof req.headers['x-media-name'] === 'string') {
+          try {
+            rawName = decodeURIComponent(req.headers['x-media-name']);
+          } catch {
+            rawName = req.headers['x-media-name'];
+          }
+        }
         const stored = await saveCircleMediaUpload(
           req.authUser!,
           {

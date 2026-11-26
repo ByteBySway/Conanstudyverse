@@ -69,9 +69,10 @@ async function startServer() {
     },
   });
   app.use((req, res, next) => {
+    const cleanPath = req.path.replace(/\/+$/, '');
     if (
-      req.path === '/api/study-circle/notes/upload' ||
-      req.path === '/api/study-circle/media/upload'
+      cleanPath === '/api/study-circle/notes/upload' ||
+      cleanPath === '/api/study-circle/media/upload'
     ) {
       next();
       return;
@@ -140,6 +141,14 @@ async function startServer() {
     }
 
     res.status(502).json({ ok: false, error: 'Unable to resolve PDF.' });
+  });
+
+  // Ensure unknown /api/* endpoints always return JSON instead of HTML 404 pages
+  app.use('/api', (_req, res) => {
+    res.status(404).json({
+      ok: false,
+      error: 'Requested StudyVerse API endpoint was not found.',
+    });
   });
 
   // Dynamic Sitemap & Robots endpoints (serves all populated Class 10 + PYQ + Legal routes)

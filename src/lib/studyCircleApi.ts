@@ -216,6 +216,42 @@ function formatStorageUploadError(err: unknown): string {
   return msg || 'Failed to upload file. Please retry with a smaller JPG, PNG, or WEBP image.';
 }
 
+async function detectBrowserImageMimeFromHeader(
+  file: File,
+): Promise<'image/jpeg' | 'image/png' | 'image/webp' | null> {
+  try {
+    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (
+      header.length >= 8 &&
+      header[0] === 0x89 &&
+      header[1] === 0x50 &&
+      header[2] === 0x4e &&
+      header[3] === 0x47
+    ) {
+      return 'image/png';
+    }
+    if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
+      return 'image/jpeg';
+    }
+    if (
+      header.length >= 12 &&
+      header[0] === 0x52 &&
+      header[1] === 0x49 &&
+      header[2] === 0x46 &&
+      header[3] === 0x46 &&
+      header[8] === 0x57 &&
+      header[9] === 0x45 &&
+      header[10] === 0x42 &&
+      header[11] === 0x50
+    ) {
+      return 'image/webp';
+    }
+  } catch {
+    // Ignore header inspection failure
+  }
+  return null;
+}
+
 export function validateCircleImageFile(
   file: File,
 ): 'image/jpeg' | 'image/png' | 'image/webp' {
@@ -232,8 +268,10 @@ export function validateCircleImageFile(
   const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
   const ext = extMatch ? extMatch[1] : '';
 
-  if (mime === 'image/jpeg' || mime === 'image/jpg') return 'image/jpeg';
-  if (mime === 'image/png') return 'image/png';
+  if (mime === 'image/jpeg' || mime === 'image/jpg' || mime === 'image/pjpeg') {
+    return 'image/jpeg';
+  }
+  if (mime === 'image/png' || mime === 'image/x-png') return 'image/png';
   if (mime === 'image/webp') return 'image/webp';
 
   // Some mobile gallery pickers omit file.type or report application/octet-stream
@@ -278,7 +316,17 @@ function renderCanvasToBlob(
 }
 
 export async function compressCircleImage(file: File): Promise<File> {
-  const normalizedMime = validateCircleImageFile(file);
+  if (!file || file.size < 32) {
+    throw new Error('Selected image file is empty or unreadable. Please pick another photo.');
+  }
+  if (file.size > MAX_RAW_IMAGE_BYTES) {
+    throw new Error(
+      'Image is too large (max 15 MB before compression). Please choose a smaller photo.',
+    );
+  }
+
+  const magicMime = await detectBrowserImageMimeFromHeader(file);
+  const normalizedMime = magicMime || validateCircleImageFile(file);
 
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const imageEl = new Image();
@@ -387,11 +435,13 @@ function isBucketMissingStorageError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
   return (
     code.includes('bucket-not-found') ||
-    serverResponse.includes('"code": 404') ||
-    serverResponse.includes('"code":404') ||
+    code.includes('object-not-found') ||
+    serverResponse.includes('404') ||
+    serverResponse.includes('not found') ||
     serverResponse.includes('bucket does not exist') ||
     msg.includes('bucket does not exist') ||
-    (code === 'storage/unknown' && serverResponse.includes('not found'))
+    msg.includes('404') ||
+    (code === 'storage/unknown' && (serverResponse.includes('not found') || msg.includes('not found')))
   );
 }
 
@@ -409,6 +459,8 @@ async function uploadViaExistingServerMedia(params: {
   params.onProgress?.(25);
   const idToken = await user.getIdToken();
   const contentType = params.isPdf ? 'application/pdf' : params.file.type || 'image/jpeg';
+  // Read bytes into ArrayBuffer for consistent binary transmission on Android Chrome & WebViews
+  const binaryBody = await params.file.arrayBuffer();
 
   params.onProgress?.(55);
   const resp = await fetch('/api/study-circle/media/upload', {
@@ -420,19 +472,27 @@ async function uploadViaExistingServerMedia(params: {
       'x-media-type': params.isPdf ? 'pdf' : 'image',
       'x-media-name': encodeURIComponent(params.file.name || 'studyverse_upload'),
     },
-    body: params.file,
+    body: binaryBody,
   });
 
-  const data = (await resp.json().catch(() => ({}))) as {
-    ok?: boolean;
-    error?: string;
-    url?: string;
-    fileType?: 'image' | 'pdf';
-    fileName?: string;
-    sizeBytes?: number;
-  };
+  const respContentType = (resp.headers.get('content-type') || '').toLowerCase();
+  const data = respContentType.includes('application/json')
+    ? ((await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        url?: string;
+        fileType?: 'image' | 'pdf';
+        fileName?: string;
+        sizeBytes?: number;
+      })
+    : {};
 
   if (!resp.ok || !data.ok || !data.url) {
+    if (resp.status === 404 && !data.error) {
+      throw new Error(
+        'Photo upload service returned 404. Please refresh the page and retry your post.',
+      );
+    }
     throw new Error(data.error || `Upload failed (${resp.status}). Please retry.`);
   }
 

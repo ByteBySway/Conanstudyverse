@@ -70,15 +70,21 @@ async function apiJson<T>(
     },
   });
 
-  const data = (await resp.json().catch(() => ({}))) as {
-    ok?: boolean;
-    code?: string;
-    error?: string;
-  } & T;
+  const respContentType = (resp.headers.get('content-type') || '').toLowerCase();
+  const data = respContentType.includes('application/json')
+    ? ((await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        code?: string;
+        error?: string;
+      } & T)
+    : ({} as { ok?: boolean; code?: string; error?: string } & T);
 
   if (!resp.ok || data.ok === false) {
     if (data.code === 'SESSION_REVOKED' && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent(SESSION_REVOKED_EVENT));
+    }
+    if (resp.status === 404 && !data.error) {
+      throw new Error('Requested StudyVerse service endpoint was not found (404). Please refresh and retry.');
     }
     throw new Error(data.error || `Request failed (${resp.status})`);
   }
@@ -368,19 +374,26 @@ export async function uploadMarketplaceNoteApi(params: {
     'Content-Type': isPdf ? 'application/pdf' : params.file.type || 'image/jpeg',
     'x-note-meta-b64': metaB64,
   });
+  const binaryBody = await params.file.arrayBuffer();
 
   const resp = await fetch('/api/study-circle/notes/upload', {
     method: 'POST',
     headers: authHeaders,
-    body: params.file,
+    body: binaryBody,
   });
-  const data = (await resp.json().catch(() => ({}))) as {
-    ok?: boolean;
-    error?: string;
-    note?: NoteMarketplaceItem;
-  };
+  const respContentType = (resp.headers.get('content-type') || '').toLowerCase();
+  const data = respContentType.includes('application/json')
+    ? ((await resp.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        note?: NoteMarketplaceItem;
+      })
+    : {};
   if (!resp.ok || !data.ok || !data.note) {
-    throw new Error(data.error || 'Note upload failed.');
+    if (resp.status === 404 && !data.error) {
+      throw new Error('Note upload endpoint returned 404. Please refresh and retry.');
+    }
+    throw new Error(data.error || `Note upload failed (${resp.status}).`);
   }
   return data.note;
 }
