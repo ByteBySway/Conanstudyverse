@@ -71,7 +71,7 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
   onLaunchQuiz,
 }) => {
   const [queryText, setQueryText] = useState('');
-  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>(activeWorld);
+  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<'ALL' | CircleSubject>('ALL');
   const [exploreTab, setExploreTab] = useState<'all' | 'posts' | 'students' | 'resources'>('all');
 
@@ -81,10 +81,6 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
   const [quizzes, setQuizzes] = useState<QuizCatalogSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-
-  useEffect(() => {
-    setClassFilter(activeWorld);
-  }, [activeWorld]);
 
   useEffect(() => {
     let cancelled = false;

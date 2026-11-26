@@ -103,7 +103,7 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [sort, setSort] = useState<CircleFeedSort>('recommended');
-  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>(activeWorld);
+  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<'ALL' | CircleSubject>('ALL');
 
   // Recommended Notes & Quizzes shelf
@@ -127,10 +127,6 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
   const [submittingReport, setSubmittingReport] = useState(false);
   const [publishNotice, setPublishNotice] = useState<string | null>(null);
   const [brokenImageIds, setBrokenImageIds] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    setClassFilter(activeWorld);
-  }, [activeWorld]);
 
   useEffect(() => {
     if (!newlyCreatedPost) return;

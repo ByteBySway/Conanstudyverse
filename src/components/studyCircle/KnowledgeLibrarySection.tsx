@@ -76,7 +76,7 @@ export const KnowledgeLibrarySection: React.FC<KnowledgeLibrarySectionProps> = (
   const [notes, setNotes] = useState<NoteMarketplaceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>(activeWorld);
+  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<'ALL' | CircleSubject>('ALL');
   const [typeFilter, setTypeFilter] = useState<'ALL' | CircleResourceType>('ALL');
   const [pricingFilter, setPricingFilter] = useState<'ALL' | 'free' | 'premium'>('ALL');
@@ -117,7 +117,6 @@ export const KnowledgeLibrarySection: React.FC<KnowledgeLibrarySectionProps> = (
   const [submittingReport, setSubmittingReport] = useState(false);
 
   useEffect(() => {
-    setClassFilter(activeWorld);
     const defaultClass = currentProfile?.classLevel || activeWorld;
     setClassLevel(defaultClass);
     setChapter(CIRCLE_CHAPTERS_BY_CLASS[defaultClass][subject]?.[0] || 'General');

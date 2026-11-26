@@ -59,12 +59,8 @@ export const DoubtArenaSection: React.FC<DoubtArenaSectionProps> = ({
   const [doubts, setDoubts] = useState<CircleDoubt[]>([]);
   const [loading, setLoading] = useState(true);
   const [wallTab, setWallTab] = useState<'all' | 'unsolved' | 'resolved'>('unsolved');
-  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>(activeWorld);
+  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<'ALL' | CircleSubject>('ALL');
-
-  useEffect(() => {
-    setClassFilter(activeWorld);
-  }, [activeWorld]);
 
   // Ask Doubt form
   const [classLevel, setClassLevel] = useState<CircleClassLevel>(

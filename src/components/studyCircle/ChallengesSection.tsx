@@ -80,7 +80,7 @@ export const ChallengesSection: React.FC<ChallengesSectionProps> = ({
   onClearInitialQuizCode,
 }) => {
   const [arenaTab, setArenaTab] = useState<'browse' | 'challenge_id' | 'create'>('browse');
-  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>(activeWorld);
+  const [classFilter, setClassFilter] = useState<'ALL' | CircleClassLevel>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<'ALL' | CircleSubject>('ALL');
   const [searchText, setSearchText] = useState('');
   const [selectedGuildId, setSelectedGuildId] = useState<string>(activeGuildContext?.id || '');
@@ -122,10 +122,6 @@ export const ChallengesSection: React.FC<ChallengesSectionProps> = ({
   const [result, setResult] = useState<QuizSubmissionResult | null>(null);
   const [quizError, setQuizError] = useState<string | null>(null);
   const [history, setHistory] = useState<CircleChallengeSubmission[]>([]);
-
-  useEffect(() => {
-    setClassFilter(activeWorld);
-  }, [activeWorld]);
 
   useEffect(() => {
     if (activeGuildContext?.id) {
