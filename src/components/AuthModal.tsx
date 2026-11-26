@@ -19,6 +19,12 @@ import {
   signUpWithEmailPassword,
 } from '../lib/firebase';
 import type { AgeCategory } from '../types/studyverse';
+import {
+  CIRCLE_BOARDS,
+  CIRCLE_CLASS_WORLDS,
+  type CircleBoard,
+  type CircleClassLevel,
+} from '../types/studyCircle';
 
 export type AuthModalMode = 'login' | 'signup' | 'reset';
 
@@ -48,6 +54,9 @@ export const AuthModal = memo(function AuthModal({
 }: AuthModalProps) {
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [classLevel, setClassLevel] = useState<CircleClassLevel>('Class 10');
+  const [board, setBoard] = useState<CircleBoard>('CBSE');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -126,6 +135,11 @@ export const AuthModal = memo(function AuthModal({
         setError('Please enter your full name (at least 2 characters).');
         return;
       }
+      const normalizedUser = username.trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+      if (normalizedUser.length < 3) {
+        setError('Please enter a Study Circle username (at least 3 letters or numbers).');
+        return;
+      }
       if (password.length < 6) {
         setError('Password must be at least 6 characters long.');
         return;
@@ -158,9 +172,12 @@ export const AuthModal = memo(function AuthModal({
       try {
         await signUpWithEmailPassword({
           name: name.trim(),
+          username: normalizedUser,
+          classLevel,
+          board,
           email: trimmedEmail,
           password,
-          targetStream,
+          targetStream: `${classLevel} · ${board} · ${targetStream}`,
           ageCategory,
           parentEmail: ageCategory === 'under_18' ? parentEmail.trim() : undefined,
           consentPrefs: {
@@ -377,28 +394,98 @@ export const AuthModal = memo(function AuthModal({
             {/* Form */}
             <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-5 space-y-4">
               {mode === 'signup' && (
-                <div>
-                  <label htmlFor="auth-name" className="block text-xs font-medium text-slate-300">
-                    Full Name
-                  </label>
-                  <div className="relative mt-1.5">
-                    <User
-                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="auth-name"
-                      type="text"
-                      required
-                      autoComplete="name"
-                      maxLength={80}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Aarav Sharma"
-                      className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#05070d] pl-9 pr-3 text-sm text-[#f4f1ea] placeholder:text-slate-500 focus:border-[#e5c158] focus:outline-none"
-                    />
+                <>
+                  <div>
+                    <label htmlFor="auth-name" className="block text-xs font-medium text-slate-300">
+                      Full Name
+                    </label>
+                    <div className="relative mt-1.5">
+                      <User
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="auth-name"
+                        type="text"
+                        required
+                        autoComplete="name"
+                        maxLength={80}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. Aarav Sharma"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#05070d] pl-9 pr-3 text-sm text-[#f4f1ea] placeholder:text-slate-500 focus:border-[#e5c158] focus:outline-none"
+                      />
+                    </div>
                   </div>
-                </div>
+
+                  <div>
+                    <label
+                      htmlFor="auth-username"
+                      className="block text-xs font-medium text-slate-300"
+                    >
+                      Username (for Study Circle)
+                    </label>
+                    <div className="relative mt-1.5">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">
+                        @
+                      </span>
+                      <input
+                        id="auth-username"
+                        type="text"
+                        required
+                        autoComplete="username"
+                        maxLength={32}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="e.g. aarav_10"
+                        className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#05070d] pl-8 pr-3 text-sm text-[#f4f1ea] placeholder:text-slate-500 focus:border-[#e5c158] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="auth-class"
+                        className="block text-xs font-medium text-slate-300"
+                      >
+                        Class World
+                      </label>
+                      <select
+                        id="auth-class"
+                        value={classLevel}
+                        onChange={(e) => setClassLevel(e.target.value as CircleClassLevel)}
+                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#05070d] px-3 text-sm text-[#f4f1ea] focus:border-[#e5c158] focus:outline-none"
+                      >
+                        {CIRCLE_CLASS_WORLDS.map((cls) => (
+                          <option key={cls} value={cls}>
+                            {cls}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="auth-board"
+                        className="block text-xs font-medium text-slate-300"
+                      >
+                        Board
+                      </label>
+                      <select
+                        id="auth-board"
+                        value={board}
+                        onChange={(e) => setBoard(e.target.value as CircleBoard)}
+                        className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#05070d] px-3 text-sm text-[#f4f1ea] focus:border-[#e5c158] focus:outline-none"
+                      >
+                        {CIRCLE_BOARDS.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </>
               )}
 
               <div>
@@ -508,7 +595,7 @@ export const AuthModal = memo(function AuthModal({
                       htmlFor="auth-goal"
                       className="block text-xs font-medium text-slate-300"
                     >
-                      Class 10 Goal Track
+                      Academic Goal Track
                     </label>
                     <select
                       id="auth-goal"

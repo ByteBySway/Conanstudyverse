@@ -8,7 +8,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AdSlot } from './components/AdSlot';
-import { ComingSoonSection } from './components/ComingSoonSection';
 import { CustomCursor } from './components/CustomCursor';
 import { FocusFlashCardSection } from './components/FocusFlashCardSection';
 import { HomeHeroStage } from './components/HomeHeroStage';
@@ -17,6 +16,7 @@ import { PyqBankFlashcard } from './components/PyqBankFlashcard';
 import { SideVerticalBadge } from './components/SideVerticalBadge';
 import { SiteFooter } from './components/SiteFooter';
 import { SpotlightCard } from './components/SpotlightCard';
+import { StudyCircleHomeCard } from './components/StudyCircleHomeCard';
 import { TestSkillHomeCard } from './components/TestSkillHomeCard';
 import { SUBJECTS } from './data/curriculum';
 import { TEST_SKILL_XP_PER_CORRECT } from './data/testSkill';
@@ -28,6 +28,7 @@ import {
   isFirestoreOfflineError,
   readCachedCloudProfile,
   recordQuizAttemptToCloud,
+  reloadCurrentUserAuth,
   signInWithGoogle,
   signOutFirebase,
   subscribeToAuth,
@@ -46,6 +47,11 @@ import {
   routeToPath,
 } from './lib/seo';
 import { computeFocusXp, computeQuizXp, computeStudyRank } from './lib/ranking';
+import {
+  STUDY_CIRCLE_MODERATION_EVENT,
+  type ModerationWarningPayload,
+} from './lib/profanityModeration';
+import { SESSION_REVOKED_EVENT } from './lib/studyCircleEconomyApi';
 import type {
   Chapter,
   FocusLocalStats,
@@ -54,8 +60,8 @@ import type {
   SubjectId,
   TestSkillLocalState,
   UserCloudProgress,
-  WatchedVideoMap,
 } from './types/studyverse';
+import type { StudyCircleSection } from './types/studyCircle';
 
 const SubjectChaptersPage = lazy(() =>
   import('./components/SubjectChaptersPage').then((m) => ({ default: m.SubjectChaptersPage })),
@@ -69,8 +75,18 @@ const PyqBankPage = lazy(() =>
 const TestSkillHubPage = lazy(() =>
   import('./components/TestSkillHubPage').then((m) => ({ default: m.TestSkillHubPage })),
 );
+const StudyCircleShell = lazy(() =>
+  import('./components/studyCircle/StudyCircleShell').then((m) => ({
+    default: m.StudyCircleShell,
+  })),
+);
 const AdminPyqPage = lazy(() =>
   import('./components/AdminPyqPage').then((m) => ({ default: m.AdminPyqPage })),
+);
+const AdminStudyCirclePage = lazy(() =>
+  import('./components/studyCircle/AdminStudyCirclePage').then((m) => ({
+    default: m.AdminStudyCirclePage,
+  })),
 );
 const ParentalConsentPage = lazy(() =>
   import('./components/ParentalConsentPage').then((m) => ({ default: m.ParentalConsentPage })),
@@ -90,8 +106,6 @@ const AuthModal = lazy(() =>
 
 const STORAGE_KEYS = {
   student: 'studyverse_student_v1',
-  watchedGuest: 'studyverse_watched_guest_v1',
-  watchedLegacy: 'studyverse_watched_v1',
   focusGuest: 'studyverse_focus_guest_v1',
   focusLegacyStats: 'studyverse_focus_stats_v1',
   focusLegacyMins: 'studyverse_focus_mins_v1',
@@ -111,10 +125,6 @@ const EMPTY_QUIZ_STATE: TestSkillLocalState = {
   totalQuestionsAttempted: 0,
   chapters: {},
 };
-
-function getWatchedStorageKey(uid: string | null): string {
-  return uid ? `studyverse_watched_u_${uid}` : STORAGE_KEYS.watchedGuest;
-}
 
 function getFocusStorageKey(uid: string | null): string {
   return uid ? `studyverse_focus_u_${uid}` : STORAGE_KEYS.focusGuest;
@@ -206,25 +216,6 @@ function writeJsonStorage(key: string, value: unknown): void {
   }
 }
 
-function readWatchedForOwner(uid: string | null): WatchedVideoMap {
-  if (uid) {
-    return readJsonStorage<WatchedVideoMap>(getWatchedStorageKey(uid), {});
-  }
-  const guest = readJsonStorage<WatchedVideoMap | null>(STORAGE_KEYS.watchedGuest, null);
-  if (guest) return guest;
-  const legacy = readJsonStorage<WatchedVideoMap | null>(STORAGE_KEYS.watchedLegacy, null);
-  if (legacy) {
-    writeJsonStorage(STORAGE_KEYS.watchedGuest, legacy);
-    try {
-      window.localStorage.removeItem(STORAGE_KEYS.watchedLegacy);
-    } catch {
-      // Ignore
-    }
-    return legacy;
-  }
-  return {};
-}
-
 function readFocusForOwner(uid: string | null): FocusLocalStats {
   const key = getFocusStorageKey(uid);
   const stored = readJsonStorage<FocusLocalStats | null>(key, null);
@@ -311,20 +302,6 @@ function readQuizForOwner(uid: string | null): TestSkillLocalState {
   };
 }
 
-function computeWatchMinutesFromMap(map: WatchedVideoMap): number {
-  let mins = 0;
-  SUBJECTS.forEach((subj) => {
-    subj.chapters.forEach((ch) => {
-      ch.videos.forEach((v) => {
-        if (map[v.id]) {
-          mins += v.durationMinutes;
-        }
-      });
-    });
-  });
-  return mins;
-}
-
 function SubjectCardIcon({ id, className }: { id: SubjectId; className?: string }) {
   if (id === 'maths') return <Compass className={className} aria-hidden="true" />;
   if (id === 'science') return <Atom className={className} aria-hidden="true" />;
@@ -339,9 +316,6 @@ export default function App() {
   const initialOwnerUid = initialStudent?.uid ?? null;
 
   const [student, setStudent] = useState<StudentProfile | null>(initialStudent);
-  const [watchedVideos, setWatchedVideos] = useState<WatchedVideoMap>(() =>
-    readWatchedForOwner(initialOwnerUid),
-  );
   const [focusStats, setFocusStats] = useState<FocusLocalStats>(() =>
     readFocusForOwner(initialOwnerUid),
   );
@@ -353,7 +327,12 @@ export default function App() {
   const [focusPanelOpen, setFocusPanelOpen] = useState<boolean>(false);
   const [focusRunning, setFocusRunning] = useState<boolean>(false);
 
-  const [cloudProgress, setCloudProgress] = useState<UserCloudProgress | null>(null);
+  const [cloudProgress, setCloudProgress] = useState<UserCloudProgress | null>(() =>
+    initialOwnerUid ? readCachedCloudProfile(initialOwnerUid) : null,
+  );
+  const [penaltyXp, setPenaltyXp] = useState<number>(() =>
+    initialOwnerUid ? Math.max(0, Number(readCachedCloudProfile(initialOwnerUid)?.penaltyXp || 0)) : 0,
+  );
 
   const [route, setRoute] = useState<RouteState>(() => {
     if (typeof window === 'undefined') return { view: 'home' };
@@ -375,13 +354,8 @@ export default function App() {
     return true;
   });
 
-  // Compute live watched minutes from curriculum durations
-  const watchMinutes = useMemo(() => computeWatchMinutesFromMap(watchedVideos), [watchedVideos]);
-
   // Refs to isolate active user progress across multiple accounts on the same browser
   const activeOwnerUidRef = useRef<string | null>(initialOwnerUid);
-  const watchedRef = useRef(watchedVideos);
-  watchedRef.current = watchedVideos;
   const focusStatsRef = useRef(focusStats);
   focusStatsRef.current = focusStats;
   const quizStateRef = useRef(quizState);
@@ -393,10 +367,10 @@ export default function App() {
       if (!firebaseUser) {
         activeOwnerUidRef.current = null;
         setCloudProgress(null);
+        setPenaltyXp(0);
         setStudent(null);
         setIsAdmin(false);
         setEmailVerified(false);
-        setWatchedVideos(readWatchedForOwner(null));
         setFocusStats(readFocusForOwner(null));
         setQuizState(readQuizForOwner(null));
         return;
@@ -411,26 +385,19 @@ export default function App() {
       });
 
       const transitioningFromGuest = activeOwnerUidRef.current === null;
-      const scopedWatched = readWatchedForOwner(uid);
       const scopedFocus = readFocusForOwner(uid);
       const scopedQuiz = readQuizForOwner(uid);
       const hasScopedData =
-        Object.keys(scopedWatched).length > 0 ||
         scopedFocus.focusMinutes > 0 ||
         scopedQuiz.bankedQuestionIds.length > 0 ||
         scopedQuiz.quizzesCompleted > 0;
 
       // Only carry guest progress over if signing in fresh from guest AND this account has no local scoped cache yet
-      let nextWatched = { ...scopedWatched };
       let nextFocus = { ...scopedFocus };
       let nextQuiz = scopedQuiz;
       if (transitioningFromGuest && !hasScopedData) {
-        const guestWatched = watchedRef.current;
         const guestFocus = focusStatsRef.current;
         const guestQuiz = quizStateRef.current;
-        if (Object.keys(guestWatched).length > 0) {
-          nextWatched = { ...guestWatched };
-        }
         if (guestFocus.focusMinutes > 0) {
           nextFocus = { ...guestFocus };
         }
@@ -443,7 +410,6 @@ export default function App() {
         }
         // Clear guest cache after adoption so a future different account doesn't inherit it
         try {
-          window.localStorage.removeItem(STORAGE_KEYS.watchedGuest);
           window.localStorage.removeItem(STORAGE_KEYS.focusGuest);
           window.localStorage.removeItem(STORAGE_KEYS.quizGuest);
         } catch {
@@ -452,13 +418,13 @@ export default function App() {
       }
 
       activeOwnerUidRef.current = uid;
-      setWatchedVideos(nextWatched);
       setFocusStats(nextFocus);
       setQuizState(nextQuiz);
 
       const cachedProfile = readCachedCloudProfile(uid);
       if (cachedProfile) {
         setCloudProgress(cachedProfile);
+        setPenaltyXp(Math.max(0, Number(cachedProfile.penaltyXp || 0)));
       }
       setStudent((prev) => ({
         uid,
@@ -479,18 +445,17 @@ export default function App() {
         privacyPolicyVersion: cachedProfile?.privacyPolicyVersion,
       }));
 
-      const localWatchMins = computeWatchMinutesFromMap(nextWatched);
-
       void ensureUserCloudProfile(
         firebaseUser,
-        Object.keys(nextWatched),
-        localWatchMins,
+        [],
+        0,
         nextFocus.focusMinutes,
         nextFocus.focusSessions,
       )
         .then((profile) => {
           if (activeOwnerUidRef.current !== uid) return;
           setCloudProgress(profile);
+          setPenaltyXp(Math.max(0, Number(profile.penaltyXp || 0)));
           setStudent({
             uid: profile.uid,
             name: profile.displayName,
@@ -504,20 +469,6 @@ export default function App() {
             consentPrefs: profile.consentPrefs,
             privacyPolicyVersion: profile.privacyPolicyVersion,
           });
-
-          if (profile.watchedVideoIds.length > 0) {
-            setWatchedVideos((prev) => {
-              const merged = { ...prev };
-              let changed = false;
-              profile.watchedVideoIds.forEach((vidId) => {
-                if (!merged[vidId]) {
-                  merged[vidId] = new Date().toISOString();
-                  changed = true;
-                }
-              });
-              return changed ? merged : prev;
-            });
-          }
 
           setFocusStats((prev) => {
             const mergedMins = Math.max(prev.focusMinutes, profile.focusMinutes);
@@ -571,16 +522,25 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    const onModerationPenalty = (event: Event) => {
+      const detail = (event as CustomEvent<ModerationWarningPayload>).detail;
+      const deduction = Math.max(0, Number(detail?.deductedExp ?? 5));
+      setPenaltyXp((prev) => {
+        const next = prev + deduction;
+        setCloudProgress((curr) => (curr ? { ...curr, penaltyXp: next } : curr));
+        return next;
+      });
+    };
+    window.addEventListener(STUDY_CIRCLE_MODERATION_EVENT, onModerationPenalty);
+    return () => window.removeEventListener(STUDY_CIRCLE_MODERATION_EVENT, onModerationPenalty);
+  }, []);
+
   // Scope local persistence strictly to active owner (guest vs uid)
   useEffect(() => {
     const ownerUid = activeOwnerUidRef.current;
     writeJsonStorage(getFocusStorageKey(ownerUid), focusStats);
   }, [focusStats, student?.uid]);
-
-  useEffect(() => {
-    const ownerUid = activeOwnerUidRef.current;
-    writeJsonStorage(getWatchedStorageKey(ownerUid), watchedVideos);
-  }, [watchedVideos, student?.uid]);
 
   useEffect(() => {
     const ownerUid = activeOwnerUidRef.current;
@@ -599,7 +559,7 @@ export default function App() {
     }
   }, [student]);
 
-  // Debounced sync of watched videos, focus time & quiz rank metrics to Firestore (2.5s coalescing)
+  // Debounced sync of focus time & quiz rank metrics to Firestore (2.5s coalescing)
   useEffect(() => {
     if (!cloudProgress?.uid || !student?.uid || cloudProgress.uid !== student.uid) return;
     const totalCorrectCount = Math.max(
@@ -621,8 +581,8 @@ export default function App() {
         uid: cloudProgress.uid,
         displayName: student.name || cloudProgress.displayName,
         targetStream: student.targetStream || cloudProgress.targetStream,
-        watchedVideoIds: Object.keys(watchedVideos),
-        watchMinutes,
+        watchedVideoIds: [],
+        watchMinutes: 0,
         focusMinutes: focusStats.focusMinutes,
         focusSessions: focusStats.focusSessions,
         focusXp: focusStats.focusXp,
@@ -644,8 +604,6 @@ export default function App() {
     student?.uid,
     student?.name,
     student?.targetStream,
-    watchedVideos,
-    watchMinutes,
     focusStats,
     quizState,
   ]);
@@ -702,7 +660,7 @@ export default function App() {
   }, []);
 
   const handleNavigateSection = useCallback(
-    (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => {
+    (sectionId: 'top' | 'subjects' | 'focus-studio') => {
       if (sectionId === 'focus-studio') {
         setFocusPanelOpen(true);
       }
@@ -720,18 +678,6 @@ export default function App() {
   );
 
   const { scrollYProgress: pageScrollProgress } = useScroll();
-
-  const handleToggleWatched = useCallback((videoId: string) => {
-    setWatchedVideos((prev) => {
-      const next = { ...prev };
-      if (next[videoId]) {
-        delete next[videoId];
-      } else {
-        next[videoId] = new Date().toISOString();
-      }
-      return next;
-    });
-  }, []);
 
   const handleFocusProgress = useCallback((deltaMinutes: number, deltaSessions: number) => {
     if (deltaMinutes <= 0 && deltaSessions <= 0) return;
@@ -793,18 +739,24 @@ export default function App() {
     setIsAdmin(false);
     setEmailVerified(false);
     setAuthSuccessMessage(null);
-    setWatchedVideos({});
     setFocusStats({ ...EMPTY_FOCUS_STATS });
     setQuizState({ ...EMPTY_QUIZ_STATE, bankedQuestionIds: [], chapters: {} });
     try {
       window.localStorage.removeItem(STORAGE_KEYS.student);
-      window.localStorage.removeItem(STORAGE_KEYS.watchedGuest);
       window.localStorage.removeItem(STORAGE_KEYS.focusGuest);
       window.localStorage.removeItem(STORAGE_KEYS.quizGuest);
     } catch {
       // Ignore
     }
   }, []);
+
+  useEffect(() => {
+    const onRevoked = () => {
+      void handleSignOut();
+    };
+    window.addEventListener(SESSION_REVOKED_EVENT, onRevoked);
+    return () => window.removeEventListener(SESSION_REVOKED_EVENT, onRevoked);
+  }, [handleSignOut]);
 
   const handleAnswerTestSkillQuestion = useCallback(
     (args: {
@@ -898,15 +850,12 @@ export default function App() {
 
       const activeUid = cloudProgress?.uid ?? student?.uid;
       if (activeUid) {
-        const hasWatchedChapterVideo = args.chapter.videos.some((v) =>
-          Boolean(watchedRef.current[v.id]),
-        );
         void recordQuizAttemptToCloud({
           uid: activeUid,
           displayName: student?.name || cloudProgress?.displayName || 'Class 10 Scholar',
           targetStream:
             student?.targetStream || cloudProgress?.targetStream || 'Board Exam Mastery',
-          watchMinutes,
+          watchMinutes: 0,
           focusMinutes: focusStatsRef.current.focusMinutes,
           focusSessions: focusStatsRef.current.focusSessions,
           focusXp: focusStatsRef.current.focusXp,
@@ -917,7 +866,7 @@ export default function App() {
           sessionQuestions: args.sessionQuestions,
           totalUniqueCorrect,
           totalQuestionsAttempted,
-          fromWatchedTopic: hasWatchedChapterVideo,
+          fromWatchedTopic: false,
         })
           .then(() => {
             setCloudProgress((prev) =>
@@ -939,7 +888,7 @@ export default function App() {
           });
       }
     },
-    [cloudProgress, student, watchMinutes],
+    [cloudProgress, student],
   );
 
   const handleOpenDashboard = useCallback(() => {
@@ -954,7 +903,10 @@ export default function App() {
   const handleOpenLeaderboard = useCallback(() => setLeaderboardOpen(true), []);
   const handleCloseLeaderboard = useCallback(() => setLeaderboardOpen(false), []);
   const handleToggleAutoRotate = useCallback(() => setAutoRotateEnabled((v) => !v), []);
-  const handleResetProgress = useCallback(() => setWatchedVideos({}), []);
+  const handleResetProgress = useCallback(() => {
+    setFocusStats({ ...EMPTY_FOCUS_STATS });
+    setQuizState({ ...EMPTY_QUIZ_STATE, bankedQuestionIds: [], chapters: {} });
+  }, []);
   const handleNavigateHome = useCallback(() => navigateTo({ view: 'home' }), [navigateTo]);
   const handleNavigateSubject = useCallback(
     (subjectId: SubjectId) => navigateTo({ view: 'subject', subjectId }),
@@ -968,6 +920,11 @@ export default function App() {
   const handleNavigateTestSkill = useCallback(
     (subjectId?: SubjectId, chapterId?: string) =>
       navigateTo({ view: 'test-skill', subjectId, chapterId }),
+    [navigateTo],
+  );
+  const handleNavigateStudyCircle = useCallback(
+    (section: StudyCircleSection = 'home') =>
+      navigateTo({ view: 'study-circle', section }),
     [navigateTo],
   );
   const handleNavigateAdminPyq = useCallback(() => navigateTo({ view: 'admin-pyq' }), [navigateTo]);
@@ -1003,7 +960,6 @@ export default function App() {
     [navigateTo, activeRouteSubjectId],
   );
 
-  const watchedCount = Object.keys(watchedVideos).length;
   const effectiveQuizCorrect = Math.max(
     cloudProgress?.quizTotalCorrect || 0,
     quizState.bankedQuestionIds.length,
@@ -1022,19 +978,19 @@ export default function App() {
   const rankComputation = useMemo(
     () =>
       computeStudyRank({
-        watchMinutes,
         focusMinutes: focusStats.focusMinutes,
         focusXp: focusStats.focusXp,
         quizXp,
+        penaltyXp,
         quizzesCompleted: effectiveQuizzesCompleted,
         quizTotalCorrect: effectiveQuizCorrect,
         quizTotalQuestions: effectiveQuizQuestions,
       }),
     [
-      watchMinutes,
       focusStats.focusMinutes,
       focusStats.focusXp,
       quizXp,
+      penaltyXp,
       effectiveQuizzesCompleted,
       effectiveQuizCorrect,
       effectiveQuizQuestions,
@@ -1048,20 +1004,20 @@ export default function App() {
 
         <Navbar
           student={student}
-          watchedCount={watchedCount}
           focusMinutes={focusStats.focusMinutes}
           focusRunning={focusRunning}
           rankScore={rankComputation.rankScore}
           onOpenFocusSection={handleOpenFocusSection}
           onOpenPyqBank={handleNavigatePyqHub}
           onOpenTestSkill={() => handleNavigateTestSkill('maths')}
+          onOpenStudyCircle={() => handleNavigateStudyCircle('home')}
           onOpenDashboard={handleOpenDashboard}
           onOpenAuth={handleOpenAuth}
           onOpenLeaderboard={handleOpenLeaderboard}
           onNavigateSection={handleNavigateSection}
         />
 
-        <SideVerticalBadge />
+        {route.view !== 'study-circle' && <SideVerticalBadge />}
 
         <main className="pt-16">
           <AnimatePresence mode="wait">
@@ -1077,14 +1033,18 @@ export default function App() {
                 <HomeHeroStage
                   activeSubject={activeSubject}
                   onSelectSubject={handleNavigateSubject}
+                  onExploreStudyCircle={() => handleNavigateStudyCircle('home')}
                   autoRotateEnabled={autoRotateEnabled}
                   onToggleAutoRotate={handleToggleAutoRotate}
                   blurLensActive={!dashboardOpen && !leaderboardOpen && !authModalOpen}
                 />
 
+                {/* Second Homepage Section: Explore Study Circle Peer Network with Motion */}
+                <StudyCircleHomeCard onExploreStudyCircle={handleNavigateStudyCircle} />
+
                 {/* 3 Interactive Colored Subject Book Flashcards */}
                 <section
-                  id="videos"
+                  id="subjects"
                   className="cv-auto relative mx-auto max-w-7xl px-4 py-16 sm:px-8 sm:py-24"
                 >
                   <motion.div
@@ -1114,10 +1074,10 @@ export default function App() {
 
                   <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
                     {SUBJECTS.map((subj, idx) => {
-                      const totalVideos = subj.chapters.length * 3;
-                      const subjectWatched = subj.chapters.reduce(
+                      const totalPyqs = subj.chapters.length * 20;
+                      const subjectMastered = subj.chapters.reduce(
                         (sum, ch) =>
-                          sum + ch.videos.filter((v) => Boolean(watchedVideos[v.id])).length,
+                          sum + (quizState.chapters[ch.id]?.masteredQuestionIds.length ?? 0),
                         0,
                       );
 
@@ -1152,7 +1112,7 @@ export default function App() {
                                 <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-[#05070d]">
                                   <img
                                     src={SUBJECT_THUMBNAILS[subj.id]}
-                                    alt={`CBSE Class 10 ${subj.name} NCERT notes, lectures, and diagrams cover`}
+                                    alt={`CBSE Class 10 ${subj.name} syllabus & Test Skill PYQ cover`}
                                     width={1376}
                                     height={768}
                                     loading="lazy"
@@ -1196,7 +1156,7 @@ export default function App() {
                               <div className="px-6 pb-6 pt-3">
                                 <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs">
                                   <span className="font-mono-tabular text-slate-400">
-                                    {subjectWatched} / {totalVideos} Watched
+                                    {subjectMastered} / {totalPyqs} PYQs Mastered
                                   </span>
                                   <span className="inline-flex items-center gap-1.5 font-semibold text-[#e5c158]">
                                     <span>Open Chapters Page</span>
@@ -1224,37 +1184,36 @@ export default function App() {
                     </h3>
                     <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-400 sm:text-sm">
                       Every Class 10 chapter across Mathematics, Science, and Social Science pairs
-                      structured revision notes and board-marking trap rectifications with labelled
-                      SVG diagrams, NCERT intext Q&amp;A, and distraction-free educator playlists—all
-                      accessible immediately without mandatory sign-in.
+                      rationalised NCERT syllabus roadmaps with 10 Years previous year board papers,
+                      Top 20 Test Skill PYQ quizzes, deep focus tracking, and peer Study Circle worlds.
                     </p>
 
                     <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
                       <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
                         <h4 className="text-sm font-semibold text-[#f4f1ea]">
-                          Typed Notes &amp; Trap Checks
+                          10 Years PYQ Bank (2017–2026)
                         </h4>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                          Concise derivations, balanced reactions, and historical timelines highlighting
-                          common Class 10 board mistakes rectified straight from NCERT guidelines.
+                          Verified official CBSE board, compartment, and sample papers with marking
+                          schemes organised across Mathematics, Science, and Social Science.
                         </p>
                       </div>
                       <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
                         <h4 className="text-sm font-semibold text-[#f4f1ea]">
-                          Interactive Blueprint Diagrams
+                          Test Skill 980 PYQs (+5 XP)
                         </h4>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                          Zoom-free vector schematics with clickable callouts for nephrons, optics,
-                          electric circuits, geometry proofs, and Social Science map locations.
+                          Solve Top 20 chapter-wise board questions per unit with instant wrong-option
+                          reasoning, XP banking, and chapter mastery tracking.
                         </p>
                       </div>
                       <div className="rounded-2xl border border-white/10 bg-[#05070d] p-4">
                         <h4 className="text-sm font-semibold text-[#f4f1ea]">
-                          Focus Studio &amp; Verified Notes
+                          Focus Studio &amp; Study Circle (Class 8–11)
                         </h4>
                         <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                          Run Regain-style focus timers (+10 XP per 30 min), compare logged-in
-                          average focus hours, and open top 3 verified free NCERT notes per chapter.
+                          Run Regain-style focus timers (+10 XP per 30 min) and collaborate in Study
+                          Circle guilds, Doubt Arena, quiz battles, and peer study worlds.
                         </p>
                       </div>
                     </div>
@@ -1381,12 +1340,8 @@ export default function App() {
                   uid={cloudProgress?.uid ?? student?.uid ?? null}
                   studentName={student?.name || 'Class 10 Scholar'}
                   targetStream={student?.targetStream || 'Board Exam Mastery'}
-                  watchMinutes={watchMinutes}
                   onOpenAuth={handleOpenAuth}
                 />
-
-                {/* Top 3 Verified Free Notes Portals */}
-                <ComingSoonSection />
               </motion.div>
             )}
 
@@ -1398,7 +1353,6 @@ export default function App() {
                 <SubjectChaptersPage
                   key={`subject-${route.subjectId}`}
                   subjectId={route.subjectId}
-                  watchedVideos={watchedVideos}
                   quizState={quizState}
                   onBackHome={handleNavigateHome}
                   onSwitchSubject={handleNavigateSubject}
@@ -1418,14 +1372,12 @@ export default function App() {
                   key={`chapter-${route.chapterId}`}
                   subjectId={route.subjectId}
                   chapterId={route.chapterId}
-                  watchedVideos={watchedVideos}
                   quizState={quizState}
                   isSignedIn={Boolean(student?.uid)}
                   onBackHome={handleNavigateHome}
                   onBackToChapters={handleBackToActiveSubject}
                   onSwitchSubject={handleNavigateSubject}
                   onOpenChapter={handleOpenChapterInSubject}
-                  onToggleWatched={handleToggleWatched}
                   onAnswerQuestion={handleAnswerTestSkillQuestion}
                   onCompleteChapterQuiz={handleCompleteChapterQuiz}
                   onOpenAuth={handleOpenAuth}
@@ -1470,6 +1422,53 @@ export default function App() {
                   onOpenChapterStudyPage={handleJumpToChapter}
                   onAnswerQuestion={handleAnswerTestSkillQuestion}
                   onCompleteChapterQuiz={handleCompleteChapterQuiz}
+                  onOpenAuth={handleOpenAuth}
+                />
+              </Suspense>
+            )}
+
+            {route.view === 'study-circle' && (
+              <Suspense
+                key="suspense-study-circle"
+                fallback={
+                  <div
+                    className="min-h-[85vh] bg-[#FAFAFA] px-4 py-12 text-center text-sm text-zinc-500"
+                    aria-busy="true"
+                  >
+                    Loading Study Circle...
+                  </div>
+                }
+              >
+                <StudyCircleShell
+                  student={student}
+                  emailVerified={emailVerified}
+                  isAdmin={isAdmin}
+                  activeSection={route.section}
+                  onNavigateSection={handleNavigateStudyCircle}
+                  onOpenAuth={(mode = 'login') => handleOpenAuth(mode)}
+                  onBackToStudyVerse={handleNavigateHome}
+                  onOpenAdminStudyCircle={() => navigateTo({ view: 'admin-study-circle' })}
+                  onRefreshEmailVerification={async () => {
+                    const ok = await reloadCurrentUserAuth();
+                    setEmailVerified(ok);
+                    return ok;
+                  }}
+                  onSignOut={handleSignOut}
+                />
+              </Suspense>
+            )}
+
+            {route.view === 'admin-study-circle' && (
+              <Suspense
+                key="suspense-admin-study-circle"
+                fallback={<div className="mx-auto min-h-[75vh] max-w-6xl px-4 py-16 sm:px-8" aria-busy="true" />}
+              >
+                <AdminStudyCirclePage
+                  isAdmin={isAdmin}
+                  isSignedIn={Boolean(student?.uid)}
+                  emailVerified={emailVerified}
+                  onNavigateHome={handleNavigateHome}
+                  onNavigateStudyCircle={() => handleNavigateStudyCircle('home')}
                   onOpenAuth={handleOpenAuth}
                 />
               </Suspense>
@@ -1573,6 +1572,7 @@ export default function App() {
           onNavigateSection={handleNavigateSection}
           onOpenPyqBank={handleNavigatePyqHub}
           onOpenTestSkill={() => handleNavigateTestSkill('maths')}
+          onOpenStudyCircle={() => handleNavigateStudyCircle('home')}
           onOpenDashboard={handleOpenDashboard}
           onOpenFocusSection={handleOpenFocusSection}
         />
@@ -1601,7 +1601,7 @@ export default function App() {
               isOpen={dashboardOpen}
               initialTab={dashboardTab}
               student={student}
-              watchedVideos={watchedVideos}
+              quizState={quizState}
               focusMinutes={focusStats.focusMinutes}
               focusSessions={focusStats.focusSessions}
               focusXp={focusStats.focusXp}
@@ -1618,9 +1618,7 @@ export default function App() {
               onOpenAuth={handleOpenAuth}
               onGoogleSignIn={handleGoogleSignIn}
               onSignOut={handleSignOut}
-              onToggleWatched={handleToggleWatched}
               onResetProgress={handleResetProgress}
-              onJumpToChapter={handleJumpToChapter}
               onOpenLeaderboard={handleOpenLeaderboard}
               onOpenParentalPortal={handleOpenParentalPortal}
             />
@@ -1636,7 +1634,6 @@ export default function App() {
               uid={cloudProgress?.uid ?? student?.uid ?? null}
               studentName={student?.name || 'Class 10 Scholar'}
               targetStream={student?.targetStream || 'Board Exam Mastery'}
-              watchMinutes={watchMinutes}
               focusMinutes={focusStats.focusMinutes}
               focusSessions={focusStats.focusSessions}
               focusXp={focusStats.focusXp}

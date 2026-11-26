@@ -1,6 +1,6 @@
 import { Suspense, lazy, memo, useCallback, useRef, useState } from 'react';
 import { motion, useMotionValueEvent, useScroll } from 'motion/react';
-import { ArrowDown, ArrowRight, Pause, Play } from 'lucide-react';
+import { ArrowDown, ArrowRight, Pause, Play, Sparkles } from 'lucide-react';
 import { HomepageBlurLens } from './HomepageBlurLens';
 import { SUBJECTS } from '../data/curriculum';
 import { HERO_SANCTUARY_IMAGE } from '../data/subjectMedia';
@@ -14,6 +14,7 @@ const BackpackStage3D = lazy(() =>
 interface HomeHeroStageProps {
   activeSubject: SubjectId | null;
   onSelectSubject: (subjectId: SubjectId) => void;
+  onExploreStudyCircle: () => void;
   autoRotateEnabled: boolean;
   onToggleAutoRotate: () => void;
   blurLensActive: boolean;
@@ -22,6 +23,7 @@ interface HomeHeroStageProps {
 export const HomeHeroStage = memo(function HomeHeroStage({
   activeSubject,
   onSelectSubject,
+  onExploreStudyCircle,
   autoRotateEnabled,
   onToggleAutoRotate,
   blurLensActive,
@@ -153,13 +155,26 @@ export const HomeHeroStage = memo(function HomeHeroStage({
                 </button>
               ) : (
                 <a
-                  href="#videos"
+                  href="#subjects"
                   className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                 >
                   <span>Choose a Book Below</span>
                   <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
+
+              <a
+                href="/study-circle"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onExploreStudyCircle();
+                }}
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-violet-400/50 bg-violet-950/50 px-3.5 py-2 text-xs font-semibold text-violet-200 transition-colors hover:border-violet-300 hover:bg-violet-900/60 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                <span>Explore Study Circle</span>
+                <ArrowRight className="h-3 w-3 text-violet-300" aria-hidden="true" />
+              </a>
 
               <button
                 type="button"

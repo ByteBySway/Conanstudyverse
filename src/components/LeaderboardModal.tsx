@@ -15,7 +15,7 @@ interface LeaderboardModalProps {
   uid: string | null;
   studentName: string;
   targetStream: string;
-  watchMinutes: number;
+  watchMinutes?: number;
   focusMinutes: number;
   focusSessions: number;
   focusXp: number;
@@ -35,7 +35,7 @@ export const LeaderboardModal = memo(function LeaderboardModal({
   uid,
   studentName,
   targetStream,
-  watchMinutes,
+  watchMinutes = 0,
   focusMinutes,
   focusSessions,
   focusXp,

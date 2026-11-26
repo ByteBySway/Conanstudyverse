@@ -1,31 +1,31 @@
 import { memo } from 'react';
-import { Archive, ArrowUpRight, Clock, LogIn, Target, Trophy, User } from 'lucide-react';
+import { Archive, ArrowUpRight, Clock, LogIn, Target, Trophy, User, Users } from 'lucide-react';
 import type { StudentProfile } from '../types/studyverse';
 
 interface NavbarProps {
   student: StudentProfile | null;
-  watchedCount: number;
   focusMinutes: number;
   focusRunning: boolean;
   rankScore: number;
   onOpenFocusSection: () => void;
   onOpenPyqBank: () => void;
   onOpenTestSkill: () => void;
+  onOpenStudyCircle: () => void;
   onOpenDashboard: () => void;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
   onOpenLeaderboard: () => void;
-  onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
+  onNavigateSection: (sectionId: 'top' | 'subjects' | 'focus-studio') => void;
 }
 
 export const Navbar = memo(function Navbar({
   student,
-  watchedCount,
   focusMinutes,
   focusRunning,
   rankScore,
   onOpenFocusSection,
   onOpenPyqBank,
   onOpenTestSkill,
+  onOpenStudyCircle,
   onOpenDashboard,
   onOpenAuth,
   onOpenLeaderboard,
@@ -52,12 +52,12 @@ export const Navbar = memo(function Navbar({
         </a>
 
         {/* Navigation Links */}
-        <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+        <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-4 lg:gap-5 text-sm font-medium text-slate-300">
           <a
-            href="/#videos"
+            href="/#subjects"
             onClick={(e) => {
               e.preventDefault();
-              onNavigateSection('videos');
+              onNavigateSection('subjects');
             }}
             className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
           >
@@ -86,6 +86,17 @@ export const Navbar = memo(function Navbar({
             <span>Test Skill</span>
           </a>
           <a
+            href="/study-circle"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenStudyCircle();
+            }}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
+          >
+            <Users className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+            <span>Study Circle</span>
+          </a>
+          <a
             href="/#focus-studio"
             onClick={(e) => {
               e.preventDefault();
@@ -103,16 +114,6 @@ export const Navbar = memo(function Navbar({
             <Trophy className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
             <span>Leaderboard</span>
           </button>
-          <a
-            href="/#more-features"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigateSection('more-features');
-            }}
-            className="whitespace-nowrap shrink-0 rounded px-1 py-0.5 transition-colors hover:text-[#e5c158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]/60"
-          >
-            Free Notes
-          </a>
         </nav>
 
         {/* Actions: Mobile PYQ, Test Skill & Leaderboard, Focus Studio Trigger + Login / Growth Dashboard */}
@@ -141,6 +142,19 @@ export const Navbar = memo(function Navbar({
           >
             <Target className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Quiz</span>
+          </a>
+
+          <a
+            href="/study-circle"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenStudyCircle();
+            }}
+            aria-label="Open Study Circle Peer Community"
+            className="md:hidden inline-flex h-9 items-center justify-center gap-1 rounded-lg border border-white/15 bg-[#0a0d16] px-2 text-[11px] font-semibold text-[#e5c158] transition-colors hover:border-[#e5c158]/50"
+          >
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Circle</span>
           </a>
 
           <button
@@ -179,7 +193,7 @@ export const Navbar = memo(function Navbar({
                 {student.name.split(' ')[0]} · {rankScore}p
               </span>
               <span className="hidden sm:inline">
-                {student.name.split(' ')[0]} · {watchedCount} Watched · {rankScore} pts
+                {student.name.split(' ')[0]} · {rankScore} pts
               </span>
               <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </button>

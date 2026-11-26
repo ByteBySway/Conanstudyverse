@@ -320,7 +320,7 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#080b13] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
             >
               <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-              <span>Open Notes &amp; Videos for Ch {activeChapter.number}</span>
+              <span>Open Ch {activeChapter.number} Syllabus Guide</span>
             </a>
           </div>
 
@@ -372,7 +372,7 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
                 className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#05070d] px-3.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
               >
                 <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                <span>{activeSubject.shortName} NCERT Notes</span>
+                <span>Explore {activeSubject.shortName} Syllabus</span>
               </a>
             )}
           </div>
@@ -530,11 +530,11 @@ export const TestSkillHubPage = memo(function TestSkillHubPage({
                       e.preventDefault();
                       onOpenChapterStudyPage(activeSubject.id, ch.id);
                     }}
-                    title={`Open ${ch.title} NCERT Notes & Lectures`}
+                    title={`Open ${ch.title} Syllabus & Quiz`}
                     className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-white/15 bg-[#05070d] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:text-[#e5c158]"
                   >
                     <BookOpen className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                    <span>Notes</span>
+                    <span>Syllabus</span>
                   </a>
                 </div>
               </div>

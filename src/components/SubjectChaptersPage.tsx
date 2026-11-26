@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Archive,
@@ -7,11 +7,8 @@ import {
   BookOpen,
   ChevronRight,
   Compass,
-  ExternalLink,
-  FileText,
   Globe2,
   Search,
-  ShieldCheck,
   Target,
 } from 'lucide-react';
 import { SUBJECTS } from '../data/curriculum';
@@ -21,7 +18,6 @@ import {
   TEST_SKILL_MAX_CHAPTER_XP,
   TEST_SKILL_XP_PER_CORRECT,
 } from '../data/testSkill';
-import { SUBJECT_VERIFIED_NOTES_HUBS } from '../data/verifiedNotesLinks';
 import {
   getChapterPath,
   getPyqSubjectPath,
@@ -33,15 +29,12 @@ import type {
   SubjectConfig,
   SubjectId,
   TestSkillLocalState,
-  WatchedVideoMap,
 } from '../types/studyverse';
 import { AdSlot } from './AdSlot';
-import { ChapterNotesDrawer } from './ChapterNotesDrawer';
 import { SpotlightCard } from './SpotlightCard';
 
 interface SubjectChaptersPageProps {
   subjectId: SubjectId;
-  watchedVideos: WatchedVideoMap;
   quizState: TestSkillLocalState;
   onBackHome: () => void;
   onSwitchSubject: (subjectId: SubjectId) => void;
@@ -58,7 +51,6 @@ function SubjectIcon({ id, className }: { id: SubjectId; className?: string }) {
 
 export const SubjectChaptersPage = memo(function SubjectChaptersPage({
   subjectId,
-  watchedVideos,
   quizState,
   onBackHome,
   onSwitchSubject,
@@ -69,8 +61,6 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUnit, setSelectedUnit] = useState<string>('All');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-  const [notesChapterId, setNotesChapterId] = useState<string | null>(null);
-  const handleCloseNotes = useCallback(() => setNotesChapterId(null), []);
 
   const subject: SubjectConfig = useMemo(
     () => SUBJECTS.find((s) => s.id === subjectId) ?? SUBJECTS[0],
@@ -96,12 +86,12 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
     });
   }, [subject, selectedUnit, searchQuery]);
 
-  const totalVideos = subject.chapters.length * 3;
-  const totalWatched = subject.chapters.reduce(
-    (sum, ch) => sum + ch.videos.filter((v) => Boolean(watchedVideos[v.id])).length,
+  const totalPyqs = subject.chapters.length * 20;
+  const masteredPyqs = subject.chapters.reduce(
+    (sum, ch) => sum + (quizState.chapters[ch.id]?.masteredQuestionIds.length ?? 0),
     0,
   );
-  const progressPct = Math.round((totalWatched / totalVideos) * 100);
+  const progressPct = totalPyqs > 0 ? Math.round((masteredPyqs / totalPyqs) * 100) : 0;
 
   return (
     <motion.section
@@ -219,10 +209,10 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
             <p className="mt-2 max-w-xl text-sm text-slate-300">{subject.tagline}</p>
           </div>
 
-          {/* Personal Subject Progress Card */}
+          {/* Personal Subject PYQ Mastery Progress Card */}
           <div className="w-full rounded-xl border border-white/15 bg-[#05070d]/95 p-4 md:w-72">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">Your {subject.shortName} Progress</span>
+              <span className="text-slate-400">Your {subject.shortName} PYQ Mastery</span>
               <span className="font-mono-tabular font-semibold text-[#e5c158]">
                 {progressPct}%
               </span>
@@ -234,13 +224,13 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
               />
             </div>
             <p className="font-mono-tabular mt-2 text-[11px] text-slate-400">
-              {totalWatched} of {totalVideos} curated lectures watched
+              {masteredPyqs} of {totalPyqs} chapter PYQs mastered
             </p>
           </div>
         </div>
       </div>
 
-      {/* CBSE 2026-27 Subject Syllabus Overview (Original Publisher Context for Students & Crawlers) */}
+      {/* CBSE 2026-27 Subject Syllabus Overview */}
       <div className="mt-6 rounded-2xl border border-white/10 bg-[#080b13] p-5 sm:p-6">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="max-w-3xl">
@@ -249,16 +239,14 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
               Browse all {subject.chapters.length} rationalised NCERT chapters across{' '}
-              <span className="text-[#f4f1ea]">{units.slice(1).join(', ')}</span>. Tap any chapter
-              title to open full lectures, or click{' '}
-              <span className="font-medium text-[#e5c158]">Notes · Diagrams · NCERT</span> directly
-              below each chapter card for typed revision summaries, labelled schematics, and solved
-              board exercises without sign-in.
+              <span className="text-[#f4f1ea]">{units.slice(1).join(', ')}</span>. Open any chapter
+              to review syllabus topics and practice its interactive Top 20 Board PYQ Quiz (+5 XP
+              per correct answer) or download verified 10-year CBSE papers.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <span className="font-mono-tabular text-xs text-slate-400">
-              {subject.chapters.length} Chapters · {totalVideos} Lectures
+              {subject.chapters.length} Chapters · {totalPyqs} Top PYQs
             </span>
             {(() => {
               const pyqSlug: PyqSubjectSlug =
@@ -286,38 +274,8 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] transition-colors hover:bg-[#ecd078]"
             >
               <Target className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Test Skill · {subject.chapters.length * 20} PYQs (+5 XP)</span>
+              <span>Test Skill · {totalPyqs} PYQs (+5 XP)</span>
             </a>
-          </div>
-        </div>
-
-        {/* Top 3 Verified Free Notes Websites for this Subject */}
-        <div className="mt-5 border-t border-white/10 pt-5">
-          <p className="text-[11px] font-semibold tracking-[0.18em] text-[#e5c158]">
-            TOP 3 VERIFIED FREE {subject.shortName.toUpperCase()} NOTES WEBSITES
-          </p>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-            {SUBJECT_VERIFIED_NOTES_HUBS[subject.id].map((res) => (
-              <a
-                key={res.url}
-                href={res.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#05070d] px-4 py-3 text-xs transition-colors hover:border-[#e5c158]/60 hover:bg-[#e5c158]/10"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-[#f4f1ea]">{res.sourceName}</span>
-                    <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                      <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
-                      <span>{res.verifiedLabel}</span>
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[11px] text-slate-400">{res.title}</p>
-                </div>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[#e5c158]" aria-hidden="true" />
-              </a>
-            ))}
           </div>
         </div>
       </div>
@@ -363,15 +321,16 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
       {filteredChapters.length === 0 ? (
         <div className="mt-12 rounded-2xl border border-white/10 bg-[#0a0d16] p-12 text-center">
           <p className="text-sm text-slate-400">
-            No chapters match "{searchQuery}". Reset filters to browse all {subject.chapters.length} chapters.
+            No chapters match &ldquo;{searchQuery}&rdquo;. Reset filters to browse all {subject.chapters.length} chapters.
           </p>
         </div>
       ) : (
         <div className="cv-auto mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredChapters.map((chapter, idx) => {
-            const watchedInChapter = chapter.videos.filter(
-              (v) => Boolean(watchedVideos[v.id]),
-            ).length;
+            const masteredCount =
+              quizState.chapters[chapter.id]?.masteredQuestionIds.length ?? 0;
+            const earnedXp = masteredCount * TEST_SKILL_XP_PER_CORRECT;
+            const pyqMeta = CHAPTER_PYQ_ANALYSES[chapter.id];
 
             return (
               <motion.div
@@ -414,56 +373,35 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
 
                       <div className="mt-6 flex w-full items-center justify-between border-t border-white/10 pt-4 text-xs">
                         <span className="font-mono-tabular text-slate-400">
-                          {watchedInChapter}/3 Watched
+                          {masteredCount}/20 Mastered
                         </span>
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#e5c158]">
                           <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Flip Page · 3 Videos</span>
+                          <span>Syllabus &amp; Quiz</span>
                           <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                         </span>
                       </div>
                     </a>
 
-                    {/* Dedicated Animated Notes & Labeled Diagrams Button Right Below Chapter Link */}
-                    <button
-                      type="button"
-                      onClick={() => setNotesChapterId(chapter.id)}
-                      className="mt-3 flex w-full items-center justify-between rounded-xl border border-[#e5c158]/30 bg-[#05070d] px-3.5 py-2.5 text-xs font-semibold text-[#f4f1ea] transition-colors hover:border-[#e5c158] hover:bg-[#e5c158]/10 hover:text-[#f8e7b0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
+                    {/* Test Skill Top 20 PYQ Quiz Trigger */}
+                    <a
+                      href={getTestSkillPath(subject.id, chapter.id)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenTestSkill(subject.id, chapter.id);
+                      }}
+                      className="mt-3 flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#05070d] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:bg-[#e5c158]/10 hover:text-[#f8e7b0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
                     >
                       <span className="inline-flex items-center gap-2">
-                        <FileText className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                        <span>Notes · Diagrams · NCERT</span>
+                        <Target className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
+                        <span>
+                          Test Skill · 20 PYQs{pyqMeta ? ` (${pyqMeta.weightageLabel})` : ''}
+                        </span>
                       </span>
-                      <ChevronRight className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                    </button>
-
-                    {/* Test Skill Top 20 PYQ Quiz Trigger */}
-                    {(() => {
-                      const masteredCount =
-                        quizState.chapters[chapter.id]?.masteredQuestionIds.length ?? 0;
-                      const earnedXp = masteredCount * TEST_SKILL_XP_PER_CORRECT;
-                      const pyqMeta = CHAPTER_PYQ_ANALYSES[chapter.id];
-                      return (
-                        <a
-                          href={getTestSkillPath(subject.id, chapter.id)}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onOpenTestSkill(subject.id, chapter.id);
-                          }}
-                          className="mt-2 flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#05070d] px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition-colors hover:border-[#e5c158]/60 hover:bg-[#e5c158]/10 hover:text-[#f8e7b0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e5c158]"
-                        >
-                          <span className="inline-flex items-center gap-2">
-                            <Target className="h-3.5 w-3.5 text-[#e5c158]" aria-hidden="true" />
-                            <span>
-                              Test Skill · 20 PYQs{pyqMeta ? ` (${pyqMeta.weightageLabel})` : ''}
-                            </span>
-                          </span>
-                          <span className="font-mono-tabular text-[11px] text-[#e5c158]">
-                            {earnedXp}/{TEST_SKILL_MAX_CHAPTER_XP} XP
-                          </span>
-                        </a>
-                      );
-                    })()}
+                      <span className="font-mono-tabular text-[11px] text-[#e5c158]">
+                        {earnedXp}/{TEST_SKILL_MAX_CHAPTER_XP} XP
+                      </span>
+                    </a>
                   </div>
                 </SpotlightCard>
               </motion.div>
@@ -474,16 +412,6 @@ export const SubjectChaptersPage = memo(function SubjectChaptersPage({
 
       {/* Reserved Ad Placement Below Educational Content (Disabled by default) */}
       <AdSlot placement="subject-bottom" />
-
-      {/* Animated Chapter Notes, Labeled Diagrams & NCERT Solutions Drawer */}
-      <ChapterNotesDrawer
-        isOpen={Boolean(notesChapterId)}
-        subjectId={subject.id}
-        chapterId={notesChapterId}
-        onClose={handleCloseNotes}
-        onSelectChapter={setNotesChapterId}
-        onOpenChapterVideos={onOpenChapter}
-      />
     </motion.section>
   );
 });

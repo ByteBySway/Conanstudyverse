@@ -7,9 +7,10 @@ import type { SubjectId } from '../types/studyverse';
 interface SiteFooterProps {
   onNavigateSubject: (subjectId: SubjectId) => void;
   onNavigateTrustPage: (page: TrustPageKey) => void;
-  onNavigateSection: (sectionId: 'top' | 'videos' | 'focus-studio' | 'more-features') => void;
+  onNavigateSection: (sectionId: 'top' | 'subjects' | 'focus-studio') => void;
   onOpenPyqBank: () => void;
   onOpenTestSkill: () => void;
+  onOpenStudyCircle: () => void;
   onOpenDashboard: () => void;
   onOpenFocusSection: () => void;
 }
@@ -20,6 +21,7 @@ export const SiteFooter = memo(function SiteFooter({
   onNavigateSection,
   onOpenPyqBank,
   onOpenTestSkill,
+  onOpenStudyCircle,
   onOpenDashboard,
   onOpenFocusSection,
 }: SiteFooterProps) {
@@ -40,9 +42,9 @@ export const SiteFooter = memo(function SiteFooter({
             </h2>
             <p className="mt-3 max-w-md text-xs leading-relaxed text-slate-400 sm:text-sm">
               STUDYVERSE is an independent CBSE Class 10 study platform curated around the
-              rationalised 2026–27 NCERT curriculum. Our goal is straightforward: give students
-              one quiet, well-organised desk with structured notes, labelled diagrams, chapter
-              lectures, and NCERT solutions without distractions.
+              rationalised 2026–27 NCERT curriculum. Practice chapter-wise Test Skill PYQ quizzes,
+              download verified 10-year board papers, track deep focus hours, and collaborate with
+              peers in Study Circle without distractions.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
               <a
@@ -113,9 +115,21 @@ export const SiteFooter = memo(function SiteFooter({
                 </a>
               </li>
               <li>
+                <a
+                  href="/study-circle"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenStudyCircle();
+                  }}
+                  className="inline-block text-left font-medium text-[#e5c158] transition-colors hover:underline"
+                >
+                  Study Circle · Peer Community (Class 9–10)
+                </a>
+              </li>
+              <li>
                 <button
                   type="button"
-                  onClick={() => onNavigateSection('videos')}
+                  onClick={() => onNavigateSection('subjects')}
                   className="text-left text-slate-300 transition-colors hover:text-[#e5c158]"
                 >
                   Subject Library
@@ -148,10 +162,10 @@ export const SiteFooter = memo(function SiteFooter({
               PRIVACY &amp; TRANSPARENCY
             </p>
             <p className="mt-3 text-xs leading-relaxed text-slate-400 sm:text-sm">
-              Your watched chapters, bookmarks, and focus minutes stay on your own device by
-              default. Google Sign-In is optional and used strictly if you choose to sync your
-              study profile and Class 10 Leaderboard score. We never sell student data or run
-              personalized behavioral ad tracking.
+              Your quiz mastery, bookmarks, and focus minutes stay on your own device by default.
+              Google Sign-In is optional and used strictly if you choose to sync your study profile,
+              Study Circle community progress, and Class 10 Leaderboard score. We never sell student
+              data or run personalized behavioral ad tracking.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <a

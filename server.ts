@@ -13,6 +13,8 @@ import {
   resolveSiteOrigin,
 } from './src/lib/seo.ts';
 import { resolveFastPyqPdf } from './server/pyqFastPdf.ts';
+import type { AuthedRequest } from './server/firebaseAuthMiddleware.ts';
+import { createStudyCircleRouter } from './server/studyCircleRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,7 +62,19 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '256kb' }));
+  const jsonParser = express.json({
+    limit: '256kb',
+    verify: (req, _res, buf) => {
+      (req as AuthedRequest).rawBody = buf;
+    },
+  });
+  app.use((req, res, next) => {
+    if (req.path === '/api/study-circle/notes/upload') {
+      next();
+      return;
+    }
+    jsonParser(req, res, next);
+  });
 
   // Basic security headers for hosted responses
   app.use((_req, res, next) => {
@@ -70,6 +84,7 @@ async function startServer() {
   });
 
   app.use('/api/', apiRateLimiter);
+  app.use('/api', createStudyCircleRouter());
 
   // Lightweight health check
   app.get('/api/health', (_req, res) => {

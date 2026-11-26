@@ -73,6 +73,10 @@
           "type": "number",
           "description": "Total quiz questions answered."
         },
+        "penaltyXp": {
+          "type": "number",
+          "description": "Cumulative moderation penalty EXP deducted for inappropriate language violations."
+        },
         "upiReferenceId": {
           "type": "string",
           "maxLength": 128,
@@ -147,6 +151,7 @@
         "avgFocusHours": { "type": "number" },
         "quizzesCompleted": { "type": "number" },
         "quizAccuracy": { "type": "number" },
+        "penaltyXp": { "type": "number" },
         "rankScore": { "type": "number" },
         "rankTier": { "type": "string", "minLength": 1, "maxLength": 40 },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -386,6 +391,319 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["upiNumber", "upiId", "merchantName", "amountInr", "freeQueryLimit", "updatedAt"]
+    },
+    "CircleProfile": {
+      "title": "CircleProfile",
+      "description": "Public non-PII Study Circle student academic profile and contributor recognition.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "board": { "type": "string", "enum": ["CBSE", "ICSE", "State Board", "Other"] },
+        "bio": { "type": "string", "maxLength": 280 },
+        "interests": { "type": "array" },
+        "reputationPoints": { "type": "number" },
+        "questionsSolved": { "type": "number" },
+        "notesUploaded": { "type": "number" },
+        "helpfulAnswersCount": { "type": "number" },
+        "postsCount": { "type": "number" },
+        "groupsCount": { "type": "number" },
+        "contributorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "goldenVerified": { "type": "boolean" },
+        "creatorOfTheWeek": { "type": "boolean" },
+        "warningCount": { "type": "number" },
+        "lastWarningAtIso": { "type": "string", "maxLength": 40 },
+        "accountCreatedIso": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "username", "displayName", "avatarUrl", "classLevel", "bio", "interests",
+        "reputationPoints", "questionsSolved", "notesUploaded", "helpfulAnswersCount",
+        "postsCount", "groupsCount", "contributorTier", "goldenVerified", "accountCreatedIso", "updatedAt"
+      ]
+    },
+    "CirclePost": {
+      "title": "CirclePost",
+      "description": "Study Circle feed post or shared academic question.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "authorClass": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "authorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "authorGolden": { "type": "boolean" },
+        "kind": { "type": "string", "enum": ["post", "question", "tip", "summary", "quiz_share"] },
+        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapterTopic": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "attachmentUrl": { "type": "string", "maxLength": 1000 },
+        "attachmentType": { "type": ["string", "null"], "enum": ["image", "pdf", null] },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "sharedQuizId": { "type": "string", "maxLength": 128 },
+        "sharedQuizCode": { "type": "string", "maxLength": 32 },
+        "sharedQuizTitle": { "type": "string", "maxLength": 160 },
+        "sharedQuizQuestionCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "bookmarksCount": { "type": "number" },
+        "reportCount": { "type": "number" },
+        "isHidden": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "authorUid", "authorName", "authorUsername", "authorAvatar", "authorClass",
+        "authorTier", "authorGolden", "kind", "classLevel", "subject", "chapterTopic",
+        "title", "body", "attachmentUrl", "attachmentType", "attachmentName",
+        "likesCount", "commentsCount", "bookmarksCount", "reportCount", "isHidden",
+        "createdAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "CircleComment": {
+      "title": "CircleComment",
+      "description": "Comment or nested reply on a Study Circle feed post.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "postId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "parentCommentId": { "type": ["string", "null"], "maxLength": 128 },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "authorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "postId", "parentCommentId", "authorUid", "authorName",
+        "authorUsername", "authorTier", "body", "createdAtIso", "createdAt"
+      ]
+    },
+    "CircleDoubt": {
+      "title": "CircleDoubt",
+      "description": "Peer-to-peer question in Study Circle Doubt Arena.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "authorClass": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "authorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 5, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 8, "maxLength": 3000 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "isResolved": { "type": "boolean" },
+        "acceptedAnswerId": { "type": "string", "maxLength": 128 },
+        "answersCount": { "type": "number" },
+        "upvotesCount": { "type": "number" },
+        "reportCount": { "type": "number" },
+        "isHidden": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "authorUid", "authorName", "authorUsername", "authorClass", "authorTier",
+        "classLevel", "subject", "chapter", "title", "description", "imageUrl",
+        "isResolved", "acceptedAnswerId", "answersCount", "upvotesCount",
+        "reportCount", "isHidden", "createdAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "CircleDoubtAnswer": {
+      "title": "CircleDoubtAnswer",
+      "description": "Peer solution or nested reply to a Doubt Arena question.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "doubtId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "parentAnswerId": { "type": ["string", "null"], "maxLength": 128 },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "authorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "authorGolden": { "type": "boolean" },
+        "body": { "type": "string", "minLength": 2, "maxLength": 3000 },
+        "isHelpful": { "type": "boolean" },
+        "helpfulCount": { "type": "number" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "doubtId", "parentAnswerId", "authorUid", "authorName", "authorUsername",
+        "authorTier", "authorGolden", "body", "isHelpful", "helpfulCount", "createdAtIso", "createdAt"
+      ]
+    },
+    "CircleGroup": {
+      "title": "CircleGroup",
+      "description": "Student-led CBSE Class 9 & 10 collaborative study group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 400 },
+        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11", "All Classes", "Class 9 & 10"] },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "weeklyTarget": { "type": "string", "minLength": 4, "maxLength": 180 },
+        "challengeTitle": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "creatorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "memberCount": { "type": "number" },
+        "groupPoints": { "type": "number" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "description", "classLevel", "subject", "weeklyTarget",
+        "challengeTitle", "creatorUid", "creatorName", "memberCount", "groupPoints",
+        "createdAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "CircleGroupMember": {
+      "title": "CircleGroupMember",
+      "description": "Study Group membership record in circle_groups/{groupId}/members/{uid}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "groupId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "contributorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "joinedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "groupId", "displayName", "username", "classLevel", "contributorTier", "joinedAtIso", "createdAt"]
+    },
+    "CircleGroupMessage": {
+      "title": "CircleGroupMessage",
+      "description": "Group discussion or shared study resource inside circle_groups/{groupId}/messages.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "groupId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "kind": { "type": "string", "enum": ["discussion", "note_share"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "attachmentUrl": { "type": "string", "maxLength": 1000 },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "groupId", "authorUid", "authorName", "authorUsername",
+        "kind", "body", "attachmentUrl", "attachmentName", "createdAtIso", "createdAt"
+      ]
+    },
+    "CircleLibraryItem": {
+      "title": "CircleLibraryItem",
+      "description": "Student-shared notes, PDFs, summaries, mind maps, PYQs, and revision material.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "authorTier": {
+          "type": "string",
+          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+        },
+        "authorGolden": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 6, "maxLength": 1200 },
+        "resourceType": {
+          "type": "string",
+          "enum": ["Handwritten Notes", "PDF", "Chapter Summary", "Mind Map", "PYQ", "Revision Material"]
+        },
+        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "fileUrl": { "type": "string", "minLength": 8, "maxLength": 1000 },
+        "fileType": { "type": "string", "enum": ["pdf", "image"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "fileSizeLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "likesCount": { "type": "number" },
+        "downloadsCount": { "type": "number" },
+        "reportCount": { "type": "number" },
+        "isHidden": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "authorUid", "authorName", "authorUsername", "authorTier", "authorGolden",
+        "title", "description", "resourceType", "classLevel", "subject", "chapter",
+        "fileUrl", "fileType", "fileName", "fileSizeLabel",
+        "likesCount", "downloadsCount", "reportCount", "isHidden",
+        "createdAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "CircleChallengeSubmission": {
+      "title": "CircleChallengeSubmission",
+      "description": "Completed Study Circle daily/weekly/subject competition attempt.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "challengeId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 80 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "pointsEarned": { "type": "number" },
+        "completedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "challengeId", "userId", "groupId", "score", "totalQuestions", "pointsEarned", "completedAtIso", "createdAt"]
+    },
+    "CircleReport": {
+      "title": "CircleReport",
+      "description": "Content moderation report submitted by an authenticated student.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 180 },
+        "targetType": { "type": "string", "enum": ["post", "doubt", "library"] },
+        "targetId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "reporterUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["open", "reviewed"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "targetType", "targetId", "reporterUid", "reason", "status", "createdAtIso", "createdAt"]
     }
   },
   "firestore": {
@@ -436,6 +754,50 @@
     "/app_config/{configId}": {
       "schema": { "$ref": "#/entities/AppBillingConfig" },
       "description": "Legacy app configuration collection."
+    },
+    "/circle_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/CircleProfile" },
+      "description": "Public non-PII Study Circle student profiles, reputation, and contributor badges."
+    },
+    "/circle_posts/{postId}": {
+      "schema": { "$ref": "#/entities/CirclePost" },
+      "description": "Student Community Feed posts and academic questions."
+    },
+    "/circle_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CircleComment" },
+      "description": "Comments and nested replies on Study Circle posts."
+    },
+    "/circle_doubts/{doubtId}": {
+      "schema": { "$ref": "#/entities/CircleDoubt" },
+      "description": "Peer-to-peer questions in Doubt Arena."
+    },
+    "/circle_doubts/{doubtId}/answers/{answerId}": {
+      "schema": { "$ref": "#/entities/CircleDoubtAnswer" },
+      "description": "Peer solutions and replies in Doubt Arena."
+    },
+    "/circle_groups/{groupId}": {
+      "schema": { "$ref": "#/entities/CircleGroup" },
+      "description": "Student-led CBSE Class 9 & 10 study groups."
+    },
+    "/circle_groups/{groupId}/members/{userId}": {
+      "schema": { "$ref": "#/entities/CircleGroupMember" },
+      "description": "Study Group member directory."
+    },
+    "/circle_groups/{groupId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CircleGroupMessage" },
+      "description": "Study Group discussions and shared notes."
+    },
+    "/circle_library/{itemId}": {
+      "schema": { "$ref": "#/entities/CircleLibraryItem" },
+      "description": "Student-uploaded handwritten notes, PDFs, summaries, mind maps, and PYQs."
+    },
+    "/circle_challenge_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/CircleChallengeSubmission" },
+      "description": "Completed Study Circle daily/weekly competition records."
+    },
+    "/circle_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/CircleReport" },
+      "description": "Content moderation reports submitted by students."
     }
   }
 }

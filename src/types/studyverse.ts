@@ -1,30 +1,12 @@
 export type SubjectId = 'maths' | 'science' | 'social-science';
 
-export type CuratedChannel =
-  | 'Sunlike Study'
-  | 'Physics Wallah (PW)'
-  | 'Shobhit Nirwan'
-  | 'Next Toppers'
-  | 'Exphub';
-
-export interface CuratedVideo {
-  id: string;
-  title: string;
-  channel: CuratedChannel;
-  durationMinutes: number;
-  durationLabel: string;
-  focusTag: string;
-  summary: string;
-  searchQuery: string;
-}
-
 export interface Chapter {
   id: string;
   number: number;
   title: string;
   unit: string;
   keyTopics: string[];
-  videos: [CuratedVideo, CuratedVideo, CuratedVideo];
+  summary?: string;
 }
 
 export interface SubjectConfig {
@@ -125,8 +107,6 @@ export interface StudentProfile {
   privacyPolicyVersion?: string;
 }
 
-export type WatchedVideoMap = Record<string, string>; // videoId -> ISO timestamp watched
-
 export interface FocusLocalStats {
   focusMinutes: number;
   focusSessions: number;
@@ -160,6 +140,7 @@ export interface LeaderboardEntry {
   avgFocusHours?: number;
   quizzesCompleted: number;
   quizAccuracy: number;
+  penaltyXp?: number;
   rankScore: number;
   rankTier: string;
 }
@@ -180,52 +161,13 @@ export interface UserCloudProgress {
   quizzesCompleted: number;
   quizTotalCorrect: number;
   quizTotalQuestions: number;
+  penaltyXp?: number;
   upiReferenceId: string;
   ageCategory?: AgeCategory;
   parentalConsentStatus?: ParentalConsentStatus;
   parentEmail?: string;
   consentPrefs?: ConsentPreferences;
   privacyPolicyVersion?: string;
-}
-
-export interface VerifiedNotesResource {
-  sourceName: string;
-  title: string;
-  subtitle: string;
-  url: string;
-  verifiedLabel: string;
-}
-
-export interface DiagramCallout {
-  id: string;
-  label: string;
-  detail: string;
-}
-
-export interface NoteEquationOrFact {
-  title: string;
-  expression: string;
-  note?: string;
-}
-
-export interface NcertQAItem {
-  sourceLabel: string;
-  question: string;
-  solutionSteps: string[];
-  finalAnswer: string;
-}
-
-export interface ChapterNotesData {
-  chapterId: string;
-  rectifiedBadge: string;
-  overview: string;
-  keyPoints: string[];
-  formulasAndFacts: NoteEquationOrFact[];
-  commonTrapsRectified: string[];
-  diagramTitle: string;
-  diagramSubtitle: string;
-  diagramCallouts: DiagramCallout[];
-  ncertSolutionsAndIntext: NcertQAItem[];
 }
 
 export type PyqSubjectSlug = 'science' | 'mathematics' | 'social-science';

@@ -25,15 +25,15 @@ export function computeAvgFocusHours(focusMinutes: number, focusSessions: number
 }
 
 export function computeStudyRank(params: {
-  watchMinutes: number;
+  watchMinutes?: number;
   focusMinutes: number;
   focusXp?: number;
   quizXp?: number;
+  penaltyXp?: number;
   quizzesCompleted?: number;
   quizTotalCorrect?: number;
   quizTotalQuestions?: number;
 }): RankComputation {
-  const watchMinutes = Math.max(0, Math.round(params.watchMinutes));
   const focusMinutes = Math.max(0, Math.round(params.focusMinutes));
   const focusXp =
     typeof params.focusXp === 'number'
@@ -45,12 +45,13 @@ export function computeStudyRank(params: {
     typeof params.quizXp === 'number'
       ? Math.max(0, Math.round(params.quizXp))
       : computeQuizXp(totalCorrect);
+  const penaltyXp = Math.max(0, Math.round(params.penaltyXp ?? 0));
   const quizAccuracy =
     totalQ > 0 ? Math.min(100, Math.round((totalCorrect / totalQ) * 100)) : 0;
 
   // Transparent StudyVerse Formula:
-  // Watch Time (2 pts/min) + Active Focus Time (3 pts/min) + Focus Milestone XP (1 pt/XP) + Test Skill PYQ XP (+5 XP/answer)
-  const rankScore = watchMinutes * 2 + focusMinutes * 3 + focusXp + quizXp;
+  // Active Focus Time (3 pts/min) + Focus Milestone XP (1 pt/XP) + Test Skill PYQ XP (+5 XP/answer) - Moderation Penalty EXP
+  const rankScore = Math.max(0, focusMinutes * 3 + focusXp + quizXp - penaltyXp);
 
   const tiers: Array<{ min: number; label: string }> = [
     { min: 0, label: 'Cadet Scholar' },

@@ -23,3 +23,12 @@
 10. **PII Leak Attempt**: Reading `users/uid2` while authenticated as `uid1`.
 11. **Merchant Config Hijack**: Updating `app_config/billing` UPI number as a non-admin student.
 12. **Client Timestamp Forgery**: Writing `createdAt` or `updatedAt` with a spoofed past/future timestamp instead of `request.time`.
+
+## 3. Study Circle Data Invariants
+1. **Strict PII Separation**: `circle_profiles/{userId}` stores only public academic profile attributes (`username`, `displayName`, `classLevel`, `bio`, `interests`, `reputationPoints`, `questionsSolved`, `notesUploaded`, `contributorTier`, `goldenVerified`). Private contact data (`email`, `parentEmail`) remains isolated in `users/{userId}` (owner/admin only).
+2. **Self-Role & Golden Verification Guard**: Newly created `circle_profiles` must initialize at `0` reputation, `Member` tier, and `goldenVerified: false`. Users cannot self-grant `goldenVerified: true` before meeting engagement thresholds (`reputationPoints >= 700 && questionsSolved >= 5 && notesUploaded >= 3`).
+3. **Atomic Likes, Upvotes, Bookmarks & Group Membership**: `circle_posts/{postId}/likes/{uid}`, `circle_doubts/{doubtId}/upvotes/{uid}`, `circle_library/{itemId}/likes/{uid}`, and `circle_groups/{groupId}/members/{uid}` enforce 1-record-per-UID with `existsAfter()`/`!existsAfter()` counter syncs.
+4. **Master Gate on Group Discussions**: Posting in `circle_groups/{groupId}/messages/{msgId}` strictly requires `exists(/databases/.../circle_groups/$(groupId)/members/$(request.auth.uid))`.
+5. **Doubt Resolution Ownership**: Only the doubt author (`existing().authorUid == request.auth.uid`) or Admin may set `isResolved: true` and select `acceptedAnswerId`.
+6. **Moderation & One-Report-Per-User**: `circle_reports/{reportId}` restricts reads to the reporter or Admin and prevents duplicate spam reporting via deterministic report IDs.
+

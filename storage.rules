@@ -23,5 +23,19 @@ service firebase.storage {
         && request.resource.contentType == 'application/pdf';
       allow delete: if isAuthorizedAdmin();
     }
+
+    // Study Circle student-uploaded images (<= 4 MB) and academic PDFs (<= 10 MB)
+    match /study_circle/{userId}/{section}/{fileName} {
+      allow read: if section in ['posts', 'doubts', 'library', 'groups', 'avatars'];
+      allow write: if request.auth != null
+        && request.auth.uid == userId
+        && section in ['posts', 'doubts', 'library', 'groups', 'avatars']
+        && request.resource != null
+        && (
+          (request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)') && request.resource.size <= 4 * 1024 * 1024) ||
+          (request.resource.contentType == 'application/pdf' && request.resource.size <= 10 * 1024 * 1024)
+        );
+      allow delete: if request.auth != null && (request.auth.uid == userId || isAuthorizedAdmin());
+    }
   }
 }

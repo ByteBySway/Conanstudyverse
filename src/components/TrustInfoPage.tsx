@@ -122,9 +122,9 @@ export function TrustInfoPage({
               </h2>
               <ul className="mt-3 list-disc space-y-2 pl-5 text-slate-300">
                 <li>
-                  <strong className="text-[#f4f1ea]">Typed NCERT Revision Notes &amp; Diagrams:</strong>{' '}
-                  Concise derivations, balanced chemical equations, board-trap checks, and labelled
-                  SVG schematics aligned with the rationalised 2026–27 CBSE &amp; NCERT syllabus.
+                  <strong className="text-[#f4f1ea]">Test Skill 980-PYQ Quiz Lab:</strong>{' '}
+                  Chapter-by-chapter previous year question mastery (+5 XP per correct answer) with
+                  clear wrong-option explanations aligned with the rationalised 2026–27 CBSE syllabus.
                 </li>
                 <li>
                   <strong className="text-[#f4f1ea]">10 Years PYQ Bank:</strong> Verified direct links
@@ -241,7 +241,7 @@ export function TrustInfoPage({
                 <p className="mt-1 text-slate-400">
                   We collect only the minimum data needed to run your Class 10 study desk: optional
                   name, email address, Class 10 goal track, Under-18/Adult age status (plus Parent
-                  Email when Under-18), watched chapter video IDs, and Focus Studio study minutes/XP.{' '}
+                  Email when Under-18), Test Skill quiz progress, and Focus Studio study minutes/XP.{' '}
                   <strong className="text-slate-200">
                     STUDYVERSE never collects phone numbers, residential or school street addresses,
                     precise GPS geolocation, biometric data, or Aadhaar / government ID uploads.
@@ -346,10 +346,10 @@ export function TrustInfoPage({
 
               <div>
                 <h2 className="text-base font-semibold text-[#f4f1ea]">
-                  2. Original Notes, Diagrams &amp; NCERT Syllabus Attribution
+                  2. Original PYQ Analyses, Quizzes &amp; NCERT Syllabus Attribution
                 </h2>
                 <p className="mt-1 text-slate-400">
-                  Typed NCERT summaries and SVG schematics are © {new Date().getFullYear()}{' '}
+                  Original Test Skill PYQ analyses and platform content are © {new Date().getFullYear()}{' '}
                   {LEGAL_ORG_CONFIG.legalEntityName}. Prescribed textbook names and syllabus sequences
                   belong to NCERT &amp; CBSE.
                 </p>
@@ -409,7 +409,7 @@ export function TrustInfoPage({
               <li>
                 <strong className="text-slate-200">On-Device Guest Data:</strong> Use{' '}
                 <em>Clear On-Device Study Data</em> in the Privacy &amp; Data tab or clear browser
-                localStorage to wipe locally cached watched videos and focus minutes.
+                localStorage to wipe locally cached quiz progress and focus minutes.
               </li>
               <li>
                 <strong className="text-slate-200">Email Deletion Assistance:</strong> If you cannot

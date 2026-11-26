@@ -32,7 +32,7 @@ interface FocusFlashCardSectionProps {
   uid: string | null;
   studentName: string;
   targetStream: string;
-  watchMinutes: number;
+  watchMinutes?: number;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
 }
 
@@ -60,7 +60,7 @@ export const FocusFlashCardSection = memo(function FocusFlashCardSection({
   uid,
   studentName,
   targetStream,
-  watchMinutes,
+  watchMinutes = 0,
   onOpenAuth,
 }: FocusFlashCardSectionProps) {
   const [durationMins, setDurationMins] = useState<number>(25);

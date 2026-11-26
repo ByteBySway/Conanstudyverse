@@ -1,7 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  BookCheck,
   CheckCircle2,
   Clock,
   LogIn,
@@ -9,20 +8,19 @@ import {
   RotateCcw,
   ShieldCheck,
   Target,
-  Trash2,
   Trophy,
   UserCheck,
   UserPlus,
   X,
   Zap,
 } from 'lucide-react';
-import { SUBJECTS, TOTAL_CURATED_VIDEOS } from '../data/curriculum';
-import { TEST_SKILL_TOTAL_QUESTIONS } from '../data/testSkill';
+import { SUBJECTS } from '../data/curriculum';
+import { TEST_SKILL_TOTAL_QUESTIONS, TEST_SKILL_XP_PER_CORRECT } from '../data/testSkill';
 import { computeAvgFocusHours, computeStudyRank } from '../lib/ranking';
 import type {
   StudentProfile,
   SubjectId,
-  WatchedVideoMap,
+  TestSkillLocalState,
 } from '../types/studyverse';
 import { PrivacyCenterTab } from './PrivacyCenterTab';
 
@@ -30,7 +28,7 @@ interface GrowthDashboardModalProps {
   isOpen: boolean;
   initialTab?: 'progress' | 'privacy';
   student: StudentProfile | null;
-  watchedVideos: WatchedVideoMap;
+  quizState: TestSkillLocalState;
   focusMinutes: number;
   focusSessions: number;
   focusXp: number;
@@ -42,14 +40,12 @@ interface GrowthDashboardModalProps {
   authSuccessMessage?: string | null;
   onDismissAuthMessage?: () => void;
   onOpenFocusSection: () => void;
-  onOpenTestSkill: () => void;
+  onOpenTestSkill: (subjectId?: SubjectId, chapterId?: string) => void;
   onClose: () => void;
   onOpenAuth: (mode?: 'login' | 'signup') => void;
   onGoogleSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
-  onToggleWatched: (videoId: string) => void;
   onResetProgress: () => void;
-  onJumpToChapter: (subjectId: SubjectId, chapterId: string) => void;
   onOpenLeaderboard: () => void;
   onOpenParentalPortal: (childUid: string) => void;
 }
@@ -58,7 +54,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   isOpen,
   initialTab = 'progress',
   student,
-  watchedVideos,
+  quizState,
   focusMinutes,
   focusSessions,
   focusXp,
@@ -75,9 +71,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   onOpenAuth,
   onGoogleSignIn,
   onSignOut,
-  onToggleWatched,
   onResetProgress,
-  onJumpToChapter,
   onOpenLeaderboard,
   onOpenParentalPortal,
 }: GrowthDashboardModalProps) {
@@ -86,78 +80,35 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
   const [signingOut, setSigningOut] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const stats = useMemo(() => {
-    let totalWatched = 0;
-    let totalMinutes = 0;
-    const recentItems: Array<{
-      videoId: string;
-      videoTitle: string;
-      channel: string;
-      durationLabel: string;
-      watchedAt: string;
-      subjectId: SubjectId;
-      subjectName: string;
-      chapterId: string;
-      chapterTitle: string;
-    }> = [];
-
-    const bySubject = SUBJECTS.map((subj) => {
-      let subjWatched = 0;
-      const subjTotal = subj.chapters.length * 3;
-      let chaptersTouched = 0;
-
+  const bySubject = useMemo(() => {
+    return SUBJECTS.map((subj) => {
+      let mastered = 0;
+      const total = subj.chapters.length * 20;
+      let chaptersStarted = 0;
       subj.chapters.forEach((ch) => {
-        let chWatched = 0;
-        ch.videos.forEach((vid) => {
-          const ts = watchedVideos[vid.id];
-          if (ts) {
-            subjWatched += 1;
-            chWatched += 1;
-            totalWatched += 1;
-            totalMinutes += vid.durationMinutes;
-            recentItems.push({
-              videoId: vid.id,
-              videoTitle: vid.title,
-              channel: vid.channel,
-              durationLabel: vid.durationLabel,
-              watchedAt: ts,
-              subjectId: subj.id,
-              subjectName: subj.shortName,
-              chapterId: ch.id,
-              chapterTitle: ch.title,
-            });
-          }
-        });
-        if (chWatched > 0) chaptersTouched += 1;
+        const count = quizState.chapters[ch.id]?.masteredQuestionIds.length ?? 0;
+        mastered += count;
+        if (count > 0 || (quizState.chapters[ch.id]?.attempts ?? 0) > 0) {
+          chaptersStarted += 1;
+        }
       });
-
       return {
         id: subj.id,
         name: subj.name,
         colorHex: subj.colorHex,
-        watched: subjWatched,
-        total: subjTotal,
-        chaptersTouched,
+        mastered,
+        total,
+        xp: mastered * TEST_SKILL_XP_PER_CORRECT,
+        chaptersStarted,
         totalChapters: subj.chapters.length,
-        percent: Math.round((subjWatched / subjTotal) * 100),
+        percent: total > 0 ? Math.round((mastered / total) * 100) : 0,
       };
     });
-
-    recentItems.sort((a, b) => b.watchedAt.localeCompare(a.watchedAt));
-
-    return {
-      totalWatched,
-      totalMinutes,
-      overallPercent: Math.round((totalWatched / TOTAL_CURATED_VIDEOS) * 100),
-      bySubject,
-      recentItems: recentItems.slice(0, 6),
-    };
-  }, [watchedVideos]);
+  }, [quizState]);
 
   const rank = useMemo(
     () =>
       computeStudyRank({
-        watchMinutes: stats.totalMinutes,
         focusMinutes,
         focusXp,
         quizXp,
@@ -165,15 +116,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
         quizTotalCorrect: quizMasteredCount,
         quizTotalQuestions,
       }),
-    [
-      stats.totalMinutes,
-      focusMinutes,
-      focusXp,
-      quizXp,
-      quizzesCompleted,
-      quizMasteredCount,
-      quizTotalQuestions,
-    ],
+    [focusMinutes, focusXp, quizXp, quizzesCompleted, quizMasteredCount, quizTotalQuestions],
   );
 
   const avgFocusHours = computeAvgFocusHours(focusMinutes, focusSessions);
@@ -199,11 +142,6 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
       setSigningOut(false);
     }
   };
-
-  const hoursLabel =
-    stats.totalMinutes >= 60
-      ? `${(stats.totalMinutes / 60).toFixed(1)} hrs`
-      : `${stats.totalMinutes} mins`;
 
   return (
     <AnimatePresence>
@@ -241,7 +179,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                 <p className="font-mono-tabular mt-1 text-xs text-slate-400">
                   {student
                     ? `${rank.rankTier} · ${rank.rankScore} Study Score · ID: ${student.uid}`
-                    : 'Sign up or log in to isolate your personal progress, earn Focus XP, and manage DPDP data controls.'}
+                    : 'Sign up or log in to isolate your personal progress, earn Focus & Quiz XP, and manage DPDP data controls.'}
                 </p>
               </div>
               <button
@@ -284,7 +222,6 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
             {activeTab === 'privacy' ? (
               <PrivacyCenterTab
                 student={student}
-                watchedVideos={watchedVideos}
                 focusMinutes={focusMinutes}
                 focusSessions={focusSessions}
                 focusXp={focusXp}
@@ -331,8 +268,8 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                           Log In or Create a Free Student Account
                         </h3>
                         <p className="mt-1 text-xs text-slate-400">
-                          Save your watched chapters, Focus XP &amp; Average Focus Hours under your
-                          own verified User ID.
+                          Save your Test Skill PYQ mastery, Focus XP &amp; Average Focus Hours under
+                          your own verified User ID.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -381,16 +318,18 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                 <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="rounded-xl border border-white/10 bg-[#05070d] p-4">
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Watched</span>
-                      <BookCheck className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
+                      <span>Test Skill PYQs</span>
+                      <Target className="h-4 w-4 text-[#e5c158]" aria-hidden="true" />
                     </div>
                     <p className="font-mono-tabular mt-2 text-xl font-semibold text-[#f4f1ea]">
-                      {stats.totalWatched}{' '}
+                      {quizMasteredCount}{' '}
                       <span className="text-xs font-normal text-slate-500">
-                        / {TOTAL_CURATED_VIDEOS}
+                        / {TEST_SKILL_TOTAL_QUESTIONS}
                       </span>
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">{hoursLabel} watch</p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {quizzesCompleted} quizzes done
+                    </p>
                   </div>
 
                   <div
@@ -421,7 +360,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                       {focusXp + quizXp} XP
                     </p>
                     <p className="font-mono-tabular mt-0.5 text-[11px] text-slate-400">
-                      {focusXp} Focus · {quizXp} Quiz ({quizMasteredCount}/{TEST_SKILL_TOTAL_QUESTIONS})
+                      {focusXp} Focus · {quizXp} Quiz XP
                     </p>
                   </div>
 
@@ -443,7 +382,7 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                     type="button"
                     onClick={() => {
                       onClose();
-                      onOpenTestSkill();
+                      onOpenTestSkill('maths');
                     }}
                     className="inline-flex items-center gap-2 rounded-lg bg-[#e5c158] px-4 py-2 text-xs font-semibold text-[#05070d] hover:bg-[#ecd078]"
                   >
@@ -474,17 +413,38 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                   </button>
                 </div>
 
-                {/* Subject-wise Personal Progress */}
+                {/* Subject-wise Test Skill PYQ Progress */}
                 <div className="mt-6 space-y-4 rounded-xl border border-white/10 bg-[#05070d] p-5">
-                  <h3 className="text-xs font-semibold tracking-[0.18em] text-slate-400">
-                    SUBJECT BREAKDOWN
-                  </h3>
-                  {stats.bySubject.map((subj) => (
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold tracking-[0.18em] text-slate-400">
+                      SUBJECT PYQ MASTERY BREAKDOWN
+                    </h3>
+                    {quizMasteredCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={onResetProgress}
+                        className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-rose-400"
+                      >
+                        <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                        <span>Reset Local Data</span>
+                      </button>
+                    )}
+                  </div>
+                  {bySubject.map((subj) => (
                     <div key={subj.id}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-[#f4f1ea]">{subj.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenTestSkill(subj.id);
+                          }}
+                          className="font-medium text-[#f4f1ea] hover:text-[#e5c158]"
+                        >
+                          {subj.name}
+                        </button>
                         <span className="font-mono-tabular text-slate-400">
-                          {subj.watched}/{subj.total} videos · {subj.chaptersTouched}/
+                          {subj.mastered}/{subj.total} PYQs ({subj.xp} XP) · {subj.chaptersStarted}/
                           {subj.totalChapters} chapters
                         </span>
                       </div>
@@ -499,65 +459,6 @@ export const GrowthDashboardModal = memo(function GrowthDashboardModal({
                       </div>
                     </div>
                   ))}
-                </div>
-
-                {/* Recent Watched Activity */}
-                <div className="mt-6 rounded-xl border border-white/10 bg-[#05070d] p-5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold tracking-[0.18em] text-slate-400">
-                      RECENTLY WATCHED LECTURES
-                    </h3>
-                    {stats.totalWatched > 0 && (
-                      <button
-                        type="button"
-                        onClick={onResetProgress}
-                        className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-rose-400"
-                      >
-                        <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                        <span>Reset Watched</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {stats.recentItems.length === 0 ? (
-                    <p className="mt-4 text-xs leading-relaxed text-slate-400">
-                      You haven’t marked any chapter lectures watched yet. Click any subject book,
-                      open a chapter, and toggle{' '}
-                      <strong className="text-[#e5c158]">Mark Watched</strong> to record your
-                      progress here.
-                    </p>
-                  ) : (
-                    <ul className="mt-4 divide-y divide-white/10">
-                      {stats.recentItems.map((item) => (
-                        <li
-                          key={item.videoId}
-                          className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onJumpToChapter(item.subjectId, item.chapterId);
-                              onClose();
-                            }}
-                            className="text-left hover:text-[#e5c158]"
-                          >
-                            <p className="text-sm font-medium text-[#f4f1ea]">{item.videoTitle}</p>
-                            <p className="text-xs text-slate-400">
-                              {item.subjectName} · {item.channel} · {item.durationLabel}
-                            </p>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onToggleWatched(item.videoId)}
-                            className="inline-flex w-fit items-center gap-1 rounded-md border border-white/10 px-2.5 py-1 text-xs text-slate-400 hover:border-rose-400/40 hover:text-rose-300"
-                          >
-                            <Trash2 className="h-3 w-3" aria-hidden="true" />
-                            <span>Unmark</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
                 </div>
               </>
             )}

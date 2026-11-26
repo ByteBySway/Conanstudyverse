@@ -27,12 +27,10 @@ import type {
   ParentalConsentRecord,
   SecurityIncidentNotice,
   StudentProfile,
-  WatchedVideoMap,
 } from '../types/studyverse';
 
 interface PrivacyCenterTabProps {
   student: StudentProfile | null;
-  watchedVideos: WatchedVideoMap;
   focusMinutes: number;
   focusSessions: number;
   focusXp: number;
@@ -51,7 +49,6 @@ const DEFAULT_PREFS: ConsentPreferences = {
 
 export const PrivacyCenterTab = memo(function PrivacyCenterTab({
   student,
-  watchedVideos,
   focusMinutes,
   focusSessions,
   focusXp,
@@ -182,7 +179,7 @@ export const PrivacyCenterTab = memo(function PrivacyCenterTab({
     setStatusMsg(null);
     try {
       const payload = await exportMyStudyData(student.uid, {
-        watchedVideos,
+        watchedVideos: {},
         focusMinutes,
         focusSessions,
         focusXp,
@@ -273,7 +270,7 @@ export const PrivacyCenterTab = memo(function PrivacyCenterTab({
             On-Device Privacy Controls (Guest Mode)
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            You are browsing without an account. Your watched videos and focus minutes stay locally
+            You are browsing without an account. Your quiz mastery and focus minutes stay locally
             on this device. Sign in to inspect cloud consent history, verifiable parental consent, or
             download a full cloud data export.
           </p>
@@ -368,7 +365,7 @@ export const PrivacyCenterTab = memo(function PrivacyCenterTab({
                 {
                   key: 'cloud_sync' as const,
                   title: 'Cloud Study Progress & Focus Sync',
-                  desc: 'Syncs watched videos, Focus Studio hours, and Focus XP across devices.',
+                  desc: 'Syncs Test Skill PYQ mastery, Focus Studio hours, and Focus XP across devices.',
                   checked: prefs.cloudSync,
                   disabled: false,
                 },

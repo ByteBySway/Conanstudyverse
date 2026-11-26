@@ -80,6 +80,9 @@ export const LEADERBOARD_UPDATED_EVENT = 'studyverse:leaderboard-updated';
 
 interface PendingSignupMeta {
   name: string;
+  username?: string;
+  classLevel?: string;
+  board?: string;
   targetStream: string;
   ageCategory: AgeCategory;
   parentEmail: string;
@@ -88,6 +91,27 @@ interface PendingSignupMeta {
 
 const lastSyncedSignatures = new Map<string, string>();
 const pendingSignupByEmail = new Map<string, PendingSignupMeta>();
+const pendingEconomyBootstrapByUid = new Map<
+  string,
+  { fullName: string; username: string; classLevel: string; board: string; ageCategory: AgeCategory }
+>();
+
+export function popPendingEconomyBootstrap(uid: string) {
+  const val = pendingEconomyBootstrapByUid.get(uid);
+  if (val) pendingEconomyBootstrapByUid.delete(uid);
+  return val || null;
+}
+
+export async function resendCurrentUserVerificationEmail(): Promise<void> {
+  if (!auth.currentUser) throw new Error('Please sign in first.');
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function reloadCurrentUserAuth(): Promise<boolean> {
+  if (!auth.currentUser) return false;
+  await auth.currentUser.reload();
+  return Boolean(auth.currentUser.emailVerified);
+}
 
 export function readCachedCloudProfile(uid: string): UserCloudProgress | null {
   return getCachedValue<UserCloudProgress>(`${PROFILE_CACHE_PREFIX}${uid}`, 'local');
@@ -291,6 +315,9 @@ export async function signInWithGoogle(): Promise<User> {
 
 export async function signUpWithEmailPassword(params: {
   name: string;
+  username?: string;
+  classLevel?: string;
+  board?: string;
   email: string;
   password: string;
   targetStream?: string;
@@ -299,9 +326,12 @@ export async function signUpWithEmailPassword(params: {
   consentPrefs: ConsentPreferences;
 }): Promise<User> {
   const trimmedName = params.name.trim().slice(0, 80);
+  const safeUsername = (params.username || '').trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 32);
+  const safeClassLevel = params.classLevel || 'Class 10';
+  const safeBoard = params.board || 'CBSE';
   const normalizedEmail = params.email.trim().toLowerCase();
   const safeStream =
-    (params.targetStream || 'Board Exam Mastery').trim().slice(0, 80) || 'Board Exam Mastery';
+    (params.targetStream || `${safeClassLevel} · ${safeBoard}`).trim().slice(0, 80) || 'Board Exam Mastery';
   const normalizedParentEmail = (params.parentEmail || '').trim().toLowerCase().slice(0, 120);
 
   if (trimmedName.length < 2) {
@@ -345,6 +375,9 @@ export async function signUpWithEmailPassword(params: {
 
   pendingSignupByEmail.set(normalizedEmail, {
     name: trimmedName,
+    username: safeUsername,
+    classLevel: safeClassLevel,
+    board: safeBoard,
     targetStream: safeStream,
     ageCategory: params.ageCategory,
     parentEmail: params.ageCategory === 'under_18' ? normalizedParentEmail : '',
@@ -353,6 +386,13 @@ export async function signUpWithEmailPassword(params: {
 
   try {
     const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, params.password);
+    pendingEconomyBootstrapByUid.set(cred.user.uid, {
+      fullName: trimmedName,
+      username: safeUsername,
+      classLevel: safeClassLevel,
+      board: safeBoard,
+      ageCategory: params.ageCategory,
+    });
     try {
       await updateProfile(cred.user, { displayName: trimmedName });
     } catch {
@@ -475,6 +515,7 @@ export async function ensureUserCloudProfile(
           focusMinutes: safeFocusMins,
           focusSessions: safeFocusSessions,
           focusXp: computeFocusXp(safeFocusMins),
+          penaltyXp: 0,
           aiQueriesUsed: 0,
           freeQueryLimit: DEFAULT_FREE_QUERY_LIMIT,
           isProUnlocked: false,
@@ -519,6 +560,8 @@ export async function ensureUserCloudProfile(
 
       setAnalyticsConsent(consentPrefs.analyticsMeasurement);
 
+      const penaltyXp = Math.max(0, Number(d.penaltyXp || 0));
+
       const hydrated: UserCloudProgress = {
         uid: String(d.uid || user.uid),
         displayName,
@@ -529,6 +572,7 @@ export async function ensureUserCloudProfile(
         focusMinutes: mins,
         focusSessions: sessions,
         focusXp,
+        penaltyXp,
         aiQueriesUsed: Number(d.aiQueriesUsed || 0),
         freeQueryLimit: Number(d.freeQueryLimit || DEFAULT_FREE_QUERY_LIMIT),
         isProUnlocked: Boolean(d.isProUnlocked),
@@ -555,6 +599,7 @@ export async function ensureUserCloudProfile(
             watchMinutes: watchMins,
             focusMinutes: mins,
             focusXp,
+            penaltyXp,
             quizzesCompleted: existingQuizzesCompleted,
             quizTotalCorrect: existingQuizTotalCorrect,
             quizTotalQuestions: existingQuizTotalQuestions,
@@ -567,6 +612,7 @@ export async function ensureUserCloudProfile(
             focusMinutes: mins,
             focusSessions: sessions,
             focusXp,
+            penaltyXp,
             avgFocusHours: computeAvgFocusHours(mins, sessions),
             quizzesCompleted: existingQuizzesCompleted,
             quizAccuracy: rank.quizAccuracy,
@@ -632,6 +678,7 @@ export async function ensureUserCloudProfile(
       focusMinutes: safeFocusMins,
       focusSessions: safeFocusSessions,
       focusXp: safeFocusXp,
+      penaltyXp: 0,
       aiQueriesUsed: 0,
       freeQueryLimit: DEFAULT_FREE_QUERY_LIMIT,
       isProUnlocked: false,
@@ -656,6 +703,7 @@ export async function ensureUserCloudProfile(
       focusMinutes: safeFocusMins,
       focusSessions: safeFocusSessions,
       focusXp: safeFocusXp,
+      penaltyXp: 0,
       avgFocusHours,
       quizzesCompleted: 0,
       quizAccuracy: 0,
@@ -720,6 +768,7 @@ export async function ensureUserCloudProfile(
       focusMinutes: safeFocusMins,
       focusSessions: safeFocusSessions,
       focusXp: safeFocusXp,
+      penaltyXp: 0,
       aiQueriesUsed: 0,
       freeQueryLimit: DEFAULT_FREE_QUERY_LIMIT,
       isProUnlocked: false,
@@ -772,6 +821,7 @@ export async function syncStudyProgressToCloud(params: {
   const avgFocusHours = computeAvgFocusHours(safeFocusMins, safeFocusSessions);
 
   const cachedProfile = readCachedCloudProfile(params.uid);
+  const safePenaltyXp = Math.max(0, Math.min(500000, Math.round(cachedProfile?.penaltyXp ?? 0)));
   const safeQuizzesCompleted = Math.max(
     0,
     Math.min(10000, Math.round(params.quizzesCompleted ?? cachedProfile?.quizzesCompleted ?? 0)),
@@ -791,7 +841,7 @@ export async function syncStudyProgressToCloud(params: {
     ),
   );
 
-  const signature = `${safeName}|${safeStream}|${safeWatchMins}|${safeFocusMins}|${safeFocusSessions}|${safeFocusXp}|${safeQuizzesCompleted}|${safeQuizTotalCorrect}|${safeQuizTotalQuestions}|${safeWatched.join(',')}`;
+  const signature = `${safeName}|${safeStream}|${safeWatchMins}|${safeFocusMins}|${safeFocusSessions}|${safeFocusXp}|${safePenaltyXp}|${safeQuizzesCompleted}|${safeQuizTotalCorrect}|${safeQuizTotalQuestions}|${safeWatched.join(',')}`;
   if (lastSyncedSignatures.get(params.uid) === signature) {
     return;
   }
@@ -800,6 +850,7 @@ export async function syncStudyProgressToCloud(params: {
     watchMinutes: safeWatchMins,
     focusMinutes: safeFocusMins,
     focusXp: safeFocusXp,
+    penaltyXp: safePenaltyXp,
     quizzesCompleted: safeQuizzesCompleted,
     quizTotalCorrect: safeQuizTotalCorrect,
     quizTotalQuestions: safeQuizTotalQuestions,
@@ -825,6 +876,7 @@ export async function syncStudyProgressToCloud(params: {
     focusMinutes: safeFocusMins,
     focusSessions: safeFocusSessions,
     focusXp: safeFocusXp,
+    penaltyXp: safePenaltyXp,
     avgFocusHours,
     quizzesCompleted: safeQuizzesCompleted,
     quizAccuracy: rank.quizAccuracy,
@@ -893,6 +945,7 @@ export async function recordQuizAttemptToCloud(params: {
   const prevCompleted = Math.max(0, Number(d.quizzesCompleted || 0));
   const prevCorrect = Math.max(0, Number(d.quizTotalCorrect || 0));
   const prevQuestions = Math.max(0, Number(d.quizTotalQuestions || 0));
+  const safePenaltyXp = Math.max(0, Math.min(500000, Number(d.penaltyXp || 0)));
 
   const safeSessionQuestions = Math.max(1, Math.min(20, Math.round(params.sessionQuestions)));
   const safeSessionScore = Math.max(0, Math.min(safeSessionQuestions, Math.round(params.sessionScore)));
@@ -919,6 +972,7 @@ export async function recordQuizAttemptToCloud(params: {
     watchMinutes: safeWatchMins,
     focusMinutes: safeFocusMins,
     focusXp: safeFocusXp,
+    penaltyXp: safePenaltyXp,
     quizzesCompleted: nextCompleted,
     quizTotalCorrect: nextCorrect,
     quizTotalQuestions: nextQuestions,
@@ -940,6 +994,7 @@ export async function recordQuizAttemptToCloud(params: {
     focusMinutes: safeFocusMins,
     focusSessions: safeFocusSessions,
     focusXp: safeFocusXp,
+    penaltyXp: safePenaltyXp,
     avgFocusHours,
     quizzesCompleted: nextCompleted,
     quizAccuracy: rank.quizAccuracy,
@@ -987,6 +1042,96 @@ export async function recordQuizAttemptToCloud(params: {
       return;
     }
     handleFirestoreError(error, OperationType.WRITE, `users/${params.uid}`);
+  }
+}
+
+export async function applyStudyVerseExpPenalty(uid: string, amount = 5): Promise<number> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== uid) {
+    return 0;
+  }
+
+  const penaltyStep = Math.max(1, Math.min(5, Math.round(amount)));
+  const userRef = doc(db, 'users', uid);
+  const leaderboardRef = doc(db, 'leaderboard_entries', uid);
+  const cached = readCachedCloudProfile(uid);
+
+  let nextPenaltyXp = Math.min(500000, Math.max(0, Number(cached?.penaltyXp || 0)) + penaltyStep);
+
+  try {
+    const userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+      return nextPenaltyXp;
+    }
+    const d = userSnap.data();
+    const prevPenalty = Math.max(0, Number(d.penaltyXp || 0));
+    nextPenaltyXp = Math.min(500000, prevPenalty + penaltyStep);
+
+    const watchMins = Math.max(0, Number(d.watchMinutes || 0));
+    const focusMins = Math.max(0, Number(d.focusMinutes || 0));
+    const focusSessions = Math.max(focusMins > 0 ? 1 : 0, Number(d.focusSessions || 0));
+    const focusXp = Number(d.focusXp ?? computeFocusXp(focusMins));
+    const quizzesCompleted = Math.max(0, Number(d.quizzesCompleted || 0));
+    const quizTotalCorrect = Math.max(0, Number(d.quizTotalCorrect || 0));
+    const quizTotalQuestions = Math.max(quizTotalCorrect, Number(d.quizTotalQuestions || 0));
+    const safeName = String(d.displayName || currentUser.displayName || 'Class 10 Scholar').slice(0, 60);
+    const safeStream = String(d.targetStream || 'Board Exam Mastery').slice(0, 80);
+
+    const rank = computeStudyRank({
+      watchMinutes: watchMins,
+      focusMinutes: focusMins,
+      focusXp,
+      penaltyXp: nextPenaltyXp,
+      quizzesCompleted,
+      quizTotalCorrect,
+      quizTotalQuestions,
+    });
+
+    const batch = writeBatch(db);
+    batch.update(userRef, {
+      penaltyXp: nextPenaltyXp,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(leaderboardRef, {
+      uid,
+      displayName: safeName,
+      targetStream: safeStream,
+      watchMinutes: watchMins,
+      focusMinutes: focusMins,
+      focusSessions,
+      focusXp,
+      penaltyXp: nextPenaltyXp,
+      avgFocusHours: computeAvgFocusHours(focusMins, focusSessions),
+      quizzesCompleted,
+      quizAccuracy: rank.quizAccuracy,
+      rankScore: rank.rankScore,
+      rankTier: rank.rankTier,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    lastSyncedSignatures.delete(uid);
+
+    if (cached) {
+      writeCachedCloudProfile({
+        ...cached,
+        penaltyXp: nextPenaltyXp,
+      });
+    }
+    invalidateCacheKey(LEADERBOARD_CACHE_KEY);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(LEADERBOARD_UPDATED_EVENT));
+    }
+    return nextPenaltyXp;
+  } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      if (cached) {
+        writeCachedCloudProfile({ ...cached, penaltyXp: nextPenaltyXp });
+      }
+      return nextPenaltyXp;
+    }
+    console.warn('Could not persist StudyVerse EXP penalty:', error);
+    return nextPenaltyXp;
   }
 }
 

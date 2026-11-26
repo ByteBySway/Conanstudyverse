@@ -157,33 +157,9 @@ export function trackChapterVisit(
   });
 }
 
-export function trackVideoClick(
-  subjectId: SubjectId,
-  chapterId: string,
-  channel: string,
-): void {
-  safeEvent('chapter_video_click', {
-    subject_id: subjectId,
-    chapter_id: chapterId,
-    educator_channel: channel,
-  });
-}
-
 export function trackFocusSession(focusMinutesAdded: number): void {
   safeEvent('focus_session_logged', {
     focus_minutes: focusMinutesAdded,
-  });
-}
-
-export function trackVerifiedNotesClick(
-  subjectId: SubjectId,
-  chapterId: string,
-  provider: string,
-): void {
-  safeEvent('verified_notes_click', {
-    subject_id: subjectId,
-    chapter_id: chapterId,
-    provider,
   });
 }
 

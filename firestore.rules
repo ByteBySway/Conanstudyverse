@@ -40,7 +40,11 @@ service cloud.firestore {
       );
     }
 
-    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidCircleTier(tier) {
+      return tier in ['Member', 'Bronze Contributor', 'Silver Contributor', 'Golden Contributor'];
+    }
+
+    // --- EXISTING STUDYVERSE VALIDATION BLUEPRINTS ---
     function isValidUserProfile(data) {
       return data.keys().hasAll([
           'uid', 'displayName', 'email', 'targetStream', 'watchedVideoIds',
@@ -52,7 +56,7 @@ service cloud.firestore {
           'uid', 'displayName', 'email', 'targetStream', 'watchedVideoIds',
           'watchMinutes', 'focusMinutes', 'focusSessions', 'focusXp', 'aiQueriesUsed',
           'freeQueryLimit', 'isProUnlocked', 'quizzesCompleted', 'quizTotalCorrect',
-          'quizTotalQuestions', 'upiReferenceId',
+          'quizTotalQuestions', 'penaltyXp', 'upiReferenceId',
           'ageCategory', 'parentalConsentStatus', 'parentEmail', 'consentPrefs', 'privacyPolicyVersion',
           'createdAt', 'updatedAt'
         ])
@@ -72,6 +76,7 @@ service cloud.firestore {
         && data.quizzesCompleted is number && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 10000
         && data.quizTotalCorrect is number && data.quizTotalCorrect >= 0 && data.quizTotalCorrect <= 200000
         && data.quizTotalQuestions is number && data.quizTotalQuestions >= 0 && data.quizTotalQuestions <= 200000
+        && (!('penaltyXp' in data) || (data.penaltyXp is number && data.penaltyXp >= 0 && data.penaltyXp <= 500000))
         && data.upiReferenceId is string && data.upiReferenceId.size() <= 128
         && (!('ageCategory' in data) || data.ageCategory in ['under_18', 'adult_18_plus'])
         && (!('parentalConsentStatus' in data) || data.parentalConsentStatus in ['not_required', 'pending', 'verified', 'revoked'])
@@ -99,7 +104,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'displayName', 'targetStream', 'watchMinutes',
           'focusMinutes', 'focusSessions', 'focusXp', 'avgFocusHours',
-          'quizzesCompleted', 'quizAccuracy', 'rankScore', 'rankTier', 'updatedAt'
+          'quizzesCompleted', 'quizAccuracy', 'penaltyXp', 'rankScore', 'rankTier', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
@@ -111,6 +116,7 @@ service cloud.firestore {
         && (!('avgFocusHours' in data) || (data.avgFocusHours is number && data.avgFocusHours >= 0 && data.avgFocusHours <= 24))
         && data.quizzesCompleted is number && data.quizzesCompleted >= 0 && data.quizzesCompleted <= 10000
         && data.quizAccuracy is number && data.quizAccuracy >= 0 && data.quizAccuracy <= 100
+        && (!('penaltyXp' in data) || (data.penaltyXp is number && data.penaltyXp >= 0 && data.penaltyXp <= 500000))
         && data.rankScore is number && data.rankScore >= 0 && data.rankScore <= 5000000
         && data.rankTier is string && data.rankTier.size() >= 1 && data.rankTier.size() <= 40
         && data.updatedAt is timestamp;
@@ -295,6 +301,345 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // --- STUDY CIRCLE VALIDATION BLUEPRINTS ---
+    function isValidCircleProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'username', 'displayName', 'avatarUrl', 'classLevel', 'bio', 'interests',
+          'reputationPoints', 'questionsSolved', 'notesUploaded', 'helpfulAnswersCount',
+          'postsCount', 'groupsCount', 'contributorTier', 'goldenVerified', 'accountCreatedIso', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'displayName', 'avatarUrl', 'classLevel', 'board', 'bio', 'interests',
+          'reputationPoints', 'questionsSolved', 'notesUploaded', 'helpfulAnswersCount',
+          'postsCount', 'groupsCount', 'contributorTier', 'goldenVerified', 'creatorOfTheWeek',
+          'warningCount', 'lastWarningAtIso', 'accountCreatedIso', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.avatarUrl is string && data.avatarUrl.size() <= 500
+        && data.classLevel in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && (!('board' in data) || data.board in ['CBSE', 'ICSE', 'State Board', 'Other'])
+        && (!('creatorOfTheWeek' in data) || data.creatorOfTheWeek is bool)
+        && data.bio is string && data.bio.size() <= 280
+        && data.interests is list && data.interests.size() <= 10
+        && (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 40))
+        && data.reputationPoints is number && data.reputationPoints >= 0 && data.reputationPoints <= 500000
+        && data.questionsSolved is number && data.questionsSolved >= 0 && data.questionsSolved <= 50000
+        && data.notesUploaded is number && data.notesUploaded >= 0 && data.notesUploaded <= 10000
+        && data.helpfulAnswersCount is number && data.helpfulAnswersCount >= 0 && data.helpfulAnswersCount <= 50000
+        && data.postsCount is number && data.postsCount >= 0 && data.postsCount <= 50000
+        && data.groupsCount is number && data.groupsCount >= 0 && data.groupsCount <= 500
+        && isValidCircleTier(data.contributorTier)
+        && data.goldenVerified is bool
+        && (!('warningCount' in data) || (data.warningCount is number && data.warningCount >= 0 && data.warningCount <= 10000))
+        && (!('lastWarningAtIso' in data) || (data.lastWarningAtIso is string && data.lastWarningAtIso.size() <= 40))
+        && data.accountCreatedIso is string && data.accountCreatedIso.size() >= 10 && data.accountCreatedIso.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleBookmark(data) {
+      return data.keys().hasAll(['id', 'targetType', 'targetId', 'title', 'subject', 'createdAtIso', 'createdAt'])
+        && data.keys().hasOnly(['id', 'targetType', 'targetId', 'title', 'subject', 'createdAtIso', 'createdAt'])
+        && isValidId(data.id)
+        && data.targetType in ['post', 'doubt', 'library']
+        && isValidId(data.targetId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 48
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleFollowing(data) {
+      return data.keys().hasAll(['targetUid', 'targetName', 'targetUsername', 'createdAt'])
+        && data.keys().hasOnly(['targetUid', 'targetName', 'targetUsername', 'createdAt'])
+        && isValidId(data.targetUid)
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 60
+        && data.targetUsername is string && data.targetUsername.size() >= 2 && data.targetUsername.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCirclePost(data) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'authorName', 'authorUsername', 'authorAvatar', 'authorClass',
+          'authorTier', 'authorGolden', 'kind', 'classLevel', 'subject', 'chapterTopic',
+          'title', 'body', 'attachmentUrl', 'attachmentType', 'attachmentName',
+          'likesCount', 'commentsCount', 'bookmarksCount', 'reportCount', 'isHidden',
+          'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'authorName', 'authorUsername', 'authorAvatar', 'authorClass',
+          'authorTier', 'authorGolden', 'kind', 'classLevel', 'subject', 'chapterTopic',
+          'title', 'body', 'attachmentUrl', 'attachmentType', 'attachmentName',
+          'sharedQuizId', 'sharedQuizCode', 'sharedQuizTitle', 'sharedQuizQuestionCount',
+          'likesCount', 'commentsCount', 'bookmarksCount', 'reportCount', 'isHidden',
+          'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 40
+        && data.authorAvatar is string && data.authorAvatar.size() <= 500
+        && data.authorClass in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && isValidCircleTier(data.authorTier)
+        && data.authorGolden is bool
+        && data.kind in ['post', 'question', 'tip', 'summary', 'quiz_share']
+        && data.classLevel in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapterTopic is string && data.chapterTopic.size() <= 120
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.body is string && data.body.size() >= 5 && data.body.size() <= 3000
+        && data.attachmentUrl is string && data.attachmentUrl.size() <= 1000
+        && (data.attachmentType == null || data.attachmentType in ['image', 'pdf'])
+        && data.attachmentName is string && data.attachmentName.size() <= 160
+        && (!('sharedQuizId' in data) || (data.sharedQuizId is string && data.sharedQuizId.size() <= 128))
+        && (!('sharedQuizCode' in data) || (data.sharedQuizCode is string && data.sharedQuizCode.size() <= 32))
+        && (!('sharedQuizTitle' in data) || (data.sharedQuizTitle is string && data.sharedQuizTitle.size() <= 160))
+        && (!('sharedQuizQuestionCount' in data) || (data.sharedQuizQuestionCount is number && data.sharedQuizQuestionCount >= 1 && data.sharedQuizQuestionCount <= 50))
+        && data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 500000
+        && data.commentsCount is number && data.commentsCount >= 0 && data.commentsCount <= 100000
+        && data.bookmarksCount is number && data.bookmarksCount >= 0 && data.bookmarksCount <= 500000
+        && data.reportCount is number && data.reportCount >= 0 && data.reportCount <= 10000
+        && data.isHidden is bool
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleComment(data) {
+      return data.keys().hasAll([
+          'id', 'postId', 'parentCommentId', 'authorUid', 'authorName',
+          'authorUsername', 'authorTier', 'body', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'postId', 'parentCommentId', 'authorUid', 'authorName',
+          'authorUsername', 'authorTier', 'body', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.postId)
+        && (data.parentCommentId == null || isValidId(data.parentCommentId))
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 40
+        && isValidCircleTier(data.authorTier)
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleDoubt(data) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'authorName', 'authorUsername', 'authorClass', 'authorTier',
+          'classLevel', 'subject', 'chapter', 'title', 'description', 'imageUrl',
+          'isResolved', 'acceptedAnswerId', 'answersCount', 'upvotesCount',
+          'reportCount', 'isHidden', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'authorName', 'authorUsername', 'authorClass', 'authorTier',
+          'classLevel', 'subject', 'chapter', 'title', 'description', 'imageUrl',
+          'isResolved', 'acceptedAnswerId', 'answersCount', 'upvotesCount',
+          'reportCount', 'isHidden', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 40
+        && data.authorClass in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && isValidCircleTier(data.authorTier)
+        && data.classLevel in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 120
+        && data.title is string && data.title.size() >= 5 && data.title.size() <= 180
+        && data.description is string && data.description.size() >= 8 && data.description.size() <= 3000
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && data.isResolved is bool
+        && data.acceptedAnswerId is string && data.acceptedAnswerId.size() <= 128
+        && data.answersCount is number && data.answersCount >= 0 && data.answersCount <= 10000
+        && data.upvotesCount is number && data.upvotesCount >= 0 && data.upvotesCount <= 500000
+        && data.reportCount is number && data.reportCount >= 0 && data.reportCount <= 10000
+        && data.isHidden is bool
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleDoubtAnswer(data) {
+      return data.keys().hasAll([
+          'id', 'doubtId', 'parentAnswerId', 'authorUid', 'authorName', 'authorUsername',
+          'authorTier', 'authorGolden', 'body', 'isHelpful', 'helpfulCount', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'doubtId', 'parentAnswerId', 'authorUid', 'authorName', 'authorUsername',
+          'authorTier', 'authorGolden', 'body', 'isHelpful', 'helpfulCount', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.doubtId)
+        && (data.parentAnswerId == null || isValidId(data.parentAnswerId))
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 40
+        && isValidCircleTier(data.authorTier)
+        && data.authorGolden is bool
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 3000
+        && data.isHelpful is bool
+        && data.helpfulCount is number && data.helpfulCount >= 0 && data.helpfulCount <= 100000
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleGroup(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'classLevel', 'subject', 'weeklyTarget',
+          'challengeTitle', 'creatorUid', 'creatorName', 'memberCount', 'groupPoints',
+          'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'classLevel', 'subject', 'weeklyTarget',
+          'challengeTitle', 'creatorUid', 'creatorName', 'memberCount', 'groupPoints',
+          'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 80
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 400
+        && data.classLevel in ['Class 8', 'Class 9', 'Class 10', 'Class 11', 'All Classes', 'Class 9 & 10']
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.weeklyTarget is string && data.weeklyTarget.size() >= 4 && data.weeklyTarget.size() <= 180
+        && data.challengeTitle is string && data.challengeTitle.size() >= 4 && data.challengeTitle.size() <= 140
+        && isValidId(data.creatorUid)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60
+        && data.memberCount is number && data.memberCount >= 0 && data.memberCount <= 100000
+        && data.groupPoints is number && data.groupPoints >= 0 && data.groupPoints <= 10000000
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleGroupMember(data) {
+      return data.keys().hasAll([
+          'uid', 'groupId', 'displayName', 'username', 'classLevel',
+          'contributorTier', 'joinedAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'groupId', 'displayName', 'username', 'classLevel',
+          'contributorTier', 'joinedAtIso', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.groupId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 40
+        && data.classLevel in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && isValidCircleTier(data.contributorTier)
+        && data.joinedAtIso is string && data.joinedAtIso.size() >= 10 && data.joinedAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleGroupMessage(data) {
+      return data.keys().hasAll([
+          'id', 'groupId', 'authorUid', 'authorName', 'authorUsername',
+          'kind', 'body', 'attachmentUrl', 'attachmentName', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'groupId', 'authorUid', 'authorName', 'authorUsername',
+          'kind', 'body', 'attachmentUrl', 'attachmentName', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.groupId)
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 40
+        && data.kind in ['discussion', 'note_share']
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1500
+        && data.attachmentUrl is string && data.attachmentUrl.size() <= 1000
+        && data.attachmentName is string && data.attachmentName.size() <= 160
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleLibraryItem(data) {
+      return data.keys().hasAll([
+          'id', 'authorUid', 'authorName', 'authorUsername', 'authorTier', 'authorGolden',
+          'title', 'description', 'resourceType', 'classLevel', 'subject', 'chapter',
+          'fileUrl', 'fileType', 'fileName', 'fileSizeLabel',
+          'likesCount', 'downloadsCount', 'reportCount', 'isHidden',
+          'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'authorUid', 'authorName', 'authorUsername', 'authorTier', 'authorGolden',
+          'title', 'description', 'resourceType', 'classLevel', 'subject', 'chapter',
+          'fileUrl', 'fileType', 'fileName', 'fileSizeLabel',
+          'likesCount', 'downloadsCount', 'reportCount', 'isHidden',
+          'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 40
+        && isValidCircleTier(data.authorTier)
+        && data.authorGolden is bool
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 6 && data.description.size() <= 1200
+        && data.resourceType in ['Handwritten Notes', 'PDF', 'Chapter Summary', 'Mind Map', 'PYQ', 'Revision Material']
+        && data.classLevel in ['Class 8', 'Class 9', 'Class 10', 'Class 11']
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 120
+        && data.fileUrl is string && data.fileUrl.size() >= 8 && data.fileUrl.size() <= 1000
+        && data.fileType in ['pdf', 'image']
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.fileSizeLabel is string && data.fileSizeLabel.size() >= 1 && data.fileSizeLabel.size() <= 40
+        && data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 500000
+        && data.downloadsCount is number && data.downloadsCount >= 0 && data.downloadsCount <= 5000000
+        && data.reportCount is number && data.reportCount >= 0 && data.reportCount <= 10000
+        && data.isHidden is bool
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCircleChallengeSubmission(data) {
+      return data.keys().hasAll([
+          'id', 'challengeId', 'userId', 'groupId', 'score',
+          'totalQuestions', 'pointsEarned', 'completedAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'challengeId', 'userId', 'groupId', 'score',
+          'totalQuestions', 'pointsEarned', 'completedAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.challengeId)
+        && isValidId(data.userId)
+        && data.groupId is string && data.groupId.size() <= 128
+        && data.score is number && data.score >= 0 && data.score <= 50
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 50
+        && data.score <= data.totalQuestions
+        && data.pointsEarned is number && data.pointsEarned >= 0 && data.pointsEarned <= 100
+        && data.completedAtIso is string && data.completedAtIso.size() >= 10 && data.completedAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleReport(data) {
+      return data.keys().hasAll([
+          'reportId', 'targetType', 'targetId', 'reporterUid', 'reason', 'status', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'reportId', 'targetType', 'targetId', 'reporterUid', 'reason', 'status', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.reportId)
+        && data.targetType in ['post', 'doubt', 'library']
+        && isValidId(data.targetId)
+        && isValidId(data.reporterUid)
+        && data.reason is string && data.reason.size() >= 4 && data.reason.size() <= 240
+        && data.status in ['open', 'reviewed']
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCircleReactionDoc(data) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
     // --- 1. USERS (PII-Isolated Private Student Profiles & DPDP Consent State) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -324,7 +669,6 @@ service cloud.firestore {
           isAdmin()
           || (
             isOwner(userId) && (
-              // Action 1: Sync study watch time, focus time, sessions, XP, or profile focus stream
               (
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'watchedVideoIds', 'watchMinutes', 'focusMinutes', 'focusSessions', 'focusXp',
@@ -335,13 +679,11 @@ service cloud.firestore {
                 && incoming().freeQueryLimit == existing().freeQueryLimit
               )
               ||
-              // Action 2: Record one query counter increment
               (
                 incoming().diff(existing()).affectedKeys().hasOnly(['aiQueriesUsed', 'updatedAt'])
                 && incoming().aiQueriesUsed == existing().aiQueriesUsed + 1
               )
               ||
-              // Action 3: Record completed quiz totals
               (
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'quizzesCompleted', 'quizTotalCorrect', 'quizTotalQuestions', 'updatedAt'
@@ -351,7 +693,6 @@ service cloud.firestore {
                 && incoming().quizTotalQuestions > existing().quizTotalQuestions
               )
               ||
-              // Action 4: Atomic UPI payment submission unlock
               (
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'isProUnlocked', 'upiReferenceId', 'updatedAt'
@@ -362,7 +703,11 @@ service cloud.firestore {
                 && existsAfter(/databases/$(database)/documents/payment_submissions/$(incoming().upiReferenceId))
               )
               ||
-              // Action 5: Update DPDP privacy/consent preferences (under-18 cannot self-verify parental consent)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['penaltyXp', 'updatedAt'])
+                && incoming().penaltyXp == (('penaltyXp' in existing() ? existing().penaltyXp : 0) + 5)
+              )
+              ||
               (
                 incoming().diff(existing()).affectedKeys().hasOnly([
                   'ageCategory', 'parentalConsentStatus', 'parentEmail',
@@ -380,7 +725,6 @@ service cloud.firestore {
             )
           )
           ||
-          // Action 6: Verified adult parent syncing parentalConsentStatus back to minor profile
           (
             isVerifiedUser()
             && incoming().diff(existing()).affectedKeys().hasOnly(['parentalConsentStatus', 'updatedAt'])
@@ -392,7 +736,6 @@ service cloud.firestore {
 
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
-      // Immutable Consent Audit History inside /users/{userId}/consent_logs
       match /consent_logs/{logId} {
         allow get, list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
         allow create: if isSignedIn()
@@ -431,7 +774,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'displayName', 'targetStream', 'watchMinutes', 'focusMinutes',
               'focusSessions', 'focusXp', 'avgFocusHours',
-              'quizzesCompleted', 'quizAccuracy', 'rankScore', 'rankTier', 'updatedAt'
+              'quizzesCompleted', 'quizAccuracy', 'penaltyXp', 'rankScore', 'rankTier', 'updatedAt'
             ])
           )
         );
@@ -491,7 +834,6 @@ service cloud.firestore {
         && (
           isAdmin()
           || (
-            // Adult Parent/Guardian (must NOT be child's own UID, must have verified matching email)
             isVerifiedUser()
             && request.auth.token.email == existing().parentEmail
             && request.auth.uid != existing().childUid
@@ -500,7 +842,6 @@ service cloud.firestore {
             && incoming().status in ['verified', 'revoked']
           )
           || (
-            // Child updating parentEmail while pending, or revoking consent
             isOwner(existing().childUid)
             && (
               (incoming().status == 'pending' && incoming().parentConfirmedAdult == false)
@@ -618,6 +959,545 @@ service cloud.firestore {
     match /test/{docId} {
       allow get: if docId == 'connection';
       allow list, write: if false;
+    }
+
+    // --- 12. STUDY CIRCLE: PUBLIC ACADEMIC PROFILES (Zero PII) ---
+    match /circle_profiles/{userId} {
+      allow get: if isValidId(userId) && existing().reputationPoints >= 0;
+      allow list: if resource.data.reputationPoints >= 0;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidCircleProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().reputationPoints == 0
+        && incoming().questionsSolved == 0
+        && incoming().notesUploaded == 0
+        && incoming().helpfulAnswersCount == 0
+        && incoming().postsCount == 0
+        && incoming().groupsCount == 0
+        && incoming().contributorTier == 'Member'
+        && incoming().goldenVerified == false
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidCircleProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().accountCreatedIso == existing().accountCreatedIso
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId) && (
+              // Action 1: Update academic display profile
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'username', 'displayName', 'avatarUrl', 'classLevel', 'board', 'bio', 'interests', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 2: Owner updates contribution counters & earned tier/golden status
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'reputationPoints', 'questionsSolved', 'notesUploaded', 'helpfulAnswersCount',
+                  'postsCount', 'groupsCount', 'contributorTier', 'goldenVerified', 'updatedAt'
+                ])
+                && incoming().reputationPoints >= existing().reputationPoints
+                && incoming().reputationPoints <= existing().reputationPoints + 100
+                && incoming().notesUploaded <= existing().notesUploaded + 1
+                && incoming().postsCount <= existing().postsCount + 1
+                && incoming().groupsCount <= existing().groupsCount + 1
+                && (
+                  incoming().contributorTier == 'Member'
+                  || (incoming().contributorTier == 'Bronze Contributor' && incoming().reputationPoints >= 100)
+                  || (incoming().contributorTier == 'Silver Contributor' && incoming().reputationPoints >= 300)
+                  || (incoming().contributorTier == 'Golden Contributor' && incoming().reputationPoints >= 700)
+                )
+                && (
+                  incoming().goldenVerified == false
+                  || (
+                    incoming().reputationPoints >= 700
+                    && incoming().questionsSolved >= 5
+                    && incoming().notesUploaded >= 3
+                  )
+                )
+              )
+              ||
+              // Action 4: Moderation penalty for inappropriate language (-5 EXP + warning strike)
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'reputationPoints', 'contributorTier', 'goldenVerified',
+                  'warningCount', 'lastWarningAtIso', 'updatedAt'
+                ])
+                && incoming().reputationPoints >= 0
+                && incoming().reputationPoints <= existing().reputationPoints
+                && existing().reputationPoints - incoming().reputationPoints <= 5
+                && incoming().warningCount == (('warningCount' in existing() ? existing().warningCount : 0) + 1)
+                && (
+                  incoming().contributorTier == 'Member'
+                  || (incoming().contributorTier == 'Bronze Contributor' && incoming().reputationPoints >= 100)
+                  || (incoming().contributorTier == 'Silver Contributor' && incoming().reputationPoints >= 300)
+                  || (incoming().contributorTier == 'Golden Contributor' && incoming().reputationPoints >= 700)
+                )
+                && (
+                  incoming().goldenVerified == false
+                  || (
+                    incoming().reputationPoints >= 700
+                    && incoming().questionsSolved >= 5
+                    && incoming().notesUploaded >= 3
+                  )
+                )
+              )
+            )
+          )
+          || (
+            // Action 3: Peer awards solver points on Doubt Arena helpful/resolved action
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'reputationPoints', 'questionsSolved', 'helpfulAnswersCount', 'contributorTier', 'updatedAt'
+            ])
+            && incoming().reputationPoints >= existing().reputationPoints
+            && incoming().reputationPoints <= existing().reputationPoints + 25
+            && incoming().questionsSolved >= existing().questionsSolved
+            && incoming().questionsSolved <= existing().questionsSolved + 1
+            && incoming().helpfulAnswersCount >= existing().helpfulAnswersCount
+            && incoming().helpfulAnswersCount <= existing().helpfulAnswersCount + 1
+            && (
+              incoming().contributorTier == 'Member'
+              || (incoming().contributorTier == 'Bronze Contributor' && incoming().reputationPoints >= 100)
+              || (incoming().contributorTier == 'Silver Contributor' && incoming().reputationPoints >= 300)
+              || (incoming().contributorTier == 'Golden Contributor' && incoming().reputationPoints >= 700)
+            )
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      match /bookmarks/{bookmarkId} {
+        allow get, list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(bookmarkId)
+          && isOwner(userId)
+          && isValidCircleBookmark(incoming())
+          && incoming().id == bookmarkId
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+      }
+
+      match /following/{targetUid} {
+        allow get, list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(targetUid)
+          && isOwner(userId)
+          && targetUid != request.auth.uid
+          && isValidCircleFollowing(incoming())
+          && incoming().targetUid == targetUid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_profiles/$(targetUid));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(targetUid) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- 13. STUDY CIRCLE: COMMUNITY FEED POSTS & COMMENTS ---
+    match /circle_posts/{postId} {
+      allow get: if isValidId(postId) && (
+        existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
+      );
+      allow list: if resource.data.isHidden == false || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(postId)
+        && isValidCirclePost(incoming())
+        && incoming().id == postId
+        && incoming().authorUid == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().commentsCount == 0
+        && incoming().bookmarksCount == 0
+        && incoming().reportCount == 0
+        && incoming().isHidden == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(postId)
+        && isValidCirclePost(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().authorUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'body', 'classLevel', 'subject', 'chapterTopic', 'updatedAt'
+            ])
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && (
+              (incoming().likesCount == existing().likesCount + 1 && existsAfter(/databases/$(database)/documents/circle_posts/$(postId)/likes/$(request.auth.uid)))
+              || (incoming().likesCount == existing().likesCount - 1 && !existsAfter(/databases/$(database)/documents/circle_posts/$(postId)/likes/$(request.auth.uid)))
+            )
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])
+            && incoming().commentsCount == existing().commentsCount + 1
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['bookmarksCount', 'updatedAt'])
+            && (incoming().bookmarksCount == existing().bookmarksCount + 1 || incoming().bookmarksCount == existing().bookmarksCount - 1)
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'isHidden', 'updatedAt'])
+            && incoming().reportCount == existing().reportCount + 1
+            && (incoming().isHidden == existing().isHidden || (incoming().reportCount >= 5 && incoming().isHidden == true))
+          )
+        );
+
+      allow delete: if isValidId(postId) && (isOwner(existing().authorUid) || isAdmin());
+
+      match /likes/{uid} {
+        allow get: if isValidId(postId) && isValidId(uid);
+        allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+        allow create: if isSignedIn()
+          && isValidId(postId)
+          && isValidId(uid)
+          && isOwner(uid)
+          && isValidCircleReactionDoc(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_posts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(postId) && isValidId(uid) && (isOwner(uid) || isAdmin());
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(postId) && isValidId(commentId) && exists(/databases/$(database)/documents/circle_posts/$(postId));
+        allow list: if resource.data.postId == postId;
+        allow create: if isSignedIn()
+          && isValidId(postId)
+          && isValidId(commentId)
+          && isValidCircleComment(incoming())
+          && incoming().id == commentId
+          && incoming().postId == postId
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_posts/$(postId));
+        allow update: if false;
+        allow delete: if isValidId(postId) && isValidId(commentId) && (isOwner(existing().authorUid) || isAdmin());
+      }
+    }
+
+    // --- 14. STUDY CIRCLE: DOUBT ARENA & PEER SOLUTIONS ---
+    match /circle_doubts/{doubtId} {
+      allow get: if isValidId(doubtId) && (
+        existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
+      );
+      allow list: if resource.data.isHidden == false || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(doubtId)
+        && isValidCircleDoubt(incoming())
+        && incoming().id == doubtId
+        && incoming().authorUid == request.auth.uid
+        && incoming().isResolved == false
+        && incoming().acceptedAnswerId == ''
+        && incoming().answersCount == 0
+        && incoming().upvotesCount == 0
+        && incoming().reportCount == 0
+        && incoming().isHidden == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(doubtId)
+        && isValidCircleDoubt(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().authorUid)
+            && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'subject', 'chapter', 'updatedAt'])
+              )
+              || (
+                existing().isResolved == false
+                && incoming().diff(existing()).affectedKeys().hasOnly(['isResolved', 'acceptedAnswerId', 'updatedAt'])
+                && incoming().isResolved == true
+                && isValidId(incoming().acceptedAnswerId)
+                && exists(/databases/$(database)/documents/circle_doubts/$(doubtId)/answers/$(incoming().acceptedAnswerId))
+              )
+            )
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['answersCount', 'updatedAt'])
+            && incoming().answersCount == existing().answersCount + 1
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['upvotesCount', 'updatedAt'])
+            && (
+              (incoming().upvotesCount == existing().upvotesCount + 1 && existsAfter(/databases/$(database)/documents/circle_doubts/$(doubtId)/upvotes/$(request.auth.uid)))
+              || (incoming().upvotesCount == existing().upvotesCount - 1 && !existsAfter(/databases/$(database)/documents/circle_doubts/$(doubtId)/upvotes/$(request.auth.uid)))
+            )
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'isHidden', 'updatedAt'])
+            && incoming().reportCount == existing().reportCount + 1
+            && (incoming().isHidden == existing().isHidden || (incoming().reportCount >= 5 && incoming().isHidden == true))
+          )
+        );
+
+      allow delete: if isValidId(doubtId) && (isOwner(existing().authorUid) || isAdmin());
+
+      match /upvotes/{uid} {
+        allow get: if isValidId(doubtId) && isValidId(uid);
+        allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+        allow create: if isSignedIn()
+          && isValidId(doubtId)
+          && isValidId(uid)
+          && isOwner(uid)
+          && isValidCircleReactionDoc(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_doubts/$(doubtId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(doubtId) && isValidId(uid) && (isOwner(uid) || isAdmin());
+      }
+
+      match /answers/{answerId} {
+        allow get: if isValidId(doubtId) && isValidId(answerId) && exists(/databases/$(database)/documents/circle_doubts/$(doubtId));
+        allow list: if resource.data.doubtId == doubtId;
+
+        allow create: if isSignedIn()
+          && isValidId(doubtId)
+          && isValidId(answerId)
+          && isValidCircleDoubtAnswer(incoming())
+          && incoming().id == answerId
+          && incoming().doubtId == doubtId
+          && incoming().authorUid == request.auth.uid
+          && incoming().isHelpful == false
+          && incoming().helpfulCount == 0
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_doubts/$(doubtId));
+
+        allow update: if isSignedIn()
+          && isValidId(doubtId)
+          && isValidId(answerId)
+          && isValidCircleDoubtAnswer(incoming())
+          && incoming().id == existing().id
+          && incoming().doubtId == existing().doubtId
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && (
+            isAdmin()
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly(['isHelpful', 'helpfulCount'])
+              && incoming().isHelpful == true
+              && incoming().helpfulCount == existing().helpfulCount + 1
+            )
+          );
+
+        allow delete: if isValidId(doubtId) && isValidId(answerId) && (isOwner(existing().authorUid) || isAdmin());
+      }
+    }
+
+    // --- 15. STUDY CIRCLE: STUDY GROUPS, MEMBERS & DISCUSSIONS ---
+    match /circle_groups/{groupId} {
+      allow get: if isValidId(groupId) && existing().memberCount >= 0;
+      allow list: if resource.data.memberCount >= 0;
+
+      allow create: if isSignedIn()
+        && isValidId(groupId)
+        && isValidCircleGroup(incoming())
+        && incoming().id == groupId
+        && incoming().creatorUid == request.auth.uid
+        && incoming().memberCount >= 0
+        && incoming().memberCount <= 1
+        && incoming().groupPoints >= 0
+        && incoming().groupPoints <= 100
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(groupId)
+        && isValidCircleGroup(incoming())
+        && incoming().id == existing().id
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().creatorUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'weeklyTarget', 'challengeTitle', 'updatedAt'])
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+            && (incoming().memberCount == existing().memberCount + 1 || incoming().memberCount == existing().memberCount - 1)
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['groupPoints', 'updatedAt'])
+            && incoming().groupPoints >= existing().groupPoints
+            && incoming().groupPoints <= existing().groupPoints + 100
+            && exists(/databases/$(database)/documents/circle_groups/$(groupId)/members/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isValidId(groupId) && (isOwner(existing().creatorUid) || isAdmin());
+
+      match /members/{uid} {
+        allow get: if isValidId(groupId) && isValidId(uid) && existing().groupId == groupId;
+        allow list: if resource.data.groupId == groupId;
+        allow create: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(uid)
+          && isOwner(uid)
+          && isValidCircleGroupMember(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().groupId == groupId
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/circle_groups/$(groupId));
+        allow update: if false;
+        allow delete: if isValidId(groupId) && isValidId(uid) && (isOwner(uid) || isAdmin());
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(messageId)
+          && (exists(/databases/$(database)/documents/circle_groups/$(groupId)/members/$(request.auth.uid)) || isAdmin());
+        allow list: if isSignedIn() && resource.data.groupId == groupId;
+        allow create: if isSignedIn()
+          && isValidId(groupId)
+          && isValidId(messageId)
+          && isValidCircleGroupMessage(incoming())
+          && incoming().id == messageId
+          && incoming().groupId == groupId
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_groups/$(groupId))
+          && exists(/databases/$(database)/documents/circle_groups/$(groupId)/members/$(request.auth.uid));
+        allow update: if false;
+        allow delete: if isValidId(groupId) && isValidId(messageId) && (isOwner(existing().authorUid) || isAdmin());
+      }
+    }
+
+    // --- 16. STUDY CIRCLE: KNOWLEDGE LIBRARY ---
+    match /circle_library/{itemId} {
+      allow get: if isValidId(itemId) && (
+        existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
+      );
+      allow list: if resource.data.isHidden == false || isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(itemId)
+        && isValidCircleLibraryItem(incoming())
+        && incoming().id == itemId
+        && incoming().authorUid == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().downloadsCount == 0
+        && incoming().reportCount == 0
+        && incoming().isHidden == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(itemId)
+        && isValidCircleLibraryItem(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().authorUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'chapter', 'resourceType', 'updatedAt'])
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && (
+              (incoming().likesCount == existing().likesCount + 1 && existsAfter(/databases/$(database)/documents/circle_library/$(itemId)/likes/$(request.auth.uid)))
+              || (incoming().likesCount == existing().likesCount - 1 && !existsAfter(/databases/$(database)/documents/circle_library/$(itemId)/likes/$(request.auth.uid)))
+            )
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloadsCount', 'updatedAt'])
+            && incoming().downloadsCount == existing().downloadsCount + 1
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'isHidden', 'updatedAt'])
+            && incoming().reportCount == existing().reportCount + 1
+            && (incoming().isHidden == existing().isHidden || (incoming().reportCount >= 5 && incoming().isHidden == true))
+          )
+        );
+
+      allow delete: if isValidId(itemId) && (isOwner(existing().authorUid) || isAdmin());
+
+      match /likes/{uid} {
+        allow get: if isValidId(itemId) && isValidId(uid);
+        allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+        allow create: if isSignedIn()
+          && isValidId(itemId)
+          && isValidId(uid)
+          && isOwner(uid)
+          && isValidCircleReactionDoc(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_library/$(itemId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(itemId) && isValidId(uid) && (isOwner(uid) || isAdmin());
+      }
+    }
+
+    // --- 17. STUDY CIRCLE: CHALLENGES SUBMISSIONS ---
+    match /circle_challenge_submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(submissionId)
+        && isValidCircleChallengeSubmission(incoming())
+        && incoming().id == submissionId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // --- 18. STUDY CIRCLE: CONTENT MODERATION REPORTS ---
+    match /circle_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(reportId)
+        && isValidCircleReport(incoming())
+        && incoming().reportId == reportId
+        && incoming().reporterUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidCircleReport(incoming())
+        && incoming().reportId == existing().reportId
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+      allow delete: if isAdmin() && isValidId(reportId);
     }
   }
 }

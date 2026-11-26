@@ -2,6 +2,7 @@ import { SUBJECTS } from '../data/curriculum.ts';
 import { PYQ_SUBJECT_CARDS, slugToPyqSubjectName } from '../data/pyqCatalog.ts';
 import { HERO_SANCTUARY_IMAGE, SUBJECT_THUMBNAILS } from '../data/subjectMedia.ts';
 import type { PyqSubjectSlug, SubjectId } from '../types/studyverse.ts';
+import type { StudyCircleSection } from '../types/studyCircle.ts';
 
 export const PRODUCTION_SITE_ORIGIN = 'https://conanstudy.co.in';
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
@@ -89,8 +90,10 @@ export type RouteState =
   | { view: 'pyq-hub' }
   | { view: 'pyq-subject'; pyqSubject: PyqSubjectSlug }
   | { view: 'test-skill'; subjectId?: SubjectId; chapterId?: string }
+  | { view: 'study-circle'; section: StudyCircleSection }
   | { view: 'parental-consent' }
   | { view: 'admin-pyq' }
+  | { view: 'admin-study-circle' }
   | { view: 'info'; page: TrustPageKey }
   | { view: 'not-found'; path: string };
 
@@ -138,14 +141,20 @@ export function getTestSkillPath(subjectId?: SubjectId, chapterId?: string): str
   return `/test-skill/${subjectId}/${slug}`;
 }
 
+export function getStudyCirclePath(section: StudyCircleSection = 'home'): string {
+  return section === 'home' ? '/study-circle' : `/study-circle/${section}`;
+}
+
 export function routeToPath(route: RouteState): string {
   if (route.view === 'subject') return getSubjectPath(route.subjectId);
   if (route.view === 'chapter') return getChapterPath(route.subjectId, route.chapterId);
   if (route.view === 'pyq-hub') return '/pyq-bank';
   if (route.view === 'pyq-subject') return getPyqSubjectPath(route.pyqSubject);
   if (route.view === 'test-skill') return getTestSkillPath(route.subjectId, route.chapterId);
+  if (route.view === 'study-circle') return getStudyCirclePath(route.section);
   if (route.view === 'parental-consent') return '/parental-consent';
   if (route.view === 'admin-pyq') return '/admin/pyq';
+  if (route.view === 'admin-study-circle') return '/admin/study-circle';
   if (route.view === 'info') return getTrustPagePath(route.page);
   if (route.view === 'not-found') return route.path || '/404';
   return '/';
@@ -204,6 +213,9 @@ export function parseLocationRoute(pathname: string, hash = ''): RouteState {
   if (normalized === '/admin/pyq') {
     return { view: 'admin-pyq' };
   }
+  if (normalized === '/admin/study-circle') {
+    return { view: 'admin-study-circle' };
+  }
 
   if (normalized === '/about' || normalized === '/about-us') {
     return { view: 'info', page: 'about' };
@@ -227,6 +239,29 @@ export function parseLocationRoute(pathname: string, hash = ''): RouteState {
   }
 
   const parts = normalized.split('/').filter(Boolean);
+
+  if (parts[0] === 'study-circle') {
+    const validSections: StudyCircleSection[] = [
+      'home',
+      'discover',
+      'doubts',
+      'groups',
+      'library',
+      'quizzes',
+      'challenges',
+      'leaderboard',
+      'wallet',
+      'creator-dashboard',
+      'profile',
+    ];
+    if (parts.length === 1) {
+      return { view: 'study-circle', section: 'home' };
+    }
+    if (parts.length === 2 && validSections.includes(parts[1] as StudyCircleSection)) {
+      return { view: 'study-circle', section: parts[1] as StudyCircleSection };
+    }
+    return { view: 'not-found', path: normalized };
+  }
 
   if (parts[0] === 'pyq-bank' && parts.length === 2) {
     const pSlug = resolvePyqSubjectSlug(parts[1]);
@@ -308,7 +343,7 @@ export function getSeoMetadata(
   const cleanOrigin = origin.replace(/\/+$/, '');
   const defaultOgImage = `${cleanOrigin}${HERO_SANCTUARY_IMAGE}`;
   const defaultOgImageAlt =
-    'STUDYVERSE — CBSE Class 10 NCERT Notes, 10 Years PYQ Bank and Test Skill Quizzes';
+    'STUDYVERSE — CBSE Class 10 10 Years PYQ Bank, Test Skill Quizzes & Study Circle';
 
   const publisherOrg = {
     '@type': ['Organization', 'EducationalOrganization'],
@@ -496,12 +531,74 @@ export function getSeoMetadata(
     };
   }
 
-  if (route.view === 'admin-pyq') {
+  if (route.view === 'study-circle') {
+    const canonicalUrl = `${cleanOrigin}${getStudyCirclePath(route.section)}`;
+    const sectionTitles: Record<StudyCircleSection, string> = {
+      home: 'Study Circle – Class 8–11 Peer Learning & Creator Worlds | STUDYVERSE',
+      discover: 'Discover Guilds, Doubts & Notes – Study Circle | STUDYVERSE',
+      doubts: 'Doubt Arena – Peer Problem Solving (Class 8–11) | STUDYVERSE',
+      groups: 'Academic Guilds & Study Groups (Class 8–11) | STUDYVERSE',
+      library: 'Notes Marketplace & Knowledge Library – Study Circle | STUDYVERSE',
+      quizzes: 'Guild Quiz Battles – Timed Class 8–11 Quizzes | STUDYVERSE',
+      challenges: 'Guild Quiz Battles & Challenges – Study Circle | STUDYVERSE',
+      leaderboard: 'Class Worlds & Weekly Creator Leaderboards – Study Circle | STUDYVERSE',
+      wallet: 'StudyVerse Stars Wallet & UPI Orders – Study Circle | STUDYVERSE',
+      'creator-dashboard': 'Creator Dashboard & Weekly Top 10 Rewards – Study Circle | STUDYVERSE',
+      profile: 'Student Profile & Customisation – Study Circle | STUDYVERSE',
+    };
+    const title = sectionTitles[route.section];
+    const description =
+      'Connect. Collaborate. Grow Together. Study Circle is the student-powered Class 8, 9, 10, and 11 academic ecosystem inside STUDYVERSE for peer doubt solving, guilds, quiz battles, and notes.';
     return {
-      title: 'Admin PYQ & Security Console | STUDYVERSE',
+      title,
+      description,
+      keywords:
+        'Study Circle STUDYVERSE, CBSE Class 8 9 10 11 Community, Doubt Arena, Academic Guilds, Student Notes Marketplace',
+      canonicalUrl,
+      ogImage: defaultOgImage,
+      ogImageAlt: 'Study Circle — Peer Academic Community on STUDYVERSE',
+      robots:
+        route.section === 'wallet' || route.section === 'creator-dashboard'
+          ? 'noindex, follow'
+          : 'index, follow, max-image-preview:large, max-snippet:-1',
+      ogType: 'website',
+      schemaJson: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          publisherOrg,
+          {
+            '@type': 'CollectionPage',
+            name: title,
+            description,
+            url: canonicalUrl,
+            publisher: { '@id': `${cleanOrigin}/#organization` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: 'Study Circle',
+                item: `${cleanOrigin}/study-circle`,
+              },
+            ],
+          },
+        ],
+      },
+    };
+  }
+
+  if (route.view === 'admin-pyq' || route.view === 'admin-study-circle') {
+    const isCircleAdmin = route.view === 'admin-study-circle';
+    return {
+      title: isCircleAdmin
+        ? 'Study Circle Admin Control Panel | STUDYVERSE'
+        : 'Admin PYQ & Security Console | STUDYVERSE',
       description: 'Authorised STUDYVERSE administration console.',
       keywords: 'STUDYVERSE Admin',
-      canonicalUrl: `${cleanOrigin}/admin/pyq`,
+      canonicalUrl: `${cleanOrigin}${isCircleAdmin ? '/admin/study-circle' : '/admin/pyq'}`,
       ogImage: defaultOgImage,
       ogImageAlt: defaultOgImageAlt,
       robots: 'noindex, nofollow',
@@ -532,22 +629,16 @@ export function getSeoMetadata(
     const subj = SUBJECTS.find((s) => s.id === route.subjectId) || SUBJECTS[0];
     const path = getSubjectPath(subj.id);
     const canonicalUrl = `${cleanOrigin}${path}`;
-    const shortKeyword =
-      subj.id === 'maths'
-        ? 'Class 10 Maths Notes'
-        : subj.id === 'science'
-          ? 'Class 10 Science Notes'
-          : 'Class 10 SST Notes';
-    const title = `${shortKeyword}, NCERT PDF & Chapters (2027 Boards) | STUDYVERSE`;
-    const description = `Complete CBSE Class 10 ${subj.name} (${subj.chapters.length} chapters): typed NCERT revision notes, labelled diagrams, important questions, and curated lectures.`;
+    const title = `Class 10 ${subj.name} Syllabus, PYQs & Quizzes (2027 Boards) | STUDYVERSE`;
+    const description = `Complete CBSE Class 10 ${subj.name} (${subj.chapters.length} chapters): rationalised NCERT chapter syllabus, Top 20 Test Skill PYQ quizzes, and 10 Years previous year board papers.`;
 
     return {
       title,
       description,
-      keywords: `${shortKeyword}, Class 10 ${subj.name} NCERT Notes PDF, Class 10 ${subj.shortName} Important Questions, CBSE Class 10 Board Exam Preparation 2027`,
+      keywords: `Class 10 ${subj.name}, Class 10 ${subj.shortName} Important Questions, Class 10 ${subj.shortName} Previous Year Questions, CBSE Class 10 Board Exam Preparation 2027`,
       canonicalUrl,
       ogImage: `${cleanOrigin}${SUBJECT_THUMBNAILS[subj.id]}`,
-      ogImageAlt: `CBSE Class 10 ${subj.name} NCERT Notes and Chapters on STUDYVERSE`,
+      ogImageAlt: `CBSE Class 10 ${subj.name} Syllabus & Test Skill PYQs on STUDYVERSE`,
       robots: 'index, follow, max-image-preview:large, max-snippet:-1',
       ogType: 'website',
       schemaJson: {
@@ -595,15 +686,15 @@ export function getSeoMetadata(
     const path = getChapterPath(subj.id, ch.id);
     const canonicalUrl = `${cleanOrigin}${path}`;
     const topicsSummary = ch.keyTopics.slice(0, 3).join(', ');
-    const title = `${ch.title} – Class 10 ${subj.shortName} NCERT Notes & PYQs | STUDYVERSE`;
-    const description = `Class 10 ${subj.name} Ch ${ch.number} (${ch.title}): NCERT notes, labelled diagrams, important questions, Top 20 PYQ quiz, and lectures on ${topicsSummary}.`;
+    const title = `${ch.title} – Class 10 ${subj.shortName} PYQs, Syllabus & Quiz | STUDYVERSE`;
+    const description = `Class 10 ${subj.name} Ch ${ch.number} (${ch.title}): CBSE syllabus topics (${topicsSummary}), Top 20 PYQ quiz (+5 XP), and previous year board questions.`;
     const ogImage = `${cleanOrigin}${SUBJECT_THUMBNAILS[subj.id]}`;
-    const ogImageAlt = `CBSE Class 10 ${subj.name} Chapter ${ch.number}: ${ch.title} Notes & Diagrams`;
+    const ogImageAlt = `CBSE Class 10 ${subj.name} Chapter ${ch.number}: ${ch.title} Syllabus & PYQ Quiz`;
 
     return {
       title,
       description,
-      keywords: `${ch.title} Notes Class 10, Class 10 ${subj.shortName} Ch ${ch.number}, Class 10 NCERT Notes PDF, ${topicsSummary}, CBSE Class 10 Important Questions`,
+      keywords: `${ch.title} Class 10 ${subj.shortName}, Class 10 ${subj.shortName} Ch ${ch.number} PYQ, ${topicsSummary}, CBSE Class 10 Important Questions`,
       canonicalUrl,
       ogImage,
       ogImageAlt,
@@ -615,14 +706,14 @@ export function getSeoMetadata(
           publisherOrg,
           {
             '@type': ['Article', 'LearningResource'],
-            headline: `${ch.title} — CBSE Class 10 ${subj.name} Chapter ${ch.number} Notes & PYQs`,
+            headline: `${ch.title} — CBSE Class 10 ${subj.name} Chapter ${ch.number} PYQs & Syllabus`,
             name: `${ch.title} — Class 10 ${subj.name} Chapter ${ch.number}`,
             description,
             url: canonicalUrl,
             mainEntityOfPage: canonicalUrl,
             image: ogImage,
             educationalLevel: 'CBSE Class 10 (2026–27)',
-            learningResourceType: 'Study Notes, Labelled Diagrams, NCERT Solutions & PYQ Quiz',
+            learningResourceType: 'CBSE Syllabus Guide, Important Questions & PYQ Quiz',
             about: ch.keyTopics,
             publisher: { '@id': `${cleanOrigin}/#organization` },
             isPartOf: {
@@ -653,7 +744,7 @@ export function getSeoMetadata(
     const infoMeta: Record<TrustPageKey, { title: string; desc: string; label: string }> = {
       about: {
         title: 'About STUDYVERSE – CBSE Class 10 Editorial Standards',
-        desc: 'Learn how STUDYVERSE curates rationalised CBSE Class 10 (2026–27) NCERT notes, 10 Years PYQ Bank links, labelled diagrams, and focus study tools.',
+        desc: 'Learn how STUDYVERSE curates rationalised CBSE Class 10 (2026–27) syllabus guides, 10 Years PYQ Bank links, 980 Test Skill PYQ quizzes, Focus Studio, and Study Circle.',
         label: 'About Us',
       },
       contact: {
@@ -668,7 +759,7 @@ export function getSeoMetadata(
       },
       terms: {
         title: 'Terms & Conditions, Copyright & CBSE Attribution | STUDYVERSE',
-        desc: 'Terms & conditions, educational fair use, and official CBSE/NCERT attribution for STUDYVERSE notes and 10 Years PYQ Bank.',
+        desc: 'Terms & conditions, educational fair use, and official CBSE/NCERT attribution for STUDYVERSE 10 Years PYQ Bank and Test Skill quizzes.',
         label: 'Terms & Conditions',
       },
       deletion: {
@@ -731,15 +822,15 @@ export function getSeoMetadata(
   }
 
   const canonicalUrl = `${cleanOrigin}/`;
-  const title = 'STUDYVERSE – CBSE Class 10 NCERT Notes, PYQs & Quizzes (2027)';
+  const title = 'STUDYVERSE – CBSE Class 10 10 Years PYQ Bank & Quizzes (2027)';
   const description =
-    'Complete CBSE Class 10 study material for 2027 boards: Maths, Science & SST NCERT notes, labelled diagrams, 10 Years PYQ Bank, and 980 chapter quizzes.';
+    'CBSE Class 10 board exam platform for 2027: 10 Years PYQ Bank (2017–2026), 980 Test Skill chapter PYQ quizzes, Focus Studio, and Study Circle.';
 
   return {
     title,
     description,
     keywords:
-      'CBSE Class 10 Study Material, Class 10 NCERT Notes PDF, Class 10 Science Notes, Class 10 Maths Notes, Class 10 SST Notes, Class 10 Important Questions, Class 10 Previous Year Questions, CBSE Class 10 Board Exam Preparation 2027',
+      'CBSE Class 10 Study Material, Class 10 Important Questions, Class 10 Previous Year Questions, CBSE Class 10 PYQ Bank, CBSE Class 10 Board Exam Preparation 2027, Study Circle STUDYVERSE',
     canonicalUrl,
     ogImage: defaultOgImage,
     ogImageAlt: defaultOgImageAlt,
@@ -794,6 +885,7 @@ export function getSeoMetadata(
 export function getAllIndexableRoutes(): RouteState[] {
   const routes: RouteState[] = [
     { view: 'home' },
+    { view: 'study-circle', section: 'home' },
     { view: 'pyq-hub' },
     { view: 'test-skill' },
     ...PYQ_SUBJECT_CARDS.map((card) => ({
@@ -817,7 +909,7 @@ export function getAllIndexableRoutes(): RouteState[] {
   return routes;
 }
 
-export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2026-11-23'): string {
+export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2026-11-26'): string {
   const cleanOrigin = origin.replace(/\/+$/, '');
   const routes = getAllIndexableRoutes();
 
@@ -828,6 +920,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN, lastmod = '2
         r.view === 'home'
           ? '1.0'
           : r.view === 'pyq-hub' ||
+              r.view === 'study-circle' ||
               r.view === 'subject' ||
               r.view === 'pyq-subject' ||
               (r.view === 'test-skill' && !r.chapterId)
@@ -872,7 +965,7 @@ function buildNoscriptHtml(route: RouteState): string {
         ? subj.chapters.find((c) => c.id === route.chapterId)
         : undefined;
     if (subj && ch) {
-      return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="/test-skill">Test Skill</a> / <a href="${getTestSkillPath(subj.id)}">Class 10 ${escapeHtmlText(subj.name)}</a></nav><h1>${escapeHtmlText(ch.title)} — Top 20 CBSE Class 10 PYQ Quiz</h1><p>Practice Top 20 Previous Year Questions for Class 10 ${escapeHtmlText(subj.name)} Chapter ${ch.number}: ${escapeHtmlText(ch.title)} (+5 XP per correct answer with wrong-option explanations).</p><p><a href="${getChapterPath(subj.id, ch.id)}">Read ${escapeHtmlText(ch.title)} NCERT Notes &amp; Lectures</a> · <a href="/pyq-bank/${subj.id === 'maths' ? 'mathematics' : subj.id}">Download 10 Years PYQ Papers</a></p></main>`;
+      return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="/test-skill">Test Skill</a> / <a href="${getTestSkillPath(subj.id)}">Class 10 ${escapeHtmlText(subj.name)}</a></nav><h1>${escapeHtmlText(ch.title)} — Top 20 CBSE Class 10 PYQ Quiz</h1><p>Practice Top 20 Previous Year Questions for Class 10 ${escapeHtmlText(subj.name)} Chapter ${ch.number}: ${escapeHtmlText(ch.title)} (+5 XP per correct answer with wrong-option explanations).</p><p><a href="${getChapterPath(subj.id, ch.id)}">Open ${escapeHtmlText(ch.title)} Syllabus &amp; Quiz</a> · <a href="/pyq-bank/${subj.id === 'maths' ? 'mathematics' : subj.id}">Download 10 Years PYQ Papers</a></p></main>`;
     }
     const listItems = (subj ? [subj] : SUBJECTS)
       .flatMap((s) =>
@@ -885,6 +978,10 @@ function buildNoscriptHtml(route: RouteState): string {
     return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/class-10/maths">Maths</a> · <a href="/class-10/science">Science</a> · <a href="/class-10/social-science">SST</a> · <a href="/pyq-bank">10 Years PYQ Bank</a></nav><h1>Test Skill — CBSE Class 10 PYQ Analysis &amp; Top 20 Chapter Quizzes</h1><p>Practice Top 20 CBSE Previous Year Questions per chapter across all 49 Class 10 chapters (+5 XP per correct answer with detailed wrong-option reasoning).</p><ul>${listItems}</ul></main>`;
   }
 
+  if (route.view === 'study-circle') {
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/study-circle">Study Circle</a> · <a href="/study-circle/doubts">Doubt Arena</a> · <a href="/study-circle/groups">Guilds &amp; Groups</a> · <a href="/study-circle/library">Notes Library</a></nav><h1>Study Circle — Connect. Collaborate. Grow Together.</h1><p>A peer-powered CBSE Class 8, 9, 10, and 11 academic network inside STUDYVERSE for doubt solving, collaborative guilds, quiz battles, and shared student notes.</p></main>`;
+  }
+
   if (route.view === 'pyq-hub') {
     return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/test-skill">Test Skill Quizzes</a></nav><h1>10 Years PYQ Bank — CBSE Class 10</h1><p>Explore official CBSE Class 10 question papers and sample question papers (2017–2026):</p><ul><li><a href="/pyq-bank/science">Class 10 Science PYQ Papers</a></li><li><a href="/pyq-bank/mathematics">Class 10 Mathematics (Standard &amp; Basic) PYQ Papers</a></li><li><a href="/pyq-bank/social-science">Class 10 Social Science PYQ Papers</a></li></ul></main>`;
   }
@@ -892,7 +989,7 @@ function buildNoscriptHtml(route: RouteState): string {
   if (route.view === 'pyq-subject') {
     const name = slugToPyqSubjectName(route.pyqSubject);
     const subjId = pyqSlugToSubjectId(route.pyqSubject);
-    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="/pyq-bank">10 Years PYQ Bank</a> / <a href="${getSubjectPath(subjId)}">Class 10 ${escapeHtmlText(name)} Notes</a></nav><h1>Class 10 ${escapeHtmlText(name)} 10 Years PYQ Papers (2017–2026)</h1><p>Verified links to official CBSE board, compartment, and sample question papers with marking schemes.</p><p><a href="${getTestSkillPath(subjId)}">Practice Chapter-Wise ${escapeHtmlText(name)} PYQ Quizzes</a></p></main>`;
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="/pyq-bank">10 Years PYQ Bank</a> / <a href="${getSubjectPath(subjId)}">Class 10 ${escapeHtmlText(name)}</a></nav><h1>Class 10 ${escapeHtmlText(name)} 10 Years PYQ Papers (2017–2026)</h1><p>Verified links to official CBSE board, compartment, and sample question papers with marking schemes.</p><p><a href="${getTestSkillPath(subjId)}">Practice Chapter-Wise ${escapeHtmlText(name)} PYQ Quizzes</a></p></main>`;
   }
 
   if (route.view === 'subject') {
@@ -904,7 +1001,7 @@ function buildNoscriptHtml(route: RouteState): string {
           `<li><a href="${getChapterPath(subj.id, ch.id)}">Chapter ${ch.number}: ${escapeHtmlText(ch.title)}</a> — ${escapeHtmlText(ch.keyTopics.join(', '))} (<a href="${getTestSkillPath(subj.id, ch.id)}">20 PYQs Quiz</a>)</li>`,
       )
       .join('');
-    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/pyq-bank/${pyqSlug}">10 Years PYQ Papers</a> · <a href="${getTestSkillPath(subj.id)}">Test Skill Quizzes</a></nav><h1>CBSE Class 10 ${escapeHtmlText(subj.name)} (2026–27)</h1><p>${escapeHtmlText(subj.tagline)} (${subj.chapters.length} NCERT chapters with revision notes, labelled diagrams, and solutions).</p><ul>${items}</ul></main>`;
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> · <a href="/pyq-bank/${pyqSlug}">10 Years PYQ Papers</a> · <a href="${getTestSkillPath(subj.id)}">Test Skill Quizzes</a></nav><h1>CBSE Class 10 ${escapeHtmlText(subj.name)} (2026–27)</h1><p>${escapeHtmlText(subj.tagline)} (${subj.chapters.length} NCERT chapters with Test Skill PYQ quizzes and 10 Years board papers).</p><ul>${items}</ul></main>`;
   }
 
   if (route.view === 'chapter') {
@@ -912,13 +1009,8 @@ function buildNoscriptHtml(route: RouteState): string {
     const ch = subj.chapters.find((c) => c.id === route.chapterId) || subj.chapters[0];
     const pyqSlug = subj.id === 'maths' ? 'mathematics' : subj.id;
     const topics = ch.keyTopics.map((t) => `<li>${escapeHtmlText(t)}</li>`).join('');
-    const vids = ch.videos
-      .map(
-        (v) =>
-          `<li><strong>${escapeHtmlText(v.title)}</strong> (${escapeHtmlText(v.channel)}) — ${escapeHtmlText(v.summary)}</li>`,
-      )
-      .join('');
-    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="${getSubjectPath(subj.id)}">Class 10 ${escapeHtmlText(subj.name)}</a> / <a href="${getTestSkillPath(subj.id, ch.id)}">Chapter PYQ Quiz</a> / <a href="/pyq-bank/${pyqSlug}">10 Years PYQs</a></nav><h1>Chapter ${ch.number}: ${escapeHtmlText(ch.title)}</h1><p>Unit: ${escapeHtmlText(ch.unit)} · CBSE Class 10 (2026–27)</p><h2>Key Syllabus Topics</h2><ul>${topics}</ul><h2>Curated Chapter Lectures</h2><ul>${vids}</ul></main>`;
+    const summaryHtml = ch.summary ? `<p>${escapeHtmlText(ch.summary)}</p>` : '';
+    return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><nav><a href="/">Home</a> / <a href="${getSubjectPath(subj.id)}">Class 10 ${escapeHtmlText(subj.name)}</a> / <a href="${getTestSkillPath(subj.id, ch.id)}">Chapter PYQ Quiz</a> / <a href="/pyq-bank/${pyqSlug}">10 Years PYQs</a></nav><h1>Chapter ${ch.number}: ${escapeHtmlText(ch.title)}</h1><p>Unit: ${escapeHtmlText(ch.unit)} · CBSE Class 10 (2026–27)</p>${summaryHtml}<h2>Key Syllabus Topics</h2><ul>${topics}</ul><p><a href="${getTestSkillPath(subj.id, ch.id)}">Practice Top 20 PYQ Quiz (+5 XP)</a></p></main>`;
   }
 
   if (route.view === 'info') {
@@ -933,7 +1025,7 @@ function buildNoscriptHtml(route: RouteState): string {
     ),
   ).join('');
 
-  return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>Curated NCERT chapter notes, labelled diagrams, NCERT solutions, 10 Years PYQ Bank, and 980 Test Skill chapter quizzes for CBSE Class 10 Mathematics, Science, and Social Science.</p><h2>Class 10 Subjects &amp; Archives</h2><ul><li><a href="/class-10/maths">Class 10 Mathematics — 14 NCERT Chapters</a></li><li><a href="/class-10/science">Class 10 Science — 13 NCERT Chapters</a></li><li><a href="/class-10/social-science">Class 10 Social Science — 22 NCERT Chapters</a></li><li><a href="/pyq-bank">10 Years PYQ Bank (2017–2026)</a></li><li><a href="/test-skill">Test Skill — Top 20 Chapter PYQ Quizzes</a></li><li><a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms &amp; Conditions</a> · <a href="/data-deletion">Data Deletion</a></li></ul><h2>All 49 CBSE Class 10 NCERT Chapters</h2><ul>${chapterLinks}</ul></main>`;
+  return `<main style="max-width:860px;margin:40px auto;padding:0 20px;font-family:sans-serif;line-height:1.6;"><h1>STUDYVERSE — CBSE Class 10 (2026–27) Study Sanctuary</h1><p>10 Years PYQ Bank (2017–2026), 980 Test Skill chapter PYQ quizzes, Focus Studio, and Study Circle for CBSE Class 10 Mathematics, Science, and Social Science.</p><h2>Class 10 Subjects &amp; Archives</h2><ul><li><a href="/class-10/maths">Class 10 Mathematics — 14 NCERT Chapters</a></li><li><a href="/class-10/science">Class 10 Science — 13 NCERT Chapters</a></li><li><a href="/class-10/social-science">Class 10 Social Science — 22 NCERT Chapters</a></li><li><a href="/pyq-bank">10 Years PYQ Bank (2017–2026)</a></li><li><a href="/test-skill">Test Skill — Top 20 Chapter PYQ Quizzes</a></li><li><a href="/study-circle">Study Circle — Peer Academic Community (Class 8–11)</a></li><li><a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="/privacy-policy">Privacy Policy</a> · <a href="/terms-and-conditions">Terms &amp; Conditions</a> · <a href="/data-deletion">Data Deletion</a></li></ul><h2>All 49 CBSE Class 10 NCERT Chapters</h2><ul>${chapterLinks}</ul></main>`;
 }
 
 export function injectSeoIntoHtml(
