@@ -49,7 +49,9 @@ import {
   processVerifiedRazorpayWebhook,
   promoteMarketplaceNote7Days,
   reactToMarketplaceNote,
+  readCircleMediaFile,
   revokeAllUserSessions,
+  saveCircleMediaUpload,
   startQuizSession,
   submitDirectUpiUtr,
   submitQuizSession,
@@ -65,6 +67,7 @@ registerSessionChecker(getStudentSessionState);
 
 const paymentOrderLimiter = createStrictRateLimiter('payment-orders', 12, 60_000);
 const noteUploadLimiter = createStrictRateLimiter('note-uploads', 8, 60_000);
+const mediaUploadLimiter = createStrictRateLimiter('media-uploads', 15, 60_000);
 const quizLimiter = createStrictRateLimiter('quiz-battles', 20, 60_000);
 const payoutLimiter = createStrictRateLimiter('creator-payouts', 6, 60_000);
 
@@ -565,6 +568,65 @@ export function createStudyCircleRouter(): Router {
       }
     },
   );
+
+  // ================= STUDY CIRCLE FEED / DOUBT / GROUP MEDIA =================
+
+  router.post(
+    '/study-circle/media/upload',
+    requireAuthMiddleware,
+    requireActiveAccountMiddleware,
+    mediaUploadLimiter,
+    express.raw({
+      type: ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'application/pdf'],
+      limit: '11mb',
+    }),
+    async (req: AuthedRequest, res) => {
+      try {
+        const fileBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        if (fileBuffer.length < 32) {
+          throw new HttpError(400, 'Uploaded image or file is empty.');
+        }
+        const section =
+          typeof req.headers['x-media-section'] === 'string'
+            ? req.headers['x-media-section']
+            : 'posts';
+        const claimedType =
+          req.headers['x-media-type'] === 'pdf' ||
+          req.headers['content-type'] === 'application/pdf'
+            ? 'pdf'
+            : 'image';
+        const rawName =
+          typeof req.headers['x-media-name'] === 'string'
+            ? decodeURIComponent(req.headers['x-media-name'])
+            : 'studyverse_upload';
+        const stored = await saveCircleMediaUpload(
+          req.authUser!,
+          {
+            section,
+            claimedType,
+            originalFileName: rawName,
+          },
+          fileBuffer,
+        );
+        res.json({ ok: true, ...stored });
+      } catch (err) {
+        handleRouteError(err, res);
+      }
+    },
+  );
+
+  router.get('/study-circle/media/:fileName', (req, res) => {
+    try {
+      const media = readCircleMediaFile(String(req.params.fileName || ''));
+      res.setHeader('Content-Type', media.mimeType);
+      res.setHeader('Content-Disposition', `inline; filename="${media.fileName}"`);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      fs.createReadStream(media.filePath).pipe(res);
+    } catch (err) {
+      handleRouteError(err, res);
+    }
+  });
 
   // ================= WEEKLY CREATOR LEADERBOARD, CREATOR DASHBOARD & PAYOUTS =================
 

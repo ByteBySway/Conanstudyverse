@@ -4,6 +4,7 @@ import {
   BookOpen,
   Bookmark,
   Check,
+  CheckCircle2,
   FileText,
   Flag,
   Flame,
@@ -20,6 +21,7 @@ import {
   Trash2,
   UserCheck,
   UserPlus,
+  X,
 } from 'lucide-react';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { CIRCLE_SUBJECTS } from '../../data/studyCircleCatalog';
@@ -27,6 +29,7 @@ import {
   addPostComment,
   checkPostLikedByUser,
   deleteCirclePost,
+  extractCircleUiError,
   fetchCirclePostsPage,
   fetchPostComments,
   formatCircleDate,
@@ -122,6 +125,8 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
 
   const [reportTarget, setReportTarget] = useState<CirclePost | null>(null);
   const [submittingReport, setSubmittingReport] = useState(false);
+  const [publishNotice, setPublishNotice] = useState<string | null>(null);
+  const [brokenImageIds, setBrokenImageIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     setClassFilter(activeWorld);
@@ -129,10 +134,21 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
 
   useEffect(() => {
     if (!newlyCreatedPost) return;
+    if (classFilter !== 'ALL' && classFilter !== newlyCreatedPost.classLevel) {
+      setClassFilter(newlyCreatedPost.classLevel);
+    }
     setPosts((prev) => {
       if (prev.some((p) => p.id === newlyCreatedPost.id)) return prev;
       return [newlyCreatedPost, ...prev];
     });
+    setPublishNotice(
+      newlyCreatedPost.attachmentUrl
+        ? 'Your photo post is now live in the Home Feed and on your Profile.'
+        : 'Your post is now live in the Home Feed and on your Profile.',
+    );
+    const timer = window.setTimeout(() => setPublishNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newlyCreatedPost]);
 
   useEffect(() => {
@@ -168,7 +184,18 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
         });
         setPosts((prev) => {
           const merged = append ? [...prev, ...res.items] : res.items;
-          return merged.filter((p) => !blockedUids.has(p.authorUid));
+          const matchesFilter =
+            newlyCreatedPost &&
+            (classFilter === 'ALL' || newlyCreatedPost.classLevel === classFilter) &&
+            (subjectFilter === 'ALL' || newlyCreatedPost.subject === subjectFilter);
+          const withNewest =
+            !append &&
+            matchesFilter &&
+            newlyCreatedPost &&
+            !merged.some((p) => p.id === newlyCreatedPost.id)
+              ? [newlyCreatedPost, ...merged]
+              : merged;
+          return withNewest.filter((p) => !blockedUids.has(p.authorUid));
         });
         setLastDoc(res.lastDoc);
         setHasMore(res.hasMore);
@@ -189,7 +216,7 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
           });
         }
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Unable to load community feed.');
+        setErrorMsg(extractCircleUiError(err, 'Unable to load community feed.'));
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -565,6 +592,26 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
         </div>
       )}
 
+      {publishNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{publishNotice}</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss publish notice"
+            onClick={() => setPublishNotice(null)}
+            className="text-emerald-700 hover:text-emerald-950"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {errorMsg && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
           {errorMsg}
@@ -787,19 +834,29 @@ export const FeedSection: React.FC<FeedSectionProps> = ({
                 {post.attachmentUrl && (
                   <div className="mt-3 px-4">
                     {post.attachmentType === 'image' ? (
-                      <a
-                        href={post.attachmentUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50"
-                      >
-                        <img
-                          src={post.attachmentUrl}
-                          alt={post.title}
-                          loading="lazy"
-                          className="max-h-96 w-full object-contain"
-                        />
-                      </a>
+                      brokenImageIds.has(post.id) ? (
+                        <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-3 text-xs text-zinc-500">
+                          <ImageIcon className="h-4 w-4 shrink-0 text-zinc-400" />
+                          <span>Image preview unavailable.</span>
+                        </div>
+                      ) : (
+                        <a
+                          href={post.attachmentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50"
+                        >
+                          <img
+                            src={post.attachmentUrl}
+                            alt={post.title || 'Post photo'}
+                            loading="lazy"
+                            onError={() =>
+                              setBrokenImageIds((prev) => new Set(prev).add(post.id))
+                            }
+                            className="max-h-96 w-full object-contain"
+                          />
+                        </a>
+                      )
                     ) : (
                       <a
                         href={post.attachmentUrl}

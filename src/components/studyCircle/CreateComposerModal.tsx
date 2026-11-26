@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
   FileText,
   Flame,
   Image as ImageIcon,
@@ -13,10 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { CIRCLE_CHAPTERS_BY_CLASS, CIRCLE_SUBJECTS } from '../../data/studyCircleCatalog';
+import { auth } from '../../lib/firebase';
 import {
   compressCircleImage,
   createCirclePost,
   enforceCircleModeration,
+  extractCircleUiError,
   uploadCircleAttachment,
 } from '../../lib/studyCircleApi';
 import {
@@ -104,6 +107,9 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
   const [lookingUpQuiz, setLookingUpQuiz] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [preparingImage, setPreparingImage] = useState(false);
+  const [publishStage, setPublishStage] = useState<string | null>(null);
+  const [publishSuccessMsg, setPublishSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -112,6 +118,8 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
     setSelectedQuiz(initialQuizToShare);
     setClassLevel(currentProfile?.classLevel ?? activeWorld);
     setErrorMsg(null);
+    setPublishStage(null);
+    setPublishSuccessMsg(null);
     if (initialQuizToShare) {
       setSubject(initialQuizToShare.subject);
       setChapterTopic(initialQuizToShare.chapter);
@@ -147,12 +155,27 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
   const chapters = CIRCLE_CHAPTERS_BY_CLASS[targetClass]?.[subject] || [];
 
   const handleImagePick = async (file: File | null) => {
+    setErrorMsg(null);
+    setPublishSuccessMsg(null);
     if (!file) {
       setImageFile(null);
       return;
     }
-    const compressed = await compressCircleImage(file);
-    setImageFile(compressed);
+    setPreparingImage(true);
+    try {
+      const compressed = await compressCircleImage(file);
+      setImageFile(compressed);
+    } catch (err) {
+      setImageFile(null);
+      setErrorMsg(
+        extractCircleUiError(
+          err,
+          'Please select a valid JPG, JPEG, PNG, or WEBP image (max 15 MB).',
+        ),
+      );
+    } finally {
+      setPreparingImage(false);
+    }
   };
 
   const handleLookupQuizCode = async () => {
@@ -188,12 +211,22 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
     setSelectedQuiz(null);
     setQuizCodeInput('');
     setErrorMsg(null);
+    setPublishStage(null);
+    setPublishSuccessMsg(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentProfile) {
+    if (!auth.currentUser) {
       onRequireAuth();
+      return;
+    }
+    if (!currentProfile) {
+      setErrorMsg('Your Study Circle profile is still loading. Please wait a second and try again.');
+      return;
+    }
+    if (preparingImage) {
+      setErrorMsg('Please wait a moment while your photo finishes optimizing.');
       return;
     }
     if (YOUTUBE_URL_RE.test(title) || YOUTUBE_URL_RE.test(body) || YOUTUBE_URL_RE.test(chapterTopic)) {
@@ -201,6 +234,7 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
       return;
     }
     setErrorMsg(null);
+    setPublishSuccessMsg(null);
     setSubmitting(true);
 
     try {
@@ -211,7 +245,11 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
         if (!noteFile) {
           throw new Error('Select a PDF document or compressed image of your handwritten notes.');
         }
-        const preparedNoteFile = noteFile.type.startsWith('image/')
+        setPublishStage('Preparing file...');
+        const isNoteImg =
+          noteFile.type.startsWith('image/') ||
+          /\.(jpg|jpeg|png|webp)$/i.test(noteFile.name);
+        const preparedNoteFile = isNoteImg
           ? await compressCircleImage(noteFile)
           : noteFile;
 
@@ -219,6 +257,7 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
         const cleanDesc = body.trim();
         await enforceCircleModeration(currentProfile, [cleanTitle, cleanDesc, chapterTopic]);
 
+        setPublishStage('Uploading notes...');
         const uploadedNote = await uploadMarketplaceNoteApi({
           file: preparedNoteFile,
           title: cleanTitle,
@@ -234,6 +273,7 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
         onNoteUploaded?.(uploadedNote);
 
         if (crossPostNote) {
+          setPublishStage('Announcing on feed...');
           const feedPost = await createCirclePost({
             author: currentProfile,
             kind: 'summary',
@@ -246,31 +286,64 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
           onPostCreated(feedPost);
         }
 
+        setPublishStage(null);
+        setPublishSuccessMsg('Notes uploaded successfully!');
+        await new Promise((r) => window.setTimeout(r, 700));
         resetForm();
         onClose();
         return;
       }
 
       if (mode === 'image' && !imageFile) {
-        throw new Error('Choose an educational diagram, solved problem, or note snapshot to upload.');
+        throw new Error('Please choose a JPG, JPEG, PNG, or WEBP photo before publishing.');
       }
 
       if (mode === 'quiz_share' && !selectedQuiz) {
         throw new Error('Select a quiz from your class or enter a valid Shareable Quiz ID (e.g. SVQ-10MTH1).');
       }
 
-      await enforceCircleModeration(currentProfile, [title, body, chapterTopic]);
+      const cleanCaption = body.trim();
+      if (cleanCaption.length < 5) {
+        throw new Error(
+          mode === 'image'
+            ? 'Please write a photo caption (at least 5 characters) before publishing.'
+            : 'Please write at least 5 characters in the explanation.',
+        );
+      }
+
+      const rawTitle = title.trim();
+      const resolvedTitle =
+        rawTitle.length >= 3
+          ? rawTitle
+          : mode === 'image'
+            ? cleanCaption.split(/\r?\n/)[0].trim().slice(0, 80) || `${subject} Study Photo`
+            : rawTitle;
+
+      if (resolvedTitle.length < 3) {
+        throw new Error('Please enter a descriptive headline (at least 3 characters).');
+      }
+
+      await enforceCircleModeration(currentProfile, [resolvedTitle, cleanCaption, chapterTopic]);
 
       let attachmentUrl = '';
       let attachmentType: 'image' | 'pdf' | null = null;
       let attachmentName = '';
 
       if (mode === 'image' && imageFile) {
+        setPublishStage('Uploading photo...');
         const up = await uploadCircleAttachment({
           file: imageFile,
           section: 'posts',
           allowPdf: false,
+          onProgress: (pct) => {
+            if (pct > 0 && pct < 100) {
+              setPublishStage(`Uploading photo (${pct}%)...`);
+            }
+          },
         });
+        if (!up.url) {
+          throw new Error('Photo upload did not return a valid URL. Please try again.');
+        }
         attachmentUrl = up.url;
         attachmentType = up.fileType;
         attachmentName = up.fileName;
@@ -285,14 +358,15 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
               ? 'post'
               : textKind;
 
+      setPublishStage('Publishing post...');
       const created = await createCirclePost({
         author: currentProfile,
         kind: finalKind,
         classLevel: targetClass,
         subject,
         chapterTopic: chapterTopic.trim() || chapters[0] || '',
-        title: title.trim(),
-        body: body.trim(),
+        title: resolvedTitle,
+        body: cleanCaption,
         attachmentUrl,
         attachmentType,
         attachmentName,
@@ -307,10 +381,19 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
       });
 
       onPostCreated(created);
+      setPublishStage(null);
+      setPublishSuccessMsg(
+        mode === 'image'
+          ? 'Photo published! Visible in Home Feed and your Profile.'
+          : 'Post published to Home Feed and your Profile!',
+      );
+      await new Promise((r) => window.setTimeout(r, 800));
       resetForm();
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to publish right now.');
+      setPublishStage(null);
+      setPublishSuccessMsg(null);
+      setErrorMsg(extractCircleUiError(err, 'Unable to publish right now. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -536,13 +619,75 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
             </div>
           )}
 
-          {/* Title */}
+          {/* Image Upload & Preview (Placed upfront for Image Post mode) */}
+          {mode === 'image' && (
+            <div className="space-y-2.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 shadow-xs transition hover:border-violet-300 hover:bg-violet-50/40">
+                  {preparingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
+                  ) : (
+                    <ImageIcon className="h-4 w-4 text-violet-700" />
+                  )}
+                  <span>
+                    {preparingImage
+                      ? 'Optimizing photo...'
+                      : imageFile
+                        ? 'Change Photo'
+                        : 'Select Photo (Gallery / Computer)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    className="sr-only"
+                    disabled={submitting || preparingImage}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      e.target.value = '';
+                      void handleImagePick(picked);
+                    }}
+                  />
+                </label>
+
+                <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
+                  {imageFile
+                    ? `Ready · ${Math.max(1, Math.round(imageFile.size / 1024))} KB`
+                    : 'JPG, JPEG, PNG, WEBP (≤ 4 MB)'}
+                </span>
+              </div>
+
+              {imagePreviewUrl && (
+                <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white">
+                  <img
+                    src={imagePreviewUrl}
+                    alt="Selected photo preview"
+                    className="max-h-64 w-full object-contain bg-zinc-50"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove selected photo"
+                    disabled={submitting}
+                    onClick={() => {
+                      setImageFile(null);
+                      setErrorMsg(null);
+                    }}
+                    className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white/95 text-zinc-700 shadow-sm transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Title (Optional on Image Posts; auto-filled from caption if blank) */}
           <input
             type="text"
-            required
-            minLength={4}
+            required={mode !== 'image'}
+            minLength={mode === 'image' ? undefined : 4}
             maxLength={140}
             value={title}
+            disabled={submitting}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={
               mode === 'summary'
@@ -551,60 +696,44 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
                   ? 'Notes title (e.g., Carbon Compounds Handwritten Mind Map)'
                   : mode === 'quiz_share'
                     ? 'Post headline (e.g., Who can score 100% on this Trigonometry sprint?)'
-                    : 'Clear academic headline...'
+                    : mode === 'image'
+                      ? 'Headline (optional — auto-filled from caption if blank)'
+                      : 'Clear academic headline...'
             }
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm font-medium text-zinc-900 focus:border-violet-600 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm font-medium text-zinc-900 focus:border-violet-600 focus:bg-white focus:outline-none disabled:opacity-60"
           />
 
           {/* Body / Summary / Caption */}
-          <textarea
-            required
-            minLength={mode === 'pdf_note' ? 10 : 5}
-            maxLength={mode === 'pdf_note' ? 1200 : 3000}
-            rows={mode === 'summary' ? 5 : 4}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={
-              mode === 'summary'
-                ? 'Write bulleted key definitions, NCERT formulas, exceptions, and board exam tips...'
-                : mode === 'pdf_note'
-                  ? 'Describe what chapters, diagrams, and solved examples are inside your notes...'
-                  : 'Share your insight, diagram explanation, or study strategy...'
-            }
-            className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-violet-600 focus:bg-white focus:outline-none"
-          />
-
-          {/* Image Upload Preview */}
-          {mode === 'image' && (
-            <div className="space-y-2 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-100">
-                  <ImageIcon className="h-4 w-4 text-violet-700" />
-                  <span>{imageFile ? 'Change Image' : 'Select Diagram / Note Image'}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) => void handleImagePick(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {imageFile && (
-                  <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
-                    Auto-compressed: {Math.max(1, Math.round(imageFile.size / 1024))} KB
-                  </span>
-                )}
-              </div>
-              {imagePreviewUrl && (
-                <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                  <img
-                    src={imagePreviewUrl}
-                    alt="Upload preview"
-                    className="max-h-56 w-full object-contain"
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          <div>
+            {mode === 'image' && (
+              <label
+                htmlFor="sc-photo-caption"
+                className="mb-1 block text-xs font-semibold text-zinc-700"
+              >
+                Photo Caption
+              </label>
+            )}
+            <textarea
+              id="sc-photo-caption"
+              required
+              minLength={mode === 'pdf_note' ? 10 : 5}
+              maxLength={mode === 'pdf_note' ? 1200 : 3000}
+              rows={mode === 'summary' ? 5 : mode === 'image' ? 3 : 4}
+              value={body}
+              disabled={submitting}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder={
+                mode === 'summary'
+                  ? 'Write bulleted key definitions, NCERT formulas, exceptions, and board exam tips...'
+                  : mode === 'pdf_note'
+                    ? 'Describe what chapters, diagrams, and solved examples are inside your notes...'
+                    : mode === 'image'
+                      ? 'Write a caption explaining your diagram, solved problem, or handwritten notes...'
+                      : 'Share your insight, diagram explanation, or study strategy...'
+              }
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-violet-600 focus:bg-white focus:outline-none disabled:opacity-60"
+            />
+          </div>
 
           {/* PDF Notes Library Upload Fields */}
           {mode === 'pdf_note' && (
@@ -653,8 +782,8 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
                   </span>
                   <input
                     type="file"
-                    accept="application/pdf,image/png,image/jpeg,image/webp"
-                    className="hidden"
+                    accept="application/pdf,image/png,image/jpeg,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+                    className="sr-only"
                     onChange={(e) => setNoteFile(e.target.files?.[0] ?? null)}
                   />
                 </label>
@@ -681,25 +810,44 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
             </p>
           )}
 
-          <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+          {publishSuccessMsg && !errorMsg && (
+            <p
+              role="status"
+              className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{publishSuccessMsg}</span>
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
             <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500">
               <Layers className="h-3.5 w-3.5 text-zinc-400" />
               No YouTube links · Minor-safe moderation
             </span>
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-violet-700 px-5 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-50"
+              disabled={submitting || preparingImage || Boolean(publishSuccessMsg)}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold text-white transition disabled:opacity-60 ${
+                publishSuccessMsg
+                  ? 'bg-emerald-600 hover:bg-emerald-600'
+                  : 'bg-violet-700 hover:bg-violet-800'
+              }`}
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Publishing...
+                  <span>{publishStage || 'Publishing...'}</span>
+                </>
+              ) : publishSuccessMsg ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Published!</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  {mode === 'pdf_note' ? 'Upload Notes' : 'Publish'}
+                  <span>{mode === 'pdf_note' ? 'Upload Notes' : 'Publish'}</span>
                 </>
               )}
             </button>

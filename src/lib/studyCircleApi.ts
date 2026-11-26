@@ -160,6 +160,38 @@ export async function enforceCircleModeration(
   throw new ModerationPenaltyError(payload);
 }
 
+const MAX_RAW_IMAGE_BYTES = 15 * 1024 * 1024;
+const MAX_UPLOAD_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_UPLOAD_PDF_BYTES = 10 * 1024 * 1024;
+
+let cachedFirebaseBucketExists: boolean | null = null;
+
+export function extractCircleUiError(error: unknown, fallback: string): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { error?: string };
+      if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+        return extractCircleUiError(new Error(parsed.error), fallback);
+      }
+    } catch {
+      // Fall through to plain message formatting
+    }
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (lower.includes('missing or insufficient permissions') || lower.includes('permission-denied')) {
+    return 'Permission check blocked this action. Please sign in again and retry.';
+  }
+  if (lower.includes('offline') || lower.includes('unavailable')) {
+    return 'Unable to reach the server right now. Check your connection and retry.';
+  }
+  return trimmed;
+}
+
 function formatStorageUploadError(err: unknown): string {
   const code =
     typeof err === 'object' && err !== null && 'code' in err
@@ -167,115 +199,338 @@ function formatStorageUploadError(err: unknown): string {
       : '';
   const msg = err instanceof Error ? err.message : String(err ?? '');
   if (code.includes('unauthorized') || msg.toLowerCase().includes('permission')) {
-    return 'Storage permission denied for this file. Ensure you are signed in and the file matches size limits (Images ≤ 4 MB, PDFs ≤ 10 MB).';
+    return 'Storage permission denied for this file. Ensure you are signed in and the image is JPG, JPEG, PNG, or WEBP (≤ 4 MB).';
+  }
+  if (code.includes('unauthenticated')) {
+    return 'Please sign in before uploading photos.';
+  }
+  if (code.includes('quota')) {
+    return 'Storage quota exceeded. Please try again later or upload a smaller image.';
   }
   if (code.includes('canceled')) {
     return 'File upload was cancelled.';
   }
-  return msg || 'Failed to upload file. Please retry with a smaller image or PDF.';
+  if (code.includes('retry-limit-exceeded') || msg.toLowerCase().includes('timed out')) {
+    return 'Upload timed out. Check your internet connection and retry with a smaller photo.';
+  }
+  return msg || 'Failed to upload file. Please retry with a smaller JPG, PNG, or WEBP image.';
+}
+
+export function validateCircleImageFile(
+  file: File,
+): 'image/jpeg' | 'image/png' | 'image/webp' {
+  if (!file || file.size < 32) {
+    throw new Error('Selected image file is empty or unreadable. Please pick another photo.');
+  }
+  if (file.size > MAX_RAW_IMAGE_BYTES) {
+    throw new Error(
+      'Image is too large (max 15 MB before compression). Please choose a smaller photo.',
+    );
+  }
+
+  const mime = (file.type || '').trim().toLowerCase();
+  const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+  const ext = extMatch ? extMatch[1] : '';
+
+  if (mime === 'image/jpeg' || mime === 'image/jpg') return 'image/jpeg';
+  if (mime === 'image/png') return 'image/png';
+  if (mime === 'image/webp') return 'image/webp';
+
+  // Some mobile gallery pickers omit file.type or report application/octet-stream
+  if (!mime || mime === 'application/octet-stream') {
+    if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+    if (ext === 'png') return 'image/png';
+    if (ext === 'webp') return 'image/webp';
+  }
+
+  throw new Error(
+    'Unsupported image format. Please select a JPG, JPEG, PNG, or WEBP photo.',
+  );
+}
+
+function renderCanvasToBlob(
+  img: HTMLImageElement,
+  maxDim: number,
+  outputMime: 'image/jpeg' | 'image/webp' | 'image/png',
+  quality: number,
+): Promise<Blob | null> {
+  let { width, height } = img;
+  if (width > maxDim || height > maxDim) {
+    const ratio = Math.min(maxDim / width, maxDim / height);
+    width = Math.max(1, Math.round(width * ratio));
+    height = Math.max(1, Math.round(height * ratio));
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return Promise.resolve(null);
+
+  if (outputMime === 'image/jpeg') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), outputMime, quality);
+  });
 }
 
 export async function compressCircleImage(file: File): Promise<File> {
-  if (!file.type.startsWith('image/') || file.type === 'image/gif') {
-    return file;
-  }
-  return new Promise((resolve) => {
-    const img = new Image();
+  const normalizedMime = validateCircleImageFile(file);
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const imageEl = new Image();
     const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      try {
-        const maxDim = 1440;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          const ratio = Math.min(maxDim / width, maxDim / height);
-          width = Math.max(1, Math.round(width * ratio));
-          height = Math.max(1, Math.round(height * ratio));
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          URL.revokeObjectURL(objectUrl);
-          resolve(file);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(
-          (blob) => {
-            URL.revokeObjectURL(objectUrl);
-            if (!blob || blob.size >= file.size) {
-              resolve(file);
-              return;
-            }
-            const nextName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-            resolve(new File([blob], nextName, { type: 'image/jpeg' }));
-          },
-          'image/jpeg',
-          0.82,
-        );
-      } catch {
-        URL.revokeObjectURL(objectUrl);
-        resolve(file);
-      }
-    };
-    img.onerror = () => {
+    imageEl.onload = () => {
       URL.revokeObjectURL(objectUrl);
-      resolve(file);
+      resolve(imageEl);
     };
-    img.src = objectUrl;
+    imageEl.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(
+        new Error(
+          'Could not read this image. Please select a valid JPG, JPEG, PNG, or WEBP photo.',
+        ),
+      );
+    };
+    imageEl.src = objectUrl;
   });
+
+  const baseName = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]/g, '_') || 'photo';
+  const targetMime: 'image/jpeg' | 'image/webp' =
+    normalizedMime === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  const targetExt = targetMime === 'image/webp' ? '.webp' : '.jpg';
+
+  const attempts: Array<{ maxDim: number; quality: number }> = [
+    { maxDim: 1440, quality: 0.84 },
+    { maxDim: 1200, quality: 0.72 },
+    { maxDim: 960, quality: 0.58 },
+  ];
+
+  for (const step of attempts) {
+    const blob = await renderCanvasToBlob(img, step.maxDim, targetMime, step.quality);
+    if (!blob) continue;
+
+    // Keep original file if it is already smaller and within the 4 MB limit
+    if (
+      step.maxDim === 1440 &&
+      file.size <= MAX_UPLOAD_IMAGE_BYTES &&
+      blob.size >= file.size
+    ) {
+      const origExt =
+        normalizedMime === 'image/png' ? '.png' : normalizedMime === 'image/webp' ? '.webp' : '.jpg';
+      const normalizedName = file.name.toLowerCase().endsWith(origExt)
+        ? file.name
+        : `${baseName}${origExt}`;
+      return new File([file], normalizedName, { type: normalizedMime });
+    }
+
+    if (blob.size <= MAX_UPLOAD_IMAGE_BYTES) {
+      return new File([blob], `${baseName}${targetExt}`, { type: targetMime });
+    }
+  }
+
+  throw new Error(
+    'Image is still larger than 4 MB after optimization. Please select a smaller photo.',
+  );
+}
+
+async function isFirebaseStorageBucketProvisioned(): Promise<boolean> {
+  if (cachedFirebaseBucketExists !== null) {
+    return cachedFirebaseBucketExists;
+  }
+  const bucket = storage.app.options.storageBucket;
+  if (!bucket) {
+    cachedFirebaseBucketExists = false;
+    return false;
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 3000);
+  try {
+    const resp = await fetch(
+      `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o?prefix=study_circle/&maxResults=1`,
+      { signal: controller.signal },
+    );
+    if (resp.status === 404) {
+      const text = (await resp.text().catch(() => '')).toLowerCase();
+      if (text.includes('not found') || text.includes('does not exist')) {
+        cachedFirebaseBucketExists = false;
+        return false;
+      }
+    }
+    // 200, 401, 403 all confirm the bucket exists and Firebase Storage is active
+    if (resp.status === 200 || resp.status === 401 || resp.status === 403) {
+      cachedFirebaseBucketExists = true;
+      return true;
+    }
+    return true;
+  } catch {
+    // Network/timeout: let uploadBytesResumable try normally
+    return true;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function isBucketMissingStorageError(err: unknown): boolean {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '').toLowerCase()
+      : '';
+  const serverResponse =
+    typeof err === 'object' && err !== null && 'serverResponse' in err
+      ? String((err as { serverResponse?: unknown }).serverResponse || '').toLowerCase()
+      : '';
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    code.includes('bucket-not-found') ||
+    serverResponse.includes('"code": 404') ||
+    serverResponse.includes('"code":404') ||
+    serverResponse.includes('bucket does not exist') ||
+    msg.includes('bucket does not exist') ||
+    (code === 'storage/unknown' && serverResponse.includes('not found'))
+  );
+}
+
+async function uploadViaExistingServerMedia(params: {
+  file: File;
+  section: 'posts' | 'doubts' | 'library' | 'groups' | 'avatars';
+  isPdf: boolean;
+  onProgress?: (percent: number) => void;
+}): Promise<{ url: string; fileType: 'image' | 'pdf'; fileName: string; sizeLabel: string }> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Please sign in to upload study materials or photos.');
+  }
+
+  params.onProgress?.(25);
+  const idToken = await user.getIdToken();
+  const contentType = params.isPdf ? 'application/pdf' : params.file.type || 'image/jpeg';
+
+  params.onProgress?.(55);
+  const resp = await fetch('/api/study-circle/media/upload', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': contentType,
+      'x-media-section': params.section,
+      'x-media-type': params.isPdf ? 'pdf' : 'image',
+      'x-media-name': encodeURIComponent(params.file.name || 'studyverse_upload'),
+    },
+    body: params.file,
+  });
+
+  const data = (await resp.json().catch(() => ({}))) as {
+    ok?: boolean;
+    error?: string;
+    url?: string;
+    fileType?: 'image' | 'pdf';
+    fileName?: string;
+    sizeBytes?: number;
+  };
+
+  if (!resp.ok || !data.ok || !data.url) {
+    throw new Error(data.error || `Upload failed (${resp.status}). Please retry.`);
+  }
+
+  params.onProgress?.(100);
+  const bytes = data.sizeBytes || params.file.size;
+  const kb = Math.max(1, Math.round(bytes / 1024));
+  const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+  return {
+    url: data.url,
+    fileType: data.fileType || (params.isPdf ? 'pdf' : 'image'),
+    fileName: (data.fileName || params.file.name).slice(0, 160),
+    sizeLabel,
+  };
 }
 
 export async function uploadCircleAttachment(params: {
   file: File;
   section: 'posts' | 'doubts' | 'library' | 'groups' | 'avatars';
   allowPdf?: boolean;
+  onProgress?: (percent: number) => void;
 }): Promise<{ url: string; fileType: 'image' | 'pdf'; fileName: string; sizeLabel: string }> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('Please sign in to upload study materials or images.');
+    throw new Error('Please sign in to upload study materials or photos.');
   }
 
   const isPdf =
     params.file.type === 'application/pdf' ||
     params.file.name.toLowerCase().endsWith('.pdf');
-  const isImage = params.file.type.startsWith('image/');
-
-  if (!isImage && !(params.allowPdf && isPdf)) {
-    throw new Error(
-      params.allowPdf
-        ? 'Only image files (JPG, PNG, WebP) and PDFs are supported.'
-        : 'Only image files (JPG, PNG, WebP) are supported here.',
-    );
-  }
 
   let preparedFile = params.file;
-  if (isImage) {
-    preparedFile = await compressCircleImage(params.file);
-    if (preparedFile.size > 4 * 1024 * 1024) {
-      throw new Error('Compressed image still exceeds 4 MB. Please pick a smaller image.');
+  if (isPdf) {
+    if (!params.allowPdf) {
+      throw new Error('Only JPG, JPEG, PNG, or WEBP photos are supported here.');
     }
-  } else if (preparedFile.size > 10 * 1024 * 1024) {
-    throw new Error('PDF file exceeds the 10 MB limit.');
+    if (preparedFile.size < 32) {
+      throw new Error('Selected PDF file is empty.');
+    }
+    if (preparedFile.size > MAX_UPLOAD_PDF_BYTES) {
+      throw new Error('PDF file exceeds the 10 MB limit.');
+    }
+  } else {
+    preparedFile = await compressCircleImage(params.file);
+    if (preparedFile.size > MAX_UPLOAD_IMAGE_BYTES) {
+      throw new Error('Compressed image still exceeds 4 MB. Please pick a smaller photo.');
+    }
   }
 
   const cleanName = preparedFile.name
     .replace(/[^a-zA-Z0-9._-]/g, '_')
     .slice(0, 96);
   const path = `study_circle/${user.uid}/${params.section}/${Date.now()}_${cleanName}`;
-  const fileRef = storageRef(storage, path);
+  const kb = Math.max(1, Math.round(preparedFile.size / 1024));
+  const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
 
+  const bucketProvisioned = await isFirebaseStorageBucketProvisioned();
+  if (!bucketProvisioned) {
+    return uploadViaExistingServerMedia({
+      file: preparedFile,
+      section: params.section,
+      isPdf,
+      onProgress: params.onProgress,
+    });
+  }
+
+  const fileRef = storageRef(storage, path);
   try {
     await new Promise<void>((resolve, reject) => {
       const task = uploadBytesResumable(fileRef, preparedFile, {
         contentType: isPdf ? 'application/pdf' : preparedFile.type || 'image/jpeg',
       });
-      task.on('state_changed', undefined, reject, () => resolve());
+      const stallTimer = window.setTimeout(() => {
+        try {
+          task.cancel();
+        } catch {
+          // Ignore cancel error
+        }
+        reject(new Error('Upload timed out. Please check your connection and try again.'));
+      }, 20000);
+
+      task.on(
+        'state_changed',
+        (snap) => {
+          if (params.onProgress && snap.totalBytes > 0) {
+            params.onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100));
+          }
+        },
+        (err) => {
+          window.clearTimeout(stallTimer);
+          reject(err);
+        },
+        () => {
+          window.clearTimeout(stallTimer);
+          resolve();
+        },
+      );
     });
     const url = await getDownloadURL(fileRef);
-    const kb = Math.max(1, Math.round(preparedFile.size / 1024));
-    const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
     return {
       url,
       fileType: isPdf ? 'pdf' : 'image',
@@ -283,6 +538,15 @@ export async function uploadCircleAttachment(params: {
       sizeLabel,
     };
   } catch (err) {
+    if (isBucketMissingStorageError(err)) {
+      cachedFirebaseBucketExists = false;
+      return uploadViaExistingServerMedia({
+        file: preparedFile,
+        section: params.section,
+        isPdf,
+        onProgress: params.onProgress,
+      });
+    }
     throw new Error(formatStorageUploadError(err));
   }
 }
@@ -661,9 +925,15 @@ export async function fetchCirclePostsPage(params: {
   } catch (error) {
     if (isMissingIndexError(error)) {
       try {
-        const fallbackSnap = await getDocs(
-          query(collection(db, path), where('isHidden', '==', false), limit(40)),
-        );
+        const fallbackQuery = params.authorUid
+          ? query(
+              collection(db, path),
+              where('isHidden', '==', false),
+              where('authorUid', '==', params.authorUid),
+              limit(100),
+            )
+          : query(collection(db, path), where('isHidden', '==', false), limit(150));
+        const fallbackSnap = await getDocs(fallbackQuery);
         const items = applyClientFilters(fallbackSnap.docs.map((d) => d.data() as CirclePost));
         return { items, lastDoc: null, hasMore: false };
       } catch (innerError) {
@@ -701,7 +971,20 @@ export async function createCirclePost(params: {
     throw new Error('Sign in to publish to Study Circle.');
   }
 
-  await enforceCircleModeration(params.author, [
+  // Refresh authoritative profile counters so stale client state never trips Firestore update rules
+  let authoritativeProfile = params.author;
+  let profileDocExists = false;
+  try {
+    const freshSnap = await getDoc(doc(db, 'circle_profiles', params.author.uid));
+    if (freshSnap.exists()) {
+      authoritativeProfile = freshSnap.data() as CircleProfile;
+      profileDocExists = true;
+    }
+  } catch {
+    // Proceed with provided profile if read is temporarily unavailable
+  }
+
+  await enforceCircleModeration(authoritativeProfile, [
     params.title,
     params.body,
     params.chapterTopic,
@@ -711,8 +994,15 @@ export async function createCirclePost(params: {
   const title = params.title.trim().slice(0, 160);
   const body = params.body.trim().slice(0, 3000);
   if (title.length < 3 || body.length < 5) {
-    throw new Error('Please enter a descriptive title and at least a short explanation.');
+    throw new Error('Please enter a title (min 3 characters) and caption/explanation (min 5 characters).');
   }
+
+  const rawUsername = (authoritativeProfile.username || '').trim();
+  const safeUsername =
+    rawUsername.length >= 2
+      ? rawUsername.slice(0, 40)
+      : buildDefaultUsername(authoritativeProfile.displayName || 'Student', params.author.uid);
+  const safeAuthorName = (authoritativeProfile.displayName || 'Student').trim().slice(0, 60) || 'Student';
 
   const id = sanitizeCircleId(`post_${user.uid.slice(0, 8)}_${Date.now()}`);
   const createdAtIso = new Date().toISOString();
@@ -720,12 +1010,12 @@ export async function createCirclePost(params: {
   const post: CirclePost = {
     id,
     authorUid: params.author.uid,
-    authorName: params.author.displayName.slice(0, 60),
-    authorUsername: params.author.username.slice(0, 40),
-    authorAvatar: params.author.avatarUrl.slice(0, 500),
-    authorClass: params.author.classLevel,
-    authorTier: params.author.contributorTier,
-    authorGolden: params.author.goldenVerified,
+    authorName: safeAuthorName,
+    authorUsername: safeUsername,
+    authorAvatar: (authoritativeProfile.avatarUrl || '').slice(0, 500),
+    authorClass: authoritativeProfile.classLevel || params.classLevel,
+    authorTier: authoritativeProfile.contributorTier || 'Member',
+    authorGolden: Boolean(authoritativeProfile.goldenVerified),
     kind: params.kind,
     classLevel: params.classLevel,
     subject: params.subject,
@@ -749,19 +1039,23 @@ export async function createCirclePost(params: {
     createdAtIso,
   };
 
-  const nextPoints = params.author.reputationPoints + REPUTATION_POINTS.createPost;
+  const basePoints = Math.max(0, Number(authoritativeProfile.reputationPoints || 0));
+  const basePosts = Math.max(0, Number(authoritativeProfile.postsCount || 0));
+  const nextPoints = basePoints + REPUTATION_POINTS.createPost;
   const batch = writeBatch(db);
   batch.set(doc(db, 'circle_posts', id), {
     ...post,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
-  batch.update(doc(db, 'circle_profiles', params.author.uid), {
-    reputationPoints: nextPoints,
-    postsCount: params.author.postsCount + 1,
-    contributorTier: computeContributorTier(nextPoints),
-    updatedAt: serverTimestamp(),
-  });
+  if (profileDocExists) {
+    batch.update(doc(db, 'circle_profiles', params.author.uid), {
+      reputationPoints: nextPoints,
+      postsCount: basePosts + 1,
+      contributorTier: computeContributorTier(nextPoints),
+      updatedAt: serverTimestamp(),
+    });
+  }
 
   try {
     await batch.commit();

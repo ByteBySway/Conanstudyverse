@@ -3277,3 +3277,112 @@ export async function createEncryptedBackupSnapshot(admin: AuthenticatedUser, re
     };
   });
 }
+
+// ============================================================================
+// STUDY CIRCLE MEDIA STORAGE (FALLBACK WHEN FIREBASE STORAGE BUCKET IS UNPROVISIONED)
+// ============================================================================
+
+const CIRCLE_MEDIA_DIR = path.join(PRIVATE_NOTES_DIR, 'circle_media');
+const ALLOWED_MEDIA_SECTIONS = new Set(['posts', 'doubts', 'library', 'groups', 'avatars']);
+
+function detectImageExtensionAndMime(buffer: Buffer): { ext: '.jpg' | '.png' | '.webp'; mimeType: string } | null {
+  if (
+    buffer.length > 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return { ext: '.png', mimeType: 'image/png' };
+  }
+  if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { ext: '.jpg', mimeType: 'image/jpeg' };
+  }
+  if (
+    buffer.length > 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: '.webp', mimeType: 'image/webp' };
+  }
+  return null;
+}
+
+export async function saveCircleMediaUpload(
+  authUser: AuthenticatedUser,
+  params: {
+    section: string;
+    claimedType: 'image' | 'pdf';
+    originalFileName: string;
+  },
+  fileBuffer: Buffer,
+): Promise<{
+  url: string;
+  fileType: 'image' | 'pdf';
+  fileName: string;
+  sizeBytes: number;
+}> {
+  const section = ALLOWED_MEDIA_SECTIONS.has(params.section) ? params.section : 'posts';
+  if (fileBuffer.length < 32) {
+    throw new HttpError(400, 'Selected file is empty or unreadable.');
+  }
+
+  let ext: '.jpg' | '.png' | '.webp' | '.pdf';
+  if (params.claimedType === 'pdf') {
+    validateFileMagicBytes(fileBuffer, 'pdf');
+    if (fileBuffer.length > 10 * 1024 * 1024) {
+      throw new HttpError(400, 'PDF file exceeds the 10 MB limit.');
+    }
+    ext = '.pdf';
+  } else {
+    const detected = detectImageExtensionAndMime(fileBuffer);
+    if (!detected) {
+      throw new HttpError(400, 'Only genuine JPG, JPEG, PNG, or WEBP images are accepted.');
+    }
+    if (fileBuffer.length > 4 * 1024 * 1024) {
+      throw new HttpError(400, 'Image exceeds the 4 MB storage limit.');
+    }
+    ext = detected.ext;
+  }
+
+  fs.mkdirSync(CIRCLE_MEDIA_DIR, { recursive: true });
+  const uidPrefix = authUser.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8).toLowerCase() || 'usr';
+  const storedFileName = `${section}_${uidPrefix}_${crypto.randomBytes(6).toString('hex')}_${Date.now()}${ext}`;
+  fs.writeFileSync(path.join(CIRCLE_MEDIA_DIR, storedFileName), fileBuffer);
+
+  const safeOriginalName = path
+    .basename(params.originalFileName || `studyverse_${section}${ext}`)
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 120);
+
+  return {
+    url: `/api/study-circle/media/${storedFileName}`,
+    fileType: params.claimedType === 'pdf' ? 'pdf' : 'image',
+    fileName: safeOriginalName || storedFileName,
+    sizeBytes: fileBuffer.length,
+  };
+}
+
+export function readCircleMediaFile(rawFileName: string): {
+  filePath: string;
+  mimeType: string;
+  fileName: string;
+} {
+  const cleanName = path.basename(String(rawFileName || '').trim());
+  if (!/^[a-z]+_[a-z0-9]+_[a-f0-9]+_[0-9]+\.(jpg|png|webp|pdf)$/.test(cleanName)) {
+    throw new HttpError(404, 'Media file not found.');
+  }
+  const filePath = path.join(CIRCLE_MEDIA_DIR, cleanName);
+  if (!fs.existsSync(filePath)) {
+    throw new HttpError(404, 'Media file not found.');
+  }
+  const mimeType = cleanName.endsWith('.png')
+    ? 'image/png'
+    : cleanName.endsWith('.webp')
+      ? 'image/webp'
+      : cleanName.endsWith('.pdf')
+        ? 'application/pdf'
+        : 'image/jpeg';
+  return { filePath, mimeType, fileName: cleanName };
+}
+

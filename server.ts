@@ -69,7 +69,10 @@ async function startServer() {
     },
   });
   app.use((req, res, next) => {
-    if (req.path === '/api/study-circle/notes/upload') {
+    if (
+      req.path === '/api/study-circle/notes/upload' ||
+      req.path === '/api/study-circle/media/upload'
+    ) {
       next();
       return;
     }

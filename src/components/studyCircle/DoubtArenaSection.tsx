@@ -13,8 +13,10 @@ import {
 } from 'lucide-react';
 import { CIRCLE_CHAPTERS_BY_CLASS, CIRCLE_SUBJECTS } from '../../data/studyCircleCatalog';
 import {
+  compressCircleImage,
   createCircleDoubt,
   enforceCircleModeration,
+  extractCircleUiError,
   fetchDoubtAnswers,
   fetchDoubtsPage,
   formatCircleDate,
@@ -166,7 +168,7 @@ export const DoubtArenaSection: React.FC<DoubtArenaSectionProps> = ({
       setAskOpen(false);
       setActiveDoubtId(created.id);
     } catch (err) {
-      setAskError(err instanceof Error ? err.message : 'Unable to post question.');
+      setAskError(extractCircleUiError(err, 'Unable to post question.'));
     } finally {
       setSubmittingDoubt(false);
     }
@@ -384,9 +386,28 @@ export const DoubtArenaSection: React.FC<DoubtArenaSectionProps> = ({
                 <span>{imageFile ? imageFile.name.slice(0, 28) : 'Attach Question Image'}</span>
                 <input
                   type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0] ?? null;
+                    e.target.value = '';
+                    setAskError(null);
+                    if (!picked) {
+                      setImageFile(null);
+                      return;
+                    }
+                    void compressCircleImage(picked)
+                      .then(setImageFile)
+                      .catch((err) => {
+                        setImageFile(null);
+                        setAskError(
+                          extractCircleUiError(
+                            err,
+                            'Please select a valid JPG, JPEG, PNG, or WEBP image.',
+                          ),
+                        );
+                      });
+                  }}
                 />
               </label>
 

@@ -752,7 +752,7 @@ service cloud.firestore {
 
     // --- 2. LEADERBOARD ENTRIES (Public Non-PII Ranking Records) ---
     match /leaderboard_entries/{userId} {
-      allow get: if isValidId(userId) && existing().rankScore >= 0;
+      allow get: if isValidId(userId) && (resource == null || existing().rankScore >= 0);
       allow list: if resource.data.rankScore >= 0;
 
       allow create: if isSignedIn()
@@ -963,7 +963,7 @@ service cloud.firestore {
 
     // --- 12. STUDY CIRCLE: PUBLIC ACADEMIC PROFILES (Zero PII) ---
     match /circle_profiles/{userId} {
-      allow get: if isValidId(userId) && existing().reputationPoints >= 0;
+      allow get: if isValidId(userId) && (resource == null || existing().reputationPoints >= 0);
       allow list: if resource.data.reputationPoints >= 0;
 
       allow create: if isSignedIn()
@@ -1106,7 +1106,7 @@ service cloud.firestore {
     // --- 13. STUDY CIRCLE: COMMUNITY FEED POSTS & COMMENTS ---
     match /circle_posts/{postId} {
       allow get: if isValidId(postId) && (
-        existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
+        resource == null || existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
       );
       allow list: if resource.data.isHidden == false || isAdmin();
 
@@ -1197,7 +1197,7 @@ service cloud.firestore {
     // --- 14. STUDY CIRCLE: DOUBT ARENA & PEER SOLUTIONS ---
     match /circle_doubts/{doubtId} {
       allow get: if isValidId(doubtId) && (
-        existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
+        resource == null || existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
       );
       allow list: if resource.data.isHidden == false || isAdmin();
 
@@ -1313,7 +1313,7 @@ service cloud.firestore {
 
     // --- 15. STUDY CIRCLE: STUDY GROUPS, MEMBERS & DISCUSSIONS ---
     match /circle_groups/{groupId} {
-      allow get: if isValidId(groupId) && existing().memberCount >= 0;
+      allow get: if isValidId(groupId) && (resource == null || existing().memberCount >= 0);
       allow list: if resource.data.memberCount >= 0;
 
       allow create: if isSignedIn()
@@ -1356,7 +1356,7 @@ service cloud.firestore {
       allow delete: if isValidId(groupId) && (isOwner(existing().creatorUid) || isAdmin());
 
       match /members/{uid} {
-        allow get: if isValidId(groupId) && isValidId(uid) && existing().groupId == groupId;
+        allow get: if isValidId(groupId) && isValidId(uid) && (resource == null || existing().groupId == groupId);
         allow list: if resource.data.groupId == groupId;
         allow create: if isSignedIn()
           && isValidId(groupId)
@@ -1395,7 +1395,7 @@ service cloud.firestore {
     // --- 16. STUDY CIRCLE: KNOWLEDGE LIBRARY ---
     match /circle_library/{itemId} {
       allow get: if isValidId(itemId) && (
-        existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
+        resource == null || existing().isHidden == false || isAdmin() || isOwner(existing().authorUid)
       );
       allow list: if resource.data.isHidden == false || isAdmin();
 
@@ -1478,7 +1478,7 @@ service cloud.firestore {
 
     // --- 18. STUDY CIRCLE: CONTENT MODERATION REPORTS ---
     match /circle_reports/{reportId} {
-      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(reportId) && (resource == null || existing().reporterUid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.reporterUid == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()

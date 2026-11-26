@@ -807,6 +807,7 @@ export const StudyCircleShell: React.FC<StudyCircleShellProps> = ({
               followingUids={followingUids}
               blockedUids={blockedUids}
               blockedUsers={socialState?.blockedUsers || []}
+              newlyCreatedPost={newlyCreatedPost}
               onBackToOwnProfile={() => setInspectProfileUid(null)}
               onProfileUpdated={(updated) => {
                 setCircleProfile(updated);
@@ -1143,6 +1144,7 @@ export const StudyCircleShell: React.FC<StudyCircleShellProps> = ({
         onRequireAuth={() => onOpenAuth('login')}
         onPostCreated={(createdPost) => {
           setNewlyCreatedPost(createdPost);
+          setActiveWorld(createdPost.classLevel);
           onNavigateSection('home');
           handleProfileMutated();
         }}

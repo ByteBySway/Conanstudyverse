@@ -82,6 +82,7 @@ interface ProfileSectionProps {
   followingUids: Set<string>;
   blockedUids?: Set<string>;
   blockedUsers?: PublicMiniUser[];
+  newlyCreatedPost?: CirclePost | null;
   onBackToOwnProfile: () => void;
   onProfileUpdated: (updated: CircleProfile) => void;
   onEconomyUpdated: (student: StudentEconomyAccount, wallet: WalletSummary) => void;
@@ -105,6 +106,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
   followingUids,
   blockedUids,
   blockedUsers = [],
+  newlyCreatedPost = null,
   onBackToOwnProfile,
   onProfileUpdated,
   onEconomyUpdated,
@@ -203,19 +205,34 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
         sort: 'latest',
         pageSize: 12,
       });
-      setUserPosts(page.items);
+      const withNewest =
+        newlyCreatedPost &&
+        newlyCreatedPost.authorUid === uid &&
+        !page.items.some((p) => p.id === newlyCreatedPost.id)
+          ? [newlyCreatedPost, ...page.items]
+          : page.items;
+      setUserPosts(withNewest);
       setPostsCursor(page.lastDoc);
       setPostsHasMore(page.hasMore);
     } finally {
       setLoadingPosts(false);
     }
-  }, []);
+  }, [newlyCreatedPost]);
 
   useEffect(() => {
     if (!profile?.uid) return;
     void loadSocialGraph(profile.uid);
     void loadUserPosts(profile.uid);
   }, [profile?.uid, loadSocialGraph, loadUserPosts]);
+
+  useEffect(() => {
+    if (!newlyCreatedPost || !profile?.uid) return;
+    if (newlyCreatedPost.authorUid !== profile.uid) return;
+    setUserPosts((prev) => {
+      if (prev.some((p) => p.id === newlyCreatedPost.id)) return prev;
+      return [newlyCreatedPost, ...prev];
+    });
+  }, [newlyCreatedPost, profile?.uid]);
 
   const handleLoadMorePosts = async () => {
     if (!profile?.uid || !postsCursor || !postsHasMore || loadingMorePosts) return;
@@ -1076,12 +1093,22 @@ export const ProfileSection: React.FC<ProfileSectionProps> = ({
                       </p>
 
                       {post.attachmentUrl && post.attachmentType === 'image' && (
-                        <img
-                          src={post.attachmentUrl}
-                          alt={post.title || 'Post visual'}
-                          loading="lazy"
-                          className="mt-2.5 max-h-48 w-full rounded-xl border border-zinc-200 object-cover"
-                        />
+                        <a
+                          href={post.attachmentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2.5 block overflow-hidden rounded-xl border border-zinc-200 bg-zinc-50"
+                        >
+                          <img
+                            src={post.attachmentUrl}
+                            alt={post.title || 'Post visual'}
+                            loading="lazy"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                            className="max-h-56 w-full object-contain"
+                          />
+                        </a>
                       )}
 
                       {post.attachmentUrl && post.attachmentType === 'pdf' && (
