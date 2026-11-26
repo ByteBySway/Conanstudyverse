@@ -548,67 +548,12 @@ export async function uploadCircleAttachment(params: {
   const kb = Math.max(1, Math.round(preparedFile.size / 1024));
   const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
 
-  const bucketProvisioned = await isFirebaseStorageBucketProvisioned();
-  if (!bucketProvisioned) {
-    return uploadViaExistingServerMedia({
-      file: preparedFile,
-      section: params.section,
-      isPdf,
-      onProgress: params.onProgress,
-    });
-  }
-
-  const fileRef = storageRef(storage, path);
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const task = uploadBytesResumable(fileRef, preparedFile, {
-        contentType: isPdf ? 'application/pdf' : preparedFile.type || 'image/jpeg',
-      });
-      const stallTimer = window.setTimeout(() => {
-        try {
-          task.cancel();
-        } catch {
-          // Ignore cancel error
-        }
-        reject(new Error('Upload timed out. Please check your connection and try again.'));
-      }, 20000);
-
-      task.on(
-        'state_changed',
-        (snap) => {
-          if (params.onProgress && snap.totalBytes > 0) {
-            params.onProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100));
-          }
-        },
-        (err) => {
-          window.clearTimeout(stallTimer);
-          reject(err);
-        },
-        () => {
-          window.clearTimeout(stallTimer);
-          resolve();
-        },
-      );
-    });
-    const url = await getDownloadURL(fileRef);
-    return {
-      url,
-      fileType: isPdf ? 'pdf' : 'image',
-      fileName: preparedFile.name.slice(0, 160),
-      sizeLabel,
-    };
-  } catch (err) {
-    if (isBucketMissingStorageError(err)) {
-      cachedFirebaseBucketExists = false;
-      return uploadViaExistingServerMedia({
-        file: preparedFile,
-        section: params.section,
-        isPdf,
-        onProgress: params.onProgress,
-      });
-    }
-    throw new Error(formatStorageUploadError(err));
-  }
+  return uploadViaExistingServerMedia({
+    file: preparedFile,
+    section: params.section,
+    isPdf,
+    onProgress: params.onProgress,
+  });
 }
 
 // ================= PROFILES & FOLLOWING & BOOKMARKS =================
