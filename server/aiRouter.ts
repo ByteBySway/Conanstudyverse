@@ -29,16 +29,16 @@ export interface ConanSystemConfig {
 
 export const DEFAULT_CONFIG: ConanSystemConfig = {
   activeProvider: 'gemini',
-  defaultModel: 'gemini-4-hydrogen',
+  defaultModel: 'gemini-3.8-flash',
   availableProviders: ['gemini', 'openai', 'anthropic'],
   taskModelMapping: {
-    SIMPLE_QUESTION: 'gemini-3.1-flash-lite',
-    MATH_PROBLEM: 'gemini-4-hydrogen',
-    COMPLEX_REASONING: 'gemini-4-carbon',
-    SCIENCE_EXPLANATION: 'gemini-4-neon',
-    LONG_FORM_ANSWER: 'gemini-4-hydrogen',
-    EXAM_PREPARATION: 'gemini-4-hydrogen',
-    GENERAL_CONVERSATION: 'gemini-3.1-flash-lite',
+    SIMPLE_QUESTION: 'gemini-3.5-flash-lite',
+    MATH_PROBLEM: 'gemini-3.8-flash',
+    COMPLEX_REASONING: 'gemini-3.8-flash',
+    SCIENCE_EXPLANATION: 'gemini-3.8-flash',
+    LONG_FORM_ANSWER: 'gemini-3.8-flash',
+    EXAM_PREPARATION: 'gemini-3.8-flash',
+    GENERAL_CONVERSATION: 'gemini-3.5-flash-lite',
   },
   dailyRequestLimit: 150,
   maxInputChars: 14000,
@@ -156,33 +156,68 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
       },
     });
 
-    let fullText = '';
-    const targetModel = params.model || DEFAULT_CONFIG.defaultModel;
+    const requestedModel = params.model || DEFAULT_CONFIG.defaultModel;
+    const candidateModels = Array.from(
+      new Set([
+        requestedModel,
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-1.5-flash',
+      ]),
+    );
 
-    try {
-      const stream = await ai.models.generateContentStream({
-        model: targetModel,
-        contents: params.contents,
-        config: {
-          systemInstruction: params.systemInstruction,
-          tools: [{ googleSearch: {} }],
-        },
-      });
+    let lastError: unknown = null;
+    let successfulResult: { fullText: string; modelUsed: string } | null = null;
 
-      for await (const chunk of stream) {
-        if (params.signal?.aborted) break;
-        const delta = chunk.text || '';
-        if (delta) {
-          fullText += delta;
-          params.onDelta(delta);
+    for (const testModel of candidateModels) {
+      try {
+        console.log(`[CONAN AI Verification] Testing model generation with: ${testModel}`);
+        let fullText = '';
+        const startTime = Date.now();
+        const stream = await ai.models.generateContentStream({
+          model: testModel,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            tools: [{ googleSearch: {} }],
+          },
+        });
+
+        for await (const chunk of stream) {
+          if (params.signal?.aborted) break;
+          const delta = chunk.text || '';
+          if (delta) {
+            fullText += delta;
+            params.onDelta(delta);
+          }
+        }
+
+        const duration = Date.now() - startTime;
+        console.log(
+          `[CONAN AI Verification SUCCESS] Model verified and working: ${testModel} (Time: ${duration}ms, Chars: ${fullText.length})`,
+        );
+
+        successfulResult = { fullText, modelUsed: testModel };
+        break;
+      } catch (err: unknown) {
+        lastError = err;
+        const errMessage = err instanceof Error ? err.message : String(err);
+        console.warn(`[CONAN AI Verification WARN] Model ${testModel} failed: ${errMessage}`);
+
+        if (/RESOURCE_EXHAUSTED|429/i.test(errMessage)) {
+          throw new Error('AI request rate limit or quota exhausted. Please check your plan or wait a moment.');
         }
       }
-    } catch (apiErr) {
-      console.error('Gemini API generateContentStream error:', apiErr);
-      throw apiErr;
     }
 
-    return { fullText, modelUsed: targetModel };
+    if (!successfulResult) {
+      const msg = lastError instanceof Error ? lastError.message : String(lastError);
+      throw new Error(`All candidate Gemini models failed verification. Last error: ${msg}`);
+    }
+
+    return successfulResult;
   }
 }
 
@@ -228,9 +263,18 @@ export class MultiModelRouter {
   }
 
   public resolveModelForTask(task: TaskCategory, requestedModel?: string): string {
+    const modelMap: Record<string, string> = {
+      'gemini-4-carbon': 'gemini-2.5-pro',
+      'gemini-4-neon': 'gemini-2.5-flash',
+      'gemini-4-hydrogen': 'gemini-2.5-flash',
+      'gemini-3.1-flash-lite': 'gemini-2.5-flash',
+    };
+    if (requestedModel && modelMap[requestedModel]) {
+      return modelMap[requestedModel];
+    }
     if (
       requestedModel &&
-      ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'].includes(
+      ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'].includes(
         requestedModel,
       )
     ) {
