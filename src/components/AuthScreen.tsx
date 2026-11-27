@@ -1,0 +1,448 @@
+import { useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  updateProfile,
+} from 'firebase/auth';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { ensureConanProfile } from '../lib/conanFirestore';
+import { auth, googleProvider } from '../lib/firebaseClient';
+import type { ConanClassLevel } from '../types/conan';
+
+type AuthMode = 'login' | 'signup' | 'forgot';
+
+const CLASS_OPTIONS: ConanClassLevel[] = [
+  'Class 6',
+  'Class 7',
+  'Class 8',
+  'Class 9',
+  'Class 10',
+  'Class 11',
+  'Class 12',
+  'Competitive Exams',
+];
+
+function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code: unknown }).code)
+      : '';
+  const msg = err instanceof Error ? err.message : String(err);
+
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password. Please check your credentials and try again.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Try logging in instead.';
+    case 'auth/weak-password':
+      return 'Please choose a stronger password (at least 6 characters).';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/popup-closed-by-user':
+      return 'Google sign-in popup was closed before finishing.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts right now. Please wait a minute before trying again.';
+    case 'auth/operation-not-allowed':
+      return 'Email & Password sign-in is not yet enabled in Firebase Authentication. Use "Continue with Google" below, or enable the Email/Password provider in Firebase Console > Authentication > Sign-in method.';
+    default:
+      return msg || 'Authentication failed. Please try again.';
+  }
+}
+
+interface AuthScreenProps {
+  onBackToHome: () => void;
+  onAuthenticated: () => void;
+}
+
+export function AuthScreen({ onBackToHome, onAuthenticated }: AuthScreenProps) {
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [displayName, setDisplayName] = useState('');
+  const [selectedClass, setSelectedClass] = useState<ConanClassLevel>('Class 10');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [resetSentMessage, setResetSentMessage] = useState('');
+
+  const handleModeSwitch = (next: AuthMode) => {
+    setMode(next);
+    setErrorMessage('');
+    setResetSentMessage('');
+  };
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage('');
+    setResetSentMessage('');
+    setIsGoogleLoading(true);
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      await ensureConanProfile(cred.user);
+      onAuthenticated();
+    } catch (err) {
+      setErrorMessage(formatFirebaseAuthError(err));
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setResetSentMessage('');
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErrorMessage('Please enter a valid email address.');
+      return;
+    }
+
+    if (mode === 'forgot') {
+      setIsSubmitting(true);
+      try {
+        await sendPasswordResetEmail(auth, trimmedEmail);
+        setResetSentMessage(
+          `Password reset link sent to ${trimmedEmail}. Check your inbox and spam folder.`,
+        );
+      } catch (err) {
+        setErrorMessage(formatFirebaseAuthError(err));
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    if (password.length < 6) {
+      setErrorMessage('Password must be at least 6 characters.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      if (mode === 'signup') {
+        const cleanName = displayName.trim();
+        if (cleanName.length < 2) {
+          setErrorMessage('Please enter your name (at least 2 characters).');
+          setIsSubmitting(false);
+          return;
+        }
+        const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
+        await updateProfile(cred.user, { displayName: cleanName });
+        await ensureConanProfile(cred.user, {
+          displayName: cleanName,
+          selectedClass,
+        });
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+        await ensureConanProfile(cred.user);
+      }
+      onAuthenticated();
+    } catch (err) {
+      setErrorMessage(formatFirebaseAuthError(err));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen flex-col justify-between bg-[#05060b] px-4 py-6 text-[#f5f7ff] sm:px-6">
+      {/* Subtle cosmic radial background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_10%,rgba(99,102,241,0.12),rgba(59,130,246,0.05)_48%,transparent_75%)]"
+      />
+
+      <div className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between">
+        <button
+          type="button"
+          onClick={onBackToHome}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Back to Home</span>
+        </button>
+
+        <div className="inline-flex items-center gap-2.5">
+          <svg viewBox="0 0 32 32" className="h-6 w-6 text-white" fill="none" aria-hidden="true">
+            <circle cx="16" cy="16" r="13.5" stroke="currentColor" strokeOpacity="0.24" />
+            <ellipse
+              cx="16"
+              cy="16"
+              rx="13.5"
+              ry="5.2"
+              transform="rotate(-24 16 16)"
+              stroke="#93c5fd"
+              strokeOpacity="0.85"
+              strokeWidth="1.25"
+            />
+            <circle cx="16" cy="16" r="4.5" fill="currentColor" />
+            <circle cx="26.2" cy="11.4" r="1.7" fill="#a78bfa" />
+          </svg>
+          <span className="font-display text-sm font-semibold tracking-[0.22em] text-white">
+            CONAN AI
+          </span>
+        </div>
+      </div>
+
+      <main className="relative z-10 mx-auto my-8 w-full max-w-md">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-3xl border border-white/12 bg-[#0b0e17]/95 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
+        >
+          <div className="text-center">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              {mode === 'login'
+                ? 'Welcome back'
+                : mode === 'signup'
+                  ? 'Create your study account'
+                  : 'Reset your password'}
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-slate-400 sm:text-sm">
+              {mode === 'login'
+                ? 'Sign in to continue your private CONAN AI study sessions.'
+                : mode === 'signup'
+                  ? 'Personalized explanations for Class 6–12 & competitive exams.'
+                  : 'Enter your email and we will send a password reset link.'}
+            </p>
+          </div>
+
+          {mode !== 'forgot' && (
+            <div className="mt-6 grid grid-cols-2 rounded-xl border border-white/10 bg-[#06080f] p-1">
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('login')}
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
+                  mode === 'login'
+                    ? 'bg-white text-[#05060b]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Login
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('signup')}
+                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
+                  mode === 'signup'
+                    ? 'bg-white text-[#05060b]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Sign Up
+              </button>
+            </div>
+          )}
+
+          {mode !== 'forgot' && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isGoogleLoading || isSubmitting}
+                className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.08] disabled:opacity-50"
+              >
+                {isGoogleLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                    <path
+                      fill="#EA4335"
+                      d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z"
+                    />
+                  </svg>
+                )}
+                <span>Continue with Google</span>
+              </button>
+
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-white/10" />
+                <span className="text-[11px] font-medium tracking-wider text-slate-500 uppercase">
+                  or email
+                </span>
+                <div className="h-px flex-1 bg-white/10" />
+              </div>
+            </>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'signup' && (
+              <>
+                <div>
+                  <label
+                    htmlFor="conan-auth-name"
+                    className="mb-1.5 block text-xs font-medium text-slate-300"
+                  >
+                    Full Name
+                  </label>
+                  <input
+                    id="conan-auth-name"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    maxLength={80}
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="e.g. Aarav Sharma"
+                    className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/70 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="conan-auth-class"
+                    className="mb-1.5 block text-xs font-medium text-slate-300"
+                  >
+                    Class / Exam Track
+                  </label>
+                  <select
+                    id="conan-auth-class"
+                    value={selectedClass}
+                    onChange={(e) => setSelectedClass(e.target.value as ConanClassLevel)}
+                    className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
+                  >
+                    {CLASS_OPTIONS.map((cls) => (
+                      <option key={cls} value={cls} className="bg-[#0b0e17] text-white">
+                        {cls}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+
+            <div>
+              <label
+                htmlFor="conan-auth-email"
+                className="mb-1.5 block text-xs font-medium text-slate-300"
+              >
+                Email Address
+              </label>
+              <div className="relative">
+                <Mail
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-500"
+                  aria-hidden="true"
+                />
+                <input
+                  id="conan-auth-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="student@example.com"
+                  className="w-full rounded-xl border border-white/12 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/70 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {mode !== 'forgot' && (
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label
+                    htmlFor="conan-auth-password"
+                    className="block text-xs font-medium text-slate-300"
+                  >
+                    Password
+                  </label>
+                  {mode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch('forgot')}
+                      className="text-xs font-medium text-indigo-300 transition-colors hover:text-indigo-200"
+                    >
+                      Forgot password?
+                    </button>
+                  )}
+                </div>
+                <div className="relative">
+                  <input
+                    id="conan-auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className="w-full rounded-xl border border-white/12 bg-[#06080f] py-2.5 pr-10 pl-3.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/70 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {errorMessage && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200"
+              >
+                {errorMessage}
+              </div>
+            )}
+
+            {resetSentMessage && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-indigo-400/35 bg-indigo-500/12 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-100"
+              >
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
+                <span>{resetSentMessage}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting || isGoogleLoading}
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#05060b] transition-all hover:bg-indigo-100 disabled:opacity-50"
+            >
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>
+                {mode === 'login'
+                  ? 'Sign In'
+                  : mode === 'signup'
+                    ? 'Create Account'
+                    : 'Send Reset Link'}
+              </span>
+            </button>
+
+            {mode === 'forgot' && (
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('login')}
+                className="w-full py-2 text-center text-xs font-medium text-slate-400 hover:text-white"
+              >
+                Back to Sign In
+              </button>
+            )}
+          </form>
+        </motion.div>
+      </main>
+
+      <footer className="relative z-10 text-center text-[11px] text-slate-500">
+        Your study chats and account settings stay private to your authenticated session.
+      </footer>
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import {
   parseLocationRoute,
   resolveSiteOrigin,
 } from './src/lib/seo.ts';
+import { createConanAiRouter } from './server/conanAiRoutes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -26,6 +27,7 @@ async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  app.use(express.json({ limit: '6mb' }));
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -33,8 +35,14 @@ async function startServer() {
     next();
   });
 
+  app.use('/api', createConanAiRouter());
+
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.status(404).json({ ok: false, error: 'Requested CONAN AI endpoint was not found.' });
   });
 
   app.get('/sitemap.xml', (req, res) => {

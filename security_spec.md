@@ -32,3 +32,7 @@
 5. **Doubt Resolution Ownership**: Only the doubt author (`existing().authorUid == request.auth.uid`) or Admin may set `isResolved: true` and select `acceptedAnswerId`.
 6. **Moderation & One-Report-Per-User**: `circle_reports/{reportId}` restricts reads to the reporter or Admin and prevents duplicate spam reporting via deterministic report IDs.
 
+## 4. CONAN AI Chat & Account Security Invariants
+1. **Strict Owner-Only Profiles (`conan_profiles/{userId}`)**: Contains student PII (`email`) and study settings (`selectedClass`, `board`, `themePreference`, `preferredModel`). Reads (`get`, `list`) and writes (`create`, `update`, `delete`) are strictly restricted to `request.auth.uid == userId`.
+2. **Private Per-User Conversations (`conan_conversations/{conversationId}`)**: Every conversation binds `userId == request.auth.uid` immutably on creation. `allow list` strictly enforces `resource.data.userId == request.auth.uid`. Users can rename, update, or delete only their own conversations.
+3. **Master-Gate Message Isolation (`conan_conversations/{conversationId}/messages/{messageId}`)**: Message creation validates parent ownership via `getAfter(...)` / `get(...)` on the parent conversation and binds `userId == request.auth.uid` and `conversationId == conversationId`. Message content exceeds bounds (>25,000 chars) or ghost fields are rejected.

@@ -2,9 +2,15 @@ import { ArrowUpRight } from 'lucide-react';
 
 interface ConanNavbarProps {
   onNavigateToSection: (sectionId: string) => void;
+  onOpenWorkspace?: () => void;
+  isSignedIn?: boolean;
 }
 
-export function ConanNavbar({ onNavigateToSection }: ConanNavbarProps) {
+export function ConanNavbar({
+  onNavigateToSection,
+  onOpenWorkspace,
+  isSignedIn = false,
+}: ConanNavbarProps) {
   return (
     <header className="fixed top-0 right-0 left-0 z-40 border-b border-white/8 bg-[#03050c]/65 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -68,10 +74,10 @@ export function ConanNavbar({ onNavigateToSection }: ConanNavbarProps) {
 
         <button
           type="button"
-          onClick={() => onNavigateToSection('subjects')}
+          onClick={() => (onOpenWorkspace ? onOpenWorkspace() : onNavigateToSection('subjects'))}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/20 bg-white/8 px-4 py-2 text-[11px] font-semibold tracking-[0.14em] text-white uppercase transition-all hover:border-indigo-300/60 hover:bg-white hover:text-[#03050c] sm:px-5 sm:text-xs"
         >
-          <span>Explore</span>
+          <span>{isSignedIn ? 'Open Chat' : 'Sign In'}</span>
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </div>

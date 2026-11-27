@@ -665,6 +665,69 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // --- CONAN AI VALIDATION BLUEPRINTS ---
+    function isValidConanProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'selectedClass', 'board',
+          'themePreference', 'preferredModel', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'selectedClass', 'board',
+          'themePreference', 'preferredModel', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.selectedClass in ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12', 'Competitive Exams']
+        && data.board in ['CBSE', 'ICSE', 'State Board', 'Competitive']
+        && data.themePreference in ['midnight', 'obsidian', 'graphite']
+        && data.preferredModel in ['gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanConversation(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'lastMessagePreview', 'messageCount',
+          'selectedClass', 'model', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'lastMessagePreview', 'messageCount',
+          'selectedClass', 'model', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.lastMessagePreview is string && data.lastMessagePreview.size() <= 220
+        && data.messageCount is number && data.messageCount >= 0 && data.messageCount <= 1000
+        && data.selectedClass is string && data.selectedClass.size() >= 1 && data.selectedClass.size() <= 40
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 64
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanMessage(data) {
+      return data.keys().hasAll([
+          'id', 'conversationId', 'userId', 'role', 'content',
+          'model', 'attachmentName', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'conversationId', 'userId', 'role', 'content',
+          'model', 'attachmentName', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.conversationId)
+        && isValidId(data.userId)
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 25000
+        && data.model is string && data.model.size() <= 64
+        && data.attachmentName is string && data.attachmentName.size() <= 160
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
     // --- 1. USERS (PII-Isolated Private Student Profiles & DPDP Consent State) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -1549,6 +1612,96 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
 
       allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // --- 19. CONAN AI: PRIVATE STUDENT PROFILES ---
+    match /conan_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidConanProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidConanProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'selectedClass', 'board', 'themePreference', 'preferredModel', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+    }
+
+    // --- 20. CONAN AI: PRIVATE CONVERSATIONS & MESSAGES ---
+    match /conan_conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConanConversation(incoming())
+        && incoming().id == conversationId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConanConversation(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'lastMessagePreview', 'messageCount', 'selectedClass', 'model', 'updatedAtIso', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(conversationId) && existing().userId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && (
+            resource == null
+            || (
+              existing().userId == request.auth.uid
+              && get(/databases/$(database)/documents/conan_conversations/$(conversationId)).data.userId == request.auth.uid
+            )
+          );
+        allow list: if isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && resource.data.conversationId == conversationId;
+
+        allow create: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidConanMessage(incoming())
+          && incoming().id == messageId
+          && incoming().conversationId == conversationId
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/conan_conversations/$(conversationId))
+          && getAfter(/databases/$(database)/documents/conan_conversations/$(conversationId)).data.userId == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && existing().userId == request.auth.uid;
+      }
     }
   }
 }
