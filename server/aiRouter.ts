@@ -132,7 +132,13 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
   providerName = 'gemini';
 
   isAvailable(): boolean {
-    return Boolean((process.env.GEMINI_API_KEY || '').trim());
+    const key = (
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      process.env.VITE_GEMINI_API_KEY ||
+      ''
+    ).trim();
+    return Boolean(key);
   }
 
   async generateStream(params: {
@@ -142,8 +148,15 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
     signal?: AbortSignal;
     onDelta: (text: string) => void;
   }): Promise<{ fullText: string; modelUsed: string }> {
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    const apiKey = (
+      process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      process.env.VITE_GEMINI_API_KEY ||
+      ''
+    ).trim();
+
     if (!apiKey) {
+      console.error('[CONAN AI Diagnostic] GEMINI_API_KEY / GOOGLE_API_KEY is missing from environment variables.');
       throw new Error('GEMINI_API_KEY is not configured on the server.');
     }
 
@@ -160,11 +173,11 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
     const candidateModels = Array.from(
       new Set([
         requestedModel,
-        'gemini-3.8-flash',
-        'gemini-3.5-flash-lite',
-        'gemini-2.5-flash',
-        'gemini-2.0-flash',
         'gemini-1.5-flash',
+        'gemini-2.5-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-2.0-flash',
       ]),
     );
 
@@ -172,10 +185,10 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
     let successfulResult: { fullText: string; modelUsed: string } | null = null;
 
     for (const testModel of candidateModels) {
+      const callStartTime = Date.now();
       try {
-        console.log(`[CONAN AI Verification] Testing model generation with: ${testModel}`);
+        console.log(`[CONAN AI Diagnostic] Attempting generateContentStream with model: ${testModel}`);
         let fullText = '';
-        const startTime = Date.now();
         const stream = await ai.models.generateContentStream({
           model: testModel,
           contents: params.contents,
@@ -194,9 +207,9 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
           }
         }
 
-        const duration = Date.now() - startTime;
+        const duration = Date.now() - callStartTime;
         console.log(
-          `[CONAN AI Verification SUCCESS] Model verified and working: ${testModel} (Time: ${duration}ms, Chars: ${fullText.length})`,
+          `[CONAN AI Diagnostic SUCCESS] Model ${testModel} generated ${fullText.length} chars in ${duration}ms`,
         );
 
         successfulResult = { fullText, modelUsed: testModel };
@@ -204,7 +217,7 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
       } catch (err: unknown) {
         lastError = err;
         const errMessage = err instanceof Error ? err.message : String(err);
-        console.warn(`[CONAN AI Verification WARN] Model ${testModel} failed: ${errMessage}`);
+        console.warn(`[CONAN AI Diagnostic WARN] Model ${testModel} failed after ${Date.now() - callStartTime}ms: ${errMessage}`);
 
         if (/RESOURCE_EXHAUSTED|429/i.test(errMessage)) {
           throw new Error('AI request rate limit or quota exhausted. Please check your plan or wait a moment.');
@@ -214,7 +227,8 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
 
     if (!successfulResult) {
       const msg = lastError instanceof Error ? lastError.message : String(lastError);
-      throw new Error(`All candidate Gemini models failed verification. Last error: ${msg}`);
+      console.error(`[CONAN AI Diagnostic ERROR] All candidate models failed. Last error: ${msg}`);
+      throw new Error(`Unable to get response from Gemini API: ${msg}`);
     }
 
     return successfulResult;
