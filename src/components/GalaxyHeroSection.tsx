@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowDown, ChevronRight } from 'lucide-react';
 import type { SubjectId } from '../types/studyverse';
-import { BackpackStage3D } from './BackpackStage3D';
 import { GalaxyEarthStage3D } from './GalaxyEarthStage3D';
 
 interface GalaxyHeroSectionProps {
@@ -52,19 +51,6 @@ export function GalaxyHeroSection({
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_24%,rgba(3,5,12,0.52)_72%,rgba(3,5,12,0.88)_100%)]"
         />
-
-        {/* Preserved 3D School Bag + Scrolling 3-Books Animation on the Left */}
-        <motion.div
-          style={reducedMotion ? undefined : { y: bagDriftY }}
-          className="backpack-galaxy-mask absolute bottom-4 left-0 z-20 h-[250px] w-[52vw] max-w-[260px] sm:bottom-8 sm:h-[340px] sm:w-[330px] sm:max-w-none lg:top-1/2 lg:bottom-auto lg:left-4 lg:h-[min(78vh,640px)] lg:w-[min(36vw,470px)] lg:-translate-y-1/2"
-        >
-          <BackpackStage3D
-            scrollMotionValue={scrollYProgress}
-            activeSubject={activeBookSubject}
-            onSelectSubject={onSelectBookSubject}
-            autoRotateEnabled={!reducedMotion}
-          />
-        </motion.div>
 
         {/* Minimal, High-Impact Hero Copy & Single Prominent CTA */}
         <div className="pointer-events-none relative z-30 mx-auto flex h-full max-w-7xl flex-col items-center justify-between px-4 pt-24 pb-10 text-center sm:px-6 lg:px-8 lg:pt-28 lg:pb-12">

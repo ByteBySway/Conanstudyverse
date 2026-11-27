@@ -2,7 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import fs from 'node:fs';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { globalRouter, DEFAULT_CONFIG } from './aiRouter.ts';
 
 interface FirebaseAppletConfig {
   projectId: string;
@@ -58,7 +58,7 @@ interface AuthenticatedRequest extends Request {
 }
 
 const CHAT_WINDOW_MS = 60_000;
-const CHAT_MAX_REQUESTS = 20;
+const CHAT_MAX_REQUESTS = 25;
 const chatRateHits = new Map<string, number[]>();
 
 function chatRateLimiter(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
@@ -129,13 +129,13 @@ function buildStudentSystemInstruction(selectedClass: string, board: string): st
     `Active Student Context: ${selectedClass} (${board}). Tailor depth, mathematical notation, and examples specifically to this level.`,
     '',
     'CORE TEACHING PRINCIPLES:',
-    '1. Clarity First: Explain difficult concepts in simple, everyday language with intuitive analogies before introducing technical terms. Avoid unnecessarily complicated vocabulary.',
-    '2. Step-by-Step Maths & Derivations: Always break Maths, Physics, and Chemistry calculations into numbered, easy-to-follow steps. Explain *why* each step happens.',
-    '3. Mathematical Formatting: Use clean LaTeX math notation wrapped in `$...$` for inline math (e.g., `$ax^2 + bx + c = 0$`) and `$$...$$` for standalone equations (e.g., `$$x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$`).',
-    '4. Examples & NCERT Orientation: Include concrete solved examples. When relevant or requested, align definitions, terminology, and key exam points with NCERT / board standards.',
-    '5. Exam & Revision Support: Structure revision notes cleanly with Markdown headings (`##`), concise bullet points, bold key terms, and quick common-mistake warnings.',
-    '6. Epistemic Honesty: Never invent formulas, historical dates, citations, or facts. If a problem statement is ambiguous or missing details, state clearly what is uncertain and ask for clarification.',
-    '7. Keep tone supportive, encouraging, and focused like a brilliant senior mentor.',
+    '1. Adaptive Explanations: Adjust explanation complexity according to the student selected class level.',
+    '2. Step-by-Step Teaching: Explain the reasoning behind solutions instead of simply giving final answers. Break calculations into numbered steps.',
+    '3. Mathematics: Show formulas, substitutions, calculations and final answers with correct units. Use LaTeX math notation wrapped in `$...$` for inline math and `$$...$$` for standalone equations.',
+    '4. Science: Use simple explanations, real-world examples, correct scientific terminology, and NCERT-aligned terms when relevant without inventing unverified textbook citations.',
+    '5. Exam Preparation: Provide structured answers according to requested marks and high-yield revision points.',
+    '6. Epistemic Honesty: Never fabricate facts, formulas or sources. Clearly communicate uncertainty if a problem is ambiguous.',
+    '7. Maintain relevant conversation context and supportive mentor tone.',
   ].join('\n');
 }
 
@@ -151,33 +151,19 @@ interface IncomingAttachment {
   data: string;
 }
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
-
-function mapGeminiErrorMessage(err: unknown): { status: number; message: string } {
+function mapRouterErrorMessage(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
-  if (/API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(raw)) {
+  if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(raw)) {
     return {
       status: 502,
       message:
         'CONAN AI could not authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.',
     };
   }
-  if (/RESOURCE_EXHAUSTED|429/i.test(raw)) {
+  if (/RESOURCE_EXHAUSTED|429|limit/i.test(raw)) {
     return {
       status: 429,
-      message:
-        'AI request limit reached right now. Please wait a moment or switch to Conan Swift.',
+      message: raw.includes('daily') ? raw : 'AI request limit reached right now. Please wait a moment.',
     };
   }
   if (/NOT_FOUND|404/i.test(raw)) {
@@ -188,7 +174,7 @@ function mapGeminiErrorMessage(err: unknown): { status: number; message: string 
   }
   return {
     status: 502,
-    message: 'Unable to reach CONAN AI right now. Please try again in a moment.',
+    message: raw || 'Unable to reach CONAN AI right now. Please try again in a moment.',
   };
 }
 
@@ -199,11 +185,12 @@ export function createConanAiRouter(): express.Router {
     const defaultFromEnv = (process.env.CONAN_AI_MODEL || '').trim();
     const defaultModel = ALLOWED_MODEL_IDS.has(defaultFromEnv)
       ? defaultFromEnv
-      : 'gemini-4-hydrogen';
+      : DEFAULT_CONFIG.defaultModel;
     res.json({
       ok: true,
       defaultModel,
       models: AVAILABLE_MODELS,
+      activeProvider: DEFAULT_CONFIG.activeProvider,
     });
   });
 
@@ -229,14 +216,10 @@ export function createConanAiRouter(): express.Router {
           ? body.board
           : 'CBSE';
 
-      const envDefault = (process.env.CONAN_AI_MODEL || '').trim();
-      const fallbackModel = ALLOWED_MODEL_IDS.has(envDefault)
-        ? envDefault
-        : 'gemini-4-hydrogen';
       const chosenModel =
         typeof body.model === 'string' && ALLOWED_MODEL_IDS.has(body.model)
           ? body.model
-          : fallbackModel;
+          : DEFAULT_CONFIG.defaultModel;
 
       if (!Array.isArray(body.messages) || body.messages.length === 0) {
         res.status(400).json({ ok: false, error: 'Please enter a message to send.' });
@@ -255,10 +238,10 @@ export function createConanAiRouter(): express.Router {
           res.status(400).json({ ok: false, error: 'Invalid message role.' });
           return;
         }
-        if (typeof m.content !== 'string' || !m.content.trim() || m.content.length > 14000) {
+        if (typeof m.content !== 'string' || !m.content.trim() || m.content.length > DEFAULT_CONFIG.maxInputChars) {
           res.status(400).json({
             ok: false,
-            error: 'Each message must be between 1 and 14,000 characters.',
+            error: `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
           });
           return;
         }
@@ -315,17 +298,9 @@ export function createConanAiRouter(): express.Router {
         }
       }
 
-      const ai = getGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          ok: false,
-          error:
-            'GEMINI_API_KEY is not configured on the server yet. Add it in Settings > Secrets to enable live AI responses.',
-        });
-        return;
-      }
+      const latestPrompt = validMessages[validMessages.length - 1].content;
 
-      // Build multi-turn Gemini contents array
+      // Build multi-turn contents array for router
       const contents = validMessages.map((msg, idx) => {
         const isLast = idx === validMessages.length - 1;
         const parts: Array<
@@ -374,39 +349,26 @@ export function createConanAiRouter(): express.Router {
       };
 
       try {
-        const stream = await ai.models.generateContentStream({
-          model: chosenModel,
+        const routingResult = await globalRouter.routeAndGenerate({
+          userId: req.authUid || 'anonymous',
+          prompt: latestPrompt,
+          selectedClass,
+          board,
+          requestedModel: chosenModel,
           contents,
-          config: {
-            systemInstruction: buildStudentSystemInstruction(selectedClass, board),
-            ...(chosenModel === 'gemini-4-hydrogen'
-              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-              : {}),
+          systemInstruction: buildStudentSystemInstruction(selectedClass, board),
+          signal: req.socket.destroyed ? AbortSignal.abort() : undefined,
+          onDelta: (delta) => {
+            sendEvent({ delta });
           },
         });
 
-        let emittedAny = false;
-        for await (const chunk of stream) {
-          if (clientClosed) break;
-          const delta = chunk.text || '';
-          if (delta) {
-            emittedAny = true;
-            sendEvent({ delta });
-          }
-        }
-
         if (!clientClosed) {
-          if (!emittedAny) {
-            sendEvent({
-              error: 'CONAN AI returned an empty response. Please try phrasing your question again.',
-            });
-          } else {
-            sendEvent({ done: true, model: chosenModel });
-          }
+          sendEvent({ done: true, model: routingResult.modelUsed, task: routingResult.taskCategory });
           res.end();
         }
       } catch (err) {
-        const mapped = mapGeminiErrorMessage(err);
+        const mapped = mapRouterErrorMessage(err);
         if (!clientClosed) {
           sendEvent({ error: mapped.message });
           res.end();
