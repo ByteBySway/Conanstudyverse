@@ -16,11 +16,15 @@ import {
 import { CIRCLE_CHAPTERS_BY_CLASS, CIRCLE_SUBJECTS } from '../../data/studyCircleCatalog';
 import { auth } from '../../lib/firebase';
 import {
+  ImageUpload,
+  type ImageUploadResult,
+  type ImageUploadStatus,
+} from '../ImageUpload';
+import {
   compressCircleImage,
   createCirclePost,
   enforceCircleModeration,
   extractCircleUiError,
-  uploadCircleAttachment,
 } from '../../lib/studyCircleApi';
 import {
   fetchQuizzesCatalogApi,
@@ -87,9 +91,10 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
 
-  // Image attachment state
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  // Image attachment state (managed via ImageUpload component)
+  const [uploadedImage, setUploadedImage] = useState<ImageUploadResult | null>(null);
+  const [imageUploadStatus, setImageUploadStatus] = useState<ImageUploadStatus>('idle');
+  const [imageResetNonce, setImageResetNonce] = useState(0);
 
   // PDF Notes Library state
   const [noteFile, setNoteFile] = useState<File | null>(null);
@@ -107,7 +112,6 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
   const [lookingUpQuiz, setLookingUpQuiz] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-  const [preparingImage, setPreparingImage] = useState(false);
   const [publishStage, setPublishStage] = useState<string | null>(null);
   const [publishSuccessMsg, setPublishSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -131,16 +135,6 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
   }, [isOpen, initialMode, initialQuizToShare, currentProfile?.classLevel, activeWorld]);
 
   useEffect(() => {
-    if (!imageFile) {
-      setImagePreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(imageFile);
-    setImagePreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [imageFile]);
-
-  useEffect(() => {
     if (!isOpen || mode !== 'quiz_share') return;
     setLoadingQuizzes(true);
     void fetchQuizzesCatalogApi(classLevel)
@@ -153,30 +147,8 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
 
   const targetClass = currentProfile?.classLevel ?? classLevel;
   const chapters = CIRCLE_CHAPTERS_BY_CLASS[targetClass]?.[subject] || [];
-
-  const handleImagePick = async (file: File | null) => {
-    setErrorMsg(null);
-    setPublishSuccessMsg(null);
-    if (!file) {
-      setImageFile(null);
-      return;
-    }
-    setPreparingImage(true);
-    try {
-      const compressed = await compressCircleImage(file);
-      setImageFile(compressed);
-    } catch (err) {
-      setImageFile(null);
-      setErrorMsg(
-        extractCircleUiError(
-          err,
-          'Please select a valid JPG, JPEG, PNG, or WEBP image (max 15 MB).',
-        ),
-      );
-    } finally {
-      setPreparingImage(false);
-    }
-  };
+  const isImageBusy =
+    mode === 'image' && (imageUploadStatus === 'validating' || imageUploadStatus === 'uploading');
 
   const handleLookupQuizCode = async () => {
     if (!quizCodeInput.trim()) return;
@@ -206,7 +178,9 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
     setTitle('');
     setBody('');
     setChapterTopic('');
-    setImageFile(null);
+    setUploadedImage(null);
+    setImageUploadStatus('idle');
+    setImageResetNonce((n) => n + 1);
     setNoteFile(null);
     setSelectedQuiz(null);
     setQuizCodeInput('');
@@ -225,8 +199,8 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
       setErrorMsg('Your Study Circle profile is still loading. Please wait a second and try again.');
       return;
     }
-    if (preparingImage) {
-      setErrorMsg('Please wait a moment while your photo finishes optimizing.');
+    if (isImageBusy) {
+      setErrorMsg('Please wait a moment while your photo upload finishes.');
       return;
     }
     if (YOUTUBE_URL_RE.test(title) || YOUTUBE_URL_RE.test(body) || YOUTUBE_URL_RE.test(chapterTopic)) {
@@ -294,8 +268,8 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
         return;
       }
 
-      if (mode === 'image' && !imageFile) {
-        throw new Error('Please choose a JPG, JPEG, PNG, or WEBP photo before publishing.');
+      if (mode === 'image' && !uploadedImage?.url) {
+        throw new Error('Please select and upload a JPG, JPEG, PNG, or WEBP photo before publishing.');
       }
 
       if (mode === 'quiz_share' && !selectedQuiz) {
@@ -329,24 +303,10 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
       let attachmentType: 'image' | 'pdf' | null = null;
       let attachmentName = '';
 
-      if (mode === 'image' && imageFile) {
-        setPublishStage('Uploading photo...');
-        const up = await uploadCircleAttachment({
-          file: imageFile,
-          section: 'posts',
-          allowPdf: false,
-          onProgress: (pct) => {
-            if (pct > 0 && pct < 100) {
-              setPublishStage(`Uploading photo (${pct}%)...`);
-            }
-          },
-        });
-        if (!up.url) {
-          throw new Error('Photo upload did not return a valid URL. Please try again.');
-        }
-        attachmentUrl = up.url;
-        attachmentType = up.fileType;
-        attachmentName = up.fileName;
+      if (mode === 'image' && uploadedImage) {
+        attachmentUrl = uploadedImage.url;
+        attachmentType = 'image';
+        attachmentName = uploadedImage.fileName;
       }
 
       const finalKind: CirclePostKind =
@@ -621,63 +581,33 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
 
           {/* Image Upload & Preview (Placed upfront for Image Post mode) */}
           {mode === 'image' && (
-            <div className="space-y-2.5 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 shadow-xs transition hover:border-violet-300 hover:bg-violet-50/40">
-                  {preparingImage ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
-                  ) : (
-                    <ImageIcon className="h-4 w-4 text-violet-700" />
-                  )}
-                  <span>
-                    {preparingImage
-                      ? 'Optimizing photo...'
-                      : imageFile
-                        ? 'Change Photo'
-                        : 'Select Photo (Gallery / Computer)'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                    className="sr-only"
-                    disabled={submitting || preparingImage}
-                    onChange={(e) => {
-                      const picked = e.target.files?.[0] ?? null;
-                      e.target.value = '';
-                      void handleImagePick(picked);
-                    }}
-                  />
-                </label>
-
-                <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
-                  {imageFile
-                    ? `Ready · ${Math.max(1, Math.round(imageFile.size / 1024))} KB`
-                    : 'JPG, JPEG, PNG, WEBP (≤ 4 MB)'}
-                </span>
-              </div>
-
-              {imagePreviewUrl && (
-                <div className="relative overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                  <img
-                    src={imagePreviewUrl}
-                    alt="Selected photo preview"
-                    className="max-h-64 w-full object-contain bg-zinc-50"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove selected photo"
-                    disabled={submitting}
-                    onClick={() => {
-                      setImageFile(null);
-                      setErrorMsg(null);
-                    }}
-                    className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white/95 text-zinc-700 shadow-sm transition hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-            </div>
+            <ImageUpload
+              section="posts"
+              maxSizeMB={4}
+              maxRawSizeMB={15}
+              compressBeforeUpload
+              enableServerFallback
+              disabled={submitting}
+              resetKey={imageResetNonce}
+              onRequireAuth={onRequireAuth}
+              onUploadStart={() => {
+                setErrorMsg(null);
+                setPublishSuccessMsg(null);
+              }}
+              onUploadSuccess={(res) => {
+                setUploadedImage(res);
+                setErrorMsg(null);
+              }}
+              onUploadError={(msg) => {
+                setUploadedImage(null);
+                setErrorMsg(msg);
+              }}
+              onRemove={() => {
+                setUploadedImage(null);
+                setErrorMsg(null);
+              }}
+              onStateChange={({ status }) => setImageUploadStatus(status)}
+            />
           )}
 
           {/* Title (Optional on Image Posts; auto-filled from caption if blank) */}
@@ -827,7 +757,7 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
             </span>
             <button
               type="submit"
-              disabled={submitting || preparingImage || Boolean(publishSuccessMsg)}
+              disabled={submitting || isImageBusy || Boolean(publishSuccessMsg)}
               className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold text-white transition disabled:opacity-60 ${
                 publishSuccessMsg
                   ? 'bg-emerald-600 hover:bg-emerald-600'
