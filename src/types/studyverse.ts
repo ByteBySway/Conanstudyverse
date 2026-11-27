@@ -1,198 +1,100 @@
 export type SubjectId = 'maths' | 'science' | 'social-science';
 
-export interface Chapter {
-  id: string;
-  number: number;
+export type BoardId = 'CBSE' | 'ICSE';
+
+export type ClassLevel = 6 | 7 | 8 | 9 | 10 | 11 | 12;
+
+export type StudyModeId =
+  | 'revision-notes'
+  | 'exam-qa'
+  | 'formula-sheet'
+  | 'quick-quiz'
+  | 'doubt-solver';
+
+export interface StudyModeConfig {
+  id: StudyModeId;
+  label: string;
+  shortLabel: string;
+  placeholder: string;
+}
+
+export interface StudySectionBlock {
+  heading: string;
+  points: string[];
+}
+
+export interface StudyHighlight {
+  label: string;
+  formulaOrTerm: string;
+}
+
+export interface StudyExamTip {
   title: string;
-  unit: string;
-  keyTopics: string[];
-  summary?: string;
+  mistakeToAvoid: string;
+  scoringTip: string;
 }
 
-export interface SubjectConfig {
-  id: SubjectId;
-  name: string;
-  shortName: string;
-  tagline: string;
-  colorHex: string;
-  accentClass: string;
-  borderClass: string;
-  softBgClass: string;
-  glowRgba: string;
-  chapters: Chapter[];
+export interface StudyMcq {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
 }
 
-export type AgeCategory = 'under_18' | 'adult_18_plus';
-
-export type ParentalConsentStatus = 'not_required' | 'pending' | 'verified' | 'revoked';
-
-export type ConsentCategory =
-  | 'essential_account'
-  | 'cloud_sync'
-  | 'analytics_measurement'
-  | 'marketing_updates';
-
-export interface ConsentPreferences {
-  essentialAccount: boolean;
-  cloudSync: boolean;
-  analyticsMeasurement: boolean;
-  marketingUpdates: boolean;
-  updatedAt?: string;
-}
-
-export interface ConsentHistoryEntry {
+export interface AiStudyResponse {
   id: string;
-  category: ConsentCategory;
-  granted: boolean;
-  source: 'signup' | 'privacy_center' | 'parental_consent' | 'account_deletion';
-  policyVersion: string;
-  timestampIso: string;
-}
-
-export interface ParentalConsentRecord {
-  consentId: string;
-  childUid: string;
-  childDisplayName: string;
-  parentEmail: string;
-  parentUid?: string;
-  parentConfirmedAdult: boolean;
-  verificationMethod: 'adult_email_auth_match';
-  status: 'pending' | 'verified' | 'revoked';
-  purposeSummary: string;
-  createdAtIso: string;
-  verifiedAtIso?: string;
-  revokedAtIso?: string;
-}
-
-export interface DeletionRequestRecord {
-  requestId: string;
-  userId: string;
-  email: string;
-  reason: string;
-  status: 'requested' | 'pending_reauth' | 'completed';
-  createdAtIso: string;
-  completedAtIso?: string;
-}
-
-export interface DataExportRequestRecord {
-  requestId: string;
-  userId: string;
-  status: 'completed';
-  exportedAtIso: string;
-  sectionsIncluded: string[];
-}
-
-export interface SecurityIncidentNotice {
-  incidentId: string;
+  board: BoardId;
+  classLevel: ClassLevel;
+  subject: string;
+  mode: StudyModeId;
+  userPrompt: string;
   title: string;
-  severity: 'low' | 'moderate' | 'high';
-  summary: string;
-  affectedDataCategories: string[];
-  remediationSteps: string;
-  isPublicNotice: boolean;
-  reportedAtIso: string;
+  languageStyle: 'English' | 'Hinglish';
+  mentorIntro: string;
+  sections: StudySectionBlock[];
+  keyHighlights: StudyHighlight[];
+  examTip: StudyExamTip;
+  mcqs: StudyMcq[];
+  createdAtIso: string;
 }
 
-export interface StudentProfile {
-  uid?: string;
-  name: string;
-  email?: string;
-  photoURL?: string;
-  targetStream: string;
-  joinedAt: string;
-  ageCategory?: AgeCategory;
-  parentalConsentStatus?: ParentalConsentStatus;
-  parentEmail?: string;
-  consentPrefs?: ConsentPreferences;
-  privacyPolicyVersion?: string;
-}
+export type ClassBand = 'middle' | 'secondary' | 'senior';
 
-export interface FocusLocalStats {
-  focusMinutes: number;
-  focusSessions: number;
-  focusXp: number;
-}
-
-export interface ChapterTestSkillProgress {
-  bestScore: number;
-  lastScore: number;
-  attempts: number;
-  masteredQuestionIds: string[];
-  lastAttemptedAt?: string;
-}
-
-export interface TestSkillLocalState {
-  version: 1;
-  bankedQuestionIds: string[];
-  quizzesCompleted: number;
-  totalQuestionsAttempted: number;
-  chapters: Record<string, ChapterTestSkillProgress>;
-}
-
-export interface LeaderboardEntry {
-  uid: string;
-  displayName: string;
-  targetStream: string;
-  watchMinutes: number;
-  focusMinutes: number;
-  focusSessions?: number;
-  focusXp?: number;
-  avgFocusHours?: number;
-  quizzesCompleted: number;
-  quizAccuracy: number;
-  penaltyXp?: number;
-  rankScore: number;
-  rankTier: string;
-}
-
-export interface UserCloudProgress {
-  uid: string;
-  displayName: string;
-  email: string;
-  targetStream: string;
-  watchedVideoIds: string[];
-  watchMinutes: number;
-  focusMinutes: number;
-  focusSessions: number;
-  focusXp: number;
-  aiQueriesUsed: number;
-  freeQueryLimit: number;
-  isProUnlocked: boolean;
-  quizzesCompleted: number;
-  quizTotalCorrect: number;
-  quizTotalQuestions: number;
-  penaltyXp?: number;
-  upiReferenceId: string;
-  ageCategory?: AgeCategory;
-  parentalConsentStatus?: ParentalConsentStatus;
-  parentEmail?: string;
-  consentPrefs?: ConsentPreferences;
-  privacyPolicyVersion?: string;
-}
-
-export type PyqSubjectSlug = 'science' | 'mathematics' | 'social-science';
-export type PyqSubjectName = 'Science' | 'Mathematics' | 'Social Science';
-export type PyqExamType = 'Main Board' | 'Compartment' | 'Sample Paper';
-export type PyqMathType = 'Standard' | 'Basic' | null;
-export type PyqDownloadType = 'official_link' | 'storage_pdf';
-
-export interface PyqPaperRecord {
+export interface TrendingRevisionCard {
   id: string;
-  subject: PyqSubjectName;
-  subjectSlug: PyqSubjectSlug;
-  class: 10;
-  year: number;
-  examinationType: PyqExamType;
-  paperSet: string;
-  mathematicsType: PyqMathType;
-  downloadType: PyqDownloadType;
-  downloadUrl: string;
-  sourceUrl: string;
-  sourceAttribution: string;
-  markingSchemeUrl?: string;
-  storagePath?: string;
-  fileSize: string;
-  isVerified: boolean;
-  isPublished: boolean;
-  createdAt: string;
+  board: BoardId;
+  classLevel: ClassLevel;
+  band: ClassBand;
+  subject: string;
+  chapter: string;
+  title: string;
+  summaryPoints: string[];
+  keyFormulaOrTerm: string;
+  examTip: string;
+  readSeconds: number;
+}
+
+export interface SavedShelfItem {
+  id: string;
+  kind: 'ai-note' | 'revision-card';
+  board: BoardId;
+  classLevel: ClassLevel;
+  subject: string;
+  title: string;
+  savedAtIso: string;
+  aiNote?: AiStudyResponse;
+  revisionCard?: TrendingRevisionCard;
+}
+
+export interface StudyPreferences {
+  board: BoardId;
+  classLevel: ClassLevel;
+  subject: string;
+  mode: StudyModeId;
+}
+
+export interface ExamTargetConfig {
+  examName: string;
+  examDate: string; // YYYY-MM-DD
+  targetScore: number;
 }

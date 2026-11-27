@@ -359,6 +359,31 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidCircleNotification(data) {
+      return data.keys().hasAll([
+          'id', 'recipientUid', 'actorUid', 'actorName', 'actorUsername', 'actorAvatar',
+          'type', 'targetType', 'targetId', 'title', 'previewText', 'isRead', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'recipientUid', 'actorUid', 'actorName', 'actorUsername', 'actorAvatar',
+          'type', 'targetType', 'targetId', 'title', 'previewText', 'isRead', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.recipientUid)
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 60
+        && data.actorUsername is string && data.actorUsername.size() >= 2 && data.actorUsername.size() <= 40
+        && data.actorAvatar is string && data.actorAvatar.size() <= 500
+        && data.type in ['like', 'comment', 'reply', 'follow', 'doubt_answer']
+        && data.targetType in ['post', 'doubt', 'profile']
+        && isValidId(data.targetId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.previewText is string && data.previewText.size() <= 240
+        && data.isRead is bool
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
     function isValidCirclePost(data) {
       return data.keys().hasAll([
           'id', 'authorUid', 'authorName', 'authorUsername', 'authorAvatar', 'authorClass',
@@ -1100,6 +1125,32 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/circle_profiles/$(targetUid));
         allow update: if false;
         allow delete: if isSignedIn() && isValidId(userId) && isValidId(targetUid) && (isOwner(userId) || isAdmin());
+      }
+
+      match /notifications/{notificationId} {
+        allow get, list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && request.auth.uid != userId
+          && isValidCircleNotification(incoming())
+          && incoming().id == notificationId
+          && incoming().recipientUid == userId
+          && incoming().actorUid == request.auth.uid
+          && incoming().isRead == false
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/circle_profiles/$(userId));
+        allow update: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && (isOwner(userId) || isAdmin())
+          && isValidCircleNotification(incoming())
+          && incoming().id == existing().id
+          && incoming().recipientUid == existing().recipientUid
+          && incoming().actorUid == existing().actorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(notificationId) && (isOwner(userId) || isAdmin());
       }
     }
 

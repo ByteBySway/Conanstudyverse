@@ -704,6 +704,43 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["reportId", "targetType", "targetId", "reporterUid", "reason", "status", "createdAtIso", "createdAt"]
+    },
+    "CircleNotification": {
+      "title": "CircleNotification",
+      "description": "In-app social activity notification stored in circle_profiles/{userId}/notifications.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "recipientUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "actorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "actorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "actorAvatar": { "type": "string", "maxLength": 500 },
+        "type": { "type": "string", "enum": ["like", "comment", "reply", "follow", "doubt_answer"] },
+        "targetType": { "type": "string", "enum": ["post", "doubt", "profile"] },
+        "targetId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "previewText": { "type": "string", "maxLength": 240 },
+        "isRead": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "recipientUid",
+        "actorUid",
+        "actorName",
+        "actorUsername",
+        "actorAvatar",
+        "type",
+        "targetType",
+        "targetId",
+        "title",
+        "previewText",
+        "isRead",
+        "createdAtIso",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -758,6 +795,10 @@
     "/circle_profiles/{userId}": {
       "schema": { "$ref": "#/entities/CircleProfile" },
       "description": "Public non-PII Study Circle student profiles, reputation, and contributor badges."
+    },
+    "/circle_profiles/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/CircleNotification" },
+      "description": "Social activity notifications (likes, comments, replies, follows, doubt answers) for each student."
     },
     "/circle_posts/{postId}": {
       "schema": { "$ref": "#/entities/CirclePost" },

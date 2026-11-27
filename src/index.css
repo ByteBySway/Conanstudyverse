@@ -2,9 +2,10 @@
 
 @layer base {
   :root {
-    --bg-obsidian: #05070d;
-    --bg-elevated: #0a0d16;
-    --accent-gold: #e5c158;
+    --space-black: #03050c;
+    --space-midnight: #070d1f;
+    --space-indigo: #6f62f5;
+    --space-blue: #4f8cff;
   }
 
   html,
@@ -12,25 +13,15 @@
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background-color: #05070d;
-    color: #f4f1ea;
+    background-color: #03050c;
+    color: #f5f7ff;
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     overflow-x: clip;
   }
 }
 
-@media (pointer: fine) {
-  body.has-custom-cursor,
-  body.has-custom-cursor a,
-  body.has-custom-cursor button,
-  body.has-custom-cursor input,
-  body.has-custom-cursor select {
-    cursor: none !important;
-  }
-}
-
 .font-display {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Space Grotesk", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 .font-mono-tabular {
@@ -38,51 +29,61 @@
   font-variant-numeric: tabular-nums;
 }
 
-.vertical-badge-text {
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  transform: rotate(180deg);
+/* 3D Flashcard perspective and flip utilities */
+.perspective-1200 {
+  perspective: 1200px;
 }
 
-.perspective-book {
-  perspective: 1800px;
+.preserve-3d {
+  transform-style: preserve-3d;
 }
 
-/* Custom sleek dark scrollbar */
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Feathered edge mask so preserved 3D backpack blends into deep galaxy */
+.backpack-galaxy-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse 70% 74% at 50% 53%,
+    rgba(0, 0, 0, 1) 48%,
+    rgba(0, 0, 0, 0.72) 72%,
+    rgba(0, 0, 0, 0) 97%
+  );
+  mask-image: radial-gradient(
+    ellipse 70% 74% at 50% 53%,
+    rgba(0, 0, 0, 1) 48%,
+    rgba(0, 0, 0, 0.72) 72%,
+    rgba(0, 0, 0, 0) 97%
+  );
+}
+
+/* Subtle dark scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #05070d;
+  background: #03050c;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(229, 193, 88, 0.25);
+  background: rgba(139, 148, 255, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(229, 193, 88, 0.48);
+  background: rgba(139, 148, 255, 0.48);
 }
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.cv-auto {
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 640px;
-}
-
-@media (max-width: 767px) {
-  .shadow-2xl {
-    box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.55);
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
   }
 }
-
