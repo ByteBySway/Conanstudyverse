@@ -839,7 +839,7 @@ export const KnowledgeLibrarySection: React.FC<KnowledgeLibrarySectionProps> = (
       {/* In-App Protected Note File Viewer Modal */}
       {(viewerNote || loadingViewer) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/70 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/75 p-4"
           role="dialog"
           aria-modal="true"
         >

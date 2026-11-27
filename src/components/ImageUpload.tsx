@@ -84,6 +84,40 @@ const ALLOWED_EXT_MAP: Record<string, 'image/jpeg' | 'image/png' | 'image/webp'>
 };
 
 const STALL_TIMEOUT_MS = 25_000;
+let cachedStorageBucketReady: boolean | null = null;
+
+async function isFirebaseStorageBucketReady(): Promise<boolean> {
+  if (cachedStorageBucketReady !== null) return cachedStorageBucketReady;
+  const bucket = storage.app.options.storageBucket;
+  if (!bucket) {
+    cachedStorageBucketReady = false;
+    return false;
+  }
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 1800);
+  try {
+    const resp = await fetch(
+      `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o?prefix=study_circle/&maxResults=1`,
+      { signal: controller.signal },
+    );
+    if (resp.status === 404) {
+      const txt = (await resp.text().catch(() => '')).toLowerCase();
+      if (txt.includes('not found') || txt.includes('does not exist')) {
+        cachedStorageBucketReady = false;
+        return false;
+      }
+    }
+    if (resp.status === 200 || resp.status === 401 || resp.status === 403) {
+      cachedStorageBucketReady = true;
+      return true;
+    }
+    return true;
+  } catch {
+    return true;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 function formatBytesLabel(bytes: number): string {
   const kb = Math.max(1, Math.round(bytes / 1024));
@@ -419,6 +453,54 @@ export const ImageUpload: React.FC<ImageUploadProps> = ({
       setErrorMsg(null);
       setIsOfflineError(false);
       emitState('uploading', 2, null);
+
+      const bucketReady = await isFirebaseStorageBucketReady();
+      if (uploadRunIdRef.current !== runId) return;
+
+      if (!bucketReady) {
+        if (enableServerFallback) {
+          try {
+            const fallbackResult = await uploadViaServerEndpoint(preparedFile, contentType, runId);
+            if (uploadRunIdRef.current !== runId) return;
+            setUploadedResult(fallbackResult);
+            setProgress(100);
+            setBytesTransferred(preparedFile.size);
+            setTotalBytes(preparedFile.size);
+            setStatus('success');
+            setErrorMsg(null);
+            emitState('success', 100, null);
+            onUploadSuccess?.(fallbackResult);
+            return;
+          } catch (fallbackErr) {
+            if (uploadRunIdRef.current !== runId) return;
+            const fallbackMsg =
+              fallbackErr instanceof Error
+                ? fallbackErr.message
+                : 'Upload failed. Please check your connection and tap Retry.';
+            setStatus('error');
+            setIsOfflineError(
+              fallbackMsg.toLowerCase().includes('offline') ||
+                fallbackMsg.toLowerCase().includes('network'),
+            );
+            setErrorMsg(fallbackMsg);
+            emitState('error', 0, fallbackMsg);
+            onUploadError?.(fallbackMsg);
+            return;
+          }
+        }
+        const bucketErr =
+          'Firebase Storage bucket is unavailable or not yet enabled (404). Please enable Storage in Firebase Console and tap Retry.';
+        setStatus('error');
+        setIsOfflineError(false);
+        setErrorMsg(bucketErr);
+        emitState('error', 0, bucketErr);
+        onUploadError?.(bucketErr);
+        return;
+      }
+
+      // Prevent Firebase Storage SDK from retrying for its default 10 minutes on transient errors
+      storage.maxUploadRetryTime = 15_000;
+      storage.maxOperationRetryTime = 10_000;
 
       const cleanBase = preparedFile.name
         .replace(/[^a-zA-Z0-9._-]/g, '_')

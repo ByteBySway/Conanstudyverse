@@ -142,7 +142,7 @@ export const ReportContentModal: React.FC<ReportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/55 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Report content"

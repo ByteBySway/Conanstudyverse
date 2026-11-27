@@ -121,6 +121,9 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
     setMode(initialQuizToShare ? 'quiz_share' : initialMode);
     setSelectedQuiz(initialQuizToShare);
     setClassLevel(currentProfile?.classLevel ?? activeWorld);
+    setUploadedImage(null);
+    setImageUploadStatus('idle');
+    setImageResetNonce((n) => n + 1);
     setErrorMsg(null);
     setPublishStage(null);
     setPublishSuccessMsg(null);
@@ -191,6 +194,7 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!auth.currentUser) {
       onRequireAuth();
       return;
@@ -304,6 +308,9 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
       let attachmentName = '';
 
       if (mode === 'image' && uploadedImage) {
+        if (!/^(\/api\/study-circle\/media\/|https:\/\/)/i.test(uploadedImage.url)) {
+          throw new Error('Uploaded photo returned an invalid URL. Please re-upload your photo.');
+        }
         attachmentUrl = uploadedImage.url;
         attachmentType = 'image';
         attachmentName = uploadedImage.fileName;
@@ -364,14 +371,16 @@ export const CreateComposerModal: React.FC<CreateComposerModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sc-create-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/55 backdrop-blur-xs sm:items-center sm:p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-zinc-950/60 sm:items-center sm:p-4"
+      onClick={() => {
+        if (!submitting && !isImageBusy) onClose();
+      }}
     >
       <div
         className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-2xl border border-zinc-200 bg-white shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-100 bg-white/95 px-4 py-3 backdrop-blur-xs">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-zinc-100 bg-white px-4 py-3">
           <div>
             <h2 id="sc-create-modal-title" className="text-base font-bold text-zinc-900">
               Create &amp; Share

@@ -456,6 +456,10 @@ async function uploadViaExistingServerMedia(params: {
     throw new Error('Please sign in to upload study materials or photos.');
   }
 
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('You appear offline. Reconnect to the internet and retry your upload.');
+  }
+
   params.onProgress?.(25);
   const idToken = await user.getIdToken();
   const contentType = params.isPdf ? 'application/pdf' : params.file.type || 'image/jpeg';
@@ -463,17 +467,30 @@ async function uploadViaExistingServerMedia(params: {
   const binaryBody = await params.file.arrayBuffer();
 
   params.onProgress?.(55);
-  const resp = await fetch('/api/study-circle/media/upload', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-      'Content-Type': contentType,
-      'x-media-section': params.section,
-      'x-media-type': params.isPdf ? 'pdf' : 'image',
-      'x-media-name': encodeURIComponent(params.file.name || 'studyverse_upload'),
-    },
-    body: binaryBody,
-  });
+  const controller = new AbortController();
+  const timeoutTimer = window.setTimeout(() => controller.abort(), 30_000);
+  let resp: Response;
+  try {
+    resp = await fetch('/api/study-circle/media/upload', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        'Content-Type': contentType,
+        'x-media-section': params.section,
+        'x-media-type': params.isPdf ? 'pdf' : 'image',
+        'x-media-name': encodeURIComponent(params.file.name || 'studyverse_upload'),
+      },
+      body: binaryBody,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Upload timed out due to a slow connection. Please retry.');
+    }
+    throw new Error('Network error while uploading file. Check your connection and retry.');
+  } finally {
+    window.clearTimeout(timeoutTimer);
+  }
 
   const respContentType = (resp.headers.get('content-type') || '').toLowerCase();
   const data = respContentType.includes('application/json')

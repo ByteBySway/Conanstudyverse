@@ -1071,7 +1071,7 @@ export const StudyCircleShell: React.FC<StudyCircleShellProps> = ({
       {/* Instagram-style 5-Slot Mobile Bottom Navigation: Home · Explore · + Create · Quizzes · Profile */}
       <nav
         aria-label="Mobile Study Circle navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-5 border-t border-zinc-200 bg-white/95 backdrop-blur-sm md:hidden"
+        className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-5 border-t border-zinc-200 bg-white md:hidden"
       >
         <button
           type="button"
@@ -1159,7 +1159,7 @@ export const StudyCircleShell: React.FC<StudyCircleShellProps> = ({
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="sc-moderation-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/65 p-4"
         >
           <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-6 shadow-2xl">
             <div className="flex items-start gap-3">
