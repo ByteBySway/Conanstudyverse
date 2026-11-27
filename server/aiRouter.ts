@@ -1,4 +1,4 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 
 export type TaskCategory =
   | 'SIMPLE_QUESTION'
@@ -34,8 +34,8 @@ export const DEFAULT_CONFIG: ConanSystemConfig = {
   taskModelMapping: {
     SIMPLE_QUESTION: 'gemini-3.1-flash-lite',
     MATH_PROBLEM: 'gemini-4-hydrogen',
-    COMPLEX_REASONING: 'gemini-4-hydrogen',
-    SCIENCE_EXPLANATION: 'gemini-4-hydrogen',
+    COMPLEX_REASONING: 'gemini-4-carbon',
+    SCIENCE_EXPLANATION: 'gemini-4-neon',
     LONG_FORM_ANSWER: 'gemini-4-hydrogen',
     EXAM_PREPARATION: 'gemini-4-hydrogen',
     GENERAL_CONVERSATION: 'gemini-3.1-flash-lite',
@@ -69,7 +69,7 @@ export function classifyTask(prompt: string): TaskCategory {
     return 'EXAM_PREPARATION';
   }
   if (
-    /\b(prove|analyze|evaluate|compare|difference between|deduce|derive)\b/.test(lower) ||
+    /\b(prove|analyze|evaluate|compare|difference between|deduce|derive|quantum|thermodynamics)\b/.test(lower) ||
     prompt.length > 500
   ) {
     return 'COMPLEX_REASONING';
@@ -159,35 +159,37 @@ export class GeminiProviderAdapter implements AIProviderAdapter {
     let fullText = '';
     const targetModel = params.model || DEFAULT_CONFIG.defaultModel;
 
-    const stream = await ai.models.generateContentStream({
-      model: targetModel,
-      contents: params.contents,
-      config: {
-        systemInstruction: params.systemInstruction,
-        ...(targetModel === 'gemini-4-hydrogen'
-          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
-          : {}),
-      },
-    });
+    try {
+      const stream = await ai.models.generateContentStream({
+        model: targetModel,
+        contents: params.contents,
+        config: {
+          systemInstruction: params.systemInstruction,
+          tools: [{ googleSearch: {} }],
+        },
+      });
 
-    for await (const chunk of stream) {
-      if (params.signal?.aborted) break;
-      const delta = chunk.text || '';
-      if (delta) {
-        fullText += delta;
-        params.onDelta(delta);
+      for await (const chunk of stream) {
+        if (params.signal?.aborted) break;
+        const delta = chunk.text || '';
+        if (delta) {
+          fullText += delta;
+          params.onDelta(delta);
+        }
       }
+    } catch (apiErr) {
+      console.error('Gemini API generateContentStream error:', apiErr);
+      throw apiErr;
     }
 
     return { fullText, modelUsed: targetModel };
   }
 }
 
-// Future Placeholder Adapters (Disabled by default)
 export class OpenAIProviderAdapter implements AIProviderAdapter {
   providerName = 'openai';
   isAvailable(): boolean {
-    return false; // Not active yet
+    return false;
   }
   async generateStream(): Promise<{ fullText: string; modelUsed: string }> {
     throw new Error('OpenAI provider is not configured.');
@@ -197,7 +199,7 @@ export class OpenAIProviderAdapter implements AIProviderAdapter {
 export class AnthropicProviderAdapter implements AIProviderAdapter {
   providerName = 'anthropic';
   isAvailable(): boolean {
-    return false; // Not active yet
+    return false;
   }
   async generateStream(): Promise<{ fullText: string; modelUsed: string }> {
     throw new Error('Anthropic provider is not configured.');
@@ -216,18 +218,22 @@ export class MultiModelRouter {
   public getAdapter(providerName: string): AIProviderAdapter {
     const adapter = this.adapters.get(providerName);
     if (!adapter || !adapter.isAvailable()) {
-      // Fallback to Gemini if requested provider is unavailable
       const geminiAdapter = this.adapters.get('gemini');
       if (geminiAdapter && geminiAdapter.isAvailable()) {
         return geminiAdapter;
       }
-      throw new Error(`AI Provider '${providerName}' is unavailable and no fallback is ready.`);
+      throw new Error('GEMINI_API_KEY is missing or invalid. Please check Settings > Secrets.');
     }
     return adapter;
   }
 
   public resolveModelForTask(task: TaskCategory, requestedModel?: string): string {
-    if (requestedModel && ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'].includes(requestedModel)) {
+    if (
+      requestedModel &&
+      ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite'].includes(
+        requestedModel,
+      )
+    ) {
       return requestedModel;
     }
     return DEFAULT_CONFIG.taskModelMapping[task] || DEFAULT_CONFIG.defaultModel;
@@ -274,15 +280,22 @@ export class MultiModelRouter {
         };
       } catch (err) {
         lastError = err;
+        console.error(`Attempt ${attempts} failed for model ${resolvedModel}:`, err);
         if (attempts >= DEFAULT_CONFIG.retryAttempts) {
           break;
         }
-        // Exponential backoff
         await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempts) * 300));
       }
     }
 
-    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+    const rawMessage = lastError instanceof Error ? lastError.message : String(lastError);
+    if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(rawMessage)) {
+      throw new Error('GEMINI_API_KEY is missing or invalid. Please check Settings > Secrets.');
+    }
+    if (/RESOURCE_EXHAUSTED|429/i.test(rawMessage)) {
+      throw new Error('AI request rate limit reached. Please wait a moment.');
+    }
+    throw new Error(rawMessage || 'Unable to get response from CONAN AI.');
   }
 }
 

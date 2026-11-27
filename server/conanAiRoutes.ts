@@ -33,12 +33,22 @@ const ALLOWED_CLASSES = new Set([
 const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
 
 export interface ConanModelDefinition {
-  id: 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+  id: 'gemini-4-carbon' | 'gemini-4-neon' | 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
   label: string;
   tagline: string;
 }
 
 const AVAILABLE_MODELS: ConanModelDefinition[] = [
+  {
+    id: 'gemini-4-carbon',
+    label: 'Conan Carbon (Deep Reasoning)',
+    tagline: 'Deep reasoning model for advanced logical proofs and scientific analysis',
+  },
+  {
+    id: 'gemini-4-neon',
+    label: 'Conan Neon (Interactive)',
+    tagline: 'Specialized for complex interactive explanations and step-by-step guidance',
+  },
   {
     id: 'gemini-4-hydrogen',
     label: 'Conan Core',
