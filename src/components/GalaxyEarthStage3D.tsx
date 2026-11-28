@@ -90,7 +90,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     const height = Math.max(container.clientHeight, 320);
     const isMobileViewport =
       window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const maxDpr = isSoftwareGl ? 1 : isMobileViewport ? 1.25 : Math.min(window.devicePixelRatio, 2);
+    const maxDpr = isSoftwareGl ? 1 : isMobileViewport ? 1.25 : Math.min(window.devicePixelRatio || 1, 2);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x03050c);
@@ -100,26 +100,33 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     camera.position.set(0, 0.14, isMobileViewport ? 7.6 : 6.75);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(maxDpr);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    container.appendChild(renderer.domElement);
+    let renderer: THREE.WebGLRenderer;
+    let envTexture: THREE.Texture | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+        alpha: false,
+      });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(maxDpr);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.18;
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      container.appendChild(renderer.domElement);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTexture;
-    scene.environmentIntensity = 0.28;
-    pmremGenerator.dispose();
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTexture;
+      scene.environmentIntensity = 0.28;
+      pmremGenerator.dispose();
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
 
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
@@ -492,7 +499,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
       for (const tex of textures) tex.dispose();
-      envTexture.dispose();
+      envTexture?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {

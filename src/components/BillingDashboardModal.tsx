@@ -4,12 +4,23 @@ import {
   AlertCircle,
   Check,
   Clock,
+  Copy,
   CreditCard,
   Loader2,
+  QrCode,
   ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
+import {
+  buildGooglePayUpiUri,
+  fetchSecureBillingPlans,
+  GOOGLE_PAY_QR_IMAGE_PATH,
+  MERCHANT_GOOGLE_PAY_UPI_ID,
+  toConanPlanOption,
+  type ConanPaidPlan,
+  type ConanPaidPlanId,
+} from '../lib/billing';
 import {
   activateFreeTrialOnServer,
   cancelServerSubscription,
@@ -78,6 +89,12 @@ export function BillingDashboardModal({
     usdToInrRate: 85.5,
     plans: FALLBACK_PLANS,
   });
+  const [securePaidPlans, setSecurePaidPlans] = useState<ConanPaidPlan[]>([]);
+  const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('plus_quarterly');
+  const [qrImageFailed, setQrImageFailed] = useState(false);
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [merchantUpiId, setMerchantUpiId] = useState(MERCHANT_GOOGLE_PAY_UPI_ID);
+  const [googlePayQrSrc, setGooglePayQrSrc] = useState(GOOGLE_PAY_QR_IMAGE_PATH);
   const [transactions, setTransactions] = useState<ConanPaymentTransaction[]>([]);
   const [trialConsent, setTrialConsent] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -90,7 +107,43 @@ export function BillingDashboardModal({
     setBannerError('');
     setBannerSuccess('');
     setConfirmCancel(false);
-    void fetchBillingConfig().then(setConfig);
+    setQrImageFailed(false);
+
+    const controller = new AbortController();
+
+    void Promise.all([
+      fetchSecureBillingPlans({ signal: controller.signal }).catch(() => null),
+      fetchBillingConfig().catch(() => null),
+    ]).then(([secureCatalog, liveConfig]) => {
+      if (controller.signal.aborted) return;
+
+      if (secureCatalog) {
+        setSecurePaidPlans(secureCatalog.plans);
+        setMerchantUpiId(secureCatalog.merchantUpiId);
+        setGooglePayQrSrc(secureCatalog.googlePayQrImagePath);
+      }
+
+      if (liveConfig) {
+        const mergedPaidOptions =
+          secureCatalog && !liveConfig.gatewayConfigured
+            ? secureCatalog.plans.map(toConanPlanOption)
+            : liveConfig.plans.filter((p) => p.isPaidPlan);
+
+        const basePlans = liveConfig.plans.filter((p) => !p.isPaidPlan);
+        setConfig({
+          ...liveConfig,
+          plans: [...basePlans, ...mergedPaidOptions],
+        });
+      } else if (secureCatalog) {
+        const nonPaid = FALLBACK_PLANS.filter((p) => !p.isPaidPlan);
+        setConfig((prev) => ({
+          ...prev,
+          plans: [...nonPaid, ...secureCatalog.plans.map(toConanPlanOption)],
+        }));
+      }
+    });
+
+    return () => controller.abort();
   }, [open]);
 
   useEffect(() => {
@@ -124,6 +177,24 @@ export function BillingDashboardModal({
     [config.plans],
   );
   const trialPlan = plansById.get('trial') || FALLBACK_PLANS[1];
+  const selectedQrPaidPlan = useMemo(
+    () =>
+      securePaidPlans.find((p) => p.id === selectedQrPlanId) ||
+      securePaidPlans[1] ||
+      securePaidPlans[0] ||
+      null,
+    [securePaidPlans, selectedQrPlanId],
+  );
+
+  const handleCopyUpiId = async () => {
+    try {
+      await navigator.clipboard.writeText(merchantUpiId);
+      setCopiedUpi(true);
+      window.setTimeout(() => setCopiedUpi(false), 2000);
+    } catch {
+      setBannerError(`Copy UPI ID manually: ${merchantUpiId}`);
+    }
+  };
 
   if (!open) return null;
 
@@ -537,6 +608,7 @@ export function BillingDashboardModal({
               const isCurrent = effectivePlanId === plan.id;
               const isHighlighted = plan.id === 'plus_quarterly';
               const isBusy = busyAction === plan.id;
+              const isQrSelected = selectedQrPlanId === plan.id;
 
               return (
                 <div
@@ -548,27 +620,26 @@ export function BillingDashboardModal({
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
-                        {plan.badge}
-                      </span>
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
+                      <span>{plan.badge}</span>
                       {isCurrent && (
-                        <span className="rounded bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
-                          Current
-                        </span>
+                        <span className="text-emerald-300">Active</span>
                       )}
                     </div>
                     <h4 className="mt-1.5 font-display text-base font-semibold text-white">
                       {plan.name}
                     </h4>
-                    <div className="mt-2 flex items-baseline gap-1.5">
+                    <div className="mt-2 flex items-baseline gap-1.5 font-mono-tabular">
                       <span className="font-display text-2xl font-bold text-white">
                         ₹{plan.priceInr}
                       </span>
                       <span className="text-xs text-slate-400">
-                        / {plan.durationDays === 365 ? '1 Year' : plan.durationDays === 90 ? '3 Months' : '1 Month'}
+                        / {plan.durationDays === 365 ? '1 Year (365d)' : plan.durationDays === 90 ? '3 Months (90d)' : '1 Month (30d)'}
                       </span>
                     </div>
+                    <p className="mt-1 font-mono-tabular text-[11px] text-slate-400">
+                      {plan.dailyTurnLimit} turns/day · {plan.dailyCoreTurnLimit} Core/day
+                    </p>
 
                     <ul className="mt-4 space-y-2 text-xs text-slate-300">
                       {plan.highlights.map((item) => (
@@ -584,33 +655,132 @@ export function BillingDashboardModal({
                   </div>
 
                   <div className="mt-5">
-                    <button
-                      type="button"
-                      disabled={isCurrent || busyAction !== null || !config.gatewayConfigured}
-                      onClick={() =>
-                        void handlePayWithGooglePay(
-                          plan.id as 'plus_monthly' | 'plus_quarterly' | 'pro_yearly',
-                        )
-                      }
-                      className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                        isHighlighted
-                          ? 'bg-white text-slate-950 hover:bg-indigo-100'
-                          : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                      }`}
-                    >
-                      {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      <span>
-                        {isCurrent
-                          ? 'Active Plan'
-                          : config.gatewayConfigured
-                            ? `Pay ₹${plan.priceInr} via Google Pay`
-                            : 'Configure Gateway Keys'}
-                      </span>
-                    </button>
+                    {config.gatewayConfigured ? (
+                      <button
+                        type="button"
+                        disabled={isCurrent || busyAction !== null}
+                        onClick={() =>
+                          void handlePayWithGooglePay(
+                            plan.id as 'plus_monthly' | 'plus_quarterly' | 'pro_yearly',
+                          )
+                        }
+                        className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                          isHighlighted
+                            ? 'bg-white text-slate-950 hover:bg-indigo-100'
+                            : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                        }`}
+                      >
+                        {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        <span className="whitespace-nowrap">
+                          {isCurrent ? 'Active Plan' : `Pay ₹${plan.priceInr} via Google Pay`}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isCurrent}
+                        onClick={() => setSelectedQrPlanId(plan.id as ConanPaidPlanId)}
+                        className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                          isQrSelected
+                            ? 'bg-white text-slate-950 hover:bg-indigo-100'
+                            : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                        }`}
+                      >
+                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="whitespace-nowrap">
+                          {isCurrent
+                            ? 'Active Plan'
+                            : isQrSelected
+                              ? `Selected for QR (₹${plan.priceInr})`
+                              : `Select ₹${plan.priceInr} Google Pay QR`}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
             })}
+          </div>
+
+          {/* Direct Google Pay QR & UPI Panel */}
+          <div className="mt-5 flex flex-col gap-5 rounded-2xl border border-white/10 bg-[#0e1320] p-4 sm:flex-row sm:items-center sm:p-5">
+            <div className="mx-auto w-44 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white p-2.5 sm:mx-0">
+              {!qrImageFailed ? (
+                <img
+                  src={googlePayQrSrc}
+                  alt={`Google Pay UPI QR Code for CONAN AI (${merchantUpiId})`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setQrImageFailed(true)}
+                  className="aspect-square w-full rounded-lg object-contain"
+                />
+              ) : (
+                <div className="flex aspect-square w-full flex-col items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-slate-800">
+                  <QrCode className="h-8 w-8 text-indigo-600" aria-hidden="true" />
+                  <span className="mt-2 text-[11px] font-semibold">Google Pay UPI</span>
+                  <span className="mt-1 break-all font-mono text-[10px] text-slate-600">
+                    {merchantUpiId}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-3">
+              <div>
+                <h4 className="font-display text-sm font-semibold text-white">
+                  Scan &amp; Pay with Google Pay / UPI
+                </h4>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                  Scan this Google Pay QR from any UPI app or copy the UPI ID below. After payment, share your 12-digit UPI UTR reference and signed-in email with{' '}
+                  <span className="text-slate-200">{config.supportEmail}</span> for manual verification if instant Razorpay checkout is not active.
+                </p>
+              </div>
+
+              {selectedQrPaidPlan && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 font-mono-tabular">
+                  <span className="font-semibold text-white">{selectedQrPaidPlan.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>₹{selectedQrPaidPlan.priceInr} INR</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{selectedQrPaidPlan.duration.label}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{selectedQrPaidPlan.dailyQuota.totalTurnsPerDay} turns/day</span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex min-h-[40px] items-center gap-2 rounded-xl border border-white/12 bg-black/35 px-3 py-1.5 text-xs">
+                  <span className="text-slate-400">UPI ID:</span>
+                  <span className="font-mono-tabular font-medium text-slate-100 select-all">
+                    {merchantUpiId}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyUpiId()}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/[0.12] whitespace-nowrap shrink-0"
+                >
+                  {copiedUpi ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                      <span>Copied UPI ID</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+                      <span>Copy UPI ID</span>
+                    </>
+                  )}
+                </button>
+                {selectedQrPaidPlan && (
+                  <a
+                    href={buildGooglePayUpiUri(selectedQrPaidPlan)}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-400 px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-300 whitespace-nowrap shrink-0"
+                  >
+                    <span>Open UPI App (₹{selectedQrPaidPlan.priceInr})</span>
+                  </a>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
