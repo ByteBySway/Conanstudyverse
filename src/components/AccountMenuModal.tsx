@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { signOut, type User } from 'firebase/auth';
 import {
   AlertTriangle,
+  CreditCard,
   Loader2,
   LogOut,
   Trash2,
@@ -13,13 +14,13 @@ import {
   deleteUserAccountAndData,
   updateConanProfile,
 } from '../lib/conanFirestore';
-import { auth } from '../lib/firebaseClient';
+import { auth, formatFirestoreErrorForUi } from '../lib/firebaseClient';
 import type {
   ConanBoard,
   ConanClassLevel,
-  ConanModelId,
   ConanModelOption,
   ConanProfile,
+  ConanProfileStoredModelId,
   ConanTheme,
 } from '../types/conan';
 
@@ -47,6 +48,8 @@ interface AccountMenuModalProps {
   user: User;
   profile: ConanProfile;
   models: ConanModelOption[];
+  activePlanLabel?: string;
+  onOpenBilling?: () => void;
   onClose: () => void;
   onSignedOut: () => void;
   onClearedConversations: () => void;
@@ -57,6 +60,8 @@ export function AccountMenuModal({
   user,
   profile,
   models,
+  activePlanLabel,
+  onOpenBilling,
   onClose,
   onSignedOut,
   onClearedConversations,
@@ -65,7 +70,9 @@ export function AccountMenuModal({
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>(profile.selectedClass);
   const [board, setBoard] = useState<ConanBoard>(profile.board);
   const [themePreference, setThemePreference] = useState<ConanTheme>(profile.themePreference);
-  const [preferredModel, setPreferredModel] = useState<ConanModelId>(profile.preferredModel);
+  const [preferredModel, setPreferredModel] = useState<ConanProfileStoredModelId>(
+    profile.preferredModel,
+  );
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -73,6 +80,7 @@ export function AccountMenuModal({
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [isProcessingDanger, setIsProcessingDanger] = useState(false);
   const [errorText, setErrorText] = useState('');
+  const saveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +89,8 @@ export function AccountMenuModal({
     setBoard(profile.board);
     setThemePreference(profile.themePreference);
     setPreferredModel(profile.preferredModel);
+    setConfirmClearChats(false);
+    setConfirmDeleteAccount(false);
     setErrorText('');
     setSaveSuccess(false);
   }, [
@@ -91,6 +101,25 @@ export function AccountMenuModal({
     profile.themePreference,
     profile.preferredModel,
   ]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && !isProcessingDanger) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, isProcessingDanger, onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -107,17 +136,25 @@ export function AccountMenuModal({
         preferredModel,
       });
       setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2000);
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = window.setTimeout(() => setSaveSuccess(false), 2000);
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : 'Unable to save settings.');
+      setErrorText(formatFirestoreErrorForUi(err, 'Unable to save settings.'));
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleSignOut = async () => {
-    await signOut(auth);
-    onSignedOut();
+    setErrorText('');
+    try {
+      await signOut(auth);
+      onSignedOut();
+    } catch (err) {
+      setErrorText(formatFirestoreErrorForUi(err, 'Unable to sign out right now.'));
+    }
   };
 
   const handleClearChats = async () => {
@@ -128,7 +165,7 @@ export function AccountMenuModal({
       setConfirmClearChats(false);
       onClearedConversations();
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : 'Could not delete conversations.');
+      setErrorText(formatFirestoreErrorForUi(err, 'Could not delete conversations.'));
     } finally {
       setIsProcessingDanger(false);
     }
@@ -150,7 +187,7 @@ export function AccountMenuModal({
           'For your security, please sign out and sign back in right before deleting your account.',
         );
       } else {
-        setErrorText(err instanceof Error ? err.message : 'Could not delete account.');
+        setErrorText(formatFirestoreErrorForUi(err, 'Could not delete account.'));
       }
     } finally {
       setIsProcessingDanger(false);
@@ -162,6 +199,11 @@ export function AccountMenuModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="account-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isProcessingDanger) {
+          onClose();
+        }
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
     >
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/12 bg-[#0b0e17] p-6 text-slate-100 shadow-2xl">
@@ -251,7 +293,7 @@ export function AccountMenuModal({
             <select
               id="settings-model"
               value={preferredModel}
-              onChange={(e) => setPreferredModel(e.target.value as ConanModelId)}
+              onChange={(e) => setPreferredModel(e.target.value as ConanProfileStoredModelId)}
               className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
             >
               {models.map((m) => (
@@ -261,6 +303,23 @@ export function AccountMenuModal({
               ))}
             </select>
           </div>
+
+          {onOpenBilling && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenBilling();
+              }}
+              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3.5 py-2.5 text-xs font-medium text-indigo-100 transition-colors hover:border-indigo-300/50 hover:bg-indigo-500/15"
+            >
+              <span className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                <span>Plan &amp; Google Pay Billing ({activePlanLabel || 'Free Starter'})</span>
+              </span>
+              <span className="text-[11px] text-indigo-300">Manage →</span>
+            </button>
+          )}
 
           {/* Theme Preference */}
           <div>

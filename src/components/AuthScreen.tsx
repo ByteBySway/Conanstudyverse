@@ -9,7 +9,7 @@ import {
 } from 'firebase/auth';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { ensureConanProfile } from '../lib/conanFirestore';
-import { auth, googleProvider } from '../lib/firebaseClient';
+import { auth, formatFirestoreErrorForUi, googleProvider } from '../lib/firebaseClient';
 import type { ConanClassLevel } from '../types/conan';
 
 type AuthMode = 'login' | 'signup' | 'forgot';
@@ -52,7 +52,7 @@ function formatFirebaseAuthError(err: unknown): string {
     case 'auth/operation-not-allowed':
       return 'Email & Password sign-in is not yet enabled in Firebase Authentication. Use "Continue with Google" below, or enable the Email/Password provider in Firebase Console > Authentication > Sign-in method.';
     default:
-      return msg || 'Authentication failed. Please try again.';
+      return formatFirestoreErrorForUi(err, msg || 'Authentication failed. Please try again.');
   }
 }
 

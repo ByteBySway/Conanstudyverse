@@ -8,7 +8,7 @@ import {
   generateAdsTxt,
   generateRobotsTxt,
   generateSitemapXml,
-  getAllIndexableRoutes,
+  getPrerenderRoutes,
   injectSeoIntoHtml,
   resolveSiteOrigin,
   routeToPath,
@@ -46,7 +46,7 @@ export default defineConfig(() => {
           const baseIndexPath = path.join(distDir, 'index.html');
           if (fs.existsSync(baseIndexPath)) {
             const baseHtml = fs.readFileSync(baseIndexPath, 'utf8');
-            const routes = getAllIndexableRoutes();
+            const routes = getPrerenderRoutes();
 
             for (const route of routes) {
               if (route.view === 'home') {

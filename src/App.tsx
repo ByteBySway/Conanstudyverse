@@ -6,9 +6,15 @@ import { ConanChatWorkspace } from './components/ConanChatWorkspace';
 import { ConanNavbar } from './components/ConanNavbar';
 import { GalaxyHeroSection } from './components/GalaxyHeroSection';
 import { ensureConanProfile, subscribeConanProfile } from './lib/conanFirestore';
-import { auth } from './lib/firebaseClient';
+import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
+import {
+  getSeoMetadata,
+  parseLocationRoute,
+  resolveSiteOrigin,
+  routeToPath,
+  type RouteState,
+} from './lib/seo';
 import type { ConanProfile } from './types/conan';
-import type { SubjectId } from './types/studyverse';
 
 const SubjectFlashcardsSection = lazy(() =>
   import('./components/SubjectFlashcardsSection').then((m) => ({
@@ -22,7 +28,7 @@ const ConanVisionFooter = lazy(() =>
   })),
 );
 
-type AppView = 'home' | 'auth' | 'chat';
+type NavigableView = 'home' | 'auth' | 'chat';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
   return <div aria-hidden="true" className={`w-full bg-[#03050c] ${heightClass}`} />;
@@ -30,14 +36,45 @@ function SectionSkeleton({ heightClass }: { heightClass: string }) {
 
 export default function App() {
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [activeBookSubject, setActiveBookSubject] = useState<SubjectId | null>(null);
 
-  const [view, setView] = useState<AppView>('home');
+  const [route, setRoute] = useState<RouteState>(() => {
+    if (typeof window === 'undefined') return { view: 'home' };
+    return parseLocationRoute(window.location.pathname);
+  });
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<ConanProfile | null>(null);
   const [profileError, setProfileError] = useState('');
   const [profileRetrySeed, setProfileRetrySeed] = useState(0);
+
+  const navigateToView = useCallback(
+    (nextView: NavigableView, options?: { replace?: boolean }) => {
+      const nextRoute: RouteState = { view: nextView };
+      const targetPath = routeToPath(nextRoute);
+      setRoute(nextRoute);
+      if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
+        if (options?.replace) {
+          window.history.replaceState(null, '', targetPath);
+        } else {
+          window.history.pushState(null, '', targetPath);
+        }
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setRoute(parseLocationRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    const seo = getSeoMetadata(route, resolveSiteOrigin(window.location.origin));
+    document.title = seo.title;
+  }, [route]);
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -60,6 +97,15 @@ export default function App() {
     return () => unsub();
   }, []);
 
+  useEffect(() => {
+    if (!authReady) return;
+    if (route.view === 'chat' && !authUser) {
+      navigateToView('auth', { replace: true });
+    } else if (route.view === 'auth' && authUser) {
+      navigateToView('chat', { replace: true });
+    }
+  }, [authReady, authUser, navigateToView, route.view]);
+
   // Subscribe to owner-only CONAN AI profile once authenticated
   useEffect(() => {
     if (!authReady || !authUser) return;
@@ -72,7 +118,7 @@ export default function App() {
       .catch((err) => {
         if (active) {
           setProfileError(
-            err instanceof Error ? err.message : 'Unable to load your student profile.',
+            formatFirestoreErrorForUi(err, 'Unable to load your student profile.'),
           );
         }
       });
@@ -82,7 +128,11 @@ export default function App() {
         if (active && next) setProfile(next);
       },
       (err) => {
-        if (active) setProfileError(err.message);
+        if (active) {
+          setProfileError(
+            formatFirestoreErrorForUi(err, 'Unable to load your student profile.'),
+          );
+        }
       },
     );
     return () => {
@@ -103,35 +153,61 @@ export default function App() {
     [reducedMotion],
   );
 
-  const handleSelectBookSubject = useCallback(
-    (subjectId: SubjectId) => {
-      setActiveBookSubject(subjectId);
-      scrollToSection('subjects');
-    },
-    [scrollToSection],
-  );
-
   const handleGoWithConan = useCallback(() => {
     if (authUser) {
-      setView('chat');
+      navigateToView('chat');
     } else {
-      setView('auth');
+      navigateToView('auth');
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [authUser]);
+  }, [authUser, navigateToView]);
 
-  if (view === 'auth' && !authUser) {
+  if (route.view === 'not-found') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <div className="flex min-h-screen flex-col items-center justify-center bg-[#03050c] px-4 text-center text-[#f5f7ff]">
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-indigo-300/80">
+            404 · Route Not Found
+          </p>
+          <h1 className="mt-3 font-['Space_Grotesk'] text-3xl font-semibold tracking-tight sm:text-4xl">
+            That orbital path does not exist.
+          </h1>
+          <p className="mt-2 max-w-md text-sm text-slate-400">
+            No page was found at <span className="font-mono text-slate-200">{route.path}</span>.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigateToView('home')}
+              className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#05060b] transition hover:bg-indigo-100"
+            >
+              Return Home
+            </button>
+            <button
+              type="button"
+              onClick={handleGoWithConan}
+              className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-slate-100 transition hover:bg-white/10"
+            >
+              Open CONAN AI
+            </button>
+          </div>
+        </div>
+      </MotionConfig>
+    );
+  }
+
+  if (route.view === 'auth' && !authUser) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <AuthScreen
-          onBackToHome={() => setView('home')}
-          onAuthenticated={() => setView('chat')}
+          onBackToHome={() => navigateToView('home')}
+          onAuthenticated={() => navigateToView('chat')}
         />
       </MotionConfig>
     );
   }
 
-  if ((view === 'chat' || view === 'auth') && authUser && !profile) {
+  if ((route.view === 'chat' || route.view === 'auth') && authUser && !profile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
         {profileError ? (
@@ -148,7 +224,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setView('home')}
+                onClick={() => navigateToView('home')}
                 className="rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
               >
                 Back Home
@@ -167,14 +243,14 @@ export default function App() {
     );
   }
 
-  if (view === 'chat' && authUser && profile) {
+  if (route.view === 'chat' && authUser && profile) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <ConanChatWorkspace
           user={authUser}
           profile={profile}
-          onGoHome={() => setView('home')}
-          onSignedOut={() => setView('home')}
+          onGoHome={() => navigateToView('home')}
+          onSignedOut={() => navigateToView('home', { replace: true })}
         />
       </MotionConfig>
     );
@@ -192,15 +268,13 @@ export default function App() {
         <main>
           <GalaxyHeroSection
             reducedMotion={reducedMotion}
-            activeBookSubject={activeBookSubject}
-            onSelectBookSubject={handleSelectBookSubject}
             onGoWithConan={handleGoWithConan}
           />
 
           <Suspense fallback={<SectionSkeleton heightClass="min-h-[720px]" />}>
             <SubjectFlashcardsSection
               reducedMotion={reducedMotion}
-              highlightedBookSubject={activeBookSubject}
+              highlightedBookSubject={null}
             />
           </Suspense>
 

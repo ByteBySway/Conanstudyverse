@@ -12,7 +12,7 @@ import {
   parseLocationRoute,
   resolveSiteOrigin,
 } from './src/lib/seo.ts';
-import { createConanAiRouter } from './server/conanAiRoutes.ts';
+import { attachApiMiddleware } from './server/createApiApp.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,54 +25,31 @@ const isProduction =
 
 async function startServer() {
   const app = express();
-  app.set('trust proxy', 1);
-  app.disable('x-powered-by');
-  app.use(express.json({ limit: '6mb' }));
+  attachApiMiddleware(app);
 
-  app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
-
-  app.use('/api', createConanAiRouter());
-
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
-  });
-
-  app.use('/api', (_req: Request, res: Response) => {
-    res.status(404).json({ ok: false, error: 'Requested CONAN AI endpoint was not found.' });
-  });
-
-  app.get('/sitemap.xml', (req, res) => {
+  const getHostOrigin = (req: Request): string | undefined => {
     const reqHost = (req.get('host') || '').toLowerCase();
-    const hostOrigin =
-      reqHost &&
+    return reqHost &&
       !reqHost.startsWith('localhost') &&
       !reqHost.startsWith('127.0.0.1') &&
-      !reqHost.includes('.run.app')
-        ? `https://${reqHost}`
-        : undefined;
+      !reqHost.includes('.run.app') &&
+      !reqHost.includes('.vercel.app')
+      ? `https://${reqHost}`
+      : undefined;
+  };
+
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
-    res.send(generateSitemapXml(resolveSiteOrigin(hostOrigin)));
+    res.send(generateSitemapXml(resolveSiteOrigin(getHostOrigin(req))));
   });
 
-  app.get('/robots.txt', (req, res) => {
-    const reqHost = (req.get('host') || '').toLowerCase();
-    const hostOrigin =
-      reqHost &&
-      !reqHost.startsWith('localhost') &&
-      !reqHost.startsWith('127.0.0.1') &&
-      !reqHost.includes('.run.app')
-        ? `https://${reqHost}`
-        : undefined;
+  app.get('/robots.txt', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send(generateRobotsTxt(resolveSiteOrigin(hostOrigin)));
+    res.send(generateRobotsTxt(resolveSiteOrigin(getHostOrigin(req))));
   });
 
-  app.get('/ads.txt', (_req, res) => {
+  app.get('/ads.txt', (_req: Request, res: Response) => {
     const adsenseClientId =
       process.env.VITE_ADSENSE_CLIENT_ID ||
       process.env.ADSENSE_CLIENT_ID ||
@@ -103,7 +80,7 @@ async function startServer() {
       : null;
 
     app.use(express.static(distDir, { index: false, redirect: false }));
-    app.get('*', (req, res) => {
+    app.get('*', (req: Request, res: Response) => {
       if (!baseDistHtml) {
         res.status(404).send('App build not found');
         return;
@@ -115,18 +92,10 @@ async function startServer() {
         process.env.ADSENSE_CLIENT_ID ||
         process.env.ADSENSE_PUBLISHER_ID ||
         DEFAULT_ADSENSE_CLIENT_ID;
-      const reqHost = (req.get('host') || '').toLowerCase();
-      const hostOrigin =
-        reqHost &&
-        !reqHost.startsWith('localhost') &&
-        !reqHost.startsWith('127.0.0.1') &&
-        !reqHost.includes('.run.app')
-          ? `https://${reqHost}`
-          : undefined;
       const html = injectSeoIntoHtml(
         baseDistHtml,
         route,
-        resolveSiteOrigin(hostOrigin),
+        resolveSiteOrigin(getHostOrigin(req)),
         adsenseClientId,
       );
       res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);

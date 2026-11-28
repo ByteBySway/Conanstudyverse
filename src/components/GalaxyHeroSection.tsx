@@ -1,20 +1,15 @@
 import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowDown, ChevronRight } from 'lucide-react';
-import type { SubjectId } from '../types/studyverse';
 import { GalaxyEarthStage3D } from './GalaxyEarthStage3D';
 
 interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
-  activeBookSubject: SubjectId | null;
-  onSelectBookSubject: (subjectId: SubjectId) => void;
   onGoWithConan: () => void;
 }
 
 export function GalaxyHeroSection({
   reducedMotion,
-  activeBookSubject,
-  onSelectBookSubject,
   onGoWithConan,
 }: GalaxyHeroSectionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -100,7 +95,7 @@ export function GalaxyHeroSection({
               style={reducedMotion ? undefined : { opacity: scrollPromptOpacity }}
               className="hidden items-center gap-2 text-[11px] font-medium tracking-[0.2em] text-slate-300/80 uppercase sm:inline-flex"
             >
-              <span>Scroll to approach Earth &amp; unpack</span>
+              <span>Scroll to approach Earth &amp; explore</span>
               <ArrowDown className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
             </motion.div>
           </motion.div>

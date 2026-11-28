@@ -12,7 +12,12 @@ export type ConanBoard = 'CBSE' | 'ICSE' | 'State Board' | 'Competitive';
 
 export type ConanTheme = 'midnight' | 'obsidian' | 'graphite';
 
-export type ConanModelId = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+export type ConanProfileStoredModelId =
+  | 'conan-auto'
+  | 'gemini-4-hydrogen'
+  | 'gemini-3.1-flash-lite';
+
+export type ConanModelId = ConanProfileStoredModelId;
 
 export interface ConanModelOption {
   id: ConanModelId;
@@ -59,4 +64,98 @@ export interface ConanAttachment {
   mimeType: string;
   data: string;
   previewUrl?: string;
+}
+
+export type SubjectId = 'maths' | 'science' | 'social-science';
+
+export type PlanTierId =
+  | 'free'
+  | 'trial'
+  | 'plus_monthly'
+  | 'plus_quarterly'
+  | 'pro_yearly';
+
+export interface ConanPlanOption {
+  id: PlanTierId;
+  name: string;
+  shortName: string;
+  badge: string;
+  billingLabel: string;
+  priceInr: number;
+  durationDays: number | null;
+  dailyTurnLimit: number;
+  dailyCoreTurnLimit: number;
+  periodTurnLimit: number | null;
+  maxContextTurns: number;
+  maxHistoryTokenBudget: number;
+  attachmentsAllowed: boolean;
+  priorityRouting: boolean;
+  isPaidPlan: boolean;
+  highlights: string[];
+  fairUseNotice: string;
+}
+
+export interface ConanBillingConfig {
+  gatewayConfigured: boolean;
+  keyId: string;
+  isTestMode: boolean;
+  currency: 'INR';
+  preferredMethod: string;
+  supportEmail: string;
+  usdToInrRate: number;
+  plans: ConanPlanOption[];
+}
+
+export interface ConanBillingAccount {
+  uid: string;
+  planId: PlanTierId;
+  status: 'active' | 'expired' | 'cancelled';
+  trialUsed: boolean;
+  trialConsentAccepted: boolean;
+  trialStartsAtIso?: string;
+  trialExpiresAtIso?: string;
+  planStartsAtIso?: string;
+  planExpiresAtIso?: string;
+  entitlementToken: string;
+  dailyTurnsUsed: number;
+  dailyResetDate: string;
+  periodTurnsUsed: number;
+  lastOrderId?: string;
+  lastPaymentId?: string;
+  updatedAtIso: string;
+}
+
+export interface ConanPaymentTransaction {
+  id: string;
+  userId: string;
+  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  amountInr: number;
+  currency: 'INR';
+  gateway: 'razorpay_upi';
+  paymentMethod: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  receiptNumber: string;
+  upiVpaMasked?: string;
+  status: 'created' | 'verified' | 'failed' | 'refunded';
+  createdAtIso: string;
+}
+
+export interface ConanAiUsageLog {
+  id: string;
+  userId: string;
+  requestId: string;
+  modelUsed: 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+  taskCategory: string;
+  complexity: 'low' | 'medium' | 'high';
+  promptTokens: number;
+  cachedInputTokens: number;
+  outputTokens: number;
+  thoughtsTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  estimatedCostInr: number;
+  cacheHit: boolean;
+  planId: PlanTierId;
+  createdAtIso: string;
 }

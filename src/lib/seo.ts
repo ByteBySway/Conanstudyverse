@@ -1,7 +1,11 @@
-export const PRODUCTION_SITE_ORIGIN = 'https://conanstudy.co.in';
+export const PRODUCTION_SITE_ORIGIN = 'https://conanverse.co.in';
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
 
-export type RouteState = { view: 'home' } | { view: 'not-found'; path: string };
+export type RouteState =
+  | { view: 'home' }
+  | { view: 'auth' }
+  | { view: 'chat' }
+  | { view: 'not-found'; path: string };
 
 export interface SeoMetadata {
   title: string;
@@ -65,18 +69,37 @@ export function generateAdsTxt(raw?: string | null): string | null {
   return `google.com, ${pubId}, DIRECT, f08c47fec0942fa0\n`;
 }
 
-export function routeToPath(_route: RouteState): string {
-  return '/';
+export function routeToPath(route: RouteState): string {
+  switch (route.view) {
+    case 'home':
+      return '/';
+    case 'auth':
+      return '/auth';
+    case 'chat':
+      return '/chat';
+    case 'not-found':
+      return route.path || '/';
+  }
 }
 
 export function getAllIndexableRoutes(): RouteState[] {
   return [{ view: 'home' }];
 }
 
+export function getPrerenderRoutes(): RouteState[] {
+  return [{ view: 'home' }, { view: 'auth' }, { view: 'chat' }];
+}
+
 export function parseLocationRoute(pathname: string): RouteState {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   if (normalized === '/' || normalized === '/index.html') {
     return { view: 'home' };
+  }
+  if (normalized === '/auth' || normalized === '/auth.html') {
+    return { view: 'auth' };
+  }
+  if (normalized === '/chat' || normalized === '/chat.html') {
+    return { view: 'chat' };
   }
   return { view: 'not-found', path: normalized };
 }
@@ -86,24 +109,33 @@ export function getSeoMetadata(
   origin = PRODUCTION_SITE_ORIGIN,
 ): SeoMetadata {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  const title = 'CONAN AI — One Intelligent Companion. Every Subject.';
-  const description =
+  const baseDescription =
     'CONAN AI is a cinematic, futuristic student intelligence platform built to illuminate every subject from Mathematics and Physics to History and English.';
 
+  const titleByView: Record<RouteState['view'], string> = {
+    home: 'CONAN AI — One Intelligent Companion. Every Subject.',
+    auth: 'Sign In — CONAN AI',
+    chat: 'Workspace — CONAN AI',
+    'not-found': 'Page Not Found — CONAN AI',
+  };
+
+  const canonicalPath =
+    route.view === 'auth' ? '/auth' : route.view === 'chat' ? '/chat' : '/';
+
   return {
-    title,
-    description,
+    title: titleByView[route.view],
+    description: baseDescription,
     keywords:
       'CONAN AI, Student AI Platform, Futuristic Learning, Mathematics, Physics, Chemistry, Biology, History, English',
-    canonicalUrl: `${cleanOrigin}/`,
-    robots: route.view === 'not-found' ? 'noindex, follow' : 'index, follow',
+    canonicalUrl: `${cleanOrigin}${canonicalPath}`,
+    robots: route.view === 'home' ? 'index, follow' : 'noindex, follow',
     ogType: 'website',
     schemaJson: {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
       name: 'CONAN AI',
       url: `${cleanOrigin}/`,
-      description,
+      description: baseDescription,
     },
   };
 }

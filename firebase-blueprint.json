@@ -764,7 +764,7 @@
         },
         "preferredModel": {
           "type": "string",
-          "enum": ["gemini-4-hydrogen", "gemini-3.1-flash-lite"]
+          "enum": ["conan-auto", "gemini-4-hydrogen", "gemini-3.1-flash-lite"]
         },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -772,6 +772,107 @@
       "required": [
         "uid", "displayName", "email", "selectedClass", "board",
         "themePreference", "preferredModel", "createdAt", "updatedAt"
+      ]
+    },
+    "ConanBillingAccount": {
+      "title": "ConanBillingAccount",
+      "description": "CONAN AI student subscription tier, trial countdown, quota state, and server-signed entitlement token.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "planId": {
+          "type": "string",
+          "enum": ["free", "trial", "plus_monthly", "plus_quarterly", "pro_yearly"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "expired", "cancelled"]
+        },
+        "trialUsed": { "type": "boolean" },
+        "trialConsentAccepted": { "type": "boolean" },
+        "trialStartsAtIso": { "type": "string", "maxLength": 40 },
+        "trialExpiresAtIso": { "type": "string", "maxLength": 40 },
+        "planStartsAtIso": { "type": "string", "maxLength": 40 },
+        "planExpiresAtIso": { "type": "string", "maxLength": 40 },
+        "entitlementToken": { "type": "string", "maxLength": 4096 },
+        "dailyTurnsUsed": { "type": "number" },
+        "dailyResetDate": { "type": "string", "maxLength": 20 },
+        "periodTurnsUsed": { "type": "number" },
+        "lastOrderId": { "type": "string", "maxLength": 128 },
+        "lastPaymentId": { "type": "string", "maxLength": 128 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "planId", "status", "trialUsed", "trialConsentAccepted",
+        "entitlementToken", "dailyTurnsUsed", "dailyResetDate", "periodTurnsUsed",
+        "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "ConanPaymentTransaction": {
+      "title": "ConanPaymentTransaction",
+      "description": "Server-verified Google Pay / Razorpay UPI subscription transaction record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "planId": {
+          "type": "string",
+          "enum": ["plus_monthly", "plus_quarterly", "pro_yearly"]
+        },
+        "amountInr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "gateway": { "type": "string", "enum": ["razorpay_upi"] },
+        "paymentMethod": { "type": "string", "maxLength": 40 },
+        "razorpayOrderId": { "type": "string", "maxLength": 128 },
+        "razorpayPaymentId": { "type": "string", "maxLength": 128 },
+        "receiptNumber": { "type": "string", "maxLength": 64 },
+        "upiVpaMasked": { "type": "string", "maxLength": 80 },
+        "status": {
+          "type": "string",
+          "enum": ["created", "verified", "failed", "refunded"]
+        },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "planId", "amountInr", "currency", "gateway",
+        "paymentMethod", "razorpayOrderId", "razorpayPaymentId",
+        "receiptNumber", "status", "createdAtIso", "createdAt"
+      ]
+    },
+    "ConanAiUsageLog": {
+      "title": "ConanAiUsageLog",
+      "description": "Per-request AI token, cache hit, and USD/INR expenditure log for user and admin analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 64 },
+        "modelUsed": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.1-flash-lite"] },
+        "taskCategory": { "type": "string", "maxLength": 48 },
+        "complexity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "promptTokens": { "type": "number" },
+        "cachedInputTokens": { "type": "number" },
+        "outputTokens": { "type": "number" },
+        "thoughtsTokens": { "type": "number" },
+        "totalTokens": { "type": "number" },
+        "estimatedCostUsd": { "type": "number" },
+        "estimatedCostInr": { "type": "number" },
+        "cacheHit": { "type": "boolean" },
+        "planId": {
+          "type": "string",
+          "enum": ["free", "trial", "plus_monthly", "plus_quarterly", "pro_yearly"]
+        },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "requestId", "modelUsed", "taskCategory", "complexity",
+        "promptTokens", "cachedInputTokens", "outputTokens", "thoughtsTokens",
+        "totalTokens", "estimatedCostUsd", "estimatedCostInr", "cacheHit",
+        "planId", "createdAtIso", "createdAt"
       ]
     },
     "ConanConversation": {
@@ -916,7 +1017,19 @@
     },
     "/conan_profiles/{userId}": {
       "schema": { "$ref": "#/entities/ConanUserProfile" },
-      "description": "Private CONAN AI student profile and preferences (owner-only)."
+      "description": "Private CONAN AI student profile and preferences (owner/admin read)."
+    },
+    "/conan_billing_accounts/{userId}": {
+      "schema": { "$ref": "#/entities/ConanBillingAccount" },
+      "description": "Student subscription tier, trial state, daily turn counter, and server-signed entitlement token."
+    },
+    "/conan_payment_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/ConanPaymentTransaction" },
+      "description": "Verified Google Pay / Razorpay UPI payment transaction receipts."
+    },
+    "/conan_ai_usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ConanAiUsageLog" },
+      "description": "Per-request AI token and USD/INR expenditure records."
     },
     "/conan_conversations/{conversationId}": {
       "schema": { "$ref": "#/entities/ConanConversation" },

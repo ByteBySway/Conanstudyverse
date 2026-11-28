@@ -4,7 +4,5 @@ Allow: /
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /admin/
-Disallow: /parental-consent
 
-Sitemap: https://conanstudy.co.in/sitemap.xml
+Sitemap: https://conanverse.co.in/sitemap.xml

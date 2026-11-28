@@ -3,6 +3,11 @@ import { auth } from './firebaseClient';
 
 export const DEFAULT_MODEL_OPTIONS: ConanModelOption[] = [
   {
+    id: 'conan-auto',
+    label: 'Conan Auto',
+    tagline: 'Smart routing: Swift for quick doubts, Core for Maths, Science & exam prep',
+  },
+  {
     id: 'gemini-4-hydrogen',
     label: 'Conan Core',
     tagline: 'Balanced reasoning for step-by-step Maths, Science & NCERT clarity',
@@ -21,7 +26,7 @@ export async function fetchAvailableModels(): Promise<{
   try {
     const res = await fetch('/api/conan/models');
     if (!res.ok) {
-      return { models: DEFAULT_MODEL_OPTIONS, defaultModel: 'gemini-4-hydrogen' };
+      return { models: DEFAULT_MODEL_OPTIONS, defaultModel: 'conan-auto' };
     }
     const data = (await res.json()) as {
       ok?: boolean;
@@ -31,13 +36,36 @@ export async function fetchAvailableModels(): Promise<{
     if (data.ok && Array.isArray(data.models) && data.models.length > 0) {
       return {
         models: data.models,
-        defaultModel: data.defaultModel || 'gemini-4-hydrogen',
+        defaultModel: data.defaultModel || 'conan-auto',
       };
     }
   } catch {
     // Keep defaults if offline
   }
-  return { models: DEFAULT_MODEL_OPTIONS, defaultModel: 'gemini-4-hydrogen' };
+  return { models: DEFAULT_MODEL_OPTIONS, defaultModel: 'conan-auto' };
+}
+
+export interface ChatStreamDoneResult {
+  text: string;
+  model: string;
+  requestId?: string;
+  task?: string;
+  complexity?: 'low' | 'medium' | 'high';
+  finishReason?: string;
+  cacheHit?: boolean;
+  planId?: string;
+  dailyTurnsUsed?: number;
+  dailyTurnLimit?: number;
+  dailyTurnsRemaining?: number;
+  usage?: {
+    promptTokens: number;
+    cachedInputTokens: number;
+    outputTokens: number;
+    thoughtsTokens: number;
+    totalTokens: number;
+  };
+  estimatedCostUsd?: number;
+  estimatedCostInr?: number;
 }
 
 export async function streamConanChatReply(params: {
@@ -45,10 +73,11 @@ export async function streamConanChatReply(params: {
   selectedClass: string;
   board: string;
   model: ConanModelId;
+  entitlementToken?: string;
   attachment?: ConanAttachment | null;
   signal?: AbortSignal;
   onDelta: (deltaText: string, accumulated: string) => void;
-}): Promise<{ text: string; model: string }> {
+}): Promise<ChatStreamDoneResult> {
   const user = auth.currentUser;
   if (!user) {
     throw new Error('Please sign in to chat with CONAN AI.');
@@ -67,6 +96,7 @@ export async function streamConanChatReply(params: {
       selectedClass: params.selectedClass,
       board: params.board,
       model: params.model,
+      entitlementToken: params.entitlementToken || undefined,
       attachment: params.attachment
         ? {
             kind: params.attachment.kind,
@@ -107,6 +137,7 @@ export async function streamConanChatReply(params: {
   let buffer = '';
   let accumulated = '';
   let resolvedModel: string = params.model;
+  let doneMeta: Partial<ChatStreamDoneResult> = {};
 
   const processLines = (lines: string[]) => {
     for (const rawLine of lines) {
@@ -115,14 +146,26 @@ export async function streamConanChatReply(params: {
       const payloadRaw = line.slice(5).trim();
       if (!payloadRaw) continue;
 
-      let parsed: { delta?: string; done?: boolean; model?: string; error?: string };
+      let parsed: {
+        delta?: string;
+        done?: boolean;
+        model?: string;
+        error?: string;
+        requestId?: string;
+        task?: string;
+        complexity?: 'low' | 'medium' | 'high';
+        finishReason?: string;
+        cacheHit?: boolean;
+        planId?: string;
+        dailyTurnsUsed?: number;
+        dailyTurnLimit?: number;
+        dailyTurnsRemaining?: number;
+        usage?: ChatStreamDoneResult['usage'];
+        estimatedCostUsd?: number;
+        estimatedCostInr?: number;
+      };
       try {
-        parsed = JSON.parse(payloadRaw) as {
-          delta?: string;
-          done?: boolean;
-          model?: string;
-          error?: string;
-        };
+        parsed = JSON.parse(payloadRaw);
       } catch {
         continue;
       }
@@ -134,8 +177,22 @@ export async function streamConanChatReply(params: {
         accumulated += parsed.delta;
         params.onDelta(parsed.delta, accumulated);
       }
-      if (parsed.done && parsed.model) {
-        resolvedModel = parsed.model;
+      if (parsed.done) {
+        if (parsed.model) resolvedModel = parsed.model;
+        doneMeta = {
+          requestId: parsed.requestId,
+          task: parsed.task,
+          complexity: parsed.complexity,
+          finishReason: parsed.finishReason,
+          cacheHit: parsed.cacheHit,
+          planId: parsed.planId,
+          dailyTurnsUsed: parsed.dailyTurnsUsed,
+          dailyTurnLimit: parsed.dailyTurnLimit,
+          dailyTurnsRemaining: parsed.dailyTurnsRemaining,
+          usage: parsed.usage,
+          estimatedCostUsd: parsed.estimatedCostUsd,
+          estimatedCostInr: parsed.estimatedCostInr,
+        };
       }
     }
   };
@@ -160,5 +217,5 @@ export async function streamConanChatReply(params: {
     throw new Error('CONAN AI did not return any text. Please try again.');
   }
 
-  return { text: accumulated, model: resolvedModel };
+  return { text: accumulated, model: resolvedModel, ...doneMeta };
 }

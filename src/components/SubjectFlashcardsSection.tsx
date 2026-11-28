@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { RotateCw } from 'lucide-react';
-import type { SubjectId } from '../types/studyverse';
+import type { SubjectId } from '../types/conan';
 
 export interface SubjectFlashcardSpec {
   id: string;

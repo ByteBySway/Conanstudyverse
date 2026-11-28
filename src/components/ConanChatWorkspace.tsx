@@ -14,6 +14,7 @@ import {
   Calculator,
   Check,
   Copy,
+  CreditCard,
   FileText,
   GraduationCap,
   Home,
@@ -26,10 +27,15 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Shield,
   Square,
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  FALLBACK_PLANS,
+  syncServerBillingStatus,
+} from '../lib/conanBillingClient';
 import {
   DEFAULT_MODEL_OPTIONS,
   fetchAvailableModels,
@@ -39,21 +45,30 @@ import {
   appendMessageToConversation,
   createConversationWithUserMessage,
   deleteConversation,
-  deleteConversationMessage,
+  ensureConanBillingAccount,
+  recordAiUsageLog,
   renameConversation,
+  replaceAssistantMessage,
+  subscribeConanBillingAccount,
   subscribeConversationMessages,
   subscribeUserConversations,
+  updateConanBillingAccount,
   updateConanProfile,
 } from '../lib/conanFirestore';
+import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
 import type {
   ConanAttachment,
+  ConanBillingAccount,
   ConanConversation,
   ConanMessage,
   ConanModelId,
   ConanModelOption,
   ConanProfile,
+  PlanTierId,
 } from '../types/conan';
 import { AccountMenuModal } from './AccountMenuModal';
+import { AdminAnalyticsModal } from './AdminAnalyticsModal';
+import { BillingDashboardModal } from './BillingDashboardModal';
 import { ConanMarkdownRenderer } from './ConanMarkdownRenderer';
 
 const WELCOME_SUGGESTIONS = [
@@ -126,7 +141,7 @@ export function ConanChatWorkspace({
 
   const [models, setModels] = useState<ConanModelOption[]>(DEFAULT_MODEL_OPTIONS);
   const [selectedModel, setSelectedModel] = useState<ConanModelId>(
-    profile.preferredModel === 'gemini-3.1-flash-lite' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen',
+    profile.preferredModel === 'gemini-3.1-flash-lite' ? 'gemini-3.1-flash-lite' : 'conan-auto',
   );
 
   const [inputText, setInputText] = useState('');
@@ -135,6 +150,7 @@ export function ConanChatWorkspace({
 
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
+  const [regeneratingMsgId, setRegeneratingMsgId] = useState<string | null>(null);
   const [chatError, setChatError] = useState('');
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
@@ -142,6 +158,11 @@ export function ConanChatWorkspace({
   const [editingTitle, setEditingTitle] = useState('');
   const [confirmDeleteConvId, setConfirmDeleteConvId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const [billingModalOpen, setBillingModalOpen] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [billingAccount, setBillingAccount] = useState<ConanBillingAccount | null>(null);
+  const [effectivePlanId, setEffectivePlanId] = useState<PlanTierId>('free');
+  const [expiryNotice, setExpiryNotice] = useState('');
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastFailedAttachmentRef = useRef<ConanAttachment | null>(null);
@@ -149,12 +170,12 @@ export function ConanChatWorkspace({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  const isAdminUser =
+    Boolean(user.emailVerified) &&
+    (user.email || '').toLowerCase() === 'mallickhimanshusekhar1@gmail.com';
+
   useEffect(() => {
-    setSelectedModel(
-      profile.preferredModel === 'gemini-3.1-flash-lite'
-        ? 'gemini-3.1-flash-lite'
-        : 'gemini-4-hydrogen',
-    );
+    setSelectedModel(profile.preferredModel || 'conan-auto');
   }, [profile.preferredModel]);
 
   useEffect(() => {
@@ -162,6 +183,49 @@ export function ConanChatWorkspace({
       setModels(res.models);
     });
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void ensureConanBillingAccount(user.uid).catch(() => undefined);
+    const unsub = subscribeConanBillingAccount(
+      user.uid,
+      (account) => {
+        if (!active) return;
+        setBillingAccount(account);
+        if (!account) {
+          setEffectivePlanId('free');
+          return;
+        }
+        if (account.entitlementToken) {
+          void syncServerBillingStatus(account.entitlementToken)
+            .then((statusRes) => {
+              if (!active) return;
+              setEffectivePlanId(statusRes.planId);
+              if (statusRes.status === 'expired' && account.planId !== 'free') {
+                setExpiryNotice(
+                  'Your 7-day trial or pass has ended. You have been smoothly switched back to Free Starter with zero charges.',
+                );
+                void updateConanBillingAccount(user.uid, {
+                  planId: 'free',
+                  status: 'expired',
+                  entitlementToken: '',
+                }).catch(() => undefined);
+              }
+            })
+            .catch(() => {
+              if (active) setEffectivePlanId('free');
+            });
+        } else {
+          setEffectivePlanId('free');
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [user.uid]);
 
   // Subscribe to user's private conversations
   useEffect(() => {
@@ -171,7 +235,7 @@ export function ConanChatWorkspace({
         setConversations(list);
       },
       (err) => {
-        setChatError(err.message);
+        setChatError(formatFirestoreErrorForUi(err, 'Unable to load conversation history.'));
       },
     );
     return () => unsub();
@@ -190,7 +254,7 @@ export function ConanChatWorkspace({
         setMessages(list);
       },
       (err) => {
-        setChatError(err.message);
+        setChatError(formatFirestoreErrorForUi(err, 'Unable to load messages for this chat.'));
       },
     );
     return () => unsub();
@@ -329,11 +393,13 @@ export function ConanChatWorkspace({
     historyForAi: Array<{ role: 'user' | 'assistant'; content: string }>;
     nextCount: number;
     currentAttachment?: ConanAttachment | null;
+    replaceMessageId?: string;
   }) => {
     const controller = new AbortController();
     abortControllerRef.current = controller;
     setIsStreaming(true);
     setStreamingContent('');
+    setRegeneratingMsgId(params.replaceMessageId ?? null);
     setChatError('');
 
     try {
@@ -342,6 +408,7 @@ export function ConanChatWorkspace({
         selectedClass: profile.selectedClass,
         board: profile.board,
         model: selectedModel,
+        entitlementToken: billingAccount?.entitlementToken,
         attachment: params.currentAttachment,
         signal: controller.signal,
         onDelta: (_delta, accumulated) => {
@@ -350,33 +417,78 @@ export function ConanChatWorkspace({
       });
 
       lastFailedAttachmentRef.current = null;
-      await appendMessageToConversation({
-        uid: user.uid,
-        conversationId: params.conversationId,
-        role: 'assistant',
-        content: result.text,
-        model: result.model,
-        selectedClass: profile.selectedClass,
-        nextMessageCount: params.nextCount,
-      });
+      if (params.replaceMessageId) {
+        await replaceAssistantMessage({
+          uid: user.uid,
+          conversationId: params.conversationId,
+          previousMessageId: params.replaceMessageId,
+          content: result.text,
+          model: result.model,
+          selectedClass: profile.selectedClass,
+          nextMessageCount: params.nextCount,
+        });
+      } else {
+        await appendMessageToConversation({
+          uid: user.uid,
+          conversationId: params.conversationId,
+          role: 'assistant',
+          content: result.text,
+          model: result.model,
+          selectedClass: profile.selectedClass,
+          nextMessageCount: params.nextCount,
+        });
+      }
+
+      if (result.usage) {
+        const today = new Date().toISOString().slice(0, 10);
+        const nextDailyUsed =
+          typeof result.dailyTurnsUsed === 'number'
+            ? result.dailyTurnsUsed
+            : (billingAccount?.dailyResetDate === today ? (billingAccount?.dailyTurnsUsed ?? 0) : 0) + 1;
+
+        void recordAiUsageLog({
+          uid: user.uid,
+          requestId: result.requestId || `req_${Date.now().toString(36)}`,
+          modelUsed: result.model,
+          taskCategory: result.task || 'GENERAL_CONVERSATION',
+          complexity: result.complexity || 'medium',
+          promptTokens: result.usage.promptTokens,
+          cachedInputTokens: result.usage.cachedInputTokens,
+          outputTokens: result.usage.outputTokens,
+          thoughtsTokens: result.usage.thoughtsTokens,
+          totalTokens: result.usage.totalTokens,
+          estimatedCostUsd: result.estimatedCostUsd ?? 0,
+          estimatedCostInr: result.estimatedCostInr ?? 0,
+          cacheHit: Boolean(result.cacheHit),
+          planId: result.planId || effectivePlanId,
+        }).catch(() => undefined);
+
+        void updateConanBillingAccount(user.uid, {
+          dailyTurnsUsed: nextDailyUsed,
+          dailyResetDate: today,
+          periodTurnsUsed: (billingAccount?.periodTurnsUsed ?? 0) + 1,
+        }).catch(() => undefined);
+      }
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
         return;
       }
       lastFailedAttachmentRef.current = params.currentAttachment ?? null;
       setChatError(
-        err instanceof Error ? err.message : 'Unable to complete response. Please retry.',
+        formatFirestoreErrorForUi(err, 'Unable to complete response. Please retry.'),
       );
     } finally {
       setIsStreaming(false);
       setStreamingContent('');
+      setRegeneratingMsgId(null);
       abortControllerRef.current = null;
     }
   };
 
   const handleSend = async (overrideText?: string) => {
     if (isStreaming) return;
-    const raw = (overrideText ?? inputText).trim();
+    const previousInput = overrideText ?? inputText;
+    const raw = previousInput.trim();
     if (!raw && !attachment) return;
 
     const promptToSend = raw || `Please analyze the attached file (${attachment?.name}).`;
@@ -387,6 +499,7 @@ export function ConanChatWorkspace({
     setAttachmentError('');
     setChatError('');
 
+    let persistedUserTurn = false;
     try {
       let convId = activeConversationId;
       let priorHistory: Array<{ role: 'user' | 'assistant'; content: string }> = messages.map(
@@ -423,6 +536,7 @@ export function ConanChatWorkspace({
         priorHistory = [...priorHistory, { role: 'user', content: promptToSend }];
         currentCount += 1;
       }
+      persistedUserTurn = true;
 
       await runAssistantTurn({
         conversationId: convId,
@@ -431,7 +545,11 @@ export function ConanChatWorkspace({
         currentAttachment: activeAtt,
       });
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Could not send message.');
+      if (!persistedUserTurn) {
+        setInputText(previousInput);
+        setAttachment(activeAtt);
+      }
+      setChatError(formatFirestoreErrorForUi(err, 'Could not send message.'));
     }
   };
 
@@ -445,14 +563,14 @@ export function ConanChatWorkspace({
       .map((m) => ({ role: m.role, content: m.content }));
 
     try {
-      await deleteConversationMessage(activeConversationId, assistantMessage.id);
       await runAssistantTurn({
         conversationId: activeConversationId,
         historyForAi: historyUpToPrompt,
         nextCount: messages.length,
+        replaceMessageId: assistantMessage.id,
       });
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Could not regenerate response.');
+      setChatError(formatFirestoreErrorForUi(err, 'Could not regenerate response.'));
     }
   };
 
@@ -473,7 +591,7 @@ export function ConanChatWorkspace({
     try {
       await renameConversation(convId, clean);
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Could not rename conversation.');
+      setChatError(formatFirestoreErrorForUi(err, 'Could not rename conversation.'));
     }
   };
 
@@ -486,7 +604,7 @@ export function ConanChatWorkspace({
         setMessages([]);
       }
     } catch (err) {
-      setChatError(err instanceof Error ? err.message : 'Could not delete conversation.');
+      setChatError(formatFirestoreErrorForUi(err, 'Could not delete conversation.'));
     }
   };
 
@@ -506,10 +624,17 @@ export function ConanChatWorkspace({
     }
   };
 
+  const activePlanMeta =
+    FALLBACK_PLANS.find((p) => p.id === effectivePlanId) || FALLBACK_PLANS[0];
+  const dailyTurnsRemaining = Math.max(
+    0,
+    activePlanMeta.dailyTurnLimit - (billingAccount?.dailyTurnsUsed ?? 0),
+  );
+
   const userInitial = (profile.displayName || profile.email || 'S').slice(0, 1).toUpperCase();
 
   return (
-    <div className={`flex h-screen w-full overflow-hidden text-[#f5f7ff] ${themeClasses.root}`}>
+    <div className={`flex h-dvh w-full overflow-hidden text-[#f5f7ff] ${themeClasses.root}`}>
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -756,10 +881,33 @@ export function ConanChatWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
+            {isAdminUser && (
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(true)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200 transition-colors hover:border-amber-300/50 hover:bg-amber-500/20"
+              >
+                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden md:inline">Admin</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setBillingModalOpen(true)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-indigo-300/30 bg-indigo-500/12 px-2.5 py-1.5 text-[11px] font-medium text-indigo-100 transition-colors hover:border-indigo-300/55 hover:bg-indigo-500/20"
+            >
+              <CreditCard className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+              <span>{activePlanMeta.shortName}</span>
+              <span className="hidden font-mono-tabular text-indigo-300 sm:inline">
+                · {dailyTurnsRemaining} left
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setAccountModalOpen(true)}
-              className="hidden min-h-[36px] items-center rounded-full border border-indigo-300/25 bg-indigo-500/10 px-3 text-[11px] font-medium text-indigo-200 transition-colors hover:border-indigo-300/45 sm:inline-flex"
+              className="hidden min-h-[36px] items-center rounded-full border border-white/12 bg-white/[0.04] px-3 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 sm:inline-flex"
             >
               {profile.selectedClass}
             </button>
@@ -774,6 +922,29 @@ export function ConanChatWorkspace({
             </button>
           </div>
         </header>
+
+        {expiryNotice && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-amber-500/10 px-4 py-2 text-xs text-amber-100">
+            <span>{expiryNotice}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBillingModalOpen(true)}
+                className="rounded-lg bg-amber-300 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-amber-200"
+              >
+                View Plans
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpiryNotice('')}
+                aria-label="Dismiss notice"
+                className="rounded p-1 text-amber-200 hover:bg-white/10"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Scrollable Conversation Area */}
         <main className="flex-1 overflow-y-auto px-3 py-6 sm:px-6">
@@ -821,6 +992,9 @@ export function ConanChatWorkspace({
             ) : (
               <div className="space-y-6 pb-4">
                 {messages.map((msg, idx) => {
+                  if (msg.id === regeneratingMsgId) {
+                    return null;
+                  }
                   const isUser = msg.role === 'user';
                   const isLastAssistant =
                     !isUser &&
@@ -1041,6 +1215,8 @@ export function ConanChatWorkspace({
         user={user}
         profile={profile}
         models={models}
+        activePlanLabel={activePlanMeta.name}
+        onOpenBilling={() => setBillingModalOpen(true)}
         onClose={() => setAccountModalOpen(false)}
         onSignedOut={() => {
           setAccountModalOpen(false);
@@ -1051,6 +1227,23 @@ export function ConanChatWorkspace({
           setMessages([]);
         }}
       />
+
+      {/* User Plans & Google Pay Billing Dashboard */}
+      <BillingDashboardModal
+        open={billingModalOpen}
+        user={user}
+        billingAccount={billingAccount}
+        effectivePlanId={effectivePlanId}
+        onClose={() => setBillingModalOpen(false)}
+      />
+
+      {/* Admin Revenue & AI Cost Analytics Dashboard */}
+      {isAdminUser && (
+        <AdminAnalyticsModal
+          open={adminModalOpen}
+          onClose={() => setAdminModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
