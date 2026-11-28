@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
+    "postinstall": "node scripts/build-api.mjs",
     "build": "node scripts/build-api.mjs && NODE_ENV=production vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
