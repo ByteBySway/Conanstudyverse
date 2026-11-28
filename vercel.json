@@ -77,8 +77,13 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/|src/assets/).*)",
+      "source": "/api/(.*)",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/).*)",
       "destination": "/index.html"
     }
   ]
 }
+ 
