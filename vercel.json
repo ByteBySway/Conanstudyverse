@@ -6,7 +6,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
-    "api/server.mjs": {
+    "api/server.js": {
       "maxDuration": 60,
       "includeFiles": "firebase-applet-config.json"
     },

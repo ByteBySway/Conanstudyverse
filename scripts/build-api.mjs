@@ -5,14 +5,14 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-const outfile = path.join(rootDir, 'api/server.mjs');
+const outfile = path.join(rootDir, 'api/server.js');
 
 let esbuild;
 try {
   esbuild = await import('esbuild');
 } catch (err) {
   if (fs.existsSync(outfile)) {
-    console.warn('[build-api] esbuild unavailable; using pre-built api/server.mjs');
+    console.warn('[build-api] esbuild unavailable; using pre-built api/server.js');
     process.exit(0);
   }
   throw err;
