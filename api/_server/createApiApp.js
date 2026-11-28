@@ -84,7 +84,7 @@ export function attachApiMiddleware(app) {
       ok: true,
       service: 'conan-ai',
       runtime: 'native-esm-js',
-      buildRevision: '2026-11-28-esm-v2',
+      buildRevision: '2026-11-28-esm-v3',
       aiConfigured: Boolean(
         (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim(),
       ),

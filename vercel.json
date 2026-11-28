@@ -8,7 +8,7 @@
   "functions": {
     "api/server.js": {
       "maxDuration": 60,
-      "includeFiles": "{api/_server/**,firebase-applet-config.json}"
+      "includeFiles": "{api/_server/**,firebase-applet-config.json,node_modules/@google/genai/**}"
     },
     "api/health.ts": {
       "maxDuration": 15

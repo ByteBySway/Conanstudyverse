@@ -1,7 +1,25 @@
 import crypto from 'node:crypto';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { calculateGeminiRequestCost, MODEL_RATE_CARD } from './pricingAndModels.js';
 import { estimateTokens } from './contextOptimizer.js';
+
+let cachedGenAiModule = undefined;
+
+async function loadGenAiSdk() {
+  if (cachedGenAiModule !== undefined) {
+    return cachedGenAiModule;
+  }
+  try {
+    cachedGenAiModule = await import('@google/genai');
+    return cachedGenAiModule;
+  } catch (err) {
+    console.warn(
+      '[CONAN AI] @google/genai SDK unavailable in serverless bundle, using native Gemini REST SSE:',
+      err instanceof Error ? err.message : String(err),
+    );
+    cachedGenAiModule = null;
+    return null;
+  }
+}
 
 export const DEFAULT_CONFIG = {
   activeProvider: 'gemini',
@@ -172,19 +190,22 @@ function coerceThinkingTierForModel(modelId, desired) {
   return supported[0];
 }
 
-function toSdkThinkingLevel(tier) {
-  switch (tier) {
-    case 'MINIMAL':
-      return ThinkingLevel.MINIMAL;
-    case 'LOW':
-      return ThinkingLevel.LOW;
-    case 'MEDIUM':
-      return ThinkingLevel.MEDIUM;
-    case 'HIGH':
-      return ThinkingLevel.HIGH;
-    default:
-      return ThinkingLevel.MEDIUM;
+function toSdkThinkingLevel(tier, sdkThinkingLevel) {
+  if (sdkThinkingLevel) {
+    switch (tier) {
+      case 'MINIMAL':
+        return sdkThinkingLevel.MINIMAL ?? 'MINIMAL';
+      case 'LOW':
+        return sdkThinkingLevel.LOW ?? 'LOW';
+      case 'MEDIUM':
+        return sdkThinkingLevel.MEDIUM ?? 'MEDIUM';
+      case 'HIGH':
+        return sdkThinkingLevel.HIGH ?? 'HIGH';
+      default:
+        return sdkThinkingLevel.MEDIUM ?? 'MEDIUM';
+    }
   }
+  return tier || 'MEDIUM';
 }
 
 export function normalizeRequestedMode(requestedModel) {
@@ -347,57 +368,162 @@ export class GeminiProviderAdapter {
     let thoughtsTokens = 0;
 
     try {
-      const stream = await params.ai.models.generateContentStream({
-        model: params.modelId,
-        contents: params.contents,
-        config: {
-          systemInstruction: params.systemInstruction,
-          maxOutputTokens,
-          abortSignal: attemptAbort.signal,
-          ...(!params.disableThinking
-            ? {
-                thinkingConfig: {
-                  thinkingLevel: toSdkThinkingLevel(compatibleTier),
-                },
+      if (params.ai) {
+        const stream = await params.ai.models.generateContentStream({
+          model: params.modelId,
+          contents: params.contents,
+          config: {
+            systemInstruction: params.systemInstruction,
+            maxOutputTokens,
+            abortSignal: attemptAbort.signal,
+            ...(!params.disableThinking
+              ? {
+                  thinkingConfig: {
+                    thinkingLevel: toSdkThinkingLevel(compatibleTier, params.sdkThinkingLevel),
+                  },
+                }
+              : {}),
+            ...(params.enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
+          },
+        });
+
+        for await (const chunk of stream) {
+          resetIdleTimer();
+          if (attemptAbort.signal.aborted) break;
+
+          const candidate = chunk.candidates?.[0];
+          if (candidate?.finishReason) {
+            finishReason = String(candidate.finishReason);
+          }
+
+          if (chunk.usageMetadata) {
+            if (typeof chunk.usageMetadata.promptTokenCount === 'number') {
+              promptTokens = chunk.usageMetadata.promptTokenCount;
+            }
+            if (typeof chunk.usageMetadata.cachedContentTokenCount === 'number') {
+              cachedInputTokens = chunk.usageMetadata.cachedContentTokenCount;
+            }
+            if (typeof chunk.usageMetadata.candidatesTokenCount === 'number') {
+              candidatesTokens = chunk.usageMetadata.candidatesTokenCount;
+            }
+            if (typeof chunk.usageMetadata.thoughtsTokenCount === 'number') {
+              thoughtsTokens = chunk.usageMetadata.thoughtsTokenCount;
+            }
+          }
+
+          let delta = '';
+          try {
+            delta = chunk.text || '';
+          } catch {
+            delta = '';
+          }
+          if (delta) {
+            fullText += delta;
+            params.onDelta(delta);
+          }
+        }
+      } else {
+        const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.modelId)}:streamGenerateContent?alt=sse`;
+        const restBody = {
+          contents: params.contents,
+          systemInstruction: {
+            parts: [{ text: params.systemInstruction }],
+          },
+          generationConfig: {
+            maxOutputTokens,
+            ...(!params.disableThinking
+              ? {
+                  thinkingConfig: {
+                    thinkingLevel: compatibleTier,
+                  },
+                }
+              : {}),
+          },
+          ...(params.enableSearch ? { tools: [{ google_search: {} }] } : {}),
+        };
+
+        const restRes = await fetch(restUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': params.apiKey,
+            'User-Agent': 'aistudio-build',
+          },
+          body: JSON.stringify(restBody),
+          signal: attemptAbort.signal,
+        });
+
+        if (!restRes.ok) {
+          const errText = await restRes.text().catch(() => '');
+          throw new Error(`Gemini API HTTP ${restRes.status}: ${errText.slice(0, 240)}`);
+        }
+
+        const reader = restRes.body?.getReader();
+        if (!reader) {
+          throw new Error('Gemini streaming body unavailable.');
+        }
+
+        const decoder = new TextDecoder();
+        let sseBuffer = '';
+
+        const handleSseLine = (rawLine) => {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) return;
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr || jsonStr === '[DONE]') return;
+
+          let parsed;
+          try {
+            parsed = JSON.parse(jsonStr);
+          } catch {
+            return;
+          }
+
+          const candidate = parsed.candidates?.[0];
+          if (candidate?.finishReason) {
+            finishReason = String(candidate.finishReason);
+          }
+
+          if (parsed.usageMetadata) {
+            if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
+              promptTokens = parsed.usageMetadata.promptTokenCount;
+            }
+            if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
+              cachedInputTokens = parsed.usageMetadata.cachedContentTokenCount;
+            }
+            if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
+              candidatesTokens = parsed.usageMetadata.candidatesTokenCount;
+            }
+            if (typeof parsed.usageMetadata.thoughtsTokenCount === 'number') {
+              thoughtsTokens = parsed.usageMetadata.thoughtsTokenCount;
+            }
+          }
+
+          const parts = candidate?.content?.parts;
+          if (Array.isArray(parts)) {
+            for (const part of parts) {
+              if (part && typeof part.text === 'string' && part.text && !part.thought) {
+                fullText += part.text;
+                params.onDelta(part.text);
               }
-            : {}),
-          ...(params.enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
-        },
-      });
-
-      for await (const chunk of stream) {
-        resetIdleTimer();
-        if (attemptAbort.signal.aborted) break;
-
-        const candidate = chunk.candidates?.[0];
-        if (candidate?.finishReason) {
-          finishReason = String(candidate.finishReason);
-        }
-
-        if (chunk.usageMetadata) {
-          if (typeof chunk.usageMetadata.promptTokenCount === 'number') {
-            promptTokens = chunk.usageMetadata.promptTokenCount;
+            }
           }
-          if (typeof chunk.usageMetadata.cachedContentTokenCount === 'number') {
-            cachedInputTokens = chunk.usageMetadata.cachedContentTokenCount;
-          }
-          if (typeof chunk.usageMetadata.candidatesTokenCount === 'number') {
-            candidatesTokens = chunk.usageMetadata.candidatesTokenCount;
-          }
-          if (typeof chunk.usageMetadata.thoughtsTokenCount === 'number') {
-            thoughtsTokens = chunk.usageMetadata.thoughtsTokenCount;
-          }
-        }
+        };
 
-        let delta = '';
-        try {
-          delta = chunk.text || '';
-        } catch {
-          delta = '';
-        }
-        if (delta) {
-          fullText += delta;
-          params.onDelta(delta);
+        while (true) {
+          const { done, value } = await reader.read();
+          resetIdleTimer();
+          if (done || attemptAbort.signal.aborted) {
+            sseBuffer += decoder.decode();
+            if (sseBuffer.trim()) {
+              for (const l of sseBuffer.split('\n')) handleSseLine(l);
+            }
+            break;
+          }
+          sseBuffer += decoder.decode(value, { stream: true });
+          const lines = sseBuffer.split('\n');
+          sseBuffer = lines.pop() || '';
+          for (const l of lines) handleSseLine(l);
         }
       }
 
@@ -457,14 +583,17 @@ export class GeminiProviderAdapter {
       throw new Error('GEMINI_API_KEY is not configured on the server.');
     }
 
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
+    const sdk = await loadGenAiSdk();
+    const ai = sdk?.GoogleGenAI
+      ? new sdk.GoogleGenAI({
+          apiKey,
+          httpOptions: {
+            headers: {
+              'User-Agent': 'aistudio-build',
+            },
+          },
+        })
+      : null;
 
     const candidateModels = Array.from(
       new Set([
@@ -483,6 +612,8 @@ export class GeminiProviderAdapter {
       try {
         const result = await this.runSingleAttempt({
           ai,
+          apiKey,
+          sdkThinkingLevel: sdk?.ThinkingLevel,
           modelId: candidateModel,
           thinkingTier: params.thinkingTier,
           systemInstruction: params.systemInstruction,
@@ -522,6 +653,8 @@ export class GeminiProviderAdapter {
           try {
             const withoutToolResult = await this.runSingleAttempt({
               ai,
+              apiKey,
+              sdkThinkingLevel: sdk?.ThinkingLevel,
               modelId: candidateModel,
               thinkingTier: params.thinkingTier,
               systemInstruction: params.systemInstruction,
