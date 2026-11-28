@@ -42,6 +42,7 @@ import {
   fetchAvailableModels,
   streamConanChatReply,
 } from '../lib/conanChatClient';
+import { ConanLogoMark } from './ConanLogoMark';
 import {
   appendMessageToConversation,
   createConversationWithUserMessage,
@@ -100,26 +101,6 @@ const WELCOME_SUGGESTIONS = [
     icon: GraduationCap,
   },
 ];
-
-function ConanLogoMark({ className = 'h-6 w-6' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} fill="none" aria-hidden="true">
-      <circle cx="16" cy="16" r="13.5" stroke="currentColor" strokeOpacity="0.24" />
-      <ellipse
-        cx="16"
-        cy="16"
-        rx="13.5"
-        ry="5.2"
-        transform="rotate(-24 16 16)"
-        stroke="#93c5fd"
-        strokeOpacity="0.88"
-        strokeWidth="1.25"
-      />
-      <circle cx="16" cy="16" r="4.5" fill="currentColor" />
-      <circle cx="26.2" cy="11.4" r="1.7" fill="#a78bfa" />
-    </svg>
-  );
-}
 
 interface ConanChatWorkspaceProps {
   user: User;
@@ -701,7 +682,7 @@ export function ConanChatWorkspace({
       >
         <div className="flex h-14 items-center justify-between border-b border-white/8 px-4">
           <div className="flex items-center gap-2.5">
-            <ConanLogoMark className="h-6 w-6 text-white" />
+            <ConanLogoMark className="h-7 w-7" />
             <span className="font-display text-sm font-semibold tracking-[0.2em] text-white">
               CONAN AI
             </span>
@@ -959,7 +940,7 @@ export function ConanChatWorkspace({
             </button>
 
             <div className="flex items-center gap-2">
-              <ConanLogoMark className="h-5 w-5 text-white lg:hidden" />
+              <ConanLogoMark className="h-6 w-6 lg:hidden" />
               <span className="font-display text-sm font-semibold tracking-[0.18em] text-white">
                 CONAN AI
               </span>
@@ -1057,9 +1038,7 @@ export function ConanChatWorkspace({
           <div className="mx-auto flex w-full max-w-3xl flex-col">
             {messages.length === 0 && !isStreaming ? (
               <div className="my-auto flex flex-col items-center py-10 text-center sm:py-16">
-                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/14 bg-white/[0.04] shadow-[0_0_32px_rgba(124,107,242,0.2)]">
-                  <ConanLogoMark className="h-8 w-8 text-white" />
-                </div>
+                <ConanLogoMark className="mb-5 h-16 w-16 rounded-2xl shadow-[0_0_32px_rgba(124,107,242,0.28)]" />
 
                 <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-4xl">
                   What are we learning today?
@@ -1125,9 +1104,10 @@ export function ConanChatWorkspace({
 
                   return (
                     <div key={msg.id} className="flex items-start gap-3.5">
-                      <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-indigo-300/25 bg-indigo-500/10">
-                        <ConanLogoMark className="h-4 w-4 text-white" />
-                      </div>
+                      <ConanLogoMark
+                        framed={false}
+                        className="mt-1 h-8 w-8 rounded-full border border-indigo-300/30 shadow-[0_0_16px_rgba(124,107,242,0.2)]"
+                      />
                       <div className="min-w-0 flex-1">
                         <ConanMarkdownRenderer content={msg.content} />
                         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1167,9 +1147,10 @@ export function ConanChatWorkspace({
 
                 {isStreaming && (
                   <div className="flex items-start gap-3.5">
-                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-indigo-300/35 bg-indigo-500/15">
-                      <ConanLogoMark className="h-4 w-4 text-white" />
-                    </div>
+                    <ConanLogoMark
+                      framed={false}
+                      className="mt-1 h-8 w-8 rounded-full border border-indigo-300/40 shadow-[0_0_16px_rgba(124,107,242,0.28)]"
+                    />
                     <div className="min-w-0 flex-1">
                       {streamingContent ? (
                         <ConanMarkdownRenderer content={streamingContent} />

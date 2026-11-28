@@ -12,6 +12,7 @@ import { ensureConanProfile } from '../lib/conanFirestore';
 import { auth, formatFirestoreErrorForUi, googleProvider } from '../lib/firebaseClient';
 import type { PublicPageView } from '../lib/seo';
 import type { ConanClassLevel } from '../types/conan';
+import { ConanLogoMark } from './ConanLogoMark';
 
 type AuthMode = 'login' | 'signup' | 'forgot';
 
@@ -174,21 +175,7 @@ export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: Au
         </button>
 
         <div className="inline-flex items-center gap-2.5">
-          <svg viewBox="0 0 32 32" className="h-6 w-6 text-white" fill="none" aria-hidden="true">
-            <circle cx="16" cy="16" r="13.5" stroke="currentColor" strokeOpacity="0.24" />
-            <ellipse
-              cx="16"
-              cy="16"
-              rx="13.5"
-              ry="5.2"
-              transform="rotate(-24 16 16)"
-              stroke="#93c5fd"
-              strokeOpacity="0.85"
-              strokeWidth="1.25"
-            />
-            <circle cx="16" cy="16" r="4.5" fill="currentColor" />
-            <circle cx="26.2" cy="11.4" r="1.7" fill="#a78bfa" />
-          </svg>
+          <ConanLogoMark className="h-8 w-8" />
           <span className="font-display text-sm font-semibold tracking-[0.22em] text-white">
             CONAN AI
           </span>
@@ -203,6 +190,9 @@ export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: Au
           className="rounded-3xl border border-white/12 bg-[#0b0e17]/95 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
         >
           <div className="text-center">
+            <div className="mb-4 flex justify-center">
+              <ConanLogoMark className="h-14 w-14 rounded-2xl shadow-[0_0_30px_rgba(124,107,242,0.26)]" />
+            </div>
             <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
               {mode === 'login'
                 ? 'Welcome back'

@@ -282,7 +282,7 @@ export function getSeoMetadata(
     name: 'CONAN AI (ConanStudyVerse)',
     alternateName: ['ConanStudyVerse', 'CONAN AI Study Tutor'],
     url: `${cleanOrigin}/`,
-    logo: ogImageUrl,
+    logo: `${cleanOrigin}/assets/aistudio/Glossy_Neon_C-A_Monogram_on_Black_17aade77.png`,
     email: 'support@conanstudy.co.in',
     areaServed: {
       '@type': 'Country',

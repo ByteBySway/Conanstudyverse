@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { isCbseClassSlug, type PublicPageView } from '../lib/seo';
+import { ConanLogoMark } from './ConanLogoMark';
 
 interface ConanNavbarProps {
   activeView?: PublicPageView;
@@ -57,26 +58,7 @@ export function ConanNavbar({
           className="group inline-flex min-h-[44px] shrink-0 items-center gap-2.5 text-white whitespace-nowrap focus:outline-none"
           aria-label="CONAN AI home"
         >
-          <svg
-            viewBox="0 0 32 32"
-            className="h-7 w-7 shrink-0 text-white transition-transform duration-300 group-hover:scale-105"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="16" cy="16" r="13.5" stroke="currentColor" strokeOpacity="0.24" />
-            <ellipse
-              cx="16"
-              cy="16"
-              rx="13.5"
-              ry="5.2"
-              transform="rotate(-24 16 16)"
-              stroke="#93c5fd"
-              strokeOpacity="0.85"
-              strokeWidth="1.25"
-            />
-            <circle cx="16" cy="16" r="4.5" fill="currentColor" />
-            <circle cx="26.2" cy="11.4" r="1.7" fill="#a78bfa" />
-          </svg>
+          <ConanLogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-105" />
           <span className="font-display text-base font-semibold tracking-[0.18em] text-white sm:text-lg">
             CONAN AI
           </span>

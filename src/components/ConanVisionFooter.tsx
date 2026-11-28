@@ -2,6 +2,7 @@ import { motion } from 'motion/react';
 import { ArrowUp } from 'lucide-react';
 import type { PublicPageView } from '../lib/seo';
 import { SITE_LEGAL_CONFIG } from '../lib/siteConfig';
+import { ConanLogoMark } from './ConanLogoMark';
 
 interface ConanSiteFooterProps {
   onNavigatePage: (view: PublicPageView) => void;
@@ -29,9 +30,10 @@ export function ConanSiteFooter({
                 e.preventDefault();
                 onNavigatePage('home');
               }}
-              className="font-display text-base font-semibold tracking-[0.2em] text-white"
+              className="group inline-flex items-center gap-2.5 font-display text-base font-semibold tracking-[0.2em] text-white"
             >
-              CONAN AI
+              <ConanLogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-105" />
+              <span>CONAN AI</span>
             </a>
             <p className="mt-3 max-w-sm text-sm leading-6 text-slate-400">
               An Indian student learning platform built by {SITE_LEGAL_CONFIG.legalEntityName} for
