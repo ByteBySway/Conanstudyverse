@@ -2,22 +2,22 @@ import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import firebaseAppletConfig from '../firebase-applet-config.json' with { type: 'json' };
+import firebaseAppletConfig from '../firebase-applet-config.json';
 import {
   DEFAULT_CONFIG,
   globalRouter,
   recordAiTelemetry,
   resolveRoutingPlan,
-} from './aiRouter.ts';
+} from './aiRouter';
 import {
   checkAndConsumePlanQuota,
   resolveActiveEntitlement,
-} from './entitlementService.ts';
+} from './entitlementService';
 import {
   ConanResponseCache,
   DuplicateRequestGuard,
   optimizeConversationContext,
-} from './contextOptimizer.ts';
+} from './contextOptimizer';
 import {
   calculateGeminiRequestCost,
   getConfigurablePlans,
@@ -25,7 +25,7 @@ import {
   MODEL_RATE_CARD,
   PUBLIC_SELECTABLE_MODELS,
   type ConanSelectableModelId,
-} from './pricingAndModels.ts';
+} from './pricingAndModels';
 
 interface FirebaseAppletConfig {
   projectId: string;
@@ -497,7 +497,6 @@ export function createConanAiRouter(): express.Router {
           res.write(`data: ${JSON.stringify(payload)}\n\n`);
         };
 
-        // Check response cache before spending Gemini tokens
         if (cacheKey) {
           const cached = responseCache.get(cacheKey);
           if (cached) {
