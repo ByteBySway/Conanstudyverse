@@ -595,12 +595,14 @@ export async function updateConanBillingAccount(
   }
 }
 
-export async function createPaymentTransactionRecord(params: {
+export async function createUpiPaymentTransactionRecord(params: {
   uid: string;
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
   amountInr: number;
-  razorpayOrderId: string;
-  paymentMethod?: string;
+  upiApp: 'google_pay_upi' | 'phonepe_upi';
+  utrNumber: string;
+  receiptNumber: string;
+  upiVpaMasked?: string;
 }): Promise<ConanPaymentTransaction> {
   const txId = makeSafeId('tx');
   const nowIso = new Date().toISOString();
@@ -610,12 +612,12 @@ export async function createPaymentTransactionRecord(params: {
     planId: params.planId,
     amountInr: Math.max(1, Math.min(50000, Math.round(params.amountInr))),
     currency: 'INR',
-    gateway: 'razorpay_upi',
-    paymentMethod: clampString(params.paymentMethod || 'google_pay_upi', 40, 'google_pay_upi'),
-    razorpayOrderId: clampString(params.razorpayOrderId, 128, 'order'),
-    razorpayPaymentId: '',
-    receiptNumber: '',
-    status: 'created',
+    gateway: params.upiApp,
+    paymentMethod: params.upiApp,
+    upiReferenceId: clampString(params.utrNumber, 128, 'utr'),
+    receiptNumber: clampString(params.receiptNumber, 64, txId),
+    ...(params.upiVpaMasked ? { upiVpaMasked: clampString(params.upiVpaMasked, 80) } : {}),
+    status: 'pending_verification',
     createdAtIso: nowIso,
   };
 
@@ -633,17 +635,17 @@ export async function createPaymentTransactionRecord(params: {
 export async function updatePaymentTransactionRecord(
   txId: string,
   patch: Partial<{
-    razorpayPaymentId: string;
+    upiReferenceId: string;
     paymentMethod: string;
     receiptNumber: string;
     upiVpaMasked: string;
-    status: 'verified' | 'failed' | 'refunded';
+    status: 'pending_verification' | 'verified' | 'failed' | 'refunded';
   }>,
 ): Promise<void> {
   const txPath = `${PAYMENT_TRANSACTIONS_COLLECTION}/${txId}`;
   const clean: Record<string, unknown> = {};
-  if (typeof patch.razorpayPaymentId === 'string') {
-    clean.razorpayPaymentId = patch.razorpayPaymentId.slice(0, 128);
+  if (typeof patch.upiReferenceId === 'string') {
+    clean.upiReferenceId = patch.upiReferenceId.slice(0, 128);
   }
   if (typeof patch.paymentMethod === 'string') {
     clean.paymentMethod = clampString(patch.paymentMethod, 40, 'google_pay_upi');

@@ -5,6 +5,12 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 60,
+      "includeFiles": "firebase-applet-config.json"
+    }
+  },
   "headers": [
     {
       "source": "/assets/(.*)",
@@ -77,13 +83,12 @@
   ],
   "rewrites": [
     {
-      "source": "/api/(.*)",
+      "source": "/api/((?!health$).+)",
       "destination": "/api/[...path]"
     },
     {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/).*)",
+      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/|src/assets/).*)",
       "destination": "/index.html"
     }
   ]
 }
- 

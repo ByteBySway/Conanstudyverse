@@ -812,7 +812,7 @@
     },
     "ConanPaymentTransaction": {
       "title": "ConanPaymentTransaction",
-      "description": "Server-verified Google Pay / Razorpay UPI subscription transaction record.",
+      "description": "Google Pay & PhonePe UPI QR subscription transaction record with 12-digit UTR reference.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
@@ -823,23 +823,26 @@
         },
         "amountInr": { "type": "number" },
         "currency": { "type": "string", "enum": ["INR"] },
-        "gateway": { "type": "string", "enum": ["razorpay_upi"] },
+        "gateway": {
+          "type": "string",
+          "enum": ["google_pay_upi", "phonepe_upi", "upi_direct", "razorpay_upi"]
+        },
         "paymentMethod": { "type": "string", "maxLength": 40 },
+        "upiReferenceId": { "type": "string", "maxLength": 128 },
         "razorpayOrderId": { "type": "string", "maxLength": 128 },
         "razorpayPaymentId": { "type": "string", "maxLength": 128 },
         "receiptNumber": { "type": "string", "maxLength": 64 },
         "upiVpaMasked": { "type": "string", "maxLength": 80 },
         "status": {
           "type": "string",
-          "enum": ["created", "verified", "failed", "refunded"]
+          "enum": ["created", "pending_verification", "verified", "failed", "refunded"]
         },
         "createdAtIso": { "type": "string", "maxLength": 40 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "id", "userId", "planId", "amountInr", "currency", "gateway",
-        "paymentMethod", "razorpayOrderId", "razorpayPaymentId",
-        "receiptNumber", "status", "createdAtIso", "createdAt"
+        "paymentMethod", "receiptNumber", "status", "createdAtIso", "createdAt"
       ]
     },
     "ConanAiUsageLog": {
@@ -1025,7 +1028,7 @@
     },
     "/conan_payment_transactions/{txId}": {
       "schema": { "$ref": "#/entities/ConanPaymentTransaction" },
-      "description": "Verified Google Pay / Razorpay UPI payment transaction receipts."
+      "description": "Google Pay & PhonePe UPI payment transaction receipts and UTR verification records."
     },
     "/conan_ai_usage_logs/{logId}": {
       "schema": { "$ref": "#/entities/ConanAiUsageLog" },

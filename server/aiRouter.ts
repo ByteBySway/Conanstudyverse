@@ -356,7 +356,6 @@ function getServerGeminiApiKey(): string {
   return (
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
-    process.env.VITE_GEMINI_API_KEY ||
     ''
   ).trim();
 }
@@ -456,7 +455,12 @@ export class GeminiProviderAdapter {
           }
         }
 
-        const delta = chunk.text || '';
+        let delta = '';
+        try {
+          delta = chunk.text || '';
+        } catch {
+          delta = '';
+        }
         if (delta) {
           fullText += delta;
           params.onDelta(delta);
@@ -738,10 +742,12 @@ export class MultiModelRouter {
       } catch (err) {
         lastError = err;
         const msg = err instanceof Error ? err.message : String(err);
+        const elapsedMs = Date.now() - startMs;
         if (
           hasEmittedDelta ||
           params.signal?.aborted ||
           attempts >= DEFAULT_CONFIG.retryAttempts ||
+          elapsedMs > 25_000 ||
           /API_KEY_INVALID|PERMISSION_DENIED|RESOURCE_EXHAUSTED|safety|copyrighted|400|401|403|404|429/i.test(
             msg,
           )

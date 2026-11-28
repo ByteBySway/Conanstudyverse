@@ -95,12 +95,16 @@ export interface ConanPlanOption {
   fairUseNotice: string;
 }
 
+export type UpiAppMethod = 'google_pay_upi' | 'phonepe_upi';
+
 export interface ConanBillingConfig {
-  gatewayConfigured: boolean;
-  keyId: string;
-  isTestMode: boolean;
   currency: 'INR';
-  preferredMethod: string;
+  paymentMode: 'upi_qr_direct';
+  preferredMethod: UpiAppMethod;
+  supportedUpiApps: UpiAppMethod[];
+  merchantUpiId: string;
+  merchantName: string;
+  qrImagePath: string;
   supportEmail: string;
   usdToInrRate: number;
   plans: ConanPlanOption[];
@@ -131,13 +135,14 @@ export interface ConanPaymentTransaction {
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
   amountInr: number;
   currency: 'INR';
-  gateway: 'razorpay_upi';
+  gateway: 'google_pay_upi' | 'phonepe_upi' | 'upi_direct' | 'razorpay_upi';
   paymentMethod: string;
-  razorpayOrderId: string;
-  razorpayPaymentId: string;
+  upiReferenceId?: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   receiptNumber: string;
   upiVpaMasked?: string;
-  status: 'created' | 'verified' | 'failed' | 'refunded';
+  status: 'created' | 'pending_verification' | 'verified' | 'failed' | 'refunded';
   createdAtIso: string;
 }
 

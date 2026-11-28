@@ -1,21 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import {
   AlertCircle,
   Check,
   Clock,
   Copy,
-  CreditCard,
   Loader2,
   QrCode,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   X,
 } from 'lucide-react';
 import {
+  buildGooglePayAppUri,
   buildGooglePayUpiUri,
+  buildPhonePeUpiUri,
   fetchSecureBillingPlans,
   GOOGLE_PAY_QR_IMAGE_PATH,
+  MERCHANT_DISPLAY_NAME,
   MERCHANT_GOOGLE_PAY_UPI_ID,
   toConanPlanOption,
   type ConanPaidPlan,
@@ -24,17 +27,14 @@ import {
 import {
   activateFreeTrialOnServer,
   cancelServerSubscription,
-  createGooglePayOrder,
   FALLBACK_PLANS,
   fetchBillingConfig,
-  loadRazorpayCheckoutScript,
-  verifyGooglePayPayment,
+  submitUpiUtrPayment,
 } from '../lib/conanBillingClient';
 import {
-  createPaymentTransactionRecord,
+  createUpiPaymentTransactionRecord,
   subscribeUserTransactions,
   updateConanBillingAccount,
-  updatePaymentTransactionRecord,
 } from '../lib/conanFirestore';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
 import type {
@@ -43,6 +43,7 @@ import type {
   ConanPaymentTransaction,
   ConanPlanOption,
   PlanTierId,
+  UpiAppMethod,
 } from '../types/conan';
 
 interface BillingDashboardModalProps {
@@ -52,13 +53,6 @@ interface BillingDashboardModalProps {
   effectivePlanId: PlanTierId;
   onClose: () => void;
 }
-
-interface RazorpayCheckoutInstance {
-  open: () => void;
-  on: (event: string, cb: (res: { error?: { description?: string } }) => void) => void;
-}
-
-type RazorpayConstructor = new (options: Record<string, unknown>) => RazorpayCheckoutInstance;
 
 function formatCountdown(targetIso?: string): string | null {
   if (!targetIso) return null;
@@ -72,6 +66,28 @@ function formatCountdown(targetIso?: string): string | null {
   return `${hours}h ${mins}m remaining`;
 }
 
+function formatPaymentMethodLabel(method: string): string {
+  if (method === 'google_pay_upi') return 'Google Pay UPI';
+  if (method === 'phonepe_upi') return 'PhonePe UPI';
+  return method.replace(/_/g, ' ');
+}
+
+function formatTransactionStatus(status: ConanPaymentTransaction['status']): {
+  label: string;
+  classes: string;
+} {
+  if (status === 'verified') {
+    return { label: 'Verified', classes: 'bg-emerald-500/20 text-emerald-200' };
+  }
+  if (status === 'pending_verification' || status === 'created') {
+    return { label: 'Pending Verification', classes: 'bg-amber-500/20 text-amber-200' };
+  }
+  if (status === 'failed') {
+    return { label: 'Rejected / Failed', classes: 'bg-rose-500/20 text-rose-200' };
+  }
+  return { label: status, classes: 'bg-slate-500/20 text-slate-300' };
+}
+
 export function BillingDashboardModal({
   open,
   user,
@@ -80,17 +96,22 @@ export function BillingDashboardModal({
   onClose,
 }: BillingDashboardModalProps) {
   const [config, setConfig] = useState<ConanBillingConfig>({
-    gatewayConfigured: false,
-    keyId: '',
-    isTestMode: false,
     currency: 'INR',
+    paymentMode: 'upi_qr_direct',
     preferredMethod: 'google_pay_upi',
-    supportEmail: 'support@conanverse.co.in',
+    supportedUpiApps: ['google_pay_upi', 'phonepe_upi'],
+    merchantUpiId: MERCHANT_GOOGLE_PAY_UPI_ID,
+    merchantName: MERCHANT_DISPLAY_NAME,
+    qrImagePath: GOOGLE_PAY_QR_IMAGE_PATH,
+    supportEmail: 'support@conanstudy.co.in',
     usdToInrRate: 85.5,
     plans: FALLBACK_PLANS,
   });
   const [securePaidPlans, setSecurePaidPlans] = useState<ConanPaidPlan[]>([]);
   const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('plus_quarterly');
+  const [selectedUpiApp, setSelectedUpiApp] = useState<UpiAppMethod>('google_pay_upi');
+  const [utrInput, setUtrInput] = useState('');
+  const [payerUpiInput, setPayerUpiInput] = useState('');
   const [qrImageFailed, setQrImageFailed] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
   const [merchantUpiId, setMerchantUpiId] = useState(MERCHANT_GOOGLE_PAY_UPI_ID);
@@ -124,10 +145,14 @@ export function BillingDashboardModal({
       }
 
       if (liveConfig) {
+        setMerchantUpiId(liveConfig.merchantUpiId || MERCHANT_GOOGLE_PAY_UPI_ID);
+        setGooglePayQrSrc(liveConfig.qrImagePath || GOOGLE_PAY_QR_IMAGE_PATH);
         const mergedPaidOptions =
-          secureCatalog && !liveConfig.gatewayConfigured
-            ? secureCatalog.plans.map(toConanPlanOption)
-            : liveConfig.plans.filter((p) => p.isPaidPlan);
+          liveConfig.plans.filter((p) => p.isPaidPlan).length > 0
+            ? liveConfig.plans.filter((p) => p.isPaidPlan)
+            : secureCatalog
+              ? secureCatalog.plans.map(toConanPlanOption)
+              : FALLBACK_PLANS.filter((p) => p.isPaidPlan);
 
         const basePlans = liveConfig.plans.filter((p) => !p.isPaidPlan);
         setConfig({
@@ -245,133 +270,46 @@ export function BillingDashboardModal({
     }
   };
 
-  const handlePayWithGooglePay = async (
-    planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly',
-  ) => {
+  const handleSubmitUtr = async (e: FormEvent) => {
+    e.preventDefault();
     setBannerError('');
     setBannerSuccess('');
-    setBusyAction(planId);
 
-    let createdTxId = '';
+    const cleanUtr = utrInput.replace(/\D+/g, '').trim();
+    if (cleanUtr.length !== 12) {
+      setBannerError(
+        'Please enter the exact 12-digit UPI UTR / Transaction Reference number from Google Pay or PhonePe.',
+      );
+      return;
+    }
+
+    setBusyAction('submit-utr');
     try {
-      const order = await createGooglePayOrder(planId);
-      const tx = await createPaymentTransactionRecord({
+      const submitted = await submitUpiUtrPayment({
+        planId: selectedQrPlanId,
+        upiApp: selectedUpiApp,
+        utrNumber: cleanUtr,
+        payerUpiId: payerUpiInput.trim() || undefined,
+      });
+
+      await createUpiPaymentTransactionRecord({
         uid: user.uid,
-        planId,
-        amountInr: order.amountInr,
-        razorpayOrderId: order.orderId,
-        paymentMethod: 'google_pay_upi',
-      });
-      createdTxId = tx.id;
-
-      await loadRazorpayCheckoutScript();
-      const RazorpayCtor = (window as unknown as { Razorpay?: RazorpayConstructor }).Razorpay;
-      if (!RazorpayCtor) {
-        throw new Error('Google Pay / Razorpay Checkout could not initialize.');
-      }
-
-      const rzp = new RazorpayCtor({
-        key: order.keyId,
-        amount: order.amountPaise,
-        currency: order.currency,
-        name: 'CONAN AI',
-        description: `${order.planName} — ₹${order.amountInr}`,
-        order_id: order.orderId,
-        prefill: {
-          name: user.displayName || 'CONAN Student',
-          email: user.email || '',
-        },
-        theme: { color: '#6366f1' },
-        config: {
-          display: {
-            blocks: {
-              upi: {
-                name: 'Pay via Google Pay / UPI',
-                instruments: [
-                  {
-                    method: 'upi',
-                    flows: ['intent', 'qr', 'collect'],
-                    apps: ['google_pay', 'phonepe', 'paytm'],
-                  },
-                ],
-              },
-            },
-            sequence: ['block.upi'],
-            preferences: { show_default_blocks: true },
-          },
-        },
-        modal: {
-          ondismiss: () => {
-            setBusyAction(null);
-          },
-        },
-        handler: async (response: {
-          razorpay_order_id?: string;
-          razorpay_payment_id?: string;
-          razorpay_signature?: string;
-        }) => {
-          try {
-            const verified = await verifyGooglePayPayment({
-              planId,
-              razorpay_order_id: response.razorpay_order_id || order.orderId,
-              razorpay_payment_id: response.razorpay_payment_id || '',
-              razorpay_signature: response.razorpay_signature || '',
-            });
-
-            await updatePaymentTransactionRecord(createdTxId, {
-              razorpayPaymentId: verified.paymentId,
-              paymentMethod: verified.paymentMethod,
-              receiptNumber: verified.receiptNumber,
-              upiVpaMasked: verified.upiVpaMasked,
-              status: 'verified',
-            });
-
-            await updateConanBillingAccount(user.uid, {
-              planId: verified.planId,
-              status: 'active',
-              planStartsAtIso: verified.startsAtIso,
-              planExpiresAtIso: verified.expiresAtIso,
-              entitlementToken: verified.entitlementToken,
-              periodTurnsUsed: 0,
-              lastOrderId: verified.orderId,
-              lastPaymentId: verified.paymentId,
-            });
-
-            setBannerSuccess(
-              `${order.planName} activated! Receipt ${verified.receiptNumber} saved to your billing history.`,
-            );
-          } catch (verifyErr) {
-            await updatePaymentTransactionRecord(createdTxId, {
-              razorpayPaymentId: response.razorpay_payment_id || '',
-              status: 'failed',
-            }).catch(() => undefined);
-            setBannerError(
-              formatFirestoreErrorForUi(verifyErr, 'Payment verification failed.'),
-            );
-          } finally {
-            setBusyAction(null);
-          }
-        },
+        planId: submitted.planId,
+        amountInr: submitted.amountInr,
+        upiApp: submitted.upiApp,
+        utrNumber: submitted.utrNumber,
+        receiptNumber: submitted.receiptNumber,
+        upiVpaMasked: submitted.upiVpaMasked || undefined,
       });
 
-      rzp.on('payment.failed', (failure) => {
-        void updatePaymentTransactionRecord(createdTxId, { status: 'failed' }).catch(
-          () => undefined,
-        );
-        setBannerError(
-          failure.error?.description || 'Google Pay / UPI payment was not completed.',
-        );
-        setBusyAction(null);
-      });
-
-      rzp.open();
+      setUtrInput('');
+      setPayerUpiInput('');
+      setBannerSuccess(submitted.message);
     } catch (err) {
-      if (createdTxId) {
-        await updatePaymentTransactionRecord(createdTxId, { status: 'failed' }).catch(
-          () => undefined,
-        );
-      }
-      setBannerError(formatFirestoreErrorForUi(err, 'Unable to start payment checkout.'));
+      setBannerError(
+        formatFirestoreErrorForUi(err, 'Unable to record your UPI UTR right now. Please try again.'),
+      );
+    } finally {
       setBusyAction(null);
     }
   };
@@ -396,6 +334,8 @@ export function BillingDashboardModal({
     }
   };
 
+  const selectedPlanOption = plansById.get(selectedQrPlanId) || paidPlans[0];
+
   return (
     <div
       role="dialog"
@@ -413,11 +353,11 @@ export function BillingDashboardModal({
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-indigo-300" aria-hidden="true" />
               <h2 id="billing-dashboard-title" className="font-display text-lg font-semibold text-white sm:text-xl">
-                Plans &amp; Billing Dashboard
+                Plans &amp; UPI Payment
               </h2>
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Transparent student plans with Google Pay &amp; UPI checkout. Zero hidden charges.
+              Direct Google Pay &amp; PhonePe UPI QR checkout. Zero auto-debit or hidden fees.
             </p>
           </div>
           <button
@@ -539,7 +479,7 @@ export function BillingDashboardModal({
                   Try Pro Features Free
                 </span>
                 <h3 className="font-display text-base font-semibold text-white">
-                  {trialPlan.name} — ₹0 (No Google Pay / Card Needed)
+                  {trialPlan.name} — ₹0 (No Google Pay / PhonePe Needed)
                 </h3>
               </div>
               <span className="rounded-lg border border-indigo-300/30 bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-100">
@@ -585,46 +525,36 @@ export function BillingDashboardModal({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-semibold text-white">
-                Upgrade with Google Pay / UPI
+                Step 1: Choose Your Plan
               </h3>
               <p className="text-xs text-slate-400">
-                One-time transparent INR passes — no hidden fees or silent auto-renewals.
+                One-time transparent INR passes — pay only via Google Pay or PhonePe UPI.
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200">
-              <CreditCard className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-              Google Pay · UPI · Cards
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
+              <Smartphone className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              Google Pay · PhonePe UPI Only
             </span>
           </div>
-
-          {!config.gatewayConfigured && (
-            <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-100">
-              Merchant checkout is awaiting Razorpay API credentials (`RAZORPAY_KEY_ID` &amp; `RAZORPAY_KEY_SECRET`) in server secrets before live or sandbox Google Pay transactions can be processed.
-            </div>
-          )}
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
             {paidPlans.map((plan) => {
               const isCurrent = effectivePlanId === plan.id;
-              const isHighlighted = plan.id === 'plus_quarterly';
-              const isBusy = busyAction === plan.id;
               const isQrSelected = selectedQrPlanId === plan.id;
 
               return (
                 <div
                   key={plan.id}
                   className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
-                    isHighlighted
-                      ? 'border-indigo-400/50 bg-[#121728]'
+                    isQrSelected
+                      ? 'border-indigo-400/60 bg-[#121728]'
                       : 'border-white/10 bg-[#0d111d]'
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
                       <span>{plan.badge}</span>
-                      {isCurrent && (
-                        <span className="text-emerald-300">Active</span>
-                      )}
+                      {isCurrent && <span className="text-emerald-300">Active</span>}
                     </div>
                     <h4 className="mt-1.5 font-display text-base font-semibold text-white">
                       {plan.name}
@@ -655,130 +585,208 @@ export function BillingDashboardModal({
                   </div>
 
                   <div className="mt-5">
-                    {config.gatewayConfigured ? (
-                      <button
-                        type="button"
-                        disabled={isCurrent || busyAction !== null}
-                        onClick={() =>
-                          void handlePayWithGooglePay(
-                            plan.id as 'plus_monthly' | 'plus_quarterly' | 'pro_yearly',
-                          )
-                        }
-                        className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                          isHighlighted
-                            ? 'bg-white text-slate-950 hover:bg-indigo-100'
-                            : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                        }`}
-                      >
-                        {isBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        <span className="whitespace-nowrap">
-                          {isCurrent ? 'Active Plan' : `Pay ₹${plan.priceInr} via Google Pay`}
-                        </span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={isCurrent}
-                        onClick={() => setSelectedQrPlanId(plan.id as ConanPaidPlanId)}
-                        className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                          isQrSelected
-                            ? 'bg-white text-slate-950 hover:bg-indigo-100'
-                            : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                        }`}
-                      >
-                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="whitespace-nowrap">
-                          {isCurrent
-                            ? 'Active Plan'
-                            : isQrSelected
-                              ? `Selected for QR (₹${plan.priceInr})`
-                              : `Select ₹${plan.priceInr} Google Pay QR`}
-                        </span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      disabled={isCurrent}
+                      onClick={() => setSelectedQrPlanId(plan.id as ConanPaidPlanId)}
+                      className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                        isQrSelected
+                          ? 'bg-white text-slate-950 hover:bg-indigo-100'
+                          : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
+                      }`}
+                    >
+                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="whitespace-nowrap">
+                        {isCurrent
+                          ? 'Active Plan'
+                          : isQrSelected
+                            ? `Selected · ₹${plan.priceInr}`
+                            : `Select ₹${plan.priceInr} Plan`}
+                      </span>
+                    </button>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Direct Google Pay QR & UPI Panel */}
-          <div className="mt-5 flex flex-col gap-5 rounded-2xl border border-white/10 bg-[#0e1320] p-4 sm:flex-row sm:items-center sm:p-5">
-            <div className="mx-auto w-44 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white p-2.5 sm:mx-0">
-              {!qrImageFailed ? (
-                <img
-                  src={googlePayQrSrc}
-                  alt={`Google Pay UPI QR Code for CONAN AI (${merchantUpiId})`}
-                  referrerPolicy="no-referrer"
-                  onError={() => setQrImageFailed(true)}
-                  className="aspect-square w-full rounded-lg object-contain"
-                />
-              ) : (
-                <div className="flex aspect-square w-full flex-col items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-slate-800">
-                  <QrCode className="h-8 w-8 text-indigo-600" aria-hidden="true" />
-                  <span className="mt-2 text-[11px] font-semibold">Google Pay UPI</span>
-                  <span className="mt-1 break-all font-mono text-[10px] text-slate-600">
-                    {merchantUpiId}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-3">
-              <div>
-                <h4 className="font-display text-sm font-semibold text-white">
-                  Scan &amp; Pay with Google Pay / UPI
-                </h4>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Scan this Google Pay QR from any UPI app or copy the UPI ID below. After payment, share your 12-digit UPI UTR reference and signed-in email with{' '}
-                  <span className="text-slate-200">{config.supportEmail}</span> for manual verification if instant Razorpay checkout is not active.
+          {/* Direct Google Pay & PhonePe QR + UTR Verification Panel */}
+          <div className="mt-5 rounded-2xl border border-indigo-400/25 bg-[#0e1320] p-4 sm:p-5">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+              <div className="mx-auto w-48 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white p-2.5 sm:mx-0">
+                {!qrImageFailed ? (
+                  <img
+                    src={googlePayQrSrc}
+                    alt={`Google Pay & PhonePe UPI QR Code for CONAN AI (${merchantUpiId})`}
+                    referrerPolicy="no-referrer"
+                    onError={() => setQrImageFailed(true)}
+                    className="aspect-square w-full rounded-lg object-contain"
+                  />
+                ) : (
+                  <div className="flex aspect-square w-full flex-col items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-slate-800">
+                    <QrCode className="h-8 w-8 text-indigo-600" aria-hidden="true" />
+                    <span className="mt-2 text-[11px] font-semibold">Google Pay / PhonePe QR</span>
+                    <span className="mt-1 break-all font-mono text-[10px] text-slate-600">
+                      {merchantUpiId}
+                    </span>
+                  </div>
+                )}
+                <p className="mt-2 text-center text-[10px] font-semibold text-slate-700">
+                  Scan with Google Pay or PhonePe
                 </p>
               </div>
 
-              {selectedQrPaidPlan && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300 font-mono-tabular">
-                  <span className="font-semibold text-white">{selectedQrPaidPlan.name}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>₹{selectedQrPaidPlan.priceInr} INR</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{selectedQrPaidPlan.duration.label}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{selectedQrPaidPlan.dailyQuota.totalTurnsPerDay} turns/day</span>
+              <div className="min-w-0 flex-1 space-y-3.5">
+                <div>
+                  <h4 className="font-display text-sm font-semibold text-white">
+                    Step 2: Scan &amp; Pay with Google Pay or PhonePe
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    Scan the QR code above using <strong className="text-slate-200">Google Pay</strong> or{' '}
+                    <strong className="text-slate-200">PhonePe</strong>, pay exact plan amount, and enter your 12-digit UPI UTR / Reference number below to submit for verification.
+                  </p>
                 </div>
-              )}
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex min-h-[40px] items-center gap-2 rounded-xl border border-white/12 bg-black/35 px-3 py-1.5 text-xs">
-                  <span className="text-slate-400">UPI ID:</span>
-                  <span className="font-mono-tabular font-medium text-slate-100 select-all">
-                    {merchantUpiId}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyUpiId()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-white/[0.12] whitespace-nowrap shrink-0"
-                >
-                  {copiedUpi ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                      <span>Copied UPI ID</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
-                      <span>Copy UPI ID</span>
-                    </>
-                  )}
-                </button>
-                {selectedQrPaidPlan && (
-                  <a
-                    href={buildGooglePayUpiUri(selectedQrPaidPlan)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-indigo-400 px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-300 whitespace-nowrap shrink-0"
-                  >
-                    <span>Open UPI App (₹{selectedQrPaidPlan.priceInr})</span>
-                  </a>
+                {selectedPlanOption && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-400/20 bg-indigo-500/[0.08] px-3 py-2 text-xs text-slate-200 font-mono-tabular">
+                    <span className="font-semibold text-white">{selectedPlanOption.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-bold text-indigo-200">₹{selectedPlanOption.priceInr} INR</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedPlanOption.dailyTurnLimit} turns/day</span>
+                  </div>
                 )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-h-[38px] items-center gap-2 rounded-xl border border-white/12 bg-black/35 px-3 py-1.5 text-xs">
+                    <span className="text-slate-400">UPI ID:</span>
+                    <span className="font-mono-tabular font-medium text-slate-100 select-all">
+                      {merchantUpiId}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyUpiId()}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12] whitespace-nowrap shrink-0"
+                  >
+                    {copiedUpi ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+                        <span>Copy UPI ID</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {selectedQrPaidPlan && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={buildGooglePayAppUri(selectedQrPaidPlan, merchantUpiId)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100 whitespace-nowrap shrink-0"
+                    >
+                      <span>Pay ₹{selectedQrPaidPlan.priceInr} in Google Pay</span>
+                    </a>
+                    <a
+                      href={buildPhonePeUpiUri(selectedQrPaidPlan, merchantUpiId)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-purple-400/40 bg-purple-500/20 px-3.5 py-2 text-xs font-semibold text-purple-100 transition-colors hover:bg-purple-500/30 whitespace-nowrap shrink-0"
+                    >
+                      <span>Pay ₹{selectedQrPaidPlan.priceInr} in PhonePe</span>
+                    </a>
+                    <a
+                      href={buildGooglePayUpiUri(selectedQrPaidPlan, merchantUpiId)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.1] whitespace-nowrap shrink-0"
+                    >
+                      <span>Other UPI App</span>
+                    </a>
+                  </div>
+                )}
+
+                {/* Step 3: Submit 12-Digit UTR */}
+                <form
+                  onSubmit={(e) => void handleSubmitUtr(e)}
+                  className="mt-4 space-y-3 rounded-xl border border-white/10 bg-black/30 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">
+                      Step 3: Submit Your 12-Digit UPI UTR Number
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpiApp('google_pay_upi')}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          selectedUpiApp === 'google_pay_upi'
+                            ? 'bg-indigo-400 text-slate-950'
+                            : 'border border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        Google Pay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpiApp('phonepe_upi')}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          selectedUpiApp === 'phonepe_upi'
+                            ? 'bg-purple-400 text-slate-950'
+                            : 'border border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        PhonePe
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="upi-utr-input" className="block text-[11px] text-slate-400">
+                        12-Digit UTR / Transaction Ref *
+                      </label>
+                      <input
+                        id="upi-utr-input"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={12}
+                        value={utrInput}
+                        onChange={(e) => setUtrInput(e.target.value.replace(/\D+/g, '').slice(0, 12))}
+                        placeholder="e.g. 412345678901"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2 font-mono-tabular text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="upi-payer-input" className="block text-[11px] text-slate-400">
+                        Your UPI ID (Optional)
+                      </label>
+                      <input
+                        id="upi-payer-input"
+                        type="text"
+                        maxLength={80}
+                        value={payerUpiInput}
+                        onChange={(e) => setPayerUpiInput(e.target.value)}
+                        placeholder="e.g. student@okaxis"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-slate-400">
+                      Find the 12-digit UTR inside your Google Pay / PhonePe payment receipt.
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={busyAction !== null || utrInput.replace(/\D+/g, '').length !== 12}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
+                    >
+                      {busyAction === 'submit-utr' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>Submit UPI Payment for Verification</span>
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           </div>
@@ -797,51 +805,53 @@ export function BillingDashboardModal({
 
           {transactions.length === 0 ? (
             <p className="mt-3 rounded-xl border border-white/8 bg-black/25 px-4 py-3 text-xs text-slate-400">
-              No payments recorded yet. Verified Google Pay &amp; UPI receipts will appear here.
+              No payments recorded yet. Your Google Pay &amp; PhonePe UPI receipts will appear here.
             </p>
           ) : (
             <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
               <table className="w-full text-left text-xs">
                 <thead className="bg-white/[0.04] text-[11px] text-slate-400 uppercase">
                   <tr>
-                    <th className="px-3 py-2.5">Receipt</th>
+                    <th className="px-3 py-2.5">Receipt / UTR</th>
                     <th className="px-3 py-2.5">Plan</th>
                     <th className="px-3 py-2.5">Amount</th>
-                    <th className="px-3 py-2.5">Method</th>
+                    <th className="px-3 py-2.5">App</th>
                     <th className="px-3 py-2.5">Status</th>
                     <th className="px-3 py-2.5">Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/8 text-slate-200">
-                  {transactions.map((tx) => (
-                    <tr key={tx.id}>
-                      <td className="px-3 py-2.5 font-mono-tabular text-[11px]">
-                        {tx.receiptNumber || tx.razorpayOrderId.slice(0, 14)}
-                      </td>
-                      <td className="px-3 py-2.5">{plansById.get(tx.planId)?.shortName || tx.planId}</td>
-                      <td className="px-3 py-2.5 font-mono-tabular">₹{tx.amountInr}</td>
-                      <td className="px-3 py-2.5">
-                        {tx.paymentMethod === 'google_pay_upi' ? 'Google Pay / UPI' : tx.paymentMethod}
-                        {tx.upiVpaMasked ? ` (${tx.upiVpaMasked})` : ''}
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                            tx.status === 'verified'
-                              ? 'bg-emerald-500/20 text-emerald-200'
-                              : tx.status === 'failed'
-                                ? 'bg-rose-500/20 text-rose-200'
-                                : 'bg-slate-500/20 text-slate-300'
-                          }`}
-                        >
-                          {tx.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-400">
-                        {new Date(tx.createdAtIso).toLocaleDateString('en-IN')}
-                      </td>
-                    </tr>
-                  ))}
+                  {transactions.map((tx) => {
+                    const statusBadge = formatTransactionStatus(tx.status);
+                    return (
+                      <tr key={tx.id}>
+                        <td className="px-3 py-2.5 font-mono-tabular text-[11px]">
+                          <div>{tx.receiptNumber || tx.id.slice(0, 14)}</div>
+                          {tx.upiReferenceId && (
+                            <div className="text-[10px] text-slate-400">UTR: {tx.upiReferenceId}</div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          {plansById.get(tx.planId)?.shortName || tx.planId}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono-tabular">₹{tx.amountInr}</td>
+                        <td className="px-3 py-2.5">
+                          {formatPaymentMethodLabel(tx.paymentMethod)}
+                          {tx.upiVpaMasked ? ` (${tx.upiVpaMasked})` : ''}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${statusBadge.classes}`}
+                          >
+                            {statusBadge.label}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-400">
+                          {new Date(tx.createdAtIso).toLocaleDateString('en-IN')}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

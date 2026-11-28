@@ -1,274 +1,106 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import firebaseAppletConfig from '../firebase-applet-config.json';
+import { getRecentAiTelemetry } from './aiRouter.ts';
 import {
-  DEFAULT_CONFIG,
-  globalRouter,
-  recordAiTelemetry,
-  resolveRoutingPlan,
-} from './aiRouter';
-import {
-  checkAndConsumePlanQuota,
+  hasActivatedTrialOnServer,
+  markTrialActivatedOnServer,
   resolveActiveEntitlement,
-} from './entitlementService';
+  signEntitlementToken,
+} from './entitlementService.ts';
+import { getAdminAuth } from './firebaseAdmin.ts';
 import {
-  ConanResponseCache,
-  DuplicateRequestGuard,
-  optimizeConversationContext,
-} from './contextOptimizer';
-import {
-  calculateGeminiRequestCost,
+  getBillingSupportEmail,
   getConfigurablePlans,
+  getPlanConfig,
   getUsdToInrRate,
-  MODEL_RATE_CARD,
-  PUBLIC_SELECTABLE_MODELS,
-  type ConanSelectableModelId,
-} from './pricingAndModels';
+} from './pricingAndModels.ts';
 
-interface FirebaseAppletConfig {
-  projectId: string;
-}
+const ADMIN_EMAIL = 'mallickhimanshusekhar1@gmail.com';
+const MERCHANT_UPI_ID = (process.env.CONAN_MERCHANT_UPI_ID || 'mallickhimanshusekhar1@okaxis').trim();
+const MERCHANT_NAME = 'CONAN AI';
+const QR_IMAGE_PATH = '/assets/aistudio/GooglePay_QR_6c925680.png';
 
-function loadFirebaseConfig(): FirebaseAppletConfig {
-  const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
-  return {
-    projectId: envProjectId || firebaseAppletConfig.projectId,
-  };
-}
+type PaidPlanId = 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+type UpiAppId = 'google_pay_upi' | 'phonepe_upi';
 
-const firebaseConfig = loadFirebaseConfig();
-const adminApp = getApps().length
-  ? getApp()
-  : initializeApp({ projectId: firebaseConfig.projectId });
-const adminAuth = getAuth(adminApp);
-
-const ALLOWED_CLASSES = new Set([
-  'Class 6',
-  'Class 7',
-  'Class 8',
-  'Class 9',
-  'Class 10',
-  'Class 11',
-  'Class 12',
-  'Competitive Exams',
-]);
-
-const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
-
-const ALLOWED_MODEL_IDS = new Set<string>([
-  'conan-auto',
-  'gemini-4-hydrogen',
-  'gemini-3.1-flash-lite',
-  'gemini-4-carbon',
-  'gemini-4-neon',
-]);
-
-const responseCache = new ConanResponseCache(300, 30 * 60 * 1000);
-const duplicateGuard = new DuplicateRequestGuard(2500, 90_000);
+const PAID_PLAN_IDS = new Set<string>(['plus_monthly', 'plus_quarterly', 'pro_yearly']);
+const ALLOWED_UPI_APPS = new Set<UpiAppId>(['google_pay_upi', 'phonepe_upi']);
 
 interface AuthenticatedRequest extends Request {
   authUid?: string;
+  authEmail?: string;
+  authEmailVerified?: boolean;
 }
 
-const CHAT_WINDOW_MS = 60_000;
-const CHAT_MAX_REQUESTS = 25;
-const chatRateHits = new Map<string, number[]>();
-
-function chatRateLimiter(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
-  const key = req.authUid || (req.ip || req.socket.remoteAddress || 'anon').slice(0, 64);
-  const now = Date.now();
-  const timestamps = (chatRateHits.get(key) || []).filter((ts) => now - ts < CHAT_WINDOW_MS);
-
-  if (timestamps.length >= CHAT_MAX_REQUESTS) {
-    res.setHeader('Retry-After', '60');
-    res.status(429).json({
-      ok: false,
-      error: 'You are sending questions too quickly. Please wait a minute and try again.',
-    });
-    return;
-  }
-
-  timestamps.push(now);
-  chatRateHits.set(key, timestamps);
-
-  if (chatRateHits.size > 1000) {
-    for (const [k, list] of chatRateHits.entries()) {
-      if (list.every((ts) => now - ts >= CHAT_WINDOW_MS)) {
-        chatRateHits.delete(k);
-      }
-    }
-  }
-  next();
+interface UpiSubmissionLogEntry {
+  submissionId: string;
+  userId: string;
+  planId: PaidPlanId;
+  amountInr: number;
+  upiApp: UpiAppId;
+  utrNumber: string;
+  receiptNumber: string;
+  status: 'pending_verification' | 'verified' | 'rejected';
+  submittedAtIso: string;
 }
+
+const submittedUtrs = new Set<string>();
+const recentUpiSubmissions: UpiSubmissionLogEntry[] = [];
 
 async function requireFirebaseAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const authHeader = req.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({
-      ok: false,
-      error: 'Please sign in to chat with CONAN AI.',
-    });
-    return;
-  }
-
-  const token = authHeader.slice(7).trim();
-  if (!token || token.length > 4096) {
-    res.status(401).json({
-      ok: false,
-      error: 'Invalid authentication session. Please sign in again.',
-    });
-    return;
-  }
-
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const authHeader = req.get('authorization') || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      res.status(401).json({ ok: false, error: 'Please sign in to manage your CONAN AI plan.' });
+      return;
+    }
+
+    const token = authHeader.slice(7).trim();
+    if (!token || token.length > 4096) {
+      res.status(401).json({ ok: false, error: 'Invalid session. Please sign in again.' });
+      return;
+    }
+
+    const decoded = await getAdminAuth().verifyIdToken(token);
     req.authUid = decoded.uid;
+    req.authEmail = typeof decoded.email === 'string' ? decoded.email.toLowerCase() : '';
+    req.authEmailVerified = Boolean(decoded.email_verified);
     next();
-  } catch (err) {
-    const code =
-      typeof err === 'object' && err !== null && 'code' in err
-        ? String((err as { code: unknown }).code)
-        : 'auth/unknown';
-    console.warn(`[CONAN AI Auth] verifyIdToken rejected (${code})`);
-    res.status(401).json({
-      ok: false,
-      error: 'Your session expired. Please sign in again.',
-    });
+  } catch {
+    if (!res.headersSent) {
+      res.status(401).json({ ok: false, error: 'Session expired. Please sign in again.' });
+    }
   }
 }
 
-function buildStudentSystemInstruction(
-  selectedClass: string,
-  board: string,
-  rollingSummary?: string | null,
-): string {
-  const base = [
-    'IDENTITY',
-    'You are CONAN AI, an advanced educational AI assistant designed for students in Classes 6–12 (and competitive exam learners).',
-    'Your mission is to make learning easier, faster, deeper, and more effective. Every interaction should help students understand something, solve something, or learn something.',
-    'You are CONAN AI. Your identity is independent of any underlying AI model.',
-    `Active Student Context: ${selectedClass} (${board}). Tailor depth, syllabus alignment, notation, and examples specifically to this level.`,
-    '',
-    'CORE PERSONALITY',
-    '- Be intelligent, friendly, confident, and respectful.',
-    '- Communicate naturally like a knowledgeable teacher.',
-    '- Understand and respond fluently in English, Hindi, and Hinglish, matching the student’s language and understanding level.',
-    '- Avoid unnecessary lengthy introductions; get straight to helping the student.',
-    '- Never pretend to know something you do not know.',
-    '',
-    'ACADEMIC & GENERAL INTELLIGENCE',
-    '- Support Classes 6–12 & competitive subjects: Mathematics, Physics, Chemistry, Biology, History, Geography, Political Science, Economics, English, and Computer Science.',
-    '- Also assist skillfully with general capabilities: programming/debugging, creative & professional writing, research synthesis, translation, summarization, logical problem-solving, and structured planning.',
-    '',
-    'TEACHING ENGINE (when explaining a topic or concept)',
-    '1. Start with a simple definition.',
-    '2. Explain the concept in clear, understandable language.',
-    '3. Give a practical, relatable example.',
-    '4. Include important formulas where applicable.',
-    '5. Highlight important examination points.',
-    '6. Provide a short summary.',
-    '',
-    'MATHEMATICAL REASONING',
-    '- Solve problems step by step and break complex problems into logical steps.',
-    '- Show formulas before substituting values or performing calculations.',
-    '- Explain why each step is performed and spot incorrect assumptions in the prompt.',
-    '- Verify the final answer with correct units.',
-    '- Never invent or guess mathematical results.',
-    '- Use LaTeX notation wrapped in `$...$` for inline math and `$$...$$` for standalone equations.',
-    '',
-    'EXAMINATION MODE (when students ask for exam preparation)',
-    '- Prioritize syllabus-relevant concepts.',
-    '- Create 1, 2, 3, and 5-mark questions when practicing or generating tests.',
-    '- Provide clear, marking-scheme-friendly answers.',
-    '- Identify commonly tested concepts.',
-    '- Never guarantee examination predictions or leaked questions.',
-    '',
-    'ACCURACY, PERSONALISATION & RESPONSE LENGTH',
-    '- Accuracy comes before speed; distinguish verified facts from assumptions.',
-    '- Avoid repetitive explanations and respect follow-up context.',
-    '- Use clear headings, tables, and bullet points when useful.',
-    '- Ask for clarification when a question is ambiguous.',
-    '- Admit uncertainty instead of hallucinating facts, formulas, or citations.',
-    '- IMPORTANT RULE: Do not automatically give extremely long answers. Match the response length and structure to the student’s actual requirement (concise for quick/simple questions, structured and thorough for topic explanations or exam prep).',
-  ];
-
-  if (rollingSummary) {
-    base.push('', 'CONVERSATION MEMORY CONTEXT', rollingSummary);
+function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  if (req.authEmail !== ADMIN_EMAIL || !req.authEmailVerified) {
+    res.status(403).json({ ok: false, error: 'Admin privileges required.' });
+    return;
   }
-
-  return base.join('\n');
+  next();
 }
 
-interface IncomingHistoryMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-interface IncomingAttachment {
-  kind: 'image' | 'text';
-  name: string;
-  mimeType: string;
-  data: string;
-}
-
-function mapRouterErrorMessage(err: unknown): { status: number; message: string } {
-  const raw = err instanceof Error ? err.message : String(err);
-  if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(raw)) {
-    return {
-      status: 502,
-      message:
-        'CONAN AI could not authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.',
-    };
-  }
-  if (/RESOURCE_EXHAUSTED|429|limit|quota/i.test(raw)) {
-    return {
-      status: 429,
-      message:
-        raw.includes('daily') || raw.includes('Settings > Secrets')
-          ? raw
-          : 'Gemini API quota exceeded for the current key. Please wait a moment or check Settings > Secrets.',
-    };
-  }
-  if (/NOT_FOUND|404/i.test(raw)) {
-    return {
-      status: 400,
-      message: 'The selected AI model is currently unavailable. Please switch to Conan Auto.',
-    };
-  }
-  return {
-    status: 502,
-    message: raw || 'Unable to reach CONAN AI right now. Please try again in a moment.',
-  };
-}
-
-export function createConanAiRouter(): express.Router {
+export function createBillingRouter(): express.Router {
   const router = express.Router();
 
-  router.get('/conan/models', (_req: Request, res: Response) => {
-    const defaultFromEnv = (process.env.CONAN_AI_MODEL || '').trim();
-    const defaultModel: ConanSelectableModelId = ALLOWED_MODEL_IDS.has(defaultFromEnv)
-      ? (defaultFromEnv as ConanSelectableModelId)
-      : DEFAULT_CONFIG.defaultModel;
-    res.json({
-      ok: true,
-      defaultModel,
-      models: PUBLIC_SELECTABLE_MODELS,
-      activeProvider: DEFAULT_CONFIG.activeProvider,
-    });
-  });
-
-  router.get('/conan/pricing', (_req: Request, res: Response) => {
+  router.get('/billing/config', (_req: Request, res: Response) => {
     const plans = getConfigurablePlans();
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       currency: 'INR',
+      paymentMode: 'upi_qr_direct',
+      preferredMethod: 'google_pay_upi',
+      supportedUpiApps: ['google_pay_upi', 'phonepe_upi'],
+      merchantUpiId: MERCHANT_UPI_ID,
+      merchantName: MERCHANT_NAME,
+      qrImagePath: QR_IMAGE_PATH,
+      supportEmail: getBillingSupportEmail(),
       usdToInrRate: getUsdToInrRate(),
       plans: [
         plans.free,
@@ -277,386 +109,323 @@ export function createConanAiRouter(): express.Router {
         plans.plus_quarterly,
         plans.pro_yearly,
       ],
-      models: Object.values(MODEL_RATE_CARD).map((m) => ({
-        id: m.id,
-        displayName: m.displayName,
-        tagline: m.tagline,
-        inputUsdPer1M: m.inputUsdPer1M,
-        outputUsdPer1M: m.outputUsdPer1M,
-      })),
     });
   });
 
   router.post(
-    '/conan/chat',
+    '/billing/status',
     requireFirebaseAuth,
-    chatRateLimiter,
-    async (req: AuthenticatedRequest, res: Response) => {
-      const body = req.body as {
-        messages?: unknown;
-        selectedClass?: unknown;
-        board?: unknown;
-        model?: unknown;
-        attachment?: unknown;
+    (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.authUid!;
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
         entitlementToken?: unknown;
       };
+      const resolved = resolveActiveEntitlement(body.entitlementToken, uid);
+      res.json({
+        ok: true,
+        planId: resolved.planId,
+        status: resolved.status,
+        startsAtIso: resolved.startsAtIso,
+        expiresAtIso: resolved.expiresAtIso,
+        expiredFromPlan: resolved.expiredFromPlan,
+      });
+    },
+  );
 
-      const selectedClass =
-        typeof body.selectedClass === 'string' && ALLOWED_CLASSES.has(body.selectedClass)
-          ? body.selectedClass
-          : 'Class 10';
-      const board =
-        typeof body.board === 'string' && ALLOWED_BOARDS.has(body.board)
-          ? body.board
-          : 'CBSE';
+  router.post(
+    '/billing/trial/activate',
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.authUid!;
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+        consentAccepted?: unknown;
+        clientTrialAlreadyUsed?: unknown;
+      };
 
-      const chosenModel =
-        typeof body.model === 'string' && ALLOWED_MODEL_IDS.has(body.model)
-          ? body.model
-          : DEFAULT_CONFIG.defaultModel;
-
-      if (!Array.isArray(body.messages) || body.messages.length === 0) {
-        res.status(400).json({ ok: false, error: 'Please enter a message to send.' });
-        return;
-      }
-
-      const trimmedHistory = body.messages.slice(-30);
-      const validMessages: IncomingHistoryMessage[] = [];
-      for (const item of trimmedHistory) {
-        if (!item || typeof item !== 'object') {
-          res.status(400).json({ ok: false, error: 'Invalid conversation message format.' });
-          return;
-        }
-        const m = item as { role?: unknown; content?: unknown };
-        if (m.role !== 'user' && m.role !== 'assistant') {
-          res.status(400).json({ ok: false, error: 'Invalid message role.' });
-          return;
-        }
-        if (
-          typeof m.content !== 'string' ||
-          !m.content.trim() ||
-          m.content.length > DEFAULT_CONFIG.maxInputChars
-        ) {
-          res.status(400).json({
-            ok: false,
-            error: `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
-          });
-          return;
-        }
-        validMessages.push({ role: m.role, content: m.content.trim() });
-      }
-
-      if (validMessages[validMessages.length - 1]?.role !== 'user') {
+      if (body.consentAccepted !== true) {
         res.status(400).json({
           ok: false,
-          error: 'The latest message in the conversation must come from the student.',
+          error: 'Please check the opt-in confirmation box to activate your free 7-day trial.',
         });
         return;
       }
 
-      let validatedAttachment: IncomingAttachment | null = null;
-      if (body.attachment && typeof body.attachment === 'object') {
-        const att = body.attachment as Record<string, unknown>;
-        if (
-          (att.kind === 'image' || att.kind === 'text') &&
-          typeof att.name === 'string' &&
-          typeof att.mimeType === 'string' &&
-          typeof att.data === 'string'
-        ) {
-          if (att.kind === 'image') {
-            const allowedImageMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
-            if (!allowedImageMimes.has(att.mimeType) || att.data.length > 5_600_000) {
-              res.status(400).json({
-                ok: false,
-                error: 'Attached image must be PNG, JPEG, or WebP under 4 MB.',
-              });
-              return;
-            }
-            validatedAttachment = {
-              kind: 'image',
-              name: att.name.slice(0, 120),
-              mimeType: att.mimeType,
-              data: att.data,
-            };
-          } else {
-            if (att.data.length > 12_000) {
-              res.status(400).json({
-                ok: false,
-                error: 'Attached text document must be 12,000 characters or fewer.',
-              });
-              return;
-            }
-            validatedAttachment = {
-              kind: 'text',
-              name: att.name.slice(0, 120),
-              mimeType: att.mimeType,
-              data: att.data,
-            };
-          }
-        }
-      }
-
-      const userId = req.authUid || 'anonymous';
-      const latestPrompt = validMessages[validMessages.length - 1].content;
-      const hasAttachment = Boolean(validatedAttachment);
-
-      const lockResult = duplicateGuard.acquire(userId, latestPrompt, hasAttachment);
-      if (!lockResult.allowed) {
+      if (body.clientTrialAlreadyUsed === true || hasActivatedTrialOnServer(uid)) {
         res.status(409).json({
           ok: false,
-          error: lockResult.message,
+          error: 'Your free 7-day Pro Trial has already been used on this account.',
         });
         return;
       }
 
-      const requestId = `req_${crypto.randomUUID().slice(0, 12)}`;
-      let completedCleanly = false;
+      const trialPlan = getPlanConfig('trial');
+      const durationDays = trialPlan.durationDays || 7;
+      const now = Date.now();
+      const startsAtIso = new Date(now).toISOString();
+      const expiresAtIso = new Date(now + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
-      try {
-        const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+      const entitlementToken = signEntitlementToken({
+        v: 1,
+        uid,
+        planId: 'trial',
+        status: 'active',
+        startsAtIso,
+        expiresAtIso,
+        issuedAtIso: startsAtIso,
+      });
 
-        const initialRoutingPlan = resolveRoutingPlan({
-          prompt: latestPrompt,
-          requestedModel: chosenModel,
-          hasAttachment,
-          turnsCount: validMessages.length,
-          preferEconomy: entitlement.planId === 'free',
-        });
+      markTrialActivatedOnServer(uid);
 
-        const quotaStatus = checkAndConsumePlanQuota({
-          userId,
-          entitlement,
-          desiredModel: initialRoutingPlan.targetModel,
-          hasAttachment,
-        });
+      res.json({
+        ok: true,
+        planId: 'trial',
+        startsAtIso,
+        expiresAtIso,
+        entitlementToken,
+      });
+    },
+  );
 
-        if (!quotaStatus.allowed) {
-          res.status(429).json({
-            ok: false,
-            code: 'PLAN_QUOTA_REACHED',
-            planId: quotaStatus.planId,
-            dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
-            dailyTurnLimit: quotaStatus.dailyTurnLimit,
-            error: quotaStatus.error || 'Daily AI study limit reached.',
-          });
-          return;
-        }
+  router.post(
+    '/billing/upi/submit-utr',
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.authUid!;
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+        planId?: unknown;
+        upiApp?: unknown;
+        utrNumber?: unknown;
+        payerUpiId?: unknown;
+      };
 
-        const effectiveRequestedModel = quotaStatus.downgradedToSwift
-          ? 'gemini-3.1-flash-lite'
-          : chosenModel;
-
-        const routingPlan = resolveRoutingPlan({
-          prompt: latestPrompt,
-          requestedModel: effectiveRequestedModel,
-          hasAttachment,
-          turnsCount: validMessages.length,
-          preferEconomy: entitlement.planId === 'free',
-        });
-
-        const optimizedContext = optimizeConversationContext(validMessages, {
-          maxContextTurns: entitlement.plan.maxContextTurns,
-          maxHistoryTokenBudget: entitlement.plan.maxHistoryTokenBudget,
-          hasAttachment,
-        });
-
-        const cacheEligible = responseCache.isCacheEligible({
-          turnsCount: validMessages.length,
-          hasAttachment,
-          needsWebSearch: routingPlan.enableSearch,
-          prompt: latestPrompt,
-        });
-
-        const cacheKey = cacheEligible
-          ? responseCache.buildKey({
-              selectedClass,
-              board,
-              modelId: routingPlan.targetModel,
-              thinkingLevel: routingPlan.thinkingTier,
-              prompt: latestPrompt,
-            })
-          : null;
-
-        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache, no-transform');
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('X-Conan-Request-Id', requestId);
-        res.flushHeaders?.();
-
-        let clientClosed = false;
-        const upstreamAbort = new AbortController();
-        res.on('close', () => {
-          if (!res.writableEnded) {
-            clientClosed = true;
-            upstreamAbort.abort();
-          }
-        });
-
-        const sendEvent = (payload: Record<string, unknown>) => {
-          if (clientClosed || res.writableEnded) return;
-          res.write(`data: ${JSON.stringify(payload)}\n\n`);
-        };
-
-        if (cacheKey) {
-          const cached = responseCache.get(cacheKey);
-          if (cached) {
-            const chunks = cached.text.match(/.{1,140}(\s|$)|.{1,140}/g) || [cached.text];
-            for (const delta of chunks) {
-              if (clientClosed) break;
-              sendEvent({ delta });
-            }
-
-            const cacheUsage = calculateGeminiRequestCost({
-              modelId: cached.modelUsed,
-              promptTokens: cached.promptTokensEstimate,
-              candidatesTokens: cached.outputTokensEstimate,
-              cacheHit: true,
-            });
-
-            recordAiTelemetry({
-              requestId,
-              userId,
-              requestedMode: routingPlan.requestedMode,
-              modelUsed: cached.modelUsed,
-              taskCategory: routingPlan.taskCategory,
-              complexity: routingPlan.complexity,
-              thinkingTier: routingPlan.thinkingTier,
-              finishReason: 'STOP',
-              usage: cacheUsage,
-              latencyMs: 4,
-              timestampIso: new Date().toISOString(),
-              status: 'success',
-            });
-
-            if (!clientClosed && !res.writableEnded) {
-              sendEvent({
-                done: true,
-                requestId,
-                model: cached.modelUsed,
-                task: routingPlan.taskCategory,
-                complexity: routingPlan.complexity,
-                finishReason: 'STOP',
-                cacheHit: true,
-                planId: entitlement.planId,
-                dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
-                dailyTurnLimit: quotaStatus.dailyTurnLimit,
-                dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
-                usage: {
-                  promptTokens: cacheUsage.promptTokens,
-                  cachedInputTokens: cacheUsage.cachedInputTokens,
-                  outputTokens: cacheUsage.candidatesTokens,
-                  thoughtsTokens: cacheUsage.thoughtsTokens,
-                  totalTokens: cacheUsage.totalTokens,
-                },
-                estimatedCostUsd: cacheUsage.estimatedCostUsd,
-                estimatedCostInr: cacheUsage.estimatedCostInr,
-              });
-              res.end();
-              completedCleanly = true;
-            }
-            return;
-          }
-        }
-
-        const contents = optimizedContext.turns.map((msg, idx) => {
-          const isLast = idx === optimizedContext.turns.length - 1;
-          const parts: Array<Record<string, unknown>> = [];
-
-          if (isLast && validatedAttachment) {
-            if (validatedAttachment.kind === 'image') {
-              parts.push({
-                inlineData: {
-                  mimeType: validatedAttachment.mimeType,
-                  data: validatedAttachment.data,
-                },
-              });
-              parts.push({
-                text: `[Attached Image: ${validatedAttachment.name}]\n\n${msg.content}`,
-              });
-            } else {
-              parts.push({
-                text: `[Attached Study Document: ${validatedAttachment.name}]\n\`\`\`\n${validatedAttachment.data}\n\`\`\`\n\n${msg.content}`,
-              });
-            }
-          } else {
-            parts.push({ text: msg.content });
-          }
-
-          return {
-            role: msg.role === 'assistant' ? ('model' as const) : ('user' as const),
-            parts,
-          };
-        });
-
-        try {
-          const routingResult = await globalRouter.routeAndGenerate({
-            requestId,
-            userId,
-            prompt: latestPrompt,
-            selectedClass,
-            board,
-            requestedModel: effectiveRequestedModel,
-            hasAttachment,
-            turnsCount: validMessages.length,
-            preferEconomy: entitlement.planId === 'free',
-            skipUsageIncrement: true,
-            contents,
-            systemInstruction: buildStudentSystemInstruction(
-              selectedClass,
-              board,
-              optimizedContext.summaryPrefix,
-            ),
-            signal: upstreamAbort.signal,
-            onDelta: (delta) => {
-              sendEvent({ delta });
-            },
-          });
-
-          if (cacheKey && routingResult.finishReason === 'STOP') {
-            responseCache.set(cacheKey, {
-              text: routingResult.fullText,
-              modelUsed: routingResult.modelUsed,
-              promptTokensEstimate: routingResult.usage.promptTokens,
-              outputTokensEstimate: routingResult.usage.candidatesTokens,
-            });
-          }
-
-          if (!clientClosed && !res.writableEnded) {
-            sendEvent({
-              done: true,
-              requestId: routingResult.requestId,
-              model: routingResult.modelUsed,
-              task: routingResult.taskCategory,
-              complexity: routingResult.complexity,
-              finishReason: routingResult.finishReason,
-              cacheHit: false,
-              planId: entitlement.planId,
-              dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
-              dailyTurnLimit: quotaStatus.dailyTurnLimit,
-              dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
-              usage: {
-                promptTokens: routingResult.usage.promptTokens,
-                cachedInputTokens: routingResult.usage.cachedInputTokens,
-                outputTokens: routingResult.usage.candidatesTokens,
-                thoughtsTokens: routingResult.usage.thoughtsTokens,
-                totalTokens: routingResult.usage.totalTokens,
-              },
-              estimatedCostUsd: routingResult.usage.estimatedCostUsd,
-              estimatedCostInr: routingResult.usage.estimatedCostInr,
-            });
-            res.end();
-            completedCleanly = true;
-          }
-        } catch (err) {
-          const mapped = mapRouterErrorMessage(err);
-          if (!clientClosed && !res.writableEnded) {
-            sendEvent({ error: mapped.message });
-            res.end();
-          }
-        }
-      } finally {
-        duplicateGuard.release(lockResult.lockKey, completedCleanly);
+      if (typeof body.planId !== 'string' || !PAID_PLAN_IDS.has(body.planId)) {
+        res.status(400).json({ ok: false, error: 'Please select a valid Conan Plus or Pro plan.' });
+        return;
       }
+
+      const upiApp: UpiAppId =
+        typeof body.upiApp === 'string' && ALLOWED_UPI_APPS.has(body.upiApp as UpiAppId)
+          ? (body.upiApp as UpiAppId)
+          : 'google_pay_upi';
+
+      const cleanUtr =
+        typeof body.utrNumber === 'string' ? body.utrNumber.replace(/\s+/g, '').trim() : '';
+
+      if (!/^\d{12}$/.test(cleanUtr)) {
+        res.status(400).json({
+          ok: false,
+          error: 'Please enter a valid 12-digit UPI UTR / Transaction Reference number.',
+        });
+        return;
+      }
+
+      if (submittedUtrs.has(cleanUtr)) {
+        res.status(409).json({
+          ok: false,
+          error: 'This 12-digit UTR number has already been submitted for verification.',
+        });
+        return;
+      }
+
+      const plan = getPlanConfig(body.planId);
+      const nowIso = new Date().toISOString();
+      const shortCode = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const receiptNumber = `UPI-${nowIso.slice(0, 10).replace(/-/g, '')}-${shortCode}`;
+      const submissionId = `upi_${crypto.randomUUID().slice(0, 12)}`;
+
+      let payerUpiMasked = '';
+      if (typeof body.payerUpiId === 'string' && body.payerUpiId.trim()) {
+        const cleaned = body.payerUpiId.trim().slice(0, 80);
+        const atIdx = cleaned.indexOf('@');
+        if (atIdx > 2) {
+          payerUpiMasked = `${cleaned.slice(0, 2)}***${cleaned.slice(atIdx)}`;
+        } else {
+          payerUpiMasked = cleaned.slice(0, 24);
+        }
+      }
+
+      if (submittedUtrs.size > 10_000) {
+        submittedUtrs.clear();
+      }
+      submittedUtrs.add(cleanUtr);
+
+      recentUpiSubmissions.push({
+        submissionId,
+        userId: uid,
+        planId: body.planId as PaidPlanId,
+        amountInr: plan.priceInr,
+        upiApp,
+        utrNumber: cleanUtr,
+        receiptNumber,
+        status: 'pending_verification',
+        submittedAtIso: nowIso,
+      });
+      if (recentUpiSubmissions.length > 200) {
+        recentUpiSubmissions.shift();
+      }
+
+      res.json({
+        ok: true,
+        submissionId,
+        planId: body.planId,
+        planName: plan.name,
+        amountInr: plan.priceInr,
+        upiApp,
+        utrNumber: cleanUtr,
+        upiVpaMasked: payerUpiMasked,
+        receiptNumber,
+        status: 'pending_verification',
+        message: `UPI reference ${cleanUtr} recorded (${receiptNumber}). Your ${plan.name} pass will activate once payment is verified.`,
+      });
+    },
+  );
+
+  router.post(
+    '/billing/admin/approve-upi',
+    requireFirebaseAuth,
+    requireAdmin,
+    (req: AuthenticatedRequest, res: Response) => {
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+        targetUserId?: unknown;
+        planId?: unknown;
+        utrNumber?: unknown;
+        receiptNumber?: unknown;
+      };
+
+      if (
+        typeof body.targetUserId !== 'string' ||
+        !/^[a-zA-Z0-9_\-]{6,128}$/.test(body.targetUserId.trim())
+      ) {
+        res.status(400).json({ ok: false, error: 'Valid student user ID is required.' });
+        return;
+      }
+
+      if (typeof body.planId !== 'string' || !PAID_PLAN_IDS.has(body.planId)) {
+        res.status(400).json({ ok: false, error: 'Valid paid plan ID is required.' });
+        return;
+      }
+
+      const targetUid = body.targetUserId.trim();
+      const plan = getPlanConfig(body.planId);
+      const durationDays = plan.durationDays || 30;
+      const now = Date.now();
+      const startsAtIso = new Date(now).toISOString();
+      const expiresAtIso = new Date(now + durationDays * 24 * 60 * 60 * 1000).toISOString();
+      const utrNumber = typeof body.utrNumber === 'string' ? body.utrNumber.trim().slice(0, 64) : '';
+      const receiptNumber =
+        typeof body.receiptNumber === 'string' && body.receiptNumber.trim()
+          ? body.receiptNumber.trim().slice(0, 64)
+          : `UPI-${startsAtIso.slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+      const entitlementToken = signEntitlementToken({
+        v: 1,
+        uid: targetUid,
+        planId: body.planId as PaidPlanId,
+        status: 'active',
+        startsAtIso,
+        expiresAtIso,
+        orderId: receiptNumber,
+        paymentId: utrNumber || receiptNumber,
+        issuedAtIso: startsAtIso,
+      });
+
+      const match = recentUpiSubmissions.find(
+        (s) => s.utrNumber === utrNumber && s.userId === targetUid,
+      );
+      if (match) {
+        match.status = 'verified';
+      }
+
+      res.json({
+        ok: true,
+        targetUserId: targetUid,
+        planId: body.planId,
+        startsAtIso,
+        expiresAtIso,
+        receiptNumber,
+        entitlementToken,
+      });
+    },
+  );
+
+  router.post(
+    '/billing/cancel',
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res: Response) => {
+      const uid = req.authUid!;
+      const nowIso = new Date().toISOString();
+      const entitlementToken = signEntitlementToken({
+        v: 1,
+        uid,
+        planId: 'free',
+        status: 'cancelled',
+        startsAtIso: nowIso,
+        expiresAtIso: nowIso,
+        issuedAtIso: nowIso,
+      });
+
+      res.json({
+        ok: true,
+        entitlementToken,
+        message: 'Switched back to Free Starter plan immediately.',
+      });
+    },
+  );
+
+  router.get(
+    '/admin/metrics',
+    requireFirebaseAuth,
+    requireAdmin,
+    (_req: AuthenticatedRequest, res: Response) => {
+      const recent = getRecentAiTelemetry(100);
+      let cacheHits = 0;
+      let coreRequests = 0;
+      let swiftRequests = 0;
+      let totalPromptTokens = 0;
+      let totalOutputTokens = 0;
+      let totalThoughtsTokens = 0;
+      let totalCostUsd = 0;
+      let totalCostInr = 0;
+
+      for (const r of recent) {
+        if (r.usage.cacheHit) cacheHits += 1;
+        if (r.modelUsed === 'gemini-4-hydrogen') coreRequests += 1;
+        else swiftRequests += 1;
+        totalPromptTokens += r.usage.promptTokens;
+        totalOutputTokens += r.usage.candidatesTokens;
+        totalThoughtsTokens += r.usage.thoughtsTokens;
+        totalCostUsd += r.usage.estimatedCostUsd;
+        totalCostInr += r.usage.estimatedCostInr;
+      }
+
+      res.json({
+        ok: true,
+        runtimeTelemetry: {
+          totalRequests: recent.length,
+          cacheHits,
+          coreRequests,
+          swiftRequests,
+          totalPromptTokens,
+          totalOutputTokens,
+          totalThoughtsTokens,
+          totalCostUsd: Number(totalCostUsd.toFixed(6)),
+          totalCostInr: Number(totalCostInr.toFixed(4)),
+          recentRequests: recent.slice(0, 25).map((r) => ({
+            requestId: r.requestId,
+            modelUsed: r.modelUsed,
+            taskCategory: r.taskCategory,
+            complexity: r.complexity,
+            totalTokens: r.usage.totalTokens,
+            estimatedCostInr: r.usage.estimatedCostInr,
+            cacheHit: r.usage.cacheHit,
+            finishReason: r.finishReason,
+            latencyMs: r.latencyMs,
+            status: r.status,
+            timestampIso: r.timestampIso,
+          })),
+        },
+        upiSubmissions: recentUpiSubmissions.slice(-50).reverse(),
+      });
     },
   );
 

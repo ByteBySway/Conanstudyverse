@@ -211,15 +211,27 @@ export function toConanPlanOption(plan: ConanPaidPlan): ConanPlanOption {
   };
 }
 
-export function buildGooglePayUpiUri(plan: ConanPaidPlan): string {
+function buildUpiQueryParams(plan: ConanPaidPlan, overrideUpiId?: string): string {
   const params = new URLSearchParams({
-    pa: plan.merchantUpiId || MERCHANT_GOOGLE_PAY_UPI_ID,
+    pa: (overrideUpiId || plan.merchantUpiId || MERCHANT_GOOGLE_PAY_UPI_ID).trim(),
     pn: MERCHANT_DISPLAY_NAME,
     am: plan.priceInr.toFixed(2),
     cu: plan.currency,
     tn: `CONAN AI ${plan.shortName}`,
   });
-  return `upi://pay?${params.toString()}`;
+  return params.toString();
+}
+
+export function buildGooglePayUpiUri(plan: ConanPaidPlan, overrideUpiId?: string): string {
+  return `upi://pay?${buildUpiQueryParams(plan, overrideUpiId)}`;
+}
+
+export function buildGooglePayAppUri(plan: ConanPaidPlan, overrideUpiId?: string): string {
+  return `tez://upi/pay?${buildUpiQueryParams(plan, overrideUpiId)}`;
+}
+
+export function buildPhonePeUpiUri(plan: ConanPaidPlan, overrideUpiId?: string): string {
+  return `phonepe://pay?${buildUpiQueryParams(plan, overrideUpiId)}`;
 }
 
 export function getConanPaidPlanById(planId: ConanPaidPlanId): ConanPaidPlan | undefined {

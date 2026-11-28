@@ -1,23 +1,21 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import firebaseAppletConfig from '../firebase-applet-config.json';
 import {
   DEFAULT_CONFIG,
   globalRouter,
   recordAiTelemetry,
   resolveRoutingPlan,
-} from './aiRouter';
+} from './aiRouter.ts';
 import {
   checkAndConsumePlanQuota,
   resolveActiveEntitlement,
-} from './entitlementService';
+} from './entitlementService.ts';
 import {
   ConanResponseCache,
   DuplicateRequestGuard,
   optimizeConversationContext,
-} from './contextOptimizer';
+} from './contextOptimizer.ts';
+import { getAdminAuth } from './firebaseAdmin.ts';
 import {
   calculateGeminiRequestCost,
   getConfigurablePlans,
@@ -25,24 +23,7 @@ import {
   MODEL_RATE_CARD,
   PUBLIC_SELECTABLE_MODELS,
   type ConanSelectableModelId,
-} from './pricingAndModels';
-
-interface FirebaseAppletConfig {
-  projectId: string;
-}
-
-function loadFirebaseConfig(): FirebaseAppletConfig {
-  const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
-  return {
-    projectId: envProjectId || firebaseAppletConfig.projectId,
-  };
-}
-
-const firebaseConfig = loadFirebaseConfig();
-const adminApp = getApps().length
-  ? getApp()
-  : initializeApp({ projectId: firebaseConfig.projectId });
-const adminAuth = getAuth(adminApp);
+} from './pricingAndModels.ts';
 
 const ALLOWED_CLASSES = new Set([
   'Class 6',
@@ -108,26 +89,26 @@ async function requireFirebaseAuth(
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const authHeader = req.get('authorization') || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({
-      ok: false,
-      error: 'Please sign in to chat with CONAN AI.',
-    });
-    return;
-  }
-
-  const token = authHeader.slice(7).trim();
-  if (!token || token.length > 4096) {
-    res.status(401).json({
-      ok: false,
-      error: 'Invalid authentication session. Please sign in again.',
-    });
-    return;
-  }
-
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const authHeader = req.get('authorization') || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      res.status(401).json({
+        ok: false,
+        error: 'Please sign in to chat with CONAN AI.',
+      });
+      return;
+    }
+
+    const token = authHeader.slice(7).trim();
+    if (!token || token.length > 4096) {
+      res.status(401).json({
+        ok: false,
+        error: 'Invalid authentication session. Please sign in again.',
+      });
+      return;
+    }
+
+    const decoded = await getAdminAuth().verifyIdToken(token);
     req.authUid = decoded.uid;
     next();
   } catch (err) {
@@ -136,10 +117,12 @@ async function requireFirebaseAuth(
         ? String((err as { code: unknown }).code)
         : 'auth/unknown';
     console.warn(`[CONAN AI Auth] verifyIdToken rejected (${code})`);
-    res.status(401).json({
-      ok: false,
-      error: 'Your session expired. Please sign in again.',
-    });
+    if (!res.headersSent) {
+      res.status(401).json({
+        ok: false,
+        error: 'Your session expired. Please sign in again.',
+      });
+    }
   }
 }
 
@@ -217,13 +200,36 @@ interface IncomingAttachment {
   data: string;
 }
 
+/**
+ * Gemini requires multi-turn contents to begin with a 'user' role and alternate roles.
+ * If a prior assistant reply failed, history can contain consecutive 'user' messages.
+ * Merge consecutive same-role turns and drop any leading assistant turn safely.
+ */
+function normalizeTurnsForGemini(
+  turns: IncomingHistoryMessage[],
+): IncomingHistoryMessage[] {
+  const merged: IncomingHistoryMessage[] = [];
+  for (const turn of turns) {
+    if (merged.length === 0 && turn.role !== 'user') {
+      continue;
+    }
+    const prev = merged[merged.length - 1];
+    if (prev && prev.role === turn.role) {
+      prev.content = `${prev.content}\n\n${turn.content}`;
+    } else {
+      merged.push({ role: turn.role, content: turn.content });
+    }
+  }
+  return merged;
+}
+
 function mapRouterErrorMessage(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
   if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(raw)) {
     return {
       status: 502,
       message:
-        'CONAN AI could not authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.',
+        'CONAN AI could not authenticate with the AI service. Please verify GEMINI_API_KEY in server environment secrets.',
     };
   }
   if (/RESOURCE_EXHAUSTED|429|limit|quota/i.test(raw)) {
@@ -292,370 +298,415 @@ export function createConanAiRouter(): express.Router {
     requireFirebaseAuth,
     chatRateLimiter,
     async (req: AuthenticatedRequest, res: Response) => {
-      const body = req.body as {
-        messages?: unknown;
-        selectedClass?: unknown;
-        board?: unknown;
-        model?: unknown;
-        attachment?: unknown;
-        entitlementToken?: unknown;
-      };
-
-      const selectedClass =
-        typeof body.selectedClass === 'string' && ALLOWED_CLASSES.has(body.selectedClass)
-          ? body.selectedClass
-          : 'Class 10';
-      const board =
-        typeof body.board === 'string' && ALLOWED_BOARDS.has(body.board)
-          ? body.board
-          : 'CBSE';
-
-      const chosenModel =
-        typeof body.model === 'string' && ALLOWED_MODEL_IDS.has(body.model)
-          ? body.model
-          : DEFAULT_CONFIG.defaultModel;
-
-      if (!Array.isArray(body.messages) || body.messages.length === 0) {
-        res.status(400).json({ ok: false, error: 'Please enter a message to send.' });
-        return;
-      }
-
-      const trimmedHistory = body.messages.slice(-30);
-      const validMessages: IncomingHistoryMessage[] = [];
-      for (const item of trimmedHistory) {
-        if (!item || typeof item !== 'object') {
-          res.status(400).json({ ok: false, error: 'Invalid conversation message format.' });
-          return;
-        }
-        const m = item as { role?: unknown; content?: unknown };
-        if (m.role !== 'user' && m.role !== 'assistant') {
-          res.status(400).json({ ok: false, error: 'Invalid message role.' });
-          return;
-        }
-        if (
-          typeof m.content !== 'string' ||
-          !m.content.trim() ||
-          m.content.length > DEFAULT_CONFIG.maxInputChars
-        ) {
-          res.status(400).json({
-            ok: false,
-            error: `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
-          });
-          return;
-        }
-        validMessages.push({ role: m.role, content: m.content.trim() });
-      }
-
-      if (validMessages[validMessages.length - 1]?.role !== 'user') {
-        res.status(400).json({
-          ok: false,
-          error: 'The latest message in the conversation must come from the student.',
-        });
-        return;
-      }
-
-      let validatedAttachment: IncomingAttachment | null = null;
-      if (body.attachment && typeof body.attachment === 'object') {
-        const att = body.attachment as Record<string, unknown>;
-        if (
-          (att.kind === 'image' || att.kind === 'text') &&
-          typeof att.name === 'string' &&
-          typeof att.mimeType === 'string' &&
-          typeof att.data === 'string'
-        ) {
-          if (att.kind === 'image') {
-            const allowedImageMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
-            if (!allowedImageMimes.has(att.mimeType) || att.data.length > 5_600_000) {
-              res.status(400).json({
-                ok: false,
-                error: 'Attached image must be PNG, JPEG, or WebP under 4 MB.',
-              });
-              return;
-            }
-            validatedAttachment = {
-              kind: 'image',
-              name: att.name.slice(0, 120),
-              mimeType: att.mimeType,
-              data: att.data,
-            };
-          } else {
-            if (att.data.length > 12_000) {
-              res.status(400).json({
-                ok: false,
-                error: 'Attached text document must be 12,000 characters or fewer.',
-              });
-              return;
-            }
-            validatedAttachment = {
-              kind: 'text',
-              name: att.name.slice(0, 120),
-              mimeType: att.mimeType,
-              data: att.data,
-            };
-          }
-        }
-      }
-
-      const userId = req.authUid || 'anonymous';
-      const latestPrompt = validMessages[validMessages.length - 1].content;
-      const hasAttachment = Boolean(validatedAttachment);
-
-      const lockResult = duplicateGuard.acquire(userId, latestPrompt, hasAttachment);
-      if (!lockResult.allowed) {
-        res.status(409).json({
-          ok: false,
-          error: lockResult.message,
-        });
-        return;
-      }
-
-      const requestId = `req_${crypto.randomUUID().slice(0, 12)}`;
-      let completedCleanly = false;
-
       try {
-        const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
-
-        const initialRoutingPlan = resolveRoutingPlan({
-          prompt: latestPrompt,
-          requestedModel: chosenModel,
-          hasAttachment,
-          turnsCount: validMessages.length,
-          preferEconomy: entitlement.planId === 'free',
-        });
-
-        const quotaStatus = checkAndConsumePlanQuota({
-          userId,
-          entitlement,
-          desiredModel: initialRoutingPlan.targetModel,
-          hasAttachment,
-        });
-
-        if (!quotaStatus.allowed) {
-          res.status(429).json({
-            ok: false,
-            code: 'PLAN_QUOTA_REACHED',
-            planId: quotaStatus.planId,
-            dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
-            dailyTurnLimit: quotaStatus.dailyTurnLimit,
-            error: quotaStatus.error || 'Daily AI study limit reached.',
-          });
-          return;
-        }
-
-        const effectiveRequestedModel = quotaStatus.downgradedToSwift
-          ? 'gemini-3.1-flash-lite'
-          : chosenModel;
-
-        const routingPlan = resolveRoutingPlan({
-          prompt: latestPrompt,
-          requestedModel: effectiveRequestedModel,
-          hasAttachment,
-          turnsCount: validMessages.length,
-          preferEconomy: entitlement.planId === 'free',
-        });
-
-        const optimizedContext = optimizeConversationContext(validMessages, {
-          maxContextTurns: entitlement.plan.maxContextTurns,
-          maxHistoryTokenBudget: entitlement.plan.maxHistoryTokenBudget,
-          hasAttachment,
-        });
-
-        const cacheEligible = responseCache.isCacheEligible({
-          turnsCount: validMessages.length,
-          hasAttachment,
-          needsWebSearch: routingPlan.enableSearch,
-          prompt: latestPrompt,
-        });
-
-        const cacheKey = cacheEligible
-          ? responseCache.buildKey({
-              selectedClass,
-              board,
-              modelId: routingPlan.targetModel,
-              thinkingLevel: routingPlan.thinkingTier,
-              prompt: latestPrompt,
-            })
-          : null;
-
-        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache, no-transform');
-        res.setHeader('Connection', 'keep-alive');
-        res.setHeader('X-Conan-Request-Id', requestId);
-        res.flushHeaders?.();
-
-        let clientClosed = false;
-        const upstreamAbort = new AbortController();
-        res.on('close', () => {
-          if (!res.writableEnded) {
-            clientClosed = true;
-            upstreamAbort.abort();
-          }
-        });
-
-        const sendEvent = (payload: Record<string, unknown>) => {
-          if (clientClosed || res.writableEnded) return;
-          res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+          messages?: unknown;
+          selectedClass?: unknown;
+          board?: unknown;
+          model?: unknown;
+          attachment?: unknown;
+          entitlementToken?: unknown;
         };
 
-        if (cacheKey) {
-          const cached = responseCache.get(cacheKey);
-          if (cached) {
-            const chunks = cached.text.match(/.{1,140}(\s|$)|.{1,140}/g) || [cached.text];
-            for (const delta of chunks) {
-              if (clientClosed) break;
-              sendEvent({ delta });
+        const selectedClass =
+          typeof body.selectedClass === 'string' && ALLOWED_CLASSES.has(body.selectedClass)
+            ? body.selectedClass
+            : 'Class 10';
+        const board =
+          typeof body.board === 'string' && ALLOWED_BOARDS.has(body.board)
+            ? body.board
+            : 'CBSE';
+
+        const chosenModel =
+          typeof body.model === 'string' && ALLOWED_MODEL_IDS.has(body.model)
+            ? body.model
+            : DEFAULT_CONFIG.defaultModel;
+
+        if (!Array.isArray(body.messages) || body.messages.length === 0) {
+          res.status(400).json({ ok: false, error: 'Please enter a message to send.' });
+          return;
+        }
+
+        const trimmedHistory = body.messages.slice(-30);
+        const validMessages: IncomingHistoryMessage[] = [];
+        for (const item of trimmedHistory) {
+          if (!item || typeof item !== 'object') {
+            res.status(400).json({ ok: false, error: 'Invalid conversation message format.' });
+            return;
+          }
+          const m = item as { role?: unknown; content?: unknown };
+          if (m.role !== 'user' && m.role !== 'assistant') {
+            res.status(400).json({ ok: false, error: 'Invalid message role.' });
+            return;
+          }
+          if (
+            typeof m.content !== 'string' ||
+            !m.content.trim() ||
+            m.content.length > DEFAULT_CONFIG.maxInputChars
+          ) {
+            res.status(400).json({
+              ok: false,
+              error: `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
+            });
+            return;
+          }
+          validMessages.push({ role: m.role, content: m.content.trim() });
+        }
+
+        if (validMessages[validMessages.length - 1]?.role !== 'user') {
+          res.status(400).json({
+            ok: false,
+            error: 'The latest message in the conversation must come from the student.',
+          });
+          return;
+        }
+
+        let validatedAttachment: IncomingAttachment | null = null;
+        if (body.attachment && typeof body.attachment === 'object') {
+          const att = body.attachment as Record<string, unknown>;
+          if (
+            (att.kind === 'image' || att.kind === 'text') &&
+            typeof att.name === 'string' &&
+            typeof att.mimeType === 'string' &&
+            typeof att.data === 'string'
+          ) {
+            if (att.kind === 'image') {
+              const allowedImageMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+              if (!allowedImageMimes.has(att.mimeType) || att.data.length > 5_600_000) {
+                res.status(400).json({
+                  ok: false,
+                  error: 'Attached image must be PNG, JPEG, or WebP under 4 MB.',
+                });
+                return;
+              }
+              validatedAttachment = {
+                kind: 'image',
+                name: att.name.slice(0, 120),
+                mimeType: att.mimeType,
+                data: att.data,
+              };
+            } else {
+              if (att.data.length > 12_000) {
+                res.status(400).json({
+                  ok: false,
+                  error: 'Attached text document must be 12,000 characters or fewer.',
+                });
+                return;
+              }
+              validatedAttachment = {
+                kind: 'text',
+                name: att.name.slice(0, 120),
+                mimeType: att.mimeType,
+                data: att.data,
+              };
+            }
+          }
+        }
+
+        const userId = req.authUid || 'anonymous';
+        const latestPrompt = validMessages[validMessages.length - 1].content;
+        const hasAttachment = Boolean(validatedAttachment);
+
+        const lockResult = duplicateGuard.acquire(userId, latestPrompt, hasAttachment);
+        if (!lockResult.allowed) {
+          res.status(409).json({
+            ok: false,
+            error: lockResult.message,
+          });
+          return;
+        }
+
+        const requestId = `req_${crypto.randomUUID().slice(0, 12)}`;
+        let completedCleanly = false;
+
+        try {
+          const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+
+          const initialRoutingPlan = resolveRoutingPlan({
+            prompt: latestPrompt,
+            requestedModel: chosenModel,
+            hasAttachment,
+            turnsCount: validMessages.length,
+            preferEconomy: entitlement.planId === 'free',
+          });
+
+          const quotaStatus = checkAndConsumePlanQuota({
+            userId,
+            entitlement,
+            desiredModel: initialRoutingPlan.targetModel,
+            hasAttachment,
+          });
+
+          if (!quotaStatus.allowed) {
+            res.status(429).json({
+              ok: false,
+              code: 'PLAN_QUOTA_REACHED',
+              planId: quotaStatus.planId,
+              dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
+              dailyTurnLimit: quotaStatus.dailyTurnLimit,
+              error: quotaStatus.error || 'Daily AI study limit reached.',
+            });
+            return;
+          }
+
+          const effectiveRequestedModel = quotaStatus.downgradedToSwift
+            ? 'gemini-3.1-flash-lite'
+            : chosenModel;
+
+          const routingPlan = resolveRoutingPlan({
+            prompt: latestPrompt,
+            requestedModel: effectiveRequestedModel,
+            hasAttachment,
+            turnsCount: validMessages.length,
+            preferEconomy: entitlement.planId === 'free',
+          });
+
+          const optimizedContext = optimizeConversationContext(validMessages, {
+            maxContextTurns: entitlement.plan.maxContextTurns,
+            maxHistoryTokenBudget: entitlement.plan.maxHistoryTokenBudget,
+            hasAttachment,
+          });
+
+          const normalizedTurns = normalizeTurnsForGemini(optimizedContext.turns);
+          const turnsForGemini =
+            normalizedTurns.length > 0
+              ? normalizedTurns
+              : [{ role: 'user' as const, content: latestPrompt }];
+
+          const cacheEligible = responseCache.isCacheEligible({
+            turnsCount: validMessages.length,
+            hasAttachment,
+            needsWebSearch: routingPlan.enableSearch,
+            prompt: latestPrompt,
+          });
+
+          const cacheKey = cacheEligible
+            ? responseCache.buildKey({
+                selectedClass,
+                board,
+                modelId: routingPlan.targetModel,
+                thinkingLevel: routingPlan.thinkingTier,
+                prompt: latestPrompt,
+              })
+            : null;
+
+          res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache, no-transform');
+          res.setHeader('Connection', 'keep-alive');
+          res.setHeader('X-Conan-Request-Id', requestId);
+          try {
+            res.flushHeaders?.();
+          } catch {
+            // Ignore flushHeaders error if connection already closed
+          }
+
+          let clientClosed = false;
+          const upstreamAbort = new AbortController();
+          res.on('close', () => {
+            if (!res.writableEnded) {
+              clientClosed = true;
+              upstreamAbort.abort();
+            }
+          });
+
+          const sendEvent = (payload: Record<string, unknown>) => {
+            if (clientClosed || res.writableEnded) return;
+            try {
+              res.write(`data: ${JSON.stringify(payload)}\n\n`);
+            } catch {
+              clientClosed = true;
+            }
+          };
+
+          const safeEnd = () => {
+            if (!res.writableEnded) {
+              try {
+                res.end();
+              } catch {
+                // Ignore end errors on closed sockets
+              }
+            }
+          };
+
+          if (cacheKey) {
+            const cached = responseCache.get(cacheKey);
+            if (cached) {
+              const chunks = cached.text.match(/.{1,140}(\s|$)|.{1,140}/g) || [cached.text];
+              for (const delta of chunks) {
+                if (clientClosed) break;
+                sendEvent({ delta });
+              }
+
+              const cacheUsage = calculateGeminiRequestCost({
+                modelId: cached.modelUsed,
+                promptTokens: cached.promptTokensEstimate,
+                candidatesTokens: cached.outputTokensEstimate,
+                cacheHit: true,
+              });
+
+              recordAiTelemetry({
+                requestId,
+                userId,
+                requestedMode: routingPlan.requestedMode,
+                modelUsed: cached.modelUsed,
+                taskCategory: routingPlan.taskCategory,
+                complexity: routingPlan.complexity,
+                thinkingTier: routingPlan.thinkingTier,
+                finishReason: 'STOP',
+                usage: cacheUsage,
+                latencyMs: 4,
+                timestampIso: new Date().toISOString(),
+                status: 'success',
+              });
+
+              if (!clientClosed && !res.writableEnded) {
+                sendEvent({
+                  done: true,
+                  requestId,
+                  model: cached.modelUsed,
+                  task: routingPlan.taskCategory,
+                  complexity: routingPlan.complexity,
+                  finishReason: 'STOP',
+                  cacheHit: true,
+                  planId: entitlement.planId,
+                  dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
+                  dailyTurnLimit: quotaStatus.dailyTurnLimit,
+                  dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
+                  usage: {
+                    promptTokens: cacheUsage.promptTokens,
+                    cachedInputTokens: cacheUsage.cachedInputTokens,
+                    outputTokens: cacheUsage.candidatesTokens,
+                    thoughtsTokens: cacheUsage.thoughtsTokens,
+                    totalTokens: cacheUsage.totalTokens,
+                  },
+                  estimatedCostUsd: cacheUsage.estimatedCostUsd,
+                  estimatedCostInr: cacheUsage.estimatedCostInr,
+                });
+                safeEnd();
+                completedCleanly = true;
+              }
+              return;
+            }
+          }
+
+          const contents = turnsForGemini.map((msg, idx) => {
+            const isLast = idx === turnsForGemini.length - 1;
+            const parts: Array<Record<string, unknown>> = [];
+
+            if (isLast && validatedAttachment) {
+              if (validatedAttachment.kind === 'image') {
+                parts.push({
+                  inlineData: {
+                    mimeType: validatedAttachment.mimeType,
+                    data: validatedAttachment.data,
+                  },
+                });
+                parts.push({
+                  text: `[Attached Image: ${validatedAttachment.name}]\n\n${msg.content}`,
+                });
+              } else {
+                parts.push({
+                  text: `[Attached Study Document: ${validatedAttachment.name}]\n\`\`\`\n${validatedAttachment.data}\n\`\`\`\n\n${msg.content}`,
+                });
+              }
+            } else {
+              parts.push({ text: msg.content });
             }
 
-            const cacheUsage = calculateGeminiRequestCost({
-              modelId: cached.modelUsed,
-              promptTokens: cached.promptTokensEstimate,
-              candidatesTokens: cached.outputTokensEstimate,
-              cacheHit: true,
-            });
+            return {
+              role: msg.role === 'assistant' ? ('model' as const) : ('user' as const),
+              parts,
+            };
+          });
 
-            recordAiTelemetry({
+          try {
+            const routingResult = await globalRouter.routeAndGenerate({
               requestId,
               userId,
-              requestedMode: routingPlan.requestedMode,
-              modelUsed: cached.modelUsed,
-              taskCategory: routingPlan.taskCategory,
-              complexity: routingPlan.complexity,
-              thinkingTier: routingPlan.thinkingTier,
-              finishReason: 'STOP',
-              usage: cacheUsage,
-              latencyMs: 4,
-              timestampIso: new Date().toISOString(),
-              status: 'success',
+              prompt: latestPrompt,
+              selectedClass,
+              board,
+              requestedModel: effectiveRequestedModel,
+              hasAttachment,
+              turnsCount: validMessages.length,
+              preferEconomy: entitlement.planId === 'free',
+              skipUsageIncrement: true,
+              contents,
+              systemInstruction: buildStudentSystemInstruction(
+                selectedClass,
+                board,
+                optimizedContext.summaryPrefix,
+              ),
+              signal: upstreamAbort.signal,
+              onDelta: (delta) => {
+                sendEvent({ delta });
+              },
             });
+
+            if (cacheKey && routingResult.finishReason === 'STOP') {
+              responseCache.set(cacheKey, {
+                text: routingResult.fullText,
+                modelUsed: routingResult.modelUsed,
+                promptTokensEstimate: routingResult.usage.promptTokens,
+                outputTokensEstimate: routingResult.usage.candidatesTokens,
+              });
+            }
 
             if (!clientClosed && !res.writableEnded) {
               sendEvent({
                 done: true,
-                requestId,
-                model: cached.modelUsed,
-                task: routingPlan.taskCategory,
-                complexity: routingPlan.complexity,
-                finishReason: 'STOP',
-                cacheHit: true,
+                requestId: routingResult.requestId,
+                model: routingResult.modelUsed,
+                task: routingResult.taskCategory,
+                complexity: routingResult.complexity,
+                finishReason: routingResult.finishReason,
+                cacheHit: false,
                 planId: entitlement.planId,
                 dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
                 dailyTurnLimit: quotaStatus.dailyTurnLimit,
                 dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
                 usage: {
-                  promptTokens: cacheUsage.promptTokens,
-                  cachedInputTokens: cacheUsage.cachedInputTokens,
-                  outputTokens: cacheUsage.candidatesTokens,
-                  thoughtsTokens: cacheUsage.thoughtsTokens,
-                  totalTokens: cacheUsage.totalTokens,
+                  promptTokens: routingResult.usage.promptTokens,
+                  cachedInputTokens: routingResult.usage.cachedInputTokens,
+                  outputTokens: routingResult.usage.candidatesTokens,
+                  thoughtsTokens: routingResult.usage.thoughtsTokens,
+                  totalTokens: routingResult.usage.totalTokens,
                 },
-                estimatedCostUsd: cacheUsage.estimatedCostUsd,
-                estimatedCostInr: cacheUsage.estimatedCostInr,
+                estimatedCostUsd: routingResult.usage.estimatedCostUsd,
+                estimatedCostInr: routingResult.usage.estimatedCostInr,
               });
-              res.end();
+              safeEnd();
               completedCleanly = true;
             }
-            return;
-          }
-        }
-
-        const contents = optimizedContext.turns.map((msg, idx) => {
-          const isLast = idx === optimizedContext.turns.length - 1;
-          const parts: Array<Record<string, unknown>> = [];
-
-          if (isLast && validatedAttachment) {
-            if (validatedAttachment.kind === 'image') {
-              parts.push({
-                inlineData: {
-                  mimeType: validatedAttachment.mimeType,
-                  data: validatedAttachment.data,
-                },
-              });
-              parts.push({
-                text: `[Attached Image: ${validatedAttachment.name}]\n\n${msg.content}`,
-              });
-            } else {
-              parts.push({
-                text: `[Attached Study Document: ${validatedAttachment.name}]\n\`\`\`\n${validatedAttachment.data}\n\`\`\`\n\n${msg.content}`,
-              });
+          } catch (err) {
+            const mapped = mapRouterErrorMessage(err);
+            if (!clientClosed && !res.writableEnded) {
+              sendEvent({ error: mapped.message });
+              safeEnd();
             }
-          } else {
-            parts.push({ text: msg.content });
           }
-
-          return {
-            role: msg.role === 'assistant' ? ('model' as const) : ('user' as const),
-            parts,
-          };
-        });
-
-        try {
-          const routingResult = await globalRouter.routeAndGenerate({
-            requestId,
-            userId,
-            prompt: latestPrompt,
-            selectedClass,
-            board,
-            requestedModel: effectiveRequestedModel,
-            hasAttachment,
-            turnsCount: validMessages.length,
-            preferEconomy: entitlement.planId === 'free',
-            skipUsageIncrement: true,
-            contents,
-            systemInstruction: buildStudentSystemInstruction(
-              selectedClass,
-              board,
-              optimizedContext.summaryPrefix,
-            ),
-            signal: upstreamAbort.signal,
-            onDelta: (delta) => {
-              sendEvent({ delta });
-            },
+        } finally {
+          duplicateGuard.release(lockResult.lockKey, completedCleanly);
+        }
+      } catch (err) {
+        console.error('[CONAN AI Chat Route Error]', err);
+        if (!res.headersSent) {
+          res.status(500).json({
+            ok: false,
+            error: 'CONAN AI encountered an unexpected server error. Please try again.',
           });
-
-          if (cacheKey && routingResult.finishReason === 'STOP') {
-            responseCache.set(cacheKey, {
-              text: routingResult.fullText,
-              modelUsed: routingResult.modelUsed,
-              promptTokensEstimate: routingResult.usage.promptTokens,
-              outputTokensEstimate: routingResult.usage.candidatesTokens,
-            });
-          }
-
-          if (!clientClosed && !res.writableEnded) {
-            sendEvent({
-              done: true,
-              requestId: routingResult.requestId,
-              model: routingResult.modelUsed,
-              task: routingResult.taskCategory,
-              complexity: routingResult.complexity,
-              finishReason: routingResult.finishReason,
-              cacheHit: false,
-              planId: entitlement.planId,
-              dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
-              dailyTurnLimit: quotaStatus.dailyTurnLimit,
-              dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
-              usage: {
-                promptTokens: routingResult.usage.promptTokens,
-                cachedInputTokens: routingResult.usage.cachedInputTokens,
-                outputTokens: routingResult.usage.candidatesTokens,
-                thoughtsTokens: routingResult.usage.thoughtsTokens,
-                totalTokens: routingResult.usage.totalTokens,
-              },
-              estimatedCostUsd: routingResult.usage.estimatedCostUsd,
-              estimatedCostInr: routingResult.usage.estimatedCostInr,
-            });
+        } else if (!res.writableEnded) {
+          try {
+            res.write(
+              `data: ${JSON.stringify({
+                error: 'CONAN AI encountered an unexpected error. Please retry.',
+              })}\n\n`,
+            );
             res.end();
-            completedCleanly = true;
-          }
-        } catch (err) {
-          const mapped = mapRouterErrorMessage(err);
-          if (!clientClosed && !res.writableEnded) {
-            sendEvent({ error: mapped.message });
-            res.end();
+          } catch {
+            // Socket already closed
           }
         }
-      } finally {
-        duplicateGuard.release(lockResult.lockKey, completedCleanly);
       }
     },
   );

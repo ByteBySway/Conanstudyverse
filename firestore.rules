@@ -721,12 +721,11 @@ service cloud.firestore {
     function isValidConanPaymentTransaction(data) {
       return data.keys().hasAll([
           'id', 'userId', 'planId', 'amountInr', 'currency', 'gateway',
-          'paymentMethod', 'razorpayOrderId', 'razorpayPaymentId',
-          'receiptNumber', 'status', 'createdAtIso', 'createdAt'
+          'paymentMethod', 'receiptNumber', 'status', 'createdAtIso', 'createdAt'
         ])
         && data.keys().hasOnly([
           'id', 'userId', 'planId', 'amountInr', 'currency', 'gateway',
-          'paymentMethod', 'razorpayOrderId', 'razorpayPaymentId',
+          'paymentMethod', 'upiReferenceId', 'razorpayOrderId', 'razorpayPaymentId',
           'receiptNumber', 'upiVpaMasked', 'status', 'createdAtIso', 'createdAt'
         ])
         && isValidId(data.id)
@@ -734,13 +733,14 @@ service cloud.firestore {
         && data.planId in ['plus_monthly', 'plus_quarterly', 'pro_yearly']
         && data.amountInr is number && data.amountInr >= 1 && data.amountInr <= 50000
         && data.currency == 'INR'
-        && data.gateway == 'razorpay_upi'
+        && data.gateway in ['google_pay_upi', 'phonepe_upi', 'upi_direct', 'razorpay_upi']
         && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40
-        && data.razorpayOrderId is string && data.razorpayOrderId.size() >= 4 && data.razorpayOrderId.size() <= 128
-        && data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 128
+        && (!('upiReferenceId' in data) || (data.upiReferenceId is string && data.upiReferenceId.size() <= 128))
+        && (!('razorpayOrderId' in data) || (data.razorpayOrderId is string && data.razorpayOrderId.size() <= 128))
+        && (!('razorpayPaymentId' in data) || (data.razorpayPaymentId is string && data.razorpayPaymentId.size() <= 128))
         && data.receiptNumber is string && data.receiptNumber.size() <= 64
         && (!('upiVpaMasked' in data) || (data.upiVpaMasked is string && data.upiVpaMasked.size() <= 80))
-        && data.status in ['created', 'verified', 'failed', 'refunded']
+        && data.status in ['created', 'pending_verification', 'verified', 'failed', 'refunded']
         && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
         && data.createdAt is timestamp;
     }
@@ -1778,6 +1778,7 @@ service cloud.firestore {
         && isValidConanPaymentTransaction(incoming())
         && incoming().id == txId
         && incoming().userId == request.auth.uid
+        && incoming().status in ['created', 'pending_verification']
         && incoming().createdAt == request.time;
 
       allow update: if isSignedIn()
@@ -1790,10 +1791,9 @@ service cloud.firestore {
           isAdmin()
           || (
             isOwner(existing().userId)
-            && existing().status == 'created'
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'razorpayPaymentId', 'paymentMethod', 'receiptNumber', 'upiVpaMasked', 'status'
-            ])
+            && existing().status in ['created', 'pending_verification']
+            && incoming().status == 'failed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
           )
         );
 

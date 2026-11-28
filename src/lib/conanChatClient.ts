@@ -117,8 +117,12 @@ export async function streamConanChatReply(params: {
           const errJson = JSON.parse(text) as { error?: string };
           if (errJson.error) errorMessage = errJson.error;
         } catch {
-          if (!text.trim().startsWith('<')) {
-            errorMessage = text.trim().slice(0, 220);
+          const cleaned = text.trim();
+          if (/FUNCTION_INVOCATION_FAILED|FUNCTION_INVOCATION_TIMEOUT/i.test(cleaned)) {
+            errorMessage =
+              'CONAN AI server encountered a temporary error. Please retry your question in a moment.';
+          } else if (cleaned && !cleaned.startsWith('<')) {
+            errorMessage = cleaned.slice(0, 220);
           }
         }
       }

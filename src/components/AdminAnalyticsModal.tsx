@@ -3,22 +3,28 @@ import {
   Activity,
   AlertCircle,
   BarChart3,
+  CheckCircle2,
   IndianRupee,
   Loader2,
   RefreshCw,
   Shield,
   Users,
   X,
+  XCircle,
 } from 'lucide-react';
 import {
+  approveUpiPaymentAsAdmin,
   fetchAdminRuntimeMetrics,
   type AdminRuntimeMetricsResponse,
 } from '../lib/conanBillingClient';
 import {
   fetchAdminFirestoreAnalytics,
+  updateConanBillingAccount,
+  updatePaymentTransactionRecord,
   type AdminFirestoreAnalytics,
 } from '../lib/conanFirestore';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
+import type { ConanPaymentTransaction } from '../types/conan';
 
 interface AdminAnalyticsModalProps {
   open: boolean;
@@ -27,7 +33,9 @@ interface AdminAnalyticsModalProps {
 
 export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps) {
   const [loading, setLoading] = useState(false);
+  const [actionTxId, setActionTxId] = useState<string | null>(null);
   const [errorText, setErrorText] = useState('');
+  const [successText, setSuccessText] = useState('');
   const [firestoreData, setFirestoreData] = useState<AdminFirestoreAnalytics | null>(null);
   const [runtimeData, setRuntimeData] = useState<AdminRuntimeMetricsResponse | null>(null);
 
@@ -50,6 +58,7 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
 
   useEffect(() => {
     if (!open) return;
+    setSuccessText('');
     void loadAnalytics();
   }, [open, loadAnalytics]);
 
@@ -61,6 +70,58 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+
+  const handleApproveTx = async (tx: ConanPaymentTransaction) => {
+    setErrorText('');
+    setSuccessText('');
+    setActionTxId(tx.id);
+    try {
+      const approved = await approveUpiPaymentAsAdmin({
+        targetUserId: tx.userId,
+        planId: tx.planId,
+        utrNumber: tx.upiReferenceId,
+        receiptNumber: tx.receiptNumber,
+      });
+
+      await updatePaymentTransactionRecord(tx.id, {
+        status: 'verified',
+        receiptNumber: approved.receiptNumber,
+      });
+
+      await updateConanBillingAccount(tx.userId, {
+        planId: approved.planId,
+        status: 'active',
+        planStartsAtIso: approved.startsAtIso,
+        planExpiresAtIso: approved.expiresAtIso,
+        entitlementToken: approved.entitlementToken,
+        periodTurnsUsed: 0,
+        lastOrderId: approved.receiptNumber,
+        lastPaymentId: tx.upiReferenceId || approved.receiptNumber,
+      });
+
+      setSuccessText(`Verified UTR ${tx.upiReferenceId || tx.receiptNumber} and activated ${tx.planId}.`);
+      await loadAnalytics();
+    } catch (err) {
+      setErrorText(formatFirestoreErrorForUi(err, 'Could not verify UPI payment.'));
+    } finally {
+      setActionTxId(null);
+    }
+  };
+
+  const handleRejectTx = async (tx: ConanPaymentTransaction) => {
+    setErrorText('');
+    setSuccessText('');
+    setActionTxId(tx.id);
+    try {
+      await updatePaymentTransactionRecord(tx.id, { status: 'failed' });
+      setSuccessText(`Marked receipt ${tx.receiptNumber} as rejected.`);
+      await loadAnalytics();
+    } catch (err) {
+      setErrorText(formatFirestoreErrorForUi(err, 'Could not reject transaction.'));
+    } finally {
+      setActionTxId(null);
+    }
+  };
 
   if (!open) return null;
 
@@ -86,7 +147,7 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
                 CONAN AI Platform Admin Analytics
               </h2>
               <p className="text-xs text-slate-400">
-                Revenue, Google Pay UPI transactions, model routing &amp; Gemini API cost telemetry
+                Revenue, Google Pay &amp; PhonePe UPI verification, model routing &amp; Gemini API cost telemetry
               </p>
             </div>
           </div>
@@ -123,6 +184,13 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
           </div>
         )}
 
+        {successText && (
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-100">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
+            <span>{successText}</span>
+          </div>
+        )}
+
         {loading && !firestoreData ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-400">
             <Loader2 className="h-4 w-4 animate-spin text-indigo-300" />
@@ -155,7 +223,7 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
                     ₹{firestoreData.verifiedRevenueInr}
                   </p>
                   <p className="mt-1 text-[11px] text-slate-400">
-                    {firestoreData.successfulTxCount} paid · {firestoreData.failedTxCount} failed
+                    {firestoreData.successfulTxCount} verified · {firestoreData.failedTxCount} rejected
                   </p>
                 </div>
 
@@ -242,9 +310,9 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
                       </dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-slate-400">Verified Webhooks Received</dt>
+                      <dt className="text-slate-400">Recent UPI UTR Submissions</dt>
                       <dd className="font-mono-tabular text-white">
-                        {runtimeData?.webhookEvents.length ?? 0}
+                        {runtimeData?.upiSubmissions.length ?? 0}
                       </dd>
                     </div>
                   </dl>
@@ -254,36 +322,85 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
               {/* Recent Transactions */}
               <div className="rounded-2xl border border-white/10 bg-[#0d1220] p-4">
                 <h3 className="font-display text-sm font-semibold text-white">
-                  Recent Google Pay / UPI Transactions
+                  Google Pay &amp; PhonePe UPI Transactions
                 </h3>
                 {firestoreData.recentTransactions.length === 0 ? (
-                  <p className="mt-2 text-xs text-slate-400">No payment transactions recorded yet.</p>
+                  <p className="mt-2 text-xs text-slate-400">No UPI payment transactions recorded yet.</p>
                 ) : (
                   <div className="mt-3 overflow-x-auto">
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-white/10 text-[11px] text-slate-400 uppercase">
                         <tr>
-                          <th className="py-2 pr-3">Receipt</th>
+                          <th className="py-2 pr-3">Receipt / UTR</th>
                           <th className="py-2 pr-3">Plan</th>
                           <th className="py-2 pr-3">Amount</th>
-                          <th className="py-2 pr-3">Method</th>
+                          <th className="py-2 pr-3">App</th>
                           <th className="py-2 pr-3">Status</th>
-                          <th className="py-2">Date</th>
+                          <th className="py-2 pr-3">Date</th>
+                          <th className="py-2">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/8 text-slate-200">
-                        {firestoreData.recentTransactions.map((tx) => (
-                          <tr key={tx.id}>
-                            <td className="py-2 pr-3 font-mono-tabular">{tx.receiptNumber || tx.razorpayOrderId}</td>
-                            <td className="py-2 pr-3">{tx.planId}</td>
-                            <td className="py-2 pr-3 font-mono-tabular">₹{tx.amountInr}</td>
-                            <td className="py-2 pr-3">{tx.paymentMethod}</td>
-                            <td className="py-2 pr-3 uppercase">{tx.status}</td>
-                            <td className="py-2 text-slate-400">
-                              {new Date(tx.createdAtIso).toLocaleString('en-IN')}
-                            </td>
-                          </tr>
-                        ))}
+                        {firestoreData.recentTransactions.map((tx) => {
+                          const isPending =
+                            tx.status === 'pending_verification' || tx.status === 'created';
+                          const isBusy = actionTxId === tx.id;
+                          return (
+                            <tr key={tx.id}>
+                              <td className="py-2 pr-3 font-mono-tabular">
+                                <div>{tx.receiptNumber || tx.id}</div>
+                                {tx.upiReferenceId && (
+                                  <div className="text-[10px] text-indigo-300">
+                                    UTR: {tx.upiReferenceId}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 pr-3">{tx.planId}</td>
+                              <td className="py-2 pr-3 font-mono-tabular">₹{tx.amountInr}</td>
+                              <td className="py-2 pr-3">
+                                {tx.paymentMethod === 'phonepe_upi'
+                                  ? 'PhonePe'
+                                  : tx.paymentMethod === 'google_pay_upi'
+                                    ? 'Google Pay'
+                                    : tx.paymentMethod}
+                              </td>
+                              <td className="py-2 pr-3 uppercase">{tx.status.replace(/_/g, ' ')}</td>
+                              <td className="py-2 pr-3 text-slate-400">
+                                {new Date(tx.createdAtIso).toLocaleString('en-IN')}
+                              </td>
+                              <td className="py-2">
+                                {isPending ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleApproveTx(tx)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-50"
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="h-3 w-3" />
+                                      )}
+                                      <span>Approve</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleRejectTx(tx)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                                    >
+                                      <XCircle className="h-3 w-3" />
+                                      <span>Reject</span>
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-slate-500">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>

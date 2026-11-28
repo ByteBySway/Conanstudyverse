@@ -40,6 +40,18 @@ function isAllowedOrigin(origin: string, reqHost?: string): boolean {
 export function attachApiMiddleware(app: Express): void {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
+
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    const mutableReq = req as Request & { _body?: boolean };
+    const desc = Object.getOwnPropertyDescriptor(mutableReq, 'body');
+    if (desc && !mutableReq._body && ((desc.get && !desc.set) || desc.writable === false)) {
+      if (desc.configurable) {
+        delete (mutableReq as { body?: unknown }).body;
+      }
+    }
+    next();
+  });
+
   app.use(
     express.json({
       limit: '6mb',
@@ -89,10 +101,12 @@ export function attachApiMiddleware(app: Express): void {
     });
   });
 
-  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error('[CONAN AI API ERROR]', err);
     if (res.headersSent) {
-      res.end();
+      if (!res.writableEnded) {
+        res.end();
+      }
       return;
     }
     res.status(500).json({

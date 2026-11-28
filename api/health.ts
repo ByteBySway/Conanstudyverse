@@ -1,23 +1,27 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export default function handler(
-  req: VercelRequest,
-  res: VercelResponse
-) {
-  res.setHeader("Content-Type", "application/json");
+export default function handler(req: IncomingMessage, res: ServerResponse): void {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
 
-  if (req.method !== "GET") {
-    return res.status(405).json({
-      success: false,
-      error: "Method not allowed"
-    });
+  if (req.method !== 'GET') {
+    res.statusCode = 405;
+    res.end(
+      JSON.stringify({
+        ok: false,
+        error: 'Method not allowed.',
+      }),
+    );
+    return;
   }
 
-  return res.status(200).json({
-    success: true,
-    message: "CONAN AI Backend is working!",
-    service: "CONAN AI",
-    environment: process.env.NODE_ENV,
-    timestamp: new Date().toISOString()
-  });
+  res.statusCode = 200;
+  res.end(
+    JSON.stringify({
+      ok: true,
+      service: 'conan-ai',
+      environment: process.env.NODE_ENV || 'production',
+      timestamp: new Date().toISOString(),
+    }),
+  );
 }

@@ -48,11 +48,6 @@ function getEntitlementSigningSecret(): string {
   const configured = (process.env.CONAN_ENTITLEMENT_SECRET || '').trim();
   if (configured.length >= 16) return configured;
 
-  const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-  if (rzpSecret.length >= 12) {
-    return crypto.createHash('sha256').update(`conan_entitlement:${rzpSecret}`).digest('hex');
-  }
-
   return ephemeralRuntimeSecret;
 }
 

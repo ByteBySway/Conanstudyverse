@@ -88,7 +88,7 @@ export function getUsdToInrRate(): number {
 }
 
 export function getBillingSupportEmail(): string {
-  return (process.env.CONAN_BILLING_SUPPORT_EMAIL || 'support@conanverse.co.in').trim();
+  return (process.env.CONAN_BILLING_SUPPORT_EMAIL || 'support@conanstudy.co.in').trim();
 }
 
 export const MODEL_RATE_CARD: Record<GeminiExecutionModelId, ModelRateCardEntry> = {
@@ -100,7 +100,7 @@ export const MODEL_RATE_CARD: Record<GeminiExecutionModelId, ModelRateCardEntry>
     cachedInputUsdPer1M: 0.025,
     outputUsdPer1M: 1.5,
     supportedThinkingLevels: ['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'],
-    defaultMaxOutputTokens: 2048,
+    defaultMaxOutputTokens: 4096,
   },
   'gemini-4-hydrogen': {
     id: 'gemini-4-hydrogen',
@@ -110,7 +110,7 @@ export const MODEL_RATE_CARD: Record<GeminiExecutionModelId, ModelRateCardEntry>
     cachedInputUsdPer1M: 0.075,
     outputUsdPer1M: 3.75,
     supportedThinkingLevels: ['LOW', 'MEDIUM', 'HIGH'],
-    defaultMaxOutputTokens: 4096,
+    defaultMaxOutputTokens: 8192,
   },
 };
 
@@ -228,7 +228,7 @@ export function getConfigurablePlans(): Record<PlanTierId, SubscriptionPlanConfi
         `${freeDailyTurns} AI study turns per day`,
         'Conan Swift instant explanations + 2 Conan Core deep turns/day',
         'Classes 6–12 CBSE, ICSE & State Board support',
-        'No Google Pay or card required',
+        'No Google Pay, PhonePe or card required',
       ],
       fairUseNotice: `Capped at ${freeDailyTurns} turns/day to keep CONAN AI free for every student.`,
     },
@@ -276,7 +276,7 @@ export function getConfigurablePlans(): Record<PlanTierId, SubscriptionPlanConfi
         `${plusMonthlyDailyTurns} AI study turns/day (${plusMonthlyPeriodTurns} turns/30 days)`,
         'Conan Auto smart routing with up to 10 Conan Core turns/day',
         'Upload textbook photos, handwritten sums & study notes',
-        'Pay securely via Google Pay / UPI',
+        'Pay securely via Google Pay or PhonePe UPI QR',
       ],
       fairUseNotice: `Transparent fair-use cap: ${plusMonthlyDailyTurns} turns/day and ${plusMonthlyPeriodTurns} turns/30 days.`,
     },
@@ -300,7 +300,7 @@ export function getConfigurablePlans(): Record<PlanTierId, SubscriptionPlanConfi
         `${plusQuarterlyDailyTurns} AI study turns/day (${plusQuarterlyPeriodTurns} turns across 90 days)`,
         'Just ₹25/month effective with Conan Auto + Core reasoning',
         'Full image & study notes attachment analysis',
-        'Single Google Pay / UPI payment — no surprise auto-debit',
+        'Single Google Pay / PhonePe UPI payment — no auto-debit',
       ],
       fairUseNotice: `Transparent fair-use cap: ${plusQuarterlyDailyTurns} turns/day and ${plusQuarterlyPeriodTurns} turns per 90-day pack.`,
     },
@@ -324,7 +324,7 @@ export function getConfigurablePlans(): Record<PlanTierId, SubscriptionPlanConfi
         `${proYearlyDailyTurns} AI study turns/day (${proYearlyPeriodTurns} turns/year fair-use)`,
         'Priority Conan Core reasoning (up to 25 deep turns/day)',
         'Expanded conversation memory & 1, 2, 3, 5-mark board exam prep',
-        'Full 365-day access via one Google Pay / UPI checkout',
+        'Full 365-day access via Google Pay / PhonePe UPI',
       ],
       fairUseNotice: `Transparent fair-use cap: ${proYearlyDailyTurns} turns/day and ${proYearlyPeriodTurns} turns/year.`,
     },

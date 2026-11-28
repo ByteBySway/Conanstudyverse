@@ -1,4 +1,14 @@
-import type { ConanBillingConfig, ConanPlanOption, PlanTierId } from '../types/conan';
+import type {
+  ConanBillingConfig,
+  ConanPlanOption,
+  PlanTierId,
+  UpiAppMethod,
+} from '../types/conan';
+import {
+  GOOGLE_PAY_QR_IMAGE_PATH,
+  MERCHANT_DISPLAY_NAME,
+  MERCHANT_GOOGLE_PAY_UPI_ID,
+} from './billing';
 import { auth } from './firebaseClient';
 
 export const FALLBACK_PLANS: ConanPlanOption[] = [
@@ -68,7 +78,7 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
       '25 AI study turns/day (280 turns/30 days)',
       'Conan Auto smart routing with up to 10 Conan Core turns/day',
       'Upload textbook photos, handwritten sums & study notes',
-      'Pay securely via Google Pay / UPI',
+      'Pay securely via Google Pay or PhonePe UPI QR',
     ],
     fairUseNotice: 'Transparent fair-use cap: 25 turns/day and 280 turns/30 days.',
   },
@@ -92,7 +102,7 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
       '20 AI study turns/day (450 turns across 90 days)',
       'Just ₹25/month effective with Conan Auto + Core reasoning',
       'Full image & study notes attachment analysis',
-      'Single Google Pay / UPI payment — no surprise auto-debit',
+      'Single Google Pay / PhonePe UPI payment — no auto-debit',
     ],
     fairUseNotice: 'Transparent fair-use cap: 20 turns/day and 450 turns per 90-day pack.',
   },
@@ -116,7 +126,7 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
       '45 AI study turns/day (3,200 turns/year fair-use)',
       'Priority Conan Core reasoning (up to 25 deep turns/day)',
       'Expanded conversation memory & 1, 2, 3, 5-mark board exam prep',
-      'Full 365-day access via one Google Pay / UPI checkout',
+      'Full 365-day access via Google Pay / PhonePe UPI',
     ],
     fairUseNotice: 'Transparent fair-use cap: 45 turns/day and 3,200 turns/year.',
   },
@@ -132,15 +142,20 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
   try {
     const res = await fetch('/api/billing/config');
     if (!res.ok) throw new Error('Unable to load billing config.');
-    const data = (await res.json()) as ConanBillingConfig & { ok?: boolean };
+    const data = (await res.json()) as Partial<ConanBillingConfig> & { ok?: boolean };
     if (data.ok && Array.isArray(data.plans)) {
       return {
-        gatewayConfigured: Boolean(data.gatewayConfigured),
-        keyId: data.keyId || '',
-        isTestMode: Boolean(data.isTestMode),
         currency: 'INR',
+        paymentMode: 'upi_qr_direct',
         preferredMethod: data.preferredMethod || 'google_pay_upi',
-        supportEmail: data.supportEmail || 'support@conanverse.co.in',
+        supportedUpiApps:
+          Array.isArray(data.supportedUpiApps) && data.supportedUpiApps.length > 0
+            ? data.supportedUpiApps
+            : ['google_pay_upi', 'phonepe_upi'],
+        merchantUpiId: data.merchantUpiId || MERCHANT_GOOGLE_PAY_UPI_ID,
+        merchantName: data.merchantName || MERCHANT_DISPLAY_NAME,
+        qrImagePath: data.qrImagePath || GOOGLE_PAY_QR_IMAGE_PATH,
+        supportEmail: data.supportEmail || 'support@conanstudy.co.in',
         usdToInrRate: data.usdToInrRate || 85.5,
         plans: data.plans,
       };
@@ -149,12 +164,14 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
     // Fallback below
   }
   return {
-    gatewayConfigured: false,
-    keyId: '',
-    isTestMode: false,
     currency: 'INR',
+    paymentMode: 'upi_qr_direct',
     preferredMethod: 'google_pay_upi',
-    supportEmail: 'support@conanverse.co.in',
+    supportedUpiApps: ['google_pay_upi', 'phonepe_upi'],
+    merchantUpiId: MERCHANT_GOOGLE_PAY_UPI_ID,
+    merchantName: MERCHANT_DISPLAY_NAME,
+    qrImagePath: GOOGLE_PAY_QR_IMAGE_PATH,
+    supportEmail: 'support@conanstudy.co.in',
     usdToInrRate: 85.5,
     plans: FALLBACK_PLANS,
   };
@@ -234,70 +251,25 @@ export async function activateFreeTrialOnServer(params: {
   };
 }
 
-export async function createGooglePayOrder(
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly',
-): Promise<{
-  orderId: string;
-  amountPaise: number;
-  amountInr: number;
-  currency: 'INR';
-  receipt: string;
-  keyId: string;
-  planName: string;
-}> {
-  const token = await getIdToken();
-  const res = await fetch('/api/billing/razorpay/create-order', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ planId }),
-  });
-  const data = (await res.json()) as {
-    ok?: boolean;
-    error?: string;
-    orderId?: string;
-    amountPaise?: number;
-    amountInr?: number;
-    currency?: 'INR';
-    receipt?: string;
-    keyId?: string;
-    planName?: string;
-  };
-  if (!res.ok || !data.ok || !data.orderId) {
-    throw new Error(data.error || 'Unable to create Google Pay / UPI checkout order.');
-  }
-  return {
-    orderId: data.orderId,
-    amountPaise: data.amountPaise!,
-    amountInr: data.amountInr!,
-    currency: 'INR',
-    receipt: data.receipt!,
-    keyId: data.keyId!,
-    planName: data.planName || planId,
-  };
-}
-
-export async function verifyGooglePayPayment(params: {
+export async function submitUpiUtrPayment(params: {
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
+  upiApp: UpiAppMethod;
+  utrNumber: string;
+  payerUpiId?: string;
 }): Promise<{
+  submissionId: string;
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
-  orderId: string;
-  paymentId: string;
+  planName: string;
   amountInr: number;
-  paymentMethod: string;
+  upiApp: UpiAppMethod;
+  utrNumber: string;
   upiVpaMasked: string;
   receiptNumber: string;
-  startsAtIso: string;
-  expiresAtIso: string;
-  entitlementToken: string;
+  status: 'pending_verification';
+  message: string;
 }> {
   const token = await getIdToken();
-  const res = await fetch('/api/billing/razorpay/verify', {
+  const res = await fetch('/api/billing/upi/submit-utr', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -308,30 +280,75 @@ export async function verifyGooglePayPayment(params: {
   const data = (await res.json()) as {
     ok?: boolean;
     error?: string;
+    submissionId?: string;
     planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
-    orderId?: string;
-    paymentId?: string;
+    planName?: string;
     amountInr?: number;
-    paymentMethod?: string;
+    upiApp?: UpiAppMethod;
+    utrNumber?: string;
     upiVpaMasked?: string;
     receiptNumber?: string;
+    status?: 'pending_verification';
+    message?: string;
+  };
+  if (!res.ok || !data.ok || !data.receiptNumber) {
+    throw new Error(data.error || 'Could not submit UPI UTR reference.');
+  }
+  return {
+    submissionId: data.submissionId || data.receiptNumber,
+    planId: data.planId || params.planId,
+    planName: data.planName || params.planId,
+    amountInr: data.amountInr || 0,
+    upiApp: data.upiApp || params.upiApp,
+    utrNumber: data.utrNumber || params.utrNumber,
+    upiVpaMasked: data.upiVpaMasked || '',
+    receiptNumber: data.receiptNumber,
+    status: 'pending_verification',
+    message: data.message || 'UPI payment reference submitted for verification.',
+  };
+}
+
+export async function approveUpiPaymentAsAdmin(params: {
+  targetUserId: string;
+  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  utrNumber?: string;
+  receiptNumber?: string;
+}): Promise<{
+  targetUserId: string;
+  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  startsAtIso: string;
+  expiresAtIso: string;
+  receiptNumber: string;
+  entitlementToken: string;
+}> {
+  const token = await getIdToken();
+  const res = await fetch('/api/billing/admin/approve-upi', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(params),
+  });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    targetUserId?: string;
+    planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
     startsAtIso?: string;
     expiresAtIso?: string;
+    receiptNumber?: string;
     entitlementToken?: string;
   };
   if (!res.ok || !data.ok || !data.entitlementToken) {
-    throw new Error(data.error || 'Payment verification failed.');
+    throw new Error(data.error || 'Could not approve UPI payment.');
   }
   return {
+    targetUserId: data.targetUserId!,
     planId: data.planId!,
-    orderId: data.orderId!,
-    paymentId: data.paymentId!,
-    amountInr: data.amountInr!,
-    paymentMethod: data.paymentMethod || 'google_pay_upi',
-    upiVpaMasked: data.upiVpaMasked || '',
-    receiptNumber: data.receiptNumber!,
     startsAtIso: data.startsAtIso!,
     expiresAtIso: data.expiresAtIso!,
+    receiptNumber: data.receiptNumber!,
     entitlementToken: data.entitlementToken,
   };
 }
@@ -388,15 +405,16 @@ export interface AdminRuntimeMetricsResponse {
       timestampIso: string;
     }>;
   };
-  webhookEvents: Array<{
-    eventId: string;
-    event: string;
-    orderId: string;
-    paymentId: string;
+  upiSubmissions: Array<{
+    submissionId: string;
+    userId: string;
+    planId: string;
     amountInr: number;
-    method: string;
+    upiApp: string;
+    utrNumber: string;
+    receiptNumber: string;
     status: string;
-    receivedAtIso: string;
+    submittedAtIso: string;
   }>;
 }
 
@@ -413,32 +431,6 @@ export async function fetchAdminRuntimeMetrics(): Promise<AdminRuntimeMetricsRes
   }
   return {
     runtimeTelemetry: data.runtimeTelemetry,
-    webhookEvents: data.webhookEvents || [],
+    upiSubmissions: data.upiSubmissions || [],
   };
-}
-
-let razorpayScriptPromise: Promise<void> | null = null;
-
-export function loadRazorpayCheckoutScript(): Promise<void> {
-  if (typeof window === 'undefined') {
-    return Promise.reject(new Error('Checkout requires a browser window.'));
-  }
-  if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
-    return Promise.resolve();
-  }
-  if (razorpayScriptPromise) return razorpayScriptPromise;
-
-  razorpayScriptPromise = new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      razorpayScriptPromise = null;
-      reject(new Error('Could not load Razorpay Google Pay Checkout script.'));
-    };
-    document.head.appendChild(script);
-  });
-
-  return razorpayScriptPromise;
 }
