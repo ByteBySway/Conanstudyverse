@@ -36,6 +36,8 @@ export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<ConanProfile | null>(null);
+  const [profileError, setProfileError] = useState('');
+  const [profileRetrySeed, setProfileRetrySeed] = useState(0);
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -52,6 +54,7 @@ export default function App() {
       setAuthReady(true);
       if (!user) {
         setProfile(null);
+        setProfileError('');
       }
     });
     return () => unsub();
@@ -61,17 +64,32 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !authUser) return;
     let active = true;
-    void ensureConanProfile(authUser).then((initial) => {
-      if (active) setProfile(initial);
-    });
-    const unsub = subscribeConanProfile(authUser.uid, (next) => {
-      if (active && next) setProfile(next);
-    });
+    setProfileError('');
+    void ensureConanProfile(authUser)
+      .then((initial) => {
+        if (active) setProfile(initial);
+      })
+      .catch((err) => {
+        if (active) {
+          setProfileError(
+            err instanceof Error ? err.message : 'Unable to load your student profile.',
+          );
+        }
+      });
+    const unsub = subscribeConanProfile(
+      authUser.uid,
+      (next) => {
+        if (active && next) setProfile(next);
+      },
+      (err) => {
+        if (active) setProfileError(err.message);
+      },
+    );
     return () => {
       active = false;
       unsub();
     };
-  }, [authReady, authUser]);
+  }, [authReady, authUser, profileRetrySeed]);
 
   const scrollToSection = useCallback(
     (sectionId: string) => {
@@ -115,11 +133,36 @@ export default function App() {
 
   if ((view === 'chat' || view === 'auth') && authUser && !profile) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] text-slate-300">
-        <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
-        <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
-          Opening CONAN AI...
-        </p>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+        {profileError ? (
+          <div className="max-w-sm rounded-2xl border border-rose-400/30 bg-rose-500/10 p-6">
+            <p className="text-sm font-medium text-rose-100">Could not load your study workspace</p>
+            <p className="mt-2 text-xs text-rose-200/80">{profileError}</p>
+            <div className="mt-4 flex justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setProfileRetrySeed((n) => n + 1)}
+                className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] hover:bg-indigo-100"
+              >
+                Retry
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('home')}
+                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+              >
+                Back Home
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
+            <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
+              Opening CONAN AI...
+            </p>
+          </>
+        )}
       </div>
     );
   }

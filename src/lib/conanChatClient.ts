@@ -79,12 +79,21 @@ export async function streamConanChatReply(params: {
   });
 
   if (!response.ok) {
-    let errorMessage = 'Unable to get a response from CONAN AI.';
+    let errorMessage = `Unable to get a response from CONAN AI (HTTP ${response.status}).`;
     try {
-      const errJson = (await response.json()) as { error?: string };
-      if (errJson.error) errorMessage = errJson.error;
+      const text = await response.text();
+      if (text) {
+        try {
+          const errJson = JSON.parse(text) as { error?: string };
+          if (errJson.error) errorMessage = errJson.error;
+        } catch {
+          if (!text.trim().startsWith('<')) {
+            errorMessage = text.trim().slice(0, 220);
+          }
+        }
+      }
     } catch {
-      // Ignore parse failure
+      // Ignore read failure
     }
     throw new Error(errorMessage);
   }
@@ -99,14 +108,7 @@ export async function streamConanChatReply(params: {
   let accumulated = '';
   let resolvedModel: string = params.model;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
-
+  const processLines = (lines: string[]) => {
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line.startsWith('data:')) continue;
@@ -136,6 +138,22 @@ export async function streamConanChatReply(params: {
         resolvedModel = parsed.model;
       }
     }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        processLines(buffer.split('\n'));
+      }
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    processLines(lines);
   }
 
   if (!accumulated.trim()) {

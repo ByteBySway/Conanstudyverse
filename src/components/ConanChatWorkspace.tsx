@@ -125,7 +125,9 @@ export function ConanChatWorkspace({
   const [searchQuery, setSearchQuery] = useState('');
 
   const [models, setModels] = useState<ConanModelOption[]>(DEFAULT_MODEL_OPTIONS);
-  const [selectedModel, setSelectedModel] = useState<ConanModelId>(profile.preferredModel);
+  const [selectedModel, setSelectedModel] = useState<ConanModelId>(
+    profile.preferredModel === 'gemini-3.1-flash-lite' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen',
+  );
 
   const [inputText, setInputText] = useState('');
   const [attachment, setAttachment] = useState<ConanAttachment | null>(null);
@@ -142,12 +144,17 @@ export function ConanChatWorkspace({
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const lastFailedAttachmentRef = useRef<ConanAttachment | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setSelectedModel(profile.preferredModel);
+    setSelectedModel(
+      profile.preferredModel === 'gemini-3.1-flash-lite'
+        ? 'gemini-3.1-flash-lite'
+        : 'gemini-4-hydrogen',
+    );
   }, [profile.preferredModel]);
 
   useEffect(() => {
@@ -342,6 +349,7 @@ export function ConanChatWorkspace({
         },
       });
 
+      lastFailedAttachmentRef.current = null;
       await appendMessageToConversation({
         uid: user.uid,
         conversationId: params.conversationId,
@@ -355,6 +363,7 @@ export function ConanChatWorkspace({
       if ((err as Error).name === 'AbortError') {
         return;
       }
+      lastFailedAttachmentRef.current = params.currentAttachment ?? null;
       setChatError(
         err instanceof Error ? err.message : 'Unable to complete response. Please retry.',
       );
@@ -461,15 +470,23 @@ export function ConanChatWorkspace({
     const clean = editingTitle.trim();
     setEditingConvId(null);
     if (!clean) return;
-    await renameConversation(convId, clean);
+    try {
+      await renameConversation(convId, clean);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : 'Could not rename conversation.');
+    }
   };
 
   const handleConfirmDeleteConversation = async (convId: string) => {
-    await deleteConversation(user.uid, convId);
-    setConfirmDeleteConvId(null);
-    if (activeConversationId === convId) {
-      setActiveConversationId(null);
-      setMessages([]);
+    try {
+      await deleteConversation(user.uid, convId);
+      setConfirmDeleteConvId(null);
+      if (activeConversationId === convId) {
+        setActiveConversationId(null);
+        setMessages([]);
+      }
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : 'Could not delete conversation.');
     }
   };
 
@@ -906,6 +923,7 @@ export function ConanChatWorkspace({
                               content: m.content,
                             })),
                             nextCount: messages.length + 1,
+                            currentAttachment: lastFailedAttachmentRef.current,
                           });
                         }}
                         className="rounded-lg border border-rose-300/40 bg-rose-400/15 px-3 py-1.5 font-semibold text-white hover:bg-rose-400/25"

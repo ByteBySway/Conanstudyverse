@@ -42,6 +42,10 @@ function clampString(val: string, maxLen: number, fallback = ''): string {
   return cleaned.slice(0, maxLen);
 }
 
+function normalizeModelId(val: unknown): ConanModelId {
+  return val === 'gemini-3.1-flash-lite' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+}
+
 export async function ensureConanProfile(
   user: User,
   overrides?: Partial<{
@@ -56,7 +60,10 @@ export async function ensureConanProfile(
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const data = snap.data() as ConanProfile;
-      return data;
+      return {
+        ...data,
+        preferredModel: normalizeModelId(data.preferredModel),
+      };
     }
 
     const email = clampString(user.email || `${user.uid}@student.local`, 120);
@@ -100,7 +107,11 @@ export function subscribeConanProfile(
         onData(null);
         return;
       }
-      onData(snap.data() as ConanProfile);
+      const raw = snap.data() as ConanProfile;
+      onData({
+        ...raw,
+        preferredModel: normalizeModelId(raw.preferredModel),
+      });
     },
     (err) => {
       try {
@@ -131,7 +142,7 @@ export async function updateConanProfile(
   if (patch.selectedClass) sanitized.selectedClass = patch.selectedClass;
   if (patch.board) sanitized.board = patch.board;
   if (patch.themePreference) sanitized.themePreference = patch.themePreference;
-  if (patch.preferredModel) sanitized.preferredModel = patch.preferredModel;
+  if (patch.preferredModel) sanitized.preferredModel = normalizeModelId(patch.preferredModel);
 
   try {
     await updateDoc(ref, sanitized);

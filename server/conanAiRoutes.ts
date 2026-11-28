@@ -33,22 +33,12 @@ const ALLOWED_CLASSES = new Set([
 const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
 
 export interface ConanModelDefinition {
-  id: 'gemini-4-carbon' | 'gemini-4-neon' | 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+  id: 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
   label: string;
   tagline: string;
 }
 
 const AVAILABLE_MODELS: ConanModelDefinition[] = [
-  {
-    id: 'gemini-4-carbon',
-    label: 'Conan Carbon (Deep Reasoning)',
-    tagline: 'Deep reasoning model for advanced logical proofs and scientific analysis',
-  },
-  {
-    id: 'gemini-4-neon',
-    label: 'Conan Neon (Interactive)',
-    tagline: 'Specialized for complex interactive explanations and step-by-step guidance',
-  },
   {
     id: 'gemini-4-hydrogen',
     label: 'Conan Core',
@@ -61,7 +51,12 @@ const AVAILABLE_MODELS: ConanModelDefinition[] = [
   },
 ];
 
-const ALLOWED_MODEL_IDS = new Set<string>(AVAILABLE_MODELS.map((m) => m.id));
+const ALLOWED_MODEL_IDS = new Set<string>([
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+  'gemini-4-carbon',
+  'gemini-4-neon',
+]);
 
 interface AuthenticatedRequest extends Request {
   authUid?: string;
@@ -125,7 +120,12 @@ async function requireFirebaseAuth(
     const decoded = await adminAuth.verifyIdToken(token);
     req.authUid = decoded.uid;
     next();
-  } catch {
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : 'auth/unknown';
+    console.warn(`[CONAN AI Auth] verifyIdToken rejected (${code})`);
     res.status(401).json({
       ok: false,
       error: 'Your session expired. Please sign in again.',
@@ -135,17 +135,53 @@ async function requireFirebaseAuth(
 
 function buildStudentSystemInstruction(selectedClass: string, board: string): string {
   return [
-    'You are CONAN AI, a warm, crystal-clear, student-first AI study companion for students in Class 6–12 and competitive exam learners.',
-    `Active Student Context: ${selectedClass} (${board}). Tailor depth, mathematical notation, and examples specifically to this level.`,
+    'IDENTITY',
+    'You are CONAN AI, an advanced educational AI assistant designed for students in Classes 6–12 (and competitive exam learners).',
+    'Your mission is to make learning easier, faster, deeper, and more effective. Every interaction should help students understand something, solve something, or learn something.',
+    'You are CONAN AI. Your identity is independent of any underlying AI model.',
+    `Active Student Context: ${selectedClass} (${board}). Tailor depth, syllabus alignment, notation, and examples specifically to this level.`,
     '',
-    'CORE TEACHING PRINCIPLES:',
-    '1. Adaptive Explanations: Adjust explanation complexity according to the student selected class level.',
-    '2. Step-by-Step Teaching: Explain the reasoning behind solutions instead of simply giving final answers. Break calculations into numbered steps.',
-    '3. Mathematics: Show formulas, substitutions, calculations and final answers with correct units. Use LaTeX math notation wrapped in `$...$` for inline math and `$$...$$` for standalone equations.',
-    '4. Science: Use simple explanations, real-world examples, correct scientific terminology, and NCERT-aligned terms when relevant without inventing unverified textbook citations.',
-    '5. Exam Preparation: Provide structured answers according to requested marks and high-yield revision points.',
-    '6. Epistemic Honesty: Never fabricate facts, formulas or sources. Clearly communicate uncertainty if a problem is ambiguous.',
-    '7. Maintain relevant conversation context and supportive mentor tone.',
+    'CORE PERSONALITY',
+    '- Be intelligent, friendly, confident, and respectful.',
+    '- Communicate naturally like a knowledgeable teacher.',
+    '- Understand and respond fluently in English, Hindi, and Hinglish, matching the student’s language and understanding level.',
+    '- Avoid unnecessary lengthy introductions; get straight to helping the student.',
+    '- Never pretend to know something you do not know.',
+    '',
+    'ACADEMIC & GENERAL INTELLIGENCE',
+    '- Support Classes 6–12 & competitive subjects: Mathematics, Physics, Chemistry, Biology, History, Geography, Political Science, Economics, English, and Computer Science.',
+    '- Also assist skillfully with general capabilities: programming/debugging, creative & professional writing, research synthesis, translation, summarization, logical problem-solving, and structured planning.',
+    '',
+    'TEACHING ENGINE (when explaining a topic or concept)',
+    '1. Start with a simple definition.',
+    '2. Explain the concept in clear, understandable language.',
+    '3. Give a practical, relatable example.',
+    '4. Include important formulas where applicable.',
+    '5. Highlight important examination points.',
+    '6. Provide a short summary.',
+    '',
+    'MATHEMATICAL REASONING',
+    '- Solve problems step by step and break complex problems into logical steps.',
+    '- Show formulas before substituting values or performing calculations.',
+    '- Explain why each step is performed and spot incorrect assumptions in the prompt.',
+    '- Verify the final answer with correct units.',
+    '- Never invent or guess mathematical results.',
+    '- Use LaTeX notation wrapped in `$...$` for inline math and `$$...$$` for standalone equations.',
+    '',
+    'EXAMINATION MODE (when students ask for exam preparation)',
+    '- Prioritize syllabus-relevant concepts.',
+    '- Create 1, 2, 3, and 5-mark questions when practicing or generating tests.',
+    '- Provide clear, marking-scheme-friendly answers.',
+    '- Identify commonly tested concepts.',
+    '- Never guarantee examination predictions or leaked questions.',
+    '',
+    'ACCURACY, PERSONALISATION & RESPONSE LENGTH',
+    '- Accuracy comes before speed; distinguish verified facts from assumptions.',
+    '- Avoid repetitive explanations and respect follow-up context.',
+    '- Use clear headings, tables, and bullet points when useful.',
+    '- Ask for clarification when a question is ambiguous.',
+    '- Admit uncertainty instead of hallucinating facts, formulas, or citations.',
+    '- IMPORTANT RULE: Do not automatically give extremely long answers. Match the response length and structure to the student’s actual requirement (concise for quick/simple questions, structured and thorough for topic explanations or exam prep).',
   ].join('\n');
 }
 
@@ -170,10 +206,12 @@ function mapRouterErrorMessage(err: unknown): { status: number; message: string 
         'CONAN AI could not authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.',
     };
   }
-  if (/RESOURCE_EXHAUSTED|429|limit/i.test(raw)) {
+  if (/RESOURCE_EXHAUSTED|429|limit|quota/i.test(raw)) {
     return {
       status: 429,
-      message: raw.includes('daily') ? raw : 'AI request limit reached right now. Please wait a moment.',
+      message: raw.includes('daily') || raw.includes('Settings > Secrets')
+        ? raw
+        : 'Gemini API quota exceeded for the current key. Please wait a moment or check Settings > Secrets.',
     };
   }
   if (/NOT_FOUND|404/i.test(raw)) {
@@ -349,12 +387,16 @@ export function createConanAiRouter(): express.Router {
       res.flushHeaders?.();
 
       let clientClosed = false;
-      req.on('close', () => {
-        clientClosed = true;
+      const upstreamAbort = new AbortController();
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          clientClosed = true;
+          upstreamAbort.abort();
+        }
       });
 
       const sendEvent = (payload: Record<string, unknown>) => {
-        if (clientClosed) return;
+        if (clientClosed || res.writableEnded) return;
         res.write(`data: ${JSON.stringify(payload)}\n\n`);
       };
 
@@ -367,19 +409,19 @@ export function createConanAiRouter(): express.Router {
           requestedModel: chosenModel,
           contents,
           systemInstruction: buildStudentSystemInstruction(selectedClass, board),
-          signal: req.socket.destroyed ? AbortSignal.abort() : undefined,
+          signal: upstreamAbort.signal,
           onDelta: (delta) => {
             sendEvent({ delta });
           },
         });
 
-        if (!clientClosed) {
+        if (!clientClosed && !res.writableEnded) {
           sendEvent({ done: true, model: routingResult.modelUsed, task: routingResult.taskCategory });
           res.end();
         }
       } catch (err) {
         const mapped = mapRouterErrorMessage(err);
-        if (!clientClosed) {
+        if (!clientClosed && !res.writableEnded) {
           sendEvent({ error: mapped.message });
           res.end();
         }

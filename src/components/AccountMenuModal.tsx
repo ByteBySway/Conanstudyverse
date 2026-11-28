@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { signOut, type User } from 'firebase/auth';
 import {
   AlertTriangle,
@@ -73,6 +73,24 @@ export function AccountMenuModal({
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [isProcessingDanger, setIsProcessingDanger] = useState(false);
   const [errorText, setErrorText] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setDisplayName(profile.displayName);
+    setSelectedClass(profile.selectedClass);
+    setBoard(profile.board);
+    setThemePreference(profile.themePreference);
+    setPreferredModel(profile.preferredModel);
+    setErrorText('');
+    setSaveSuccess(false);
+  }, [
+    open,
+    profile.displayName,
+    profile.selectedClass,
+    profile.board,
+    profile.themePreference,
+    profile.preferredModel,
+  ]);
 
   if (!open) return null;
 

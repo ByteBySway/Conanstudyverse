@@ -27,7 +27,6 @@ export function GalaxyHeroSection({
   // Subtle parallax depth & fade as user finishes approaching Earth
   const heroCopyY = useTransform(scrollYProgress, [0, 0.75, 1], [0, -28, -56]);
   const heroCopyOpacity = useTransform(scrollYProgress, [0, 0.72, 1], [1, 0.92, 0.65]);
-  const bagDriftY = useTransform(scrollYProgress, [0, 1], [0, -22]);
   const scrollPromptOpacity = useTransform(scrollYProgress, [0, 0.18], [1, 0]);
 
   return (
