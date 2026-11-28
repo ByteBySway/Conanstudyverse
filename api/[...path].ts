@@ -1,18 +1,11 @@
-import type { Request, Response } from 'express';
-import { createApiApp } from '../server/createApiApp.ts';
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createApiApp } from '../server/createApiApp';
 
 const app = createApiApp();
 
-export default function handler(req: Request, res: Response): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    res.once('finish', resolve);
-    res.once('close', resolve);
-    app(req, res, (err?: unknown) => {
-      if (err) {
-        reject(err);
-      } else {
-        resolve();
-      }
-    });
-  });
-}
+export default function handler(
+  req: VercelRequest,
+  res: VercelResponse
+) {
+  return app(req as any, res as any);
+} 
