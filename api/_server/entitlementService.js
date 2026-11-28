@@ -171,7 +171,7 @@ export function checkAndConsumePlanQuota(params) {
       downgradedToSwift: false,
       error:
         plan.id === 'free'
-          ? `You have used all ${plan.dailyTurnLimit} free study turns for today. Start your free 7-day trial or upgrade to Conan Plus (₹50/month) to continue.`
+          ? `You have used all ${plan.dailyTurnLimit} free study turns for today. Start your free 7-day trial or upgrade to Conan Plus (₹50/28 days) to continue.`
           : `You have reached today's ${plan.dailyTurnLimit}-turn fair-use limit for ${plan.name}. Your daily limit resets tomorrow.`,
     };
   }

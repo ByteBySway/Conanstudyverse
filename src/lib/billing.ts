@@ -67,15 +67,15 @@ const SECURE_BACKEND_PLAN_CATALOG: readonly ConanPaidPlan[] = [
   {
     id: 'plus_monthly',
     tierFamily: 'Conan Plus',
-    name: 'Conan Plus Monthly',
-    shortName: 'Plus (1 Month)',
+    name: 'Conan Plus (28 Days)',
+    shortName: 'Plus (28 Days)',
     badge: 'Starter Pass',
     priceInr: 50,
     monthlyEffectiveInr: 50,
     currency: 'INR',
     duration: {
-      days: 30,
-      label: '1 Month (30 Days)',
+      days: 28,
+      label: '28 Days',
       billingCycle: 'monthly',
     },
     dailyQuota: {
@@ -88,12 +88,12 @@ const SECURE_BACKEND_PLAN_CATALOG: readonly ConanPaidPlan[] = [
     },
     priorityRouting: true,
     highlights: [
-      '25 AI study turns/day (280 turns/30 days)',
+      '25 AI study turns/day (280 turns across 28 days)',
       'Conan Auto smart routing with up to 10 Conan Core turns/day',
       'Upload textbook photos, handwritten sums & study notes',
-      'Pay via Google Pay QR or UPI',
+      'Direct Google Pay or PhonePe UPI payment — zero auto-debit',
     ],
-    fairUseNotice: 'Transparent fair-use cap: 25 turns/day and 280 turns/30 days.',
+    fairUseNotice: 'Transparent fair-use cap: 25 turns/day and 280 turns across 28 days.',
     merchantUpiId: MERCHANT_GOOGLE_PAY_UPI_ID,
     googlePayQrImagePath: GOOGLE_PAY_QR_IMAGE_PATH,
   },
@@ -188,7 +188,7 @@ export function toConanPlanOption(plan: ConanPaidPlan): ConanPlanOption {
       ? `₹${plan.priceInr} / 1 Year`
       : plan.duration.billingCycle === 'quarterly'
         ? `₹${plan.priceInr} / 3 Months`
-        : `₹${plan.priceInr} / 1 Month`;
+        : `₹${plan.priceInr} / ${plan.duration.days} Days`;
 
   return {
     id: plan.id,
@@ -211,27 +211,47 @@ export function toConanPlanOption(plan: ConanPaidPlan): ConanPlanOption {
   };
 }
 
-function buildUpiQueryParams(plan: ConanPaidPlan, overrideUpiId?: string): string {
-  const params = new URLSearchParams({
+function buildUpiQueryParams(
+  plan: { priceInr: number; shortName: string; merchantUpiId?: string },
+  overrideUpiId?: string,
+  orderRef?: string,
+): string {
+  const safeOrderRef = (orderRef || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  const query: Record<string, string> = {
     pa: (overrideUpiId || plan.merchantUpiId || MERCHANT_GOOGLE_PAY_UPI_ID).trim(),
     pn: MERCHANT_DISPLAY_NAME,
     am: plan.priceInr.toFixed(2),
-    cu: plan.currency,
-    tn: `CONAN AI ${plan.shortName}`,
-  });
-  return params.toString();
+    cu: 'INR',
+    tn: `CONAN AI ${plan.shortName}${safeOrderRef ? ` (${safeOrderRef})` : ''}`,
+  };
+  if (safeOrderRef) {
+    query.tr = safeOrderRef;
+  }
+  return new URLSearchParams(query).toString();
 }
 
-export function buildGooglePayUpiUri(plan: ConanPaidPlan, overrideUpiId?: string): string {
-  return `upi://pay?${buildUpiQueryParams(plan, overrideUpiId)}`;
+export function buildGooglePayUpiUri(
+  plan: { priceInr: number; shortName: string; merchantUpiId?: string },
+  overrideUpiId?: string,
+  orderRef?: string,
+): string {
+  return `upi://pay?${buildUpiQueryParams(plan, overrideUpiId, orderRef)}`;
 }
 
-export function buildGooglePayAppUri(plan: ConanPaidPlan, overrideUpiId?: string): string {
-  return `tez://upi/pay?${buildUpiQueryParams(plan, overrideUpiId)}`;
+export function buildGooglePayAppUri(
+  plan: { priceInr: number; shortName: string; merchantUpiId?: string },
+  overrideUpiId?: string,
+  orderRef?: string,
+): string {
+  return `tez://upi/pay?${buildUpiQueryParams(plan, overrideUpiId, orderRef)}`;
 }
 
-export function buildPhonePeUpiUri(plan: ConanPaidPlan, overrideUpiId?: string): string {
-  return `phonepe://pay?${buildUpiQueryParams(plan, overrideUpiId)}`;
+export function buildPhonePeUpiUri(
+  plan: { priceInr: number; shortName: string; merchantUpiId?: string },
+  overrideUpiId?: string,
+  orderRef?: string,
+): string {
+  return `phonepe://pay?${buildUpiQueryParams(plan, overrideUpiId, orderRef)}`;
 }
 
 export function getConanPaidPlanById(planId: ConanPaidPlanId): ConanPaidPlan | undefined {

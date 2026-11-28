@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
+import QRCode from 'qrcode';
 import {
   AlertCircle,
+  ArrowLeft,
+  CalendarDays,
   Check,
+  CheckCircle2,
   Clock,
   Copy,
+  ExternalLink,
   Loader2,
   QrCode,
+  Receipt,
   ShieldCheck,
   Smartphone,
   Sparkles,
@@ -54,6 +60,8 @@ interface BillingDashboardModalProps {
   onClose: () => void;
 }
 
+type CheckoutStep = 'select' | 'confirm' | 'pay';
+
 function formatCountdown(targetIso?: string): string | null {
   if (!targetIso) return null;
   const ms = Date.parse(targetIso) - Date.now();
@@ -61,9 +69,26 @@ function formatCountdown(targetIso?: string): string | null {
   const totalHours = Math.floor(ms / (1000 * 60 * 60));
   const days = Math.floor(totalHours / 24);
   const hours = totalHours % 24;
-  if (days > 0) return `${days}d ${hours}h remaining`;
+  if (days > 0) return `${days}d ${hours}h left`;
   const mins = Math.max(1, Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60)));
-  return `${hours}h ${mins}m remaining`;
+  return `${hours}h ${mins}m left`;
+}
+
+function formatShortDateIn(isoOrMs: string | number): string {
+  const date = typeof isoOrMs === 'number' ? new Date(isoOrMs) : new Date(isoOrMs);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatDurationLabel(days: number | null): string {
+  if (!days) return 'Forever';
+  if (days === 365) return '1 Year (365 Days)';
+  if (days === 90) return '3 Months (90 Days)';
+  return `${days} Days`;
 }
 
 function formatPaymentMethodLabel(method: string): string {
@@ -77,7 +102,7 @@ function formatTransactionStatus(status: ConanPaymentTransaction['status']): {
   classes: string;
 } {
   if (status === 'verified') {
-    return { label: 'Verified', classes: 'bg-emerald-500/20 text-emerald-200' };
+    return { label: 'Verified & Active', classes: 'bg-emerald-500/20 text-emerald-200' };
   }
   if (status === 'pending_verification' || status === 'created') {
     return { label: 'Pending Verification', classes: 'bg-amber-500/20 text-amber-200' };
@@ -86,6 +111,12 @@ function formatTransactionStatus(status: ConanPaymentTransaction['status']): {
     return { label: 'Rejected / Failed', classes: 'bg-rose-500/20 text-rose-200' };
   }
   return { label: status, classes: 'bg-slate-500/20 text-slate-300' };
+}
+
+function createOrderReference(planId: ConanPaidPlanId): string {
+  const prefix = planId === 'pro_yearly' ? 'PRO' : planId === 'plus_quarterly' ? 'PLQ' : 'PL28';
+  const suffix = Date.now().toString(36).toUpperCase().slice(-6);
+  return `CONAN${prefix}${suffix}`;
 }
 
 export function BillingDashboardModal({
@@ -108,8 +139,13 @@ export function BillingDashboardModal({
     plans: FALLBACK_PLANS,
   });
   const [securePaidPlans, setSecurePaidPlans] = useState<ConanPaidPlan[]>([]);
-  const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('plus_quarterly');
+  const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('plus_monthly');
+  const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('select');
+  const [orderRef, setOrderRef] = useState<string>('');
   const [selectedUpiApp, setSelectedUpiApp] = useState<UpiAppMethod>('google_pay_upi');
+  const [launchedUpiApp, setLaunchedUpiApp] = useState<string | null>(null);
+  const [dynamicQrDataUrl, setDynamicQrDataUrl] = useState<string>('');
+  const [showStaticQr, setShowStaticQr] = useState(false);
   const [utrInput, setUtrInput] = useState('');
   const [payerUpiInput, setPayerUpiInput] = useState('');
   const [qrImageFailed, setQrImageFailed] = useState(false);
@@ -123,12 +159,18 @@ export function BillingDashboardModal({
   const [bannerError, setBannerError] = useState('');
   const [bannerSuccess, setBannerSuccess] = useState('');
 
+  const checkoutSectionRef = useRef<HTMLDivElement>(null);
+  const trackerSectionRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
     setBannerError('');
     setBannerSuccess('');
     setConfirmCancel(false);
     setQrImageFailed(false);
+    setCheckoutStep('select');
+    setLaunchedUpiApp(null);
+    setShowStaticQr(false);
 
     const controller = new AbortController();
 
@@ -202,14 +244,67 @@ export function BillingDashboardModal({
     [config.plans],
   );
   const trialPlan = plansById.get('trial') || FALLBACK_PLANS[1];
-  const selectedQrPaidPlan = useMemo(
-    () =>
-      securePaidPlans.find((p) => p.id === selectedQrPlanId) ||
-      securePaidPlans[1] ||
-      securePaidPlans[0] ||
-      null,
-    [securePaidPlans, selectedQrPlanId],
+
+  const selectedPlanOption = useMemo(
+    () => plansById.get(selectedQrPlanId) || paidPlans[0],
+    [plansById, selectedQrPlanId, paidPlans],
   );
+
+  const selectedQrPaidPlan = useMemo(() => {
+    const fromSecure = securePaidPlans.find((p) => p.id === selectedQrPlanId);
+    if (fromSecure) return fromSecure;
+    if (selectedPlanOption) {
+      return {
+        priceInr: selectedPlanOption.priceInr,
+        shortName: selectedPlanOption.shortName,
+        merchantUpiId,
+      };
+    }
+    return null;
+  }, [securePaidPlans, selectedQrPlanId, selectedPlanOption, merchantUpiId]);
+
+  const activeUpiPayUri = useMemo(() => {
+    if (!selectedQrPaidPlan) return '';
+    return buildGooglePayUpiUri(selectedQrPaidPlan, merchantUpiId, orderRef || undefined);
+  }, [selectedQrPaidPlan, merchantUpiId, orderRef]);
+
+  const googlePayAppUri = useMemo(() => {
+    if (!selectedQrPaidPlan) return '';
+    return buildGooglePayAppUri(selectedQrPaidPlan, merchantUpiId, orderRef || undefined);
+  }, [selectedQrPaidPlan, merchantUpiId, orderRef]);
+
+  const phonePeAppUri = useMemo(() => {
+    if (!selectedQrPaidPlan) return '';
+    return buildPhonePeUpiUri(selectedQrPaidPlan, merchantUpiId, orderRef || undefined);
+  }, [selectedQrPaidPlan, merchantUpiId, orderRef]);
+
+  useEffect(() => {
+    if (!open || checkoutStep !== 'pay' || !activeUpiPayUri) {
+      setDynamicQrDataUrl('');
+      return;
+    }
+
+    let cancelled = false;
+    void QRCode.toDataURL(activeUpiPayUri, {
+      width: 280,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#060810',
+        light: '#ffffff',
+      },
+    })
+      .then((url) => {
+        if (!cancelled) setDynamicQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setDynamicQrDataUrl('');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, checkoutStep, activeUpiPayUri]);
 
   const handleCopyUpiId = async () => {
     try {
@@ -230,16 +325,79 @@ export function BillingDashboardModal({
   const dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
   const usagePct = Math.min(100, Math.round((dailyUsed / Math.max(1, dailyLimit)) * 100));
 
-  const trialCountdown =
-    effectivePlanId === 'trial' ? formatCountdown(billingAccount?.trialExpiresAtIso) : null;
-  const paidCountdown =
-    activePlan.isPaidPlan ? formatCountdown(billingAccount?.planExpiresAtIso) : null;
+  const periodUsed = billingAccount?.periodTurnsUsed ?? 0;
+  const periodLimit = activePlan.periodTurnLimit;
+  const periodPct = periodLimit
+    ? Math.min(100, Math.round((periodUsed / Math.max(1, periodLimit)) * 100))
+    : 0;
+
+  const activeStartIso =
+    effectivePlanId === 'trial'
+      ? billingAccount?.trialStartsAtIso
+      : activePlan.isPaidPlan
+        ? billingAccount?.planStartsAtIso
+        : undefined;
+  const activeExpiryIso =
+    effectivePlanId === 'trial'
+      ? billingAccount?.trialExpiresAtIso
+      : activePlan.isPaidPlan
+        ? billingAccount?.planExpiresAtIso
+        : undefined;
+
+  const activeCountdown = formatCountdown(activeExpiryIso);
+
+  const validityProgress = (() => {
+    if (!activeStartIso || !activeExpiryIso) return null;
+    const startMs = Date.parse(activeStartIso);
+    const endMs = Date.parse(activeExpiryIso);
+    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+    const totalMs = endMs - startMs;
+    const totalDays = Math.max(1, Math.round(totalMs / (1000 * 60 * 60 * 24)));
+    const elapsedMs = Math.max(0, Math.min(totalMs, Date.now() - startMs));
+    const currentDay = Math.min(totalDays, Math.max(1, Math.floor(elapsedMs / (1000 * 60 * 60 * 24)) + 1));
+    const pct = Math.min(100, Math.max(4, Math.round((elapsedMs / totalMs) * 100)));
+    return {
+      totalDays,
+      currentDay,
+      pct,
+      startDateLabel: formatShortDateIn(startMs),
+      endDateLabel: formatShortDateIn(endMs),
+    };
+  })();
 
   const isTrialExpiringSoon = (() => {
     if (effectivePlanId !== 'trial' || !billingAccount?.trialExpiresAtIso) return false;
     const msLeft = Date.parse(billingAccount.trialExpiresAtIso) - Date.now();
     return msLeft > 0 && msLeft <= 48 * 60 * 60 * 1000;
   })();
+
+  const latestPendingTx = transactions.find(
+    (tx) => tx.status === 'pending_verification' || tx.status === 'created',
+  );
+  const latestTrackedTx = latestPendingTx || transactions[0] || null;
+
+  const handleSelectPlanForConfirm = (planId: ConanPaidPlanId) => {
+    setBannerError('');
+    setBannerSuccess('');
+    setSelectedQrPlanId(planId);
+    setCheckoutStep('confirm');
+    setLaunchedUpiApp(null);
+    window.setTimeout(() => {
+      checkoutSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleConfirmPlanToPay = () => {
+    setBannerError('');
+    setBannerSuccess('');
+    setOrderRef(createOrderReference(selectedQrPlanId));
+    setCheckoutStep('pay');
+    setLaunchedUpiApp(null);
+    setShowStaticQr(false);
+    window.setTimeout(() => {
+      checkoutSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
   const handleStartTrial = async () => {
     setBannerError('');
@@ -306,7 +464,11 @@ export function BillingDashboardModal({
 
       setUtrInput('');
       setPayerUpiInput('');
+      setCheckoutStep('select');
       setBannerSuccess(submitted.message);
+      window.setTimeout(() => {
+        trackerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
     } catch (err) {
       setBannerError(
         formatFirestoreErrorForUi(err, 'Unable to record your UPI UTR right now. Please try again.'),
@@ -336,7 +498,9 @@ export function BillingDashboardModal({
     }
   };
 
-  const selectedPlanOption = plansById.get(selectedQrPlanId) || paidPlans[0];
+  const projectedStartMs = Date.now();
+  const projectedDurationDays = selectedPlanOption?.durationDays || 28;
+  const projectedEndMs = projectedStartMs + projectedDurationDays * 24 * 60 * 60 * 1000;
 
   return (
     <div
@@ -354,12 +518,15 @@ export function BillingDashboardModal({
           <div>
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-indigo-300" aria-hidden="true" />
-              <h2 id="billing-dashboard-title" className="font-display text-lg font-semibold text-white sm:text-xl">
-                Plans &amp; UPI Payment
+              <h2
+                id="billing-dashboard-title"
+                className="font-display text-lg font-semibold text-white sm:text-xl"
+              >
+                Plans, Direct UPI Payment &amp; Live Tracker
               </h2>
             </div>
             <p className="mt-1 text-xs text-slate-400">
-              Direct Google Pay &amp; PhonePe UPI QR checkout. Zero auto-debit or hidden fees.
+              Confirm your plan, pay directly via Google Pay or PhonePe UPI, and track your active validity live.
             </p>
           </div>
           <button
@@ -387,12 +554,15 @@ export function BillingDashboardModal({
           </div>
         )}
 
-        {/* Current Plan & Usage Summary */}
-        <div className="mt-5 rounded-2xl border border-white/10 bg-[#0e1320] p-4 sm:p-5">
+        {/* LIVE PLAN & VALIDITY TRACKER */}
+        <div
+          ref={trackerSectionRef}
+          className="mt-5 rounded-2xl border border-white/10 bg-[#0e1320] p-4 sm:p-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
-                Active Plan
+                Live Plan &amp; Validity Track
               </span>
               <div className="mt-1 flex flex-wrap items-center gap-2.5">
                 <h3 className="font-display text-lg font-semibold text-white">
@@ -404,34 +574,82 @@ export function BillingDashboardModal({
               </div>
             </div>
 
-            {(trialCountdown || paidCountdown) && (
-              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-black/30 px-3 py-1.5 text-xs text-slate-200">
-                <Clock className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-                <span>{trialCountdown || paidCountdown}</span>
+            {activeCountdown ? (
+              <div className="flex items-center gap-1.5 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200">
+                <Clock className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                <span className="font-mono-tabular">{activeCountdown}</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-black/30 px-3 py-1.5 text-xs text-slate-300">
+                <CalendarDays className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                <span>Free Starter · No Expiry</span>
               </div>
             )}
           </div>
 
           {isTrialExpiringSoon && (
             <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-              Your free 7-day trial ends soon ({trialCountdown}). It will revert safely to Free Starter with zero charges unless you choose a plan below.
+              Your free 7-day trial ends soon ({activeCountdown}). It will revert safely to Free Starter with zero charges unless you choose a plan below.
             </p>
           )}
 
-          <div className="mt-4">
-            <div className="flex items-center justify-between text-xs text-slate-300">
-              <span>Today&apos;s AI Study Turns</span>
-              <span className="font-mono-tabular">
-                {dailyUsed} / {dailyLimit} used ({dailyRemaining} left today)
-              </span>
+          {/* Validity Progress Timeline (Paid or Trial) */}
+          {validityProgress && (
+            <div className="mt-4 rounded-xl border border-white/8 bg-black/25 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-slate-200">
+                  Validity Cycle: Day {validityProgress.currentDay} of {validityProgress.totalDays}
+                </span>
+                <span className="font-mono-tabular text-[11px] text-slate-400">
+                  {validityProgress.startDateLabel} → {validityProgress.endDateLabel}
+                </span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-emerald-400 transition-all"
+                  style={{ width: `${validityProgress.pct}%` }}
+                />
+              </div>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-indigo-400 transition-all"
-                style={{ width: `${usagePct}%` }}
-              />
+          )}
+
+          {/* Daily & Period Quota Trackers */}
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-white/8 bg-black/20 p-3">
+              <div className="flex items-center justify-between text-xs text-slate-300">
+                <span>Today&apos;s Study Turns</span>
+                <span className="font-mono-tabular text-white">
+                  {dailyUsed} / {dailyLimit} ({dailyRemaining} left)
+                </span>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-indigo-400 transition-all"
+                  style={{ width: `${usagePct}%` }}
+                />
+              </div>
             </div>
-            <p className="mt-2 text-[11px] text-slate-400">{activePlan.fairUseNotice}</p>
+
+            {periodLimit ? (
+              <div className="rounded-xl border border-white/8 bg-black/20 p-3">
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span>Plan Period Turns</span>
+                  <span className="font-mono-tabular text-white">
+                    {periodUsed} / {periodLimit} used
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-sky-400 transition-all"
+                    style={{ width: `${periodPct}%` }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center rounded-xl border border-white/8 bg-black/20 p-3 text-xs text-slate-400">
+                {activePlan.fairUseNotice}
+              </div>
+            )}
           </div>
 
           {effectivePlanId !== 'free' && (
@@ -471,6 +689,120 @@ export function BillingDashboardModal({
             </div>
           )}
         </div>
+
+        {/* LIVE 3-STEP PAYMENT TRACKER */}
+        {latestTrackedTx && (
+          <div className="mt-4 rounded-2xl border border-indigo-400/25 bg-[#0c1222] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                <h3 className="font-display text-sm font-semibold text-white">
+                  Latest UPI Payment Status
+                </h3>
+              </div>
+              <span
+                className={`rounded-md px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                  formatTransactionStatus(latestTrackedTx.status).classes
+                }`}
+              >
+                {formatTransactionStatus(latestTrackedTx.status).label}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-white/8 bg-black/25 p-3 text-xs sm:grid-cols-4">
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase">Plan &amp; Duration</p>
+                <p className="mt-0.5 font-semibold text-white">
+                  {plansById.get(latestTrackedTx.planId)?.shortName || latestTrackedTx.planId}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase">Amount Paid</p>
+                <p className="mt-0.5 font-mono-tabular font-semibold text-emerald-300">
+                  ₹{latestTrackedTx.amountInr} INR
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase">UTR Reference</p>
+                <p className="mt-0.5 font-mono-tabular text-slate-200">
+                  {latestTrackedTx.upiReferenceId || '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] text-slate-400 uppercase">Paid Via</p>
+                <p className="mt-0.5 text-slate-200">
+                  {formatPaymentMethodLabel(latestTrackedTx.paymentMethod)}
+                </p>
+              </div>
+            </div>
+
+            {/* 3-Step Visual Progress */}
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <div className="flex items-start gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] p-3">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                <div>
+                  <p className="text-xs font-semibold text-white">1. Payment Recorded</p>
+                  <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-400">
+                    Receipt: {latestTrackedTx.receiptNumber}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+                  latestTrackedTx.status === 'verified'
+                    ? 'border-emerald-400/25 bg-emerald-500/[0.08]'
+                    : latestTrackedTx.status === 'failed'
+                      ? 'border-rose-400/30 bg-rose-500/10'
+                      : 'border-amber-400/30 bg-amber-500/10'
+                }`}
+              >
+                {latestTrackedTx.status === 'verified' ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                ) : latestTrackedTx.status === 'failed' ? (
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
+                ) : (
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                )}
+                <div>
+                  <p className="text-xs font-semibold text-white">2. UPI Verification</p>
+                  <p className="mt-0.5 text-[11px] text-slate-300">
+                    {latestTrackedTx.status === 'verified'
+                      ? 'Verified against merchant UPI'
+                      : latestTrackedTx.status === 'failed'
+                        ? 'UTR could not be matched'
+                        : 'Checking UTR on UPI account'}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`flex items-start gap-2.5 rounded-xl border p-3 ${
+                  latestTrackedTx.status === 'verified'
+                    ? 'border-emerald-400/25 bg-emerald-500/[0.08]'
+                    : 'border-white/10 bg-white/[0.03]'
+                }`}
+              >
+                <ShieldCheck
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    latestTrackedTx.status === 'verified' ? 'text-emerald-300' : 'text-slate-500'
+                  }`}
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-xs font-semibold text-white">3. Plan Activated</p>
+                  <p className="mt-0.5 text-[11px] text-slate-300">
+                    {latestTrackedTx.status === 'verified'
+                      ? activeCountdown
+                        ? `Live now (${activeCountdown})`
+                        : 'Activated on your account'
+                      : 'Activates automatically once verified'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Opt-In 7-Day Free Trial */}
         {!billingAccount?.trialUsed && effectivePlanId === 'free' && (
@@ -514,7 +846,7 @@ export function BillingDashboardModal({
               type="button"
               disabled={!trialConsent || busyAction !== null}
               onClick={() => void handleStartTrial()}
-              className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-indigo-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-300 disabled:cursor-not-allowed disabled:opacity-45"
+              className="mt-3 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-indigo-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-300 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {busyAction === 'trial' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>Activate 7-Day Free Trial</span>
@@ -522,206 +854,417 @@ export function BillingDashboardModal({
           </div>
         )}
 
-        {/* Paid Plans Grid */}
-        <div className="mt-6">
+        {/* GUIDED CHECKOUT FLOW: SELECT -> CONFIRM -> DIRECT GOOGLE PAY / PHONEPE */}
+        <div className="mt-6" ref={checkoutSectionRef}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-semibold text-white">
-                Step 1: Choose Your Plan
+                {checkoutStep === 'select'
+                  ? 'Step 1: Choose Your Study Pass'
+                  : checkoutStep === 'confirm'
+                    ? 'Step 2: Confirm Your Selected Plan'
+                    : 'Step 3: Pay Directly via Google Pay or PhonePe'}
               </h3>
               <p className="text-xs text-slate-400">
-                One-time transparent INR passes — pay only via Google Pay or PhonePe UPI.
+                {checkoutStep === 'select'
+                  ? 'Tap any pass to review full details, confirm, and pay directly via UPI.'
+                  : checkoutStep === 'confirm'
+                    ? 'Verify validity dates, daily limits, and exact INR amount before opening Google Pay or PhonePe.'
+                    : 'Complete payment directly to our UPI account and enter your 12-digit UTR to track activation.'}
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
               <Smartphone className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-              Google Pay · PhonePe UPI Only
+              Google Pay · PhonePe UPI
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {paidPlans.map((plan) => {
-              const isCurrent = effectivePlanId === plan.id;
-              const isQrSelected = selectedQrPlanId === plan.id;
-
-              return (
-                <div
-                  key={plan.id}
-                  className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
-                    isQrSelected
-                      ? 'border-indigo-400/60 bg-[#121728]'
-                      : 'border-white/10 bg-[#0d111d]'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
-                      <span>{plan.badge}</span>
-                      {isCurrent && <span className="text-emerald-300">Active</span>}
-                    </div>
-                    <h4 className="mt-1.5 font-display text-base font-semibold text-white">
-                      {plan.name}
-                    </h4>
-                    <div className="mt-2 flex items-baseline gap-1.5 font-mono-tabular">
-                      <span className="font-display text-2xl font-bold text-white">
-                        ₹{plan.priceInr}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        / {plan.durationDays === 365 ? '1 Year (365d)' : plan.durationDays === 90 ? '3 Months (90d)' : '1 Month (30d)'}
-                      </span>
-                    </div>
-                    <p className="mt-1 font-mono-tabular text-[11px] text-slate-400">
-                      {plan.dailyTurnLimit} turns/day · {plan.dailyCoreTurnLimit} Core/day
-                    </p>
-
-                    <ul className="mt-4 space-y-2 text-xs text-slate-300">
-                      {plan.highlights.map((item) => (
-                        <li key={item} className="flex items-start gap-2">
-                          <Check
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300"
-                            aria-hidden="true"
-                          />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mt-5">
-                    <button
-                      type="button"
-                      disabled={isCurrent}
-                      onClick={() => setSelectedQrPlanId(plan.id as ConanPaidPlanId)}
-                      className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                        isQrSelected
-                          ? 'bg-white text-slate-950 hover:bg-indigo-100'
-                          : 'border border-white/18 bg-white/[0.06] text-white hover:bg-white/[0.12]'
-                      }`}
-                    >
-                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span className="whitespace-nowrap">
-                        {isCurrent
-                          ? 'Active Plan'
-                          : isQrSelected
-                            ? `Selected · ₹${plan.priceInr}`
-                            : `Select ₹${plan.priceInr} Plan`}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+          {/* Step Indicator Bar */}
+          <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setCheckoutStep('select')}
+              className={`rounded-xl border px-3 py-2 text-left font-medium transition-colors ${
+                checkoutStep === 'select'
+                  ? 'border-indigo-400/60 bg-indigo-500/20 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              1. Choose Plan
+            </button>
+            <div
+              className={`rounded-xl border px-3 py-2 font-medium ${
+                checkoutStep === 'confirm'
+                  ? 'border-indigo-400/60 bg-indigo-500/20 text-white'
+                  : checkoutStep === 'pay'
+                    ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200'
+                    : 'border-white/10 bg-white/[0.02] text-slate-500'
+              }`}
+            >
+              2. Confirm Plan
+            </div>
+            <div
+              className={`rounded-xl border px-3 py-2 font-medium ${
+                checkoutStep === 'pay'
+                  ? 'border-indigo-400/60 bg-indigo-500/20 text-white'
+                  : 'border-white/10 bg-white/[0.02] text-slate-500'
+              }`}
+            >
+              3. Pay via UPI
+            </div>
           </div>
 
-          {/* Direct Google Pay & PhonePe QR + UTR Verification Panel */}
-          <div className="mt-5 rounded-2xl border border-indigo-400/25 bg-[#0e1320] p-4 sm:p-5">
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-              <div className="mx-auto w-48 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-white p-2.5 sm:mx-0">
-                {!qrImageFailed ? (
-                  <img
-                    src={googlePayQrSrc}
-                    alt={`Google Pay & PhonePe UPI QR Code for CONAN AI (${merchantUpiId})`}
-                    referrerPolicy="no-referrer"
-                    onError={() => setQrImageFailed(true)}
-                    className="aspect-square w-full rounded-lg object-contain"
-                  />
-                ) : (
-                  <div className="flex aspect-square w-full flex-col items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-slate-800">
-                    <QrCode className="h-8 w-8 text-indigo-600" aria-hidden="true" />
-                    <span className="mt-2 text-[11px] font-semibold">Google Pay / PhonePe QR</span>
-                    <span className="mt-1 break-all font-mono text-[10px] text-slate-600">
-                      {merchantUpiId}
-                    </span>
+          {/* STEP 1: PLAN CARDS */}
+          {checkoutStep === 'select' && (
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+              {paidPlans.map((plan) => {
+                const isCurrent = effectivePlanId === plan.id;
+                const isBestValue = plan.id === 'plus_quarterly';
+
+                return (
+                  <div
+                    key={plan.id}
+                    className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
+                      isBestValue
+                        ? 'border-indigo-400/50 bg-[#121728]'
+                        : 'border-white/10 bg-[#0d111d]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
+                        <span>{plan.badge}</span>
+                        {isCurrent && <span className="text-emerald-300">Active</span>}
+                      </div>
+                      <h4 className="mt-1.5 font-display text-base font-semibold text-white">
+                        {plan.name}
+                      </h4>
+                      <div className="mt-2 flex items-baseline gap-1.5 font-mono-tabular">
+                        <span className="font-display text-2xl font-bold text-white">
+                          ₹{plan.priceInr}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          / {formatDurationLabel(plan.durationDays)}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-mono-tabular text-[11px] text-slate-400">
+                        {plan.dailyTurnLimit} turns/day · {plan.dailyCoreTurnLimit} Core/day
+                      </p>
+
+                      <ul className="mt-4 space-y-2 text-xs text-slate-300">
+                        {plan.highlights.map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300"
+                              aria-hidden="true"
+                            />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="mt-5">
+                      <button
+                        type="button"
+                        disabled={isCurrent}
+                        onClick={() => handleSelectPlanForConfirm(plan.id as ConanPaidPlanId)}
+                        className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                          isBestValue
+                            ? 'bg-white text-slate-950 hover:bg-indigo-100'
+                            : 'border border-white/18 bg-white/[0.08] text-white hover:bg-white/[0.15]'
+                        }`}
+                      >
+                        <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="whitespace-nowrap">
+                          {isCurrent
+                            ? 'Currently Active'
+                            : `Choose ₹${plan.priceInr} (${plan.durationDays || 28} Days)`}
+                        </span>
+                      </button>
+                    </div>
                   </div>
-                )}
-                <p className="mt-2 text-center text-[10px] font-semibold text-slate-700">
-                  Scan with Google Pay or PhonePe
-                </p>
+                );
+              })}
+            </div>
+          )}
+
+          {/* STEP 2: CONFIRM PLAN DETAILS */}
+          {checkoutStep === 'confirm' && selectedPlanOption && (
+            <div className="mt-4 rounded-2xl border border-indigo-400/35 bg-[#101628] p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+                <div>
+                  <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
+                    Confirm Plan Order
+                  </span>
+                  <h4 className="mt-1 font-display text-xl font-bold text-white">
+                    {selectedPlanOption.name}
+                  </h4>
+                  <p className="mt-1 text-xs text-slate-400">
+                    One-time payment via Google Pay or PhonePe UPI. No auto-renewal or mandate.
+                  </p>
+                </div>
+                <div className="text-right font-mono-tabular">
+                  <div className="font-display text-3xl font-bold text-white">
+                    ₹{selectedPlanOption.priceInr}
+                  </div>
+                  <div className="text-xs text-indigo-200">
+                    for {formatDurationLabel(selectedPlanOption.durationDays)}
+                  </div>
+                </div>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-3.5">
-                <div>
-                  <h4 className="font-display text-sm font-semibold text-white">
-                    Step 2: Scan &amp; Pay with Google Pay or PhonePe
-                  </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                    Scan the QR code above using <strong className="text-slate-200">Google Pay</strong> or{' '}
-                    <strong className="text-slate-200">PhonePe</strong>, pay exact plan amount, and enter your 12-digit UPI UTR / Reference number below to submit for verification.
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                  <p className="text-[10px] text-slate-400 uppercase">Plan Validity</p>
+                  <p className="mt-1 font-mono-tabular text-sm font-semibold text-white">
+                    {projectedDurationDays} Days
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {formatShortDateIn(projectedStartMs)} → {formatShortDateIn(projectedEndMs)}
                   </p>
                 </div>
 
-                {selectedPlanOption && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-400/20 bg-indigo-500/[0.08] px-3 py-2 text-xs text-slate-200 font-mono-tabular">
-                    <span className="font-semibold text-white">{selectedPlanOption.name}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-bold text-indigo-200">₹{selectedPlanOption.priceInr} INR</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{selectedPlanOption.dailyTurnLimit} turns/day</span>
-                  </div>
-                )}
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                  <p className="text-[10px] text-slate-400 uppercase">Daily Quota</p>
+                  <p className="mt-1 font-mono-tabular text-sm font-semibold text-white">
+                    {selectedPlanOption.dailyTurnLimit} turns / day
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Up to {selectedPlanOption.dailyCoreTurnLimit} Core deep turns/day
+                  </p>
+                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex min-h-[38px] items-center gap-2 rounded-xl border border-white/12 bg-black/35 px-3 py-1.5 text-xs">
-                    <span className="text-slate-400">UPI ID:</span>
-                    <span className="font-mono-tabular font-medium text-slate-100 select-all">
-                      {merchantUpiId}
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                  <p className="text-[10px] text-slate-400 uppercase">Total Period Turns</p>
+                  <p className="mt-1 font-mono-tabular text-sm font-semibold text-white">
+                    {selectedPlanOption.periodTurnLimit ?? 'Fair-use'} turns
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    Image &amp; notes upload included
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                  <p className="text-[10px] text-slate-400 uppercase">Direct UPI Recipient</p>
+                  <p className="mt-1 text-sm font-semibold text-emerald-300">
+                    {config.merchantName}
+                  </p>
+                  <p className="mt-0.5 truncate font-mono-tabular text-[11px] text-slate-300">
+                    {merchantUpiId}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCheckoutStep('select')}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.1]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Change Plan</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleConfirmPlanToPay}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-indigo-100"
+                >
+                  <ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <span>Confirm &amp; Proceed to Pay ₹{selectedPlanOption.priceInr}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: DIRECT GOOGLE PAY / PHONEPE CHECKOUT + FULL PAYMENT SUMMARY */}
+          {checkoutStep === 'pay' && selectedPlanOption && selectedQrPaidPlan && (
+            <div className="mt-4 space-y-4 rounded-2xl border border-indigo-400/35 bg-[#0e1322] p-4 sm:p-5">
+              {/* Full Payment Details Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/35 p-3.5">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-white">
+                      {selectedPlanOption.name}
                     </span>
+                    <span className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono-tabular text-[11px] font-medium text-indigo-200">
+                      {projectedDurationDays} Days Validity
+                    </span>
+                  </div>
+                  <p className="font-mono-tabular text-[11px] text-slate-400">
+                    Order Ref: <span className="text-slate-200">{orderRef}</span> · Pay To:{' '}
+                    <span className="text-emerald-300">{merchantUpiId}</span>
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="text-right font-mono-tabular">
+                    <div className="text-[10px] text-slate-400 uppercase">Exact Payable</div>
+                    <div className="font-display text-xl font-bold text-white">
+                      ₹{selectedPlanOption.priceInr.toFixed(2)}
+                    </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => void handleCopyUpiId()}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/[0.12] whitespace-nowrap shrink-0"
+                    onClick={() => setCheckoutStep('confirm')}
+                    className="rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/10 hover:text-white"
                   >
-                    {copiedUpi ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                        <span>Copied</span>
-                      </>
+                    Back
+                  </button>
+                </div>
+              </div>
+
+              {/* Direct Google Pay & PhonePe Launch Buttons */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <a
+                  href={googlePayAppUri}
+                  onClick={() => {
+                    setSelectedUpiApp('google_pay_upi');
+                    setLaunchedUpiApp('Google Pay');
+                  }}
+                  className="flex min-h-[54px] items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-slate-950 transition-colors hover:bg-indigo-50"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-xs font-bold text-white">
+                      GPay
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-slate-950">
+                        Pay ₹{selectedPlanOption.priceInr} with Google Pay
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Direct UPI to {merchantUpiId}
+                      </p>
+                    </div>
+                  </div>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-slate-700" aria-hidden="true" />
+                </a>
+
+                <a
+                  href={phonePeAppUri}
+                  onClick={() => {
+                    setSelectedUpiApp('phonepe_upi');
+                    setLaunchedUpiApp('PhonePe');
+                  }}
+                  className="flex min-h-[54px] items-center justify-between gap-3 rounded-2xl border border-purple-400/50 bg-[#5f259f] px-4 py-3 text-white transition-colors hover:bg-[#6d2cb5]"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-xs font-bold text-[#5f259f]">
+                      Pe
+                    </span>
+                    <div>
+                      <p className="text-xs font-bold text-white">
+                        Pay ₹{selectedPlanOption.priceInr} with PhonePe
+                      </p>
+                      <p className="text-[11px] text-purple-100">
+                        Direct UPI to {merchantUpiId}
+                      </p>
+                    </div>
+                  </div>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-purple-100" aria-hidden="true" />
+                </a>
+              </div>
+
+              {launchedUpiApp && (
+                <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-100">
+                  Opening <strong>{launchedUpiApp}</strong> for exact amount{' '}
+                  <strong className="font-mono-tabular">₹{selectedPlanOption.priceInr}</strong>. If you are on a laptop/desktop, scan the amount-locked QR code below with Google Pay or PhonePe, then enter the 12-digit UTR to start tracking.
+                </div>
+              )}
+
+              {/* Dynamic Amount-Locked QR + UTR Confirmation */}
+              <div className="flex flex-col gap-5 border-t border-white/10 pt-4 sm:flex-row sm:items-start">
+                <div className="mx-auto w-52 shrink-0 sm:mx-0">
+                  <div className="overflow-hidden rounded-2xl border border-white/15 bg-white p-2.5">
+                    {!showStaticQr && dynamicQrDataUrl ? (
+                      <img
+                        src={dynamicQrDataUrl}
+                        alt={`Amount-locked ₹${selectedPlanOption.priceInr} UPI QR Code for ${merchantUpiId}`}
+                        className="aspect-square w-full rounded-lg object-contain"
+                      />
+                    ) : !qrImageFailed ? (
+                      <img
+                        src={googlePayQrSrc}
+                        alt={`Google Pay & PhonePe UPI QR Code for CONAN AI (${merchantUpiId})`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setQrImageFailed(true)}
+                        className="aspect-square w-full rounded-lg object-contain"
+                      />
                     ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
-                        <span>Copy UPI ID</span>
-                      </>
+                      <div className="flex aspect-square w-full flex-col items-center justify-center rounded-lg bg-slate-100 p-3 text-center text-slate-800">
+                        <QrCode className="h-8 w-8 text-indigo-600" aria-hidden="true" />
+                        <span className="mt-2 text-[11px] font-semibold">UPI QR Code</span>
+                        <span className="mt-1 break-all font-mono text-[10px] text-slate-600">
+                          {merchantUpiId}
+                        </span>
+                      </div>
                     )}
+                    <div className="mt-2 rounded-lg bg-slate-950 px-2 py-1 text-center font-mono-tabular text-[11px] font-bold text-white">
+                      ₹{selectedPlanOption.priceInr} · {projectedDurationDays} Days
+                    </div>
+                    <p className="mt-1 text-center text-[10px] font-semibold text-slate-700">
+                      Scan via Google Pay or PhonePe
+                    </p>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyUpiId()}
+                      className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/[0.12]"
+                    >
+                      {copiedUpi ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-300" aria-hidden="true" />
+                          <span>UPI Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3 text-slate-300" aria-hidden="true" />
+                          <span>Copy UPI ID</span>
+                        </>
+                      )}
+                    </button>
+                    <a
+                      href={activeUpiPayUri}
+                      className="inline-flex min-h-[34px] items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/[0.1] hover:text-white"
+                    >
+                      Any UPI
+                    </a>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowStaticQr((prev) => !prev)}
+                    className="mt-1.5 w-full text-center text-[10px] text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
+                  >
+                    {showStaticQr ? 'Use amount-locked ₹ QR' : 'Switch to static merchant QR'}
                   </button>
                 </div>
 
-                {selectedQrPaidPlan && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={buildGooglePayAppUri(selectedQrPaidPlan, merchantUpiId)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100 whitespace-nowrap shrink-0"
-                    >
-                      <span>Pay ₹{selectedQrPaidPlan.priceInr} in Google Pay</span>
-                    </a>
-                    <a
-                      href={buildPhonePeUpiUri(selectedQrPaidPlan, merchantUpiId)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-purple-400/40 bg-purple-500/20 px-3.5 py-2 text-xs font-semibold text-purple-100 transition-colors hover:bg-purple-500/30 whitespace-nowrap shrink-0"
-                    >
-                      <span>Pay ₹{selectedQrPaidPlan.priceInr} in PhonePe</span>
-                    </a>
-                    <a
-                      href={buildGooglePayUpiUri(selectedQrPaidPlan, merchantUpiId)}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.1] whitespace-nowrap shrink-0"
-                    >
-                      <span>Other UPI App</span>
-                    </a>
-                  </div>
-                )}
-
-                {/* Step 3: Submit 12-Digit UTR */}
+                {/* UTR Verification Submission Form */}
                 <form
                   onSubmit={(e) => void handleSubmitUtr(e)}
-                  className="mt-4 space-y-3 rounded-xl border border-white/10 bg-black/30 p-3.5"
+                  className="min-w-0 flex-1 space-y-3.5 rounded-2xl border border-white/10 bg-black/35 p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white">
-                      Step 3: Submit Your 12-Digit UPI UTR Number
-                    </span>
-                    <div className="flex items-center gap-1.5">
+                    <div>
+                      <h4 className="text-xs font-semibold text-white">
+                        Confirm Payment &amp; Start Plan Tracker
+                      </h4>
+                      <p className="mt-0.5 text-[11px] text-slate-400">
+                        After paying ₹{selectedPlanOption.priceInr}, paste your 12-digit UTR / UPI Ref ID from your receipt.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block text-[11px] text-slate-400">Paid Using App</span>
+                    <div className="mt-1.5 flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setSelectedUpiApp('google_pay_upi')}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        className={`min-h-[36px] flex-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                           selectedUpiApp === 'google_pay_upi'
                             ? 'bg-indigo-400 text-slate-950'
                             : 'border border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
@@ -732,7 +1275,7 @@ export function BillingDashboardModal({
                       <button
                         type="button"
                         onClick={() => setSelectedUpiApp('phonepe_upi')}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        className={`min-h-[36px] flex-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
                           selectedUpiApp === 'phonepe_upi'
                             ? 'bg-purple-400 text-slate-950'
                             : 'border border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
@@ -743,10 +1286,10 @@ export function BillingDashboardModal({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label htmlFor="upi-utr-input" className="block text-[11px] text-slate-400">
-                        12-Digit UTR / Transaction Ref *
+                      <label htmlFor="upi-utr-input" className="block text-[11px] text-slate-300">
+                        12-Digit UTR / UPI Ref Number *
                       </label>
                       <input
                         id="upi-utr-input"
@@ -756,11 +1299,11 @@ export function BillingDashboardModal({
                         value={utrInput}
                         onChange={(e) => setUtrInput(e.target.value.replace(/\D+/g, '').slice(0, 12))}
                         placeholder="e.g. 412345678901"
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2 font-mono-tabular text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2.5 font-mono-tabular text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label htmlFor="upi-payer-input" className="block text-[11px] text-slate-400">
+                      <label htmlFor="upi-payer-input" className="block text-[11px] text-slate-300">
                         Your UPI ID (Optional)
                       </label>
                       <input
@@ -770,35 +1313,32 @@ export function BillingDashboardModal({
                         value={payerUpiInput}
                         onChange={(e) => setPayerUpiInput(e.target.value)}
                         placeholder="e.g. student@okaxis"
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] text-slate-400">
-                      Find the 12-digit UTR inside your Google Pay / PhonePe payment receipt.
-                    </p>
-                    <button
-                      type="submit"
-                      disabled={busyAction !== null || utrInput.replace(/\D+/g, '').length !== 12}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
-                    >
-                      {busyAction === 'submit-utr' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      <span>Submit UPI Payment for Verification</span>
-                    </button>
-                  </div>
+                  <button
+                    type="submit"
+                    disabled={busyAction !== null || utrInput.replace(/\D+/g, '').length !== 12}
+                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {busyAction === 'submit-utr' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>
+                      Submit ₹{selectedPlanOption.priceInr} Payment &amp; Track Activation
+                    </span>
+                  </button>
                 </form>
               </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Payment History */}
+        {/* Full Payment & Receipt History */}
         <div className="mt-6 border-t border-white/10 pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-white">
-              Payment &amp; Receipt History
+              Complete Payment &amp; Receipt History
             </h3>
             <span className="text-xs text-slate-400">
               Billing support: <span className="text-slate-200">{config.supportEmail}</span>
@@ -807,7 +1347,7 @@ export function BillingDashboardModal({
 
           {transactions.length === 0 ? (
             <p className="mt-3 rounded-xl border border-white/8 bg-black/25 px-4 py-3 text-xs text-slate-400">
-              No payments recorded yet. Your Google Pay &amp; PhonePe UPI receipts will appear here.
+              No payments recorded yet. Once you pay via Google Pay or PhonePe, your full payment receipt and activation status will appear here.
             </p>
           ) : (
             <div className="mt-3 overflow-x-auto rounded-xl border border-white/10">
@@ -815,7 +1355,7 @@ export function BillingDashboardModal({
                 <thead className="bg-white/[0.04] text-[11px] text-slate-400 uppercase">
                   <tr>
                     <th className="px-3 py-2.5">Receipt / UTR</th>
-                    <th className="px-3 py-2.5">Plan</th>
+                    <th className="px-3 py-2.5">Plan &amp; Validity</th>
                     <th className="px-3 py-2.5">Amount</th>
                     <th className="px-3 py-2.5">App</th>
                     <th className="px-3 py-2.5">Status</th>
@@ -825,18 +1365,28 @@ export function BillingDashboardModal({
                 <tbody className="divide-y divide-white/8 text-slate-200">
                   {transactions.map((tx) => {
                     const statusBadge = formatTransactionStatus(tx.status);
+                    const txPlan = plansById.get(tx.planId);
                     return (
                       <tr key={tx.id}>
                         <td className="px-3 py-2.5 font-mono-tabular text-[11px]">
                           <div>{tx.receiptNumber || tx.id.slice(0, 14)}</div>
                           {tx.upiReferenceId && (
-                            <div className="text-[10px] text-slate-400">UTR: {tx.upiReferenceId}</div>
+                            <div className="text-[10px] text-indigo-300">
+                              UTR: {tx.upiReferenceId}
+                            </div>
                           )}
                         </td>
                         <td className="px-3 py-2.5">
-                          {plansById.get(tx.planId)?.shortName || tx.planId}
+                          <div>{txPlan?.shortName || tx.planId}</div>
+                          {txPlan?.durationDays && (
+                            <div className="text-[10px] text-slate-400">
+                              {txPlan.durationDays} Days Validity
+                            </div>
+                          )}
                         </td>
-                        <td className="px-3 py-2.5 font-mono-tabular">₹{tx.amountInr}</td>
+                        <td className="px-3 py-2.5 font-mono-tabular font-semibold text-white">
+                          ₹{tx.amountInr}
+                        </td>
                         <td className="px-3 py-2.5">
                           {formatPaymentMethodLabel(tx.paymentMethod)}
                           {tx.upiVpaMasked ? ` (${tx.upiVpaMasked})` : ''}
@@ -848,8 +1398,8 @@ export function BillingDashboardModal({
                             {statusBadge.label}
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-slate-400">
-                          {new Date(tx.createdAtIso).toLocaleDateString('en-IN')}
+                        <td className="px-3 py-2.5 font-mono-tabular text-slate-400">
+                          {formatShortDateIn(tx.createdAtIso)}
                         </td>
                       </tr>
                     );

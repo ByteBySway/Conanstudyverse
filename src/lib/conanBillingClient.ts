@@ -60,12 +60,12 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
   },
   {
     id: 'plus_monthly',
-    name: 'Conan Plus Monthly',
-    shortName: 'Plus (1 Month)',
+    name: 'Conan Plus (28 Days)',
+    shortName: 'Plus (28 Days)',
     badge: 'Starter Pass',
-    billingLabel: '₹50 / 1 Month',
+    billingLabel: '₹50 / 28 Days',
     priceInr: 50,
-    durationDays: 30,
+    durationDays: 28,
     dailyTurnLimit: 25,
     dailyCoreTurnLimit: 10,
     periodTurnLimit: 280,
@@ -75,12 +75,12 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
     priorityRouting: true,
     isPaidPlan: true,
     highlights: [
-      '25 AI study turns/day (280 turns/30 days)',
+      '25 AI study turns/day (280 turns across 28 days)',
       'Conan Auto smart routing with up to 10 Conan Core turns/day',
       'Upload textbook photos, handwritten sums & study notes',
-      'Pay securely via Google Pay or PhonePe UPI QR',
+      'Direct Google Pay or PhonePe UPI payment — zero auto-debit',
     ],
-    fairUseNotice: 'Transparent fair-use cap: 25 turns/day and 280 turns/30 days.',
+    fairUseNotice: 'Transparent fair-use cap: 25 turns/day and 280 turns across 28 days.',
   },
   {
     id: 'plus_quarterly',
@@ -260,6 +260,7 @@ export async function submitUpiUtrPayment(params: {
   submissionId: string;
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
   planName: string;
+  durationDays: number;
   amountInr: number;
   upiApp: UpiAppMethod;
   utrNumber: string;
@@ -283,6 +284,7 @@ export async function submitUpiUtrPayment(params: {
     submissionId?: string;
     planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
     planName?: string;
+    durationDays?: number;
     amountInr?: number;
     upiApp?: UpiAppMethod;
     utrNumber?: string;
@@ -298,6 +300,7 @@ export async function submitUpiUtrPayment(params: {
     submissionId: data.submissionId || data.receiptNumber,
     planId: data.planId || params.planId,
     planName: data.planName || params.planId,
+    durationDays: data.durationDays || (params.planId === 'pro_yearly' ? 365 : params.planId === 'plus_quarterly' ? 90 : 28),
     amountInr: data.amountInr || 0,
     upiApp: data.upiApp || params.upiApp,
     utrNumber: data.utrNumber || params.utrNumber,
@@ -316,6 +319,8 @@ export async function approveUpiPaymentAsAdmin(params: {
 }): Promise<{
   targetUserId: string;
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planName: string;
+  durationDays: number;
   startsAtIso: string;
   expiresAtIso: string;
   receiptNumber: string;
@@ -335,6 +340,8 @@ export async function approveUpiPaymentAsAdmin(params: {
     error?: string;
     targetUserId?: string;
     planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+    planName?: string;
+    durationDays?: number;
     startsAtIso?: string;
     expiresAtIso?: string;
     receiptNumber?: string;
@@ -346,6 +353,8 @@ export async function approveUpiPaymentAsAdmin(params: {
   return {
     targetUserId: data.targetUserId!,
     planId: data.planId!,
+    planName: data.planName || data.planId!,
+    durationDays: data.durationDays || (data.planId === 'pro_yearly' ? 365 : data.planId === 'plus_quarterly' ? 90 : 28),
     startsAtIso: data.startsAtIso!,
     expiresAtIso: data.expiresAtIso!,
     receiptNumber: data.receiptNumber!,

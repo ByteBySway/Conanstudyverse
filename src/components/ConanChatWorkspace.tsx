@@ -13,6 +13,7 @@ import {
   BookOpen,
   Calculator,
   Check,
+  Clock,
   Copy,
   CreditCard,
   FileText,
@@ -52,6 +53,7 @@ import {
   subscribeConanBillingAccount,
   subscribeConversationMessages,
   subscribeUserConversations,
+  subscribeUserTransactions,
   updateConanBillingAccount,
   updateConanProfile,
 } from '../lib/conanFirestore';
@@ -63,6 +65,7 @@ import type {
   ConanMessage,
   ConanModelId,
   ConanModelOption,
+  ConanPaymentTransaction,
   ConanProfile,
   PlanTierId,
 } from '../types/conan';
@@ -162,6 +165,7 @@ export function ConanChatWorkspace({
   const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [billingAccount, setBillingAccount] = useState<ConanBillingAccount | null>(null);
   const [effectivePlanId, setEffectivePlanId] = useState<PlanTierId>('free');
+  const [latestPendingTx, setLatestPendingTx] = useState<ConanPaymentTransaction | null>(null);
   const [expiryNotice, setExpiryNotice] = useState('');
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -225,6 +229,20 @@ export function ConanChatWorkspace({
       active = false;
       unsub();
     };
+  }, [user.uid]);
+
+  useEffect(() => {
+    const unsub = subscribeUserTransactions(
+      user.uid,
+      (txList) => {
+        const pending =
+          txList.find((tx) => tx.status === 'pending_verification' || tx.status === 'created') ||
+          null;
+        setLatestPendingTx(pending);
+      },
+      () => undefined,
+    );
+    return () => unsub();
   }, [user.uid]);
 
   // Subscribe to user's private conversations
@@ -635,6 +653,32 @@ export function ConanChatWorkspace({
     activePlanMeta.dailyTurnLimit - dailyTurnsUsedToday,
   );
 
+  const activeValidityTrack = useMemo(() => {
+    const startIso =
+      effectivePlanId === 'trial'
+        ? billingAccount?.trialStartsAtIso
+        : activePlanMeta.isPaidPlan
+          ? billingAccount?.planStartsAtIso
+          : undefined;
+    const expiryIso =
+      effectivePlanId === 'trial'
+        ? billingAccount?.trialExpiresAtIso
+        : activePlanMeta.isPaidPlan
+          ? billingAccount?.planExpiresAtIso
+          : undefined;
+    if (!expiryIso) return null;
+    const endMs = Date.parse(expiryIso);
+    const nowMs = Date.now();
+    if (!Number.isFinite(endMs) || endMs <= nowMs) return null;
+    const daysLeft = Math.max(1, Math.ceil((endMs - nowMs) / (1000 * 60 * 60 * 24)));
+    const startMs = startIso ? Date.parse(startIso) : endMs - (activePlanMeta.durationDays || 28) * 86400000;
+    const totalMs = Math.max(86400000, endMs - startMs);
+    const elapsedMs = Math.max(0, Math.min(totalMs, nowMs - startMs));
+    const totalDays = Math.max(1, Math.round(totalMs / 86400000));
+    const pct = Math.min(100, Math.max(6, Math.round((elapsedMs / totalMs) * 100)));
+    return { daysLeft, totalDays, pct };
+  }, [effectivePlanId, billingAccount, activePlanMeta]);
+
   const userInitial = (profile.displayName || profile.email || 'S').slice(0, 1).toUpperCase();
 
   return (
@@ -816,6 +860,57 @@ export function ConanChatWorkspace({
           )}
         </div>
 
+        {/* Live Plan & Payment Track Card */}
+        <div className="border-t border-white/8 px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => setBillingModalOpen(true)}
+            className="w-full rounded-xl border border-indigo-400/25 bg-indigo-500/[0.08] p-3 text-left transition-colors hover:border-indigo-300/45 hover:bg-indigo-500/[0.14]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-xs font-semibold text-white">
+                {activePlanMeta.shortName}
+              </span>
+              {latestPendingTx ? (
+                <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                  <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                  UPI Pending
+                </span>
+              ) : activeValidityTrack ? (
+                <span className="font-mono-tabular text-[11px] font-semibold text-emerald-300">
+                  {activeValidityTrack.daysLeft}d left
+                </span>
+              ) : (
+                <span className="text-[10px] font-semibold text-indigo-300">
+                  ₹50 / 28d
+                </span>
+              )}
+            </div>
+
+            {latestPendingTx ? (
+              <p className="mt-1.5 truncate font-mono-tabular text-[10px] text-amber-100/90">
+                ₹{latestPendingTx.amountInr} · UTR {latestPendingTx.upiReferenceId}
+              </p>
+            ) : activeValidityTrack ? (
+              <div className="mt-2">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-emerald-400"
+                    style={{ width: `${activeValidityTrack.pct}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 font-mono-tabular text-[10px] text-slate-400">
+                  {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns today · Track plan
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1 font-mono-tabular text-[10px] text-slate-400">
+                {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns left today · View plans
+              </p>
+            )}
+          </button>
+        </div>
+
         {/* Account Section at Bottom */}
         <div className="border-t border-white/10 p-3">
           <div className="flex items-center gap-2">
@@ -903,7 +998,14 @@ export function ConanChatWorkspace({
             >
               <CreditCard className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
               <span>{activePlanMeta.shortName}</span>
-              <span className="hidden font-mono-tabular text-indigo-300 sm:inline">
+              {latestPendingTx ? (
+                <span className="hidden text-amber-200 sm:inline">· UPI Pending</span>
+              ) : activeValidityTrack ? (
+                <span className="hidden font-mono-tabular text-emerald-300 sm:inline">
+                  · {activeValidityTrack.daysLeft}d left
+                </span>
+              ) : null}
+              <span className="hidden font-mono-tabular text-indigo-300 md:inline">
                 · {dailyTurnsRemaining} left
               </span>
             </button>

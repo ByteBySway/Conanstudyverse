@@ -223,13 +223,14 @@ export function createBillingRouter() {
       submissionId,
       planId: body.planId,
       planName: plan.name,
+      durationDays: plan.durationDays,
       amountInr: plan.priceInr,
       upiApp,
       utrNumber: cleanUtr,
       upiVpaMasked: payerUpiMasked,
       receiptNumber,
       status: 'pending_verification',
-      message: `UPI reference ${cleanUtr} recorded (${receiptNumber}). Your ${plan.name} pass will activate once payment is verified.`,
+      message: `UPI reference ${cleanUtr} recorded (${receiptNumber}). Your ${plan.name} (${plan.durationDays} days) pass is now in verification tracking and will activate automatically once verified.`,
     });
   });
 
@@ -251,7 +252,7 @@ export function createBillingRouter() {
 
     const targetUid = body.targetUserId.trim();
     const plan = getPlanConfig(body.planId);
-    const durationDays = plan.durationDays || 30;
+    const durationDays = plan.durationDays || 28;
     const now = Date.now();
     const startsAtIso = new Date(now).toISOString();
     const expiresAtIso = new Date(now + durationDays * 24 * 60 * 60 * 1000).toISOString();
@@ -284,6 +285,8 @@ export function createBillingRouter() {
       ok: true,
       targetUserId: targetUid,
       planId: body.planId,
+      planName: plan.name,
+      durationDays,
       startsAtIso,
       expiresAtIso,
       receiptNumber,

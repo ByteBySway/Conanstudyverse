@@ -99,7 +99,9 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
         lastPaymentId: tx.upiReferenceId || approved.receiptNumber,
       });
 
-      setSuccessText(`Verified UTR ${tx.upiReferenceId || tx.receiptNumber} and activated ${tx.planId}.`);
+      setSuccessText(
+        `Verified UTR ${tx.upiReferenceId || tx.receiptNumber} and activated ${approved.planName} (${approved.durationDays} days).`,
+      );
       await loadAnalytics();
     } catch (err) {
       setErrorText(formatFirestoreErrorForUi(err, 'Could not verify UPI payment.'));
@@ -270,7 +272,7 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
                       <dd className="font-mono-tabular text-white">{firestoreData.planBreakdown.trial}</dd>
                     </div>
                     <div className="flex justify-between">
-                      <dt className="text-slate-400">Conan Plus Monthly (₹50)</dt>
+                      <dt className="text-slate-400">Conan Plus 28-Day (₹50)</dt>
                       <dd className="font-mono-tabular text-white">{firestoreData.planBreakdown.plus_monthly}</dd>
                     </div>
                     <div className="flex justify-between">
