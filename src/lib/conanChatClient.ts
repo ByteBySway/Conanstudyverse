@@ -75,6 +75,7 @@ export async function streamConanChatReply(params: {
   model: ConanModelId;
   entitlementToken?: string;
   attachment?: ConanAttachment | null;
+  regenerate?: boolean;
   signal?: AbortSignal;
   onDelta: (deltaText: string, accumulated: string) => void;
 }): Promise<ChatStreamDoneResult> {
@@ -97,6 +98,7 @@ export async function streamConanChatReply(params: {
       board: params.board,
       model: params.model,
       entitlementToken: params.entitlementToken || undefined,
+      regenerate: params.regenerate ? true : undefined,
       attachment: params.attachment
         ? {
             kind: params.attachment.kind,

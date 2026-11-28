@@ -12,7 +12,7 @@ import {
   parseLocationRoute,
   resolveSiteOrigin,
 } from './src/lib/seo.ts';
-import { attachApiMiddleware } from './api/_server/createApiApp.ts';
+import { attachApiMiddleware } from './api/_server/createApiApp.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

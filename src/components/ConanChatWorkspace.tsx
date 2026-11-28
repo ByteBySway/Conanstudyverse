@@ -410,6 +410,7 @@ export function ConanChatWorkspace({
         model: selectedModel,
         entitlementToken: billingAccount?.entitlementToken,
         attachment: params.currentAttachment,
+        regenerate: Boolean(params.replaceMessageId),
         signal: controller.signal,
         onDelta: (_delta, accumulated) => {
           setStreamingContent(accumulated);
@@ -626,9 +627,12 @@ export function ConanChatWorkspace({
 
   const activePlanMeta =
     FALLBACK_PLANS.find((p) => p.id === effectivePlanId) || FALLBACK_PLANS[0];
+  const todayUtcDate = new Date().toISOString().slice(0, 10);
+  const dailyTurnsUsedToday =
+    billingAccount?.dailyResetDate === todayUtcDate ? (billingAccount?.dailyTurnsUsed ?? 0) : 0;
   const dailyTurnsRemaining = Math.max(
     0,
-    activePlanMeta.dailyTurnLimit - (billingAccount?.dailyTurnsUsed ?? 0),
+    activePlanMeta.dailyTurnLimit - dailyTurnsUsedToday,
   );
 
   const userInitial = (profile.displayName || profile.email || 'S').slice(0, 1).toUpperCase();

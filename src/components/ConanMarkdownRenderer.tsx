@@ -61,9 +61,25 @@ function CodeBlock({
   );
 }
 
+function normalizeMathDelimiters(raw: string): string {
+  if (!raw || (!raw.includes('\\(') && !raw.includes('\\['))) {
+    return raw;
+  }
+  const segments = raw.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return segments
+    .map((segment, index) => {
+      if (index % 2 === 1) return segment;
+      return segment
+        .replace(/\\\[([\s\S]+?)\\\]/g, (_m, expr: string) => `\n$$\n${expr.trim()}\n$$\n`)
+        .replace(/\\\((.+?)\\\)/g, (_m, expr: string) => `$${expr.trim()}$`);
+    })
+    .join('');
+}
+
 export const ConanMarkdownRenderer = memo(function ConanMarkdownRenderer({
   content,
 }: ConanMarkdownRendererProps) {
+  const normalizedContent = normalizeMathDelimiters(content);
   return (
     <div className="conan-markdown space-y-3 text-[15px] leading-7 text-slate-100">
       <ReactMarkdown
@@ -150,7 +166,7 @@ export const ConanMarkdownRenderer = memo(function ConanMarkdownRenderer({
           },
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </div>
   );

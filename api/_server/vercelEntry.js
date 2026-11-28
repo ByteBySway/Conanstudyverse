@@ -1,21 +1,15 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { Express } from 'express';
-import { createApiApp } from './createApiApp.ts';
+import { createApiApp } from './createApiApp.js';
 
-let cachedApp: Express | null = null;
+let cachedApp = null;
 
-function getApiApp(): Express {
+function getApiApp() {
   if (!cachedApp) {
     cachedApp = createApiApp();
   }
   return cachedApp;
 }
 
-/**
- * Normalize req.url when Vercel rewrites /api/<subpath> to /api/index?__conanPath=<subpath>.
- * Preserves any other query parameters and leaves already-original /api/<subpath> URLs intact.
- */
-function normalizeVercelApiUrl(req: IncomingMessage): void {
+function normalizeVercelApiUrl(req) {
   const rawUrl = req.url || '/api';
   try {
     const parsed = new URL(rawUrl, 'https://conanstudy.co.in');
@@ -37,27 +31,16 @@ function normalizeVercelApiUrl(req: IncomingMessage): void {
   }
 }
 
-/**
- * Vercel's Node runtime attaches a getter-only `body` property on `req`.
- * Express `body-parser` attempts `req.body = ...`, which throws a TypeError in ESM strict mode.
- * Safely read any pre-parsed body and replace the descriptor with a writable data property.
- */
-function normalizeVercelRequestBody(req: IncomingMessage): void {
-  const mutableReq = req as IncomingMessage & {
-    body?: unknown;
-    _body?: boolean;
-    rawBody?: Buffer;
-  };
-
-  const desc = Object.getOwnPropertyDescriptor(mutableReq, 'body');
+function normalizeVercelRequestBody(req) {
+  const desc = Object.getOwnPropertyDescriptor(req, 'body');
   if (!desc) return;
 
-  let preParsedBody: unknown = undefined;
+  let preParsedBody = undefined;
   let hasPreParsedBody = false;
 
   if (desc.get) {
     try {
-      const value = mutableReq.body;
+      const value = req.body;
       if (value !== undefined) {
         preParsedBody = value;
         hasPreParsedBody = true;
@@ -73,25 +56,25 @@ function normalizeVercelRequestBody(req: IncomingMessage): void {
   }
 
   if (desc.configurable) {
-    delete mutableReq.body;
+    delete req.body;
   }
 
   if (hasPreParsedBody) {
-    Object.defineProperty(mutableReq, 'body', {
+    Object.defineProperty(req, 'body', {
       value: preParsedBody,
       writable: true,
       enumerable: true,
       configurable: true,
     });
-    mutableReq._body = true;
-    if (!mutableReq.rawBody) {
+    req._body = true;
+    if (!req.rawBody) {
       try {
         if (typeof preParsedBody === 'string') {
-          mutableReq.rawBody = Buffer.from(preParsedBody, 'utf8');
+          req.rawBody = Buffer.from(preParsedBody, 'utf8');
         } else if (Buffer.isBuffer(preParsedBody)) {
-          mutableReq.rawBody = preParsedBody;
+          req.rawBody = preParsedBody;
         } else if (preParsedBody && typeof preParsedBody === 'object') {
-          mutableReq.rawBody = Buffer.from(JSON.stringify(preParsedBody), 'utf8');
+          req.rawBody = Buffer.from(JSON.stringify(preParsedBody), 'utf8');
         }
       } catch {
         // Ignore rawBody serialization failure
@@ -100,11 +83,8 @@ function normalizeVercelRequestBody(req: IncomingMessage): void {
   }
 }
 
-export default async function handler(
-  req: IncomingMessage,
-  res: ServerResponse,
-): Promise<void> {
-  let app: Express;
+export default async function handler(req, res) {
+  let app;
   try {
     normalizeVercelApiUrl(req);
     normalizeVercelRequestBody(req);
@@ -127,7 +107,7 @@ export default async function handler(
     return;
   }
 
-  return new Promise<void>((resolve) => {
+  return new Promise((resolve) => {
     let settled = false;
     const finish = () => {
       if (!settled) {
@@ -140,28 +120,24 @@ export default async function handler(
     res.once('close', finish);
 
     try {
-      app(
-        req as unknown as Parameters<Express>[0],
-        res as unknown as Parameters<Express>[1],
-        (err?: unknown) => {
-          if (err) {
-            console.error('[CONAN AI Vercel API Error]', err);
-            if (!res.headersSent) {
-              res.statusCode = 500;
-              res.setHeader('Content-Type', 'application/json; charset=utf-8');
-              res.end(
-                JSON.stringify({
-                  ok: false,
-                  error: 'CONAN AI server encountered an unexpected error. Please try again.',
-                }),
-              );
-            } else if (!res.writableEnded) {
-              res.end();
-            }
+      app(req, res, (err) => {
+        if (err) {
+          console.error('[CONAN AI Vercel API Error]', err);
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(
+              JSON.stringify({
+                ok: false,
+                error: 'CONAN AI server encountered an unexpected error. Please try again.',
+              }),
+            );
+          } else if (!res.writableEnded) {
+            res.end();
           }
-          finish();
-        },
-      );
+        }
+        finish();
+      });
     } catch (err) {
       console.error('[CONAN AI Vercel Handler Crash]', err);
       if (!res.headersSent) {

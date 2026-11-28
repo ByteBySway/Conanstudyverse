@@ -1,69 +1,4 @@
-export type ConanSelectableModelId =
-  | 'conan-auto'
-  | 'gemini-4-hydrogen'
-  | 'gemini-3.1-flash-lite';
-
-export type GeminiExecutionModelId = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
-
-export type ConanThinkingTier = 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
-
-export type PlanTierId =
-  | 'free'
-  | 'trial'
-  | 'plus_monthly'
-  | 'plus_quarterly'
-  | 'pro_yearly';
-
-export interface ModelRateCardEntry {
-  id: GeminiExecutionModelId;
-  displayName: string;
-  tagline: string;
-  inputUsdPer1M: number;
-  cachedInputUsdPer1M: number;
-  outputUsdPer1M: number;
-  supportedThinkingLevels: ConanThinkingTier[];
-  defaultMaxOutputTokens: number;
-}
-
-export interface ConanModelOptionDto {
-  id: ConanSelectableModelId;
-  label: string;
-  tagline: string;
-}
-
-export interface SubscriptionPlanConfig {
-  id: PlanTierId;
-  name: string;
-  shortName: string;
-  badge: string;
-  billingLabel: string;
-  priceInr: number;
-  durationDays: number | null;
-  dailyTurnLimit: number;
-  dailyCoreTurnLimit: number;
-  periodTurnLimit: number | null;
-  maxContextTurns: number;
-  maxHistoryTokenBudget: number;
-  attachmentsAllowed: boolean;
-  priorityRouting: boolean;
-  isPaidPlan: boolean;
-  highlights: string[];
-  fairUseNotice: string;
-}
-
-export interface UsageCostBreakdown {
-  modelId: GeminiExecutionModelId;
-  promptTokens: number;
-  cachedInputTokens: number;
-  candidatesTokens: number;
-  thoughtsTokens: number;
-  totalTokens: number;
-  cacheHit: boolean;
-  estimatedCostUsd: number;
-  estimatedCostInr: number;
-}
-
-function readPositiveNumberEnv(name: string, fallback: number, min = 0.01, max = 1_000_000): number {
+function readPositiveNumberEnv(name, fallback, min = 0.01, max = 1_000_000) {
   const raw = (process.env[name] || '').trim();
   if (!raw) return fallback;
   const parsed = Number(raw);
@@ -73,7 +8,7 @@ function readPositiveNumberEnv(name: string, fallback: number, min = 0.01, max =
   return parsed;
 }
 
-function readPositiveIntEnv(name: string, fallback: number, min = 1, max = 1_000_000): number {
+function readPositiveIntEnv(name, fallback, min = 1, max = 1_000_000) {
   const raw = (process.env[name] || '').trim();
   if (!raw) return fallback;
   const parsed = Math.floor(Number(raw));
@@ -83,15 +18,15 @@ function readPositiveIntEnv(name: string, fallback: number, min = 1, max = 1_000
   return parsed;
 }
 
-export function getUsdToInrRate(): number {
+export function getUsdToInrRate() {
   return readPositiveNumberEnv('USD_TO_INR_RATE', 85.5, 50, 200);
 }
 
-export function getBillingSupportEmail(): string {
+export function getBillingSupportEmail() {
   return (process.env.CONAN_BILLING_SUPPORT_EMAIL || 'support@conanstudy.co.in').trim();
 }
 
-export const MODEL_RATE_CARD: Record<GeminiExecutionModelId, ModelRateCardEntry> = {
+export const MODEL_RATE_CARD = {
   'gemini-3.1-flash-lite': {
     id: 'gemini-3.1-flash-lite',
     displayName: 'Conan Swift',
@@ -114,7 +49,7 @@ export const MODEL_RATE_CARD: Record<GeminiExecutionModelId, ModelRateCardEntry>
   },
 };
 
-export const PUBLIC_SELECTABLE_MODELS: ConanModelOptionDto[] = [
+export const PUBLIC_SELECTABLE_MODELS = [
   {
     id: 'conan-auto',
     label: 'Conan Auto',
@@ -132,15 +67,7 @@ export const PUBLIC_SELECTABLE_MODELS: ConanModelOptionDto[] = [
   },
 ];
 
-export function calculateGeminiRequestCost(params: {
-  modelId: GeminiExecutionModelId;
-  promptTokens: number;
-  cachedInputTokens?: number;
-  candidatesTokens: number;
-  thoughtsTokens?: number;
-  cacheHit?: boolean;
-  usdToInrRate?: number;
-}): UsageCostBreakdown {
+export function calculateGeminiRequestCost(params) {
   const rate = MODEL_RATE_CARD[params.modelId] || MODEL_RATE_CARD['gemini-4-hydrogen'];
   const fx = params.usdToInrRate ?? getUsdToInrRate();
 
@@ -188,7 +115,7 @@ export function calculateGeminiRequestCost(params: {
   };
 }
 
-export function getConfigurablePlans(): Record<PlanTierId, SubscriptionPlanConfig> {
+export function getConfigurablePlans() {
   const trialDays = readPositiveIntEnv('CONAN_TRIAL_DAYS', 7, 1, 30);
 
   const freeDailyTurns = readPositiveIntEnv('CONAN_FREE_DAILY_TURNS', 8, 3, 100);
@@ -331,10 +258,10 @@ export function getConfigurablePlans(): Record<PlanTierId, SubscriptionPlanConfi
   };
 }
 
-export function getPlanConfig(planId: string): SubscriptionPlanConfig {
+export function getPlanConfig(planId) {
   const plans = getConfigurablePlans();
   if (planId in plans) {
-    return plans[planId as PlanTierId];
+    return plans[planId];
   }
   return plans.free;
 }

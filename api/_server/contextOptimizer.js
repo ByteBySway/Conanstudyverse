@@ -1,43 +1,24 @@
 import crypto from 'node:crypto';
-import type { GeminiExecutionModelId } from './pricingAndModels.ts';
 
-export interface HistoryTurn {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface OptimizedContextResult {
-  turns: HistoryTurn[];
-  summaryPrefix: string | null;
-  trimmedTurnsCount: number;
-  estimatedInputTokens: number;
-  budgetAppliedTokens: number;
-}
-
-export function estimateTokens(text: string): number {
+export function estimateTokens(text) {
   if (!text) return 0;
-  // Mixed English, Hinglish, Hindi Devanagari & LaTeX averages ~3.8 chars per token
   return Math.max(1, Math.ceil(text.length / 3.8));
 }
 
-function normalizeSentenceSnippet(raw: string, maxLen: number): string {
+function normalizeSentenceSnippet(raw, maxLen) {
   const collapsed = raw.replace(/\s+/g, ' ').trim();
   if (collapsed.length <= maxLen) return collapsed;
   return `${collapsed.slice(0, Math.max(0, maxLen - 3))}...`;
 }
 
-export function buildRollingConversationSummary(
-  droppedTurns: HistoryTurn[],
-  maxSummaryChars = 950,
-): string {
+export function buildRollingConversationSummary(droppedTurns, maxSummaryChars = 950) {
   if (droppedTurns.length === 0) return '';
 
-  const bullets: string[] = [];
+  const bullets = [];
   for (let i = 0; i < droppedTurns.length; i++) {
     const turn = droppedTurns[i];
     const speaker = turn.role === 'user' ? 'Student' : 'CONAN';
     const snippetMax = turn.role === 'user' ? 110 : 140;
-    // Extract first meaningful line or sentence to preserve topic, formulas, or conclusions
     const firstNonEmpty =
       turn.content
         .split('\n')
@@ -57,15 +38,7 @@ export function buildRollingConversationSummary(
   return summary.trim();
 }
 
-export function optimizeConversationContext(
-  messages: HistoryTurn[],
-  options?: {
-    maxContextTurns?: number;
-    maxHistoryTokenBudget?: number;
-    maxHistoricalTurnChars?: number;
-    hasAttachment?: boolean;
-  },
-): OptimizedContextResult {
+export function optimizeConversationContext(messages, options) {
   const maxContextTurns = Math.max(2, options?.maxContextTurns ?? 10);
   const maxHistoryTokenBudget = Math.max(800, options?.maxHistoryTokenBudget ?? 4200);
   const maxHistoricalTurnChars = Math.max(400, options?.maxHistoricalTurnChars ?? 1800);
@@ -85,10 +58,9 @@ export function optimizeConversationContext(
   const earlier = messages.slice(0, -1);
 
   let usedTokens = estimateTokens(latestTurn.content) + attachmentTokenAllowance;
-  const keptEarlier: HistoryTurn[] = [];
+  const keptEarlier = [];
   let droppedStartCount = 0;
 
-  // Walk backwards from most recent historical turn, keeping turns within turn & token caps
   for (let i = earlier.length - 1; i >= 0; i--) {
     if (keptEarlier.length + 1 >= maxContextTurns) {
       droppedStartCount = i + 1;
@@ -126,31 +98,14 @@ export function optimizeConversationContext(
   };
 }
 
-interface CachedResponseEntry {
-  text: string;
-  modelUsed: GeminiExecutionModelId;
-  promptTokensEstimate: number;
-  outputTokensEstimate: number;
-  createdAtMs: number;
-  hits: number;
-}
-
 export class ConanResponseCache {
-  private readonly store = new Map<string, CachedResponseEntry>();
-  private readonly maxEntries: number;
-  private readonly ttlMs: number;
-
   constructor(maxEntries = 300, ttlMs = 30 * 60 * 1000) {
+    this.store = new Map();
     this.maxEntries = maxEntries;
     this.ttlMs = ttlMs;
   }
 
-  public isCacheEligible(params: {
-    turnsCount: number;
-    hasAttachment: boolean;
-    needsWebSearch: boolean;
-    prompt: string;
-  }): boolean {
+  isCacheEligible(params) {
     if (params.hasAttachment || params.needsWebSearch || params.turnsCount !== 1) {
       return false;
     }
@@ -158,20 +113,13 @@ export class ConanResponseCache {
     if (trimmed.length < 12 || trimmed.length > 480) {
       return false;
     }
-    // Skip personal/conversational prompts so only reusable educational doubts are cached
     if (/\b(my |i am|i'm|remember|previous|above|earlier|hello|hi|hey|thanks|thank you)\b/i.test(trimmed)) {
       return false;
     }
     return true;
   }
 
-  public buildKey(params: {
-    selectedClass: string;
-    board: string;
-    modelId: GeminiExecutionModelId;
-    thinkingLevel: string;
-    prompt: string;
-  }): string {
+  buildKey(params) {
     const normalizedPrompt = params.prompt
       .toLowerCase()
       .replace(/\s+/g, ' ')
@@ -184,24 +132,20 @@ export class ConanResponseCache {
       .digest('hex');
   }
 
-  public get(key: string): CachedResponseEntry | null {
+  get(key) {
     const entry = this.store.get(key);
     if (!entry) return null;
     if (Date.now() - entry.createdAtMs > this.ttlMs) {
       this.store.delete(key);
       return null;
     }
-    // Refresh LRU order
     this.store.delete(key);
     entry.hits += 1;
     this.store.set(key, entry);
     return entry;
   }
 
-  public set(
-    key: string,
-    value: Omit<CachedResponseEntry, 'createdAtMs' | 'hits'>,
-  ): void {
+  set(key, value) {
     if (!value.text || value.text.length < 24 || value.text.length > 12_000) {
       return;
     }
@@ -218,7 +162,7 @@ export class ConanResponseCache {
     });
   }
 
-  public getStats(): { entries: number; maxEntries: number; ttlMinutes: number } {
+  getStats() {
     return {
       entries: this.store.size,
       maxEntries: this.maxEntries,
@@ -228,17 +172,14 @@ export class ConanResponseCache {
 }
 
 export class DuplicateRequestGuard {
-  private readonly inFlight = new Map<string, number>();
-  private readonly recentCompleted = new Map<string, number>();
-  private readonly cooldownMs: number;
-  private readonly staleInFlightMs: number;
-
   constructor(cooldownMs = 2500, staleInFlightMs = 90_000) {
+    this.inFlight = new Map();
+    this.recentCompleted = new Map();
     this.cooldownMs = cooldownMs;
     this.staleInFlightMs = staleInFlightMs;
   }
 
-  private makeKey(userId: string, prompt: string, hasAttachment: boolean): string {
+  makeKey(userId, prompt, hasAttachment) {
     const normalized = `${userId}:${hasAttachment ? 'att' : 'txt'}:${prompt
       .replace(/\s+/g, ' ')
       .trim()
@@ -246,11 +187,7 @@ export class DuplicateRequestGuard {
     return crypto.createHash('sha256').update(normalized).digest('hex');
   }
 
-  public acquire(
-    userId: string,
-    prompt: string,
-    hasAttachment: boolean,
-  ): { allowed: true; lockKey: string } | { allowed: false; reason: 'in_flight' | 'rapid_repeat'; message: string } {
+  acquire(userId, prompt, hasAttachment, allowImmediateRepeat = false) {
     const now = Date.now();
     this.prune(now);
 
@@ -264,27 +201,29 @@ export class DuplicateRequestGuard {
       };
     }
 
-    const lastFinishedAt = this.recentCompleted.get(lockKey);
-    if (lastFinishedAt !== undefined && now - lastFinishedAt < this.cooldownMs) {
-      return {
-        allowed: false,
-        reason: 'rapid_repeat',
-        message: 'Duplicate request detected. Please wait a couple of seconds before resending.',
-      };
+    if (!allowImmediateRepeat) {
+      const lastFinishedAt = this.recentCompleted.get(lockKey);
+      if (lastFinishedAt !== undefined && now - lastFinishedAt < this.cooldownMs) {
+        return {
+          allowed: false,
+          reason: 'rapid_repeat',
+          message: 'Duplicate request detected. Please wait a couple of seconds before resending.',
+        };
+      }
     }
 
     this.inFlight.set(lockKey, now);
     return { allowed: true, lockKey };
   }
 
-  public release(lockKey: string, markCooldown: boolean): void {
+  release(lockKey, markCooldown) {
     this.inFlight.delete(lockKey);
     if (markCooldown) {
       this.recentCompleted.set(lockKey, Date.now());
     }
   }
 
-  private prune(now: number): void {
+  prune(now) {
     if (this.inFlight.size > 1000) {
       for (const [k, ts] of this.inFlight.entries()) {
         if (now - ts >= this.staleInFlightMs) this.inFlight.delete(k);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { MotionConfig } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
@@ -16,13 +16,26 @@ import {
 } from './lib/seo';
 import type { ConanProfile } from './types/conan';
 
-const SubjectFlashcardsSection = lazy(() =>
+function lazyWithRetry<T extends ComponentType<any>>(
+  loader: () => Promise<{ default: T }>,
+) {
+  return lazy(async () => {
+    try {
+      return await loader();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return loader();
+    }
+  });
+}
+
+const SubjectFlashcardsSection = lazyWithRetry(() =>
   import('./components/SubjectFlashcardsSection').then((m) => ({
     default: m.SubjectFlashcardsSection,
   })),
 );
 
-const ConanVisionFooter = lazy(() =>
+const ConanVisionFooter = lazyWithRetry(() =>
   import('./components/ConanVisionFooter').then((m) => ({
     default: m.ConanVisionFooter,
   })),

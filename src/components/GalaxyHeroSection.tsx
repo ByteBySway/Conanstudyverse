@@ -1,10 +1,11 @@
-import { lazy, Suspense, useRef } from 'react';
-import { motion, useScroll, useTransform } from 'motion/react';
+import { Component, lazy, Suspense, useRef, type ComponentType, type ReactNode } from 'react';
+import { motion, useScroll, useTransform, type MotionValue } from 'motion/react';
 import { ArrowDown, ChevronRight } from 'lucide-react';
 
-const GalaxyEarthStage3D = lazy(() =>
-  import('./GalaxyEarthStage3D').then((m) => ({ default: m.GalaxyEarthStage3D })),
-);
+interface Stage3DProps {
+  scrollMotionValue: MotionValue<number>;
+  reducedMotion: boolean;
+}
 
 function CosmicEarthFallback() {
   return (
@@ -19,6 +20,41 @@ function CosmicEarthFallback() {
       </div>
     </div>
   );
+}
+
+async function loadGalaxyEarthStage3D(): Promise<{ default: ComponentType<Stage3DProps> }> {
+  try {
+    const mod = await import('./GalaxyEarthStage3D');
+    return { default: mod.GalaxyEarthStage3D };
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    try {
+      const mod = await import('./GalaxyEarthStage3D');
+      return { default: mod.GalaxyEarthStage3D };
+    } catch {
+      return { default: () => <CosmicEarthFallback /> };
+    }
+  }
+}
+
+const GalaxyEarthStage3D = lazy(loadGalaxyEarthStage3D);
+
+class Stage3DErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return <CosmicEarthFallback />;
+    }
+    return this.props.children;
+  }
 }
 
 interface GalaxyHeroSectionProps {
@@ -52,12 +88,14 @@ export function GalaxyHeroSection({
       <div className="sticky top-0 h-screen min-h-[640px] w-full overflow-hidden">
         {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth (lazy-loaded so hero paints immediately) */}
         <div className="absolute inset-0 z-0">
-          <Suspense fallback={<CosmicEarthFallback />}>
-            <GalaxyEarthStage3D
-              scrollMotionValue={scrollYProgress}
-              reducedMotion={reducedMotion}
-            />
-          </Suspense>
+          <Stage3DErrorBoundary>
+            <Suspense fallback={<CosmicEarthFallback />}>
+              <GalaxyEarthStage3D
+                scrollMotionValue={scrollYProgress}
+                reducedMotion={reducedMotion}
+              />
+            </Suspense>
+          </Stage3DErrorBoundary>
         </div>
 
         {/* Subtle atmospheric radial vignette keeping monochrome contrast crisp */}

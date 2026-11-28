@@ -8,7 +8,7 @@
   "functions": {
     "api/server.js": {
       "maxDuration": 60,
-      "includeFiles": "firebase-applet-config.json"
+      "includeFiles": "{api/_server/**,firebase-applet-config.json}"
     },
     "api/health.ts": {
       "maxDuration": 15

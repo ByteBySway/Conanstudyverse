@@ -1,15 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth, type Auth } from 'firebase-admin/auth';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 
 const FALLBACK_PROJECT_ID = 'august-xray-kk4jk';
 
-let cachedProjectId: string | null = null;
-let cachedAuth: Auth | null = null;
+let cachedProjectId = null;
+let cachedAuth = null;
 
-function getModuleDir(): string {
+function getModuleDir() {
   try {
     return path.dirname(fileURLToPath(import.meta.url));
   } catch {
@@ -17,7 +17,7 @@ function getModuleDir(): string {
   }
 }
 
-export function getFirebaseProjectId(): string {
+export function getFirebaseProjectId() {
   if (cachedProjectId) return cachedProjectId;
 
   const envProjectId = (
@@ -41,7 +41,7 @@ export function getFirebaseProjectId(): string {
     try {
       if (fs.existsSync(configPath)) {
         const raw = fs.readFileSync(configPath, 'utf8');
-        const parsed = JSON.parse(raw) as { projectId?: unknown };
+        const parsed = JSON.parse(raw);
         if (typeof parsed.projectId === 'string' && parsed.projectId.trim()) {
           cachedProjectId = parsed.projectId.trim();
           return cachedProjectId;
@@ -56,14 +56,14 @@ export function getFirebaseProjectId(): string {
   return cachedProjectId;
 }
 
-export function getAdminApp(): App {
+export function getAdminApp() {
   if (getApps().length > 0) {
     return getApp();
   }
   return initializeApp({ projectId: getFirebaseProjectId() });
 }
 
-export function getAdminAuth(): Auth {
+export function getAdminAuth() {
   if (cachedAuth) return cachedAuth;
   cachedAuth = getAuth(getAdminApp());
   return cachedAuth;

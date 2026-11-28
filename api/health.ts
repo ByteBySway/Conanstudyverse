@@ -22,6 +22,8 @@ export default function handler(req: IncomingMessage, res: ServerResponse): void
       service: 'conan-ai',
       environment: process.env.NODE_ENV || 'production',
       apiEntry: 'server.js',
+      runtime: 'native-esm-js',
+      buildRevision: '2026-11-28-esm-v2',
       aiConfigured: Boolean((process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim()),
       timestamp: new Date().toISOString(),
     }),

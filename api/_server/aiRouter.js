@@ -1,40 +1,9 @@
 import crypto from 'node:crypto';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
-import {
-  calculateGeminiRequestCost,
-  MODEL_RATE_CARD,
-  type ConanSelectableModelId,
-  type ConanThinkingTier,
-  type GeminiExecutionModelId,
-  type UsageCostBreakdown,
-} from './pricingAndModels.ts';
-import { estimateTokens } from './contextOptimizer.ts';
+import { calculateGeminiRequestCost, MODEL_RATE_CARD } from './pricingAndModels.js';
+import { estimateTokens } from './contextOptimizer.js';
 
-export type TaskCategory =
-  | 'SIMPLE_QUESTION'
-  | 'MATH_PROBLEM'
-  | 'COMPLEX_REASONING'
-  | 'SCIENCE_EXPLANATION'
-  | 'CODING_ASSISTANCE'
-  | 'WRITING_AND_LANGUAGE'
-  | 'LONG_FORM_ANSWER'
-  | 'EXAM_PREPARATION'
-  | 'GENERAL_CONVERSATION';
-
-export type TaskComplexity = 'low' | 'medium' | 'high';
-
-export interface ConanSystemConfig {
-  activeProvider: 'gemini';
-  defaultModel: ConanSelectableModelId;
-  taskModelMapping: Record<TaskCategory, GeminiExecutionModelId>;
-  dailyRequestLimit: number;
-  maxInputChars: number;
-  retryAttempts: number;
-  upstreamTimeoutMs: number;
-  chunkIdleTimeoutMs: number;
-}
-
-export const DEFAULT_CONFIG: ConanSystemConfig = {
+export const DEFAULT_CONFIG = {
   activeProvider: 'gemini',
   defaultModel: 'conan-auto',
   taskModelMapping: {
@@ -55,84 +24,58 @@ export const DEFAULT_CONFIG: ConanSystemConfig = {
   chunkIdleTimeoutMs: 22_000,
 };
 
-export interface TaskClassificationResult {
-  taskCategory: TaskCategory;
-  complexity: TaskComplexity;
-}
-
-export interface RoutingPlan {
-  requestedMode: ConanSelectableModelId;
-  targetModel: GeminiExecutionModelId;
-  thinkingTier: ConanThinkingTier;
-  taskCategory: TaskCategory;
-  complexity: TaskComplexity;
-  enableSearch: boolean;
-}
-
-export interface AiTelemetryRecord {
-  requestId: string;
-  userId: string;
-  requestedMode: ConanSelectableModelId;
-  modelUsed: GeminiExecutionModelId;
-  taskCategory: TaskCategory;
-  complexity: TaskComplexity;
-  thinkingTier: ConanThinkingTier;
-  finishReason: string;
-  usage: UsageCostBreakdown;
-  latencyMs: number;
-  timestampIso: string;
-  status: 'success' | 'rate_limited' | 'error';
-  errorCode?: string;
-}
-
 const MAX_TELEMETRY_BUFFER = 250;
-const telemetryRingBuffer: AiTelemetryRecord[] = [];
+const telemetryRingBuffer = [];
 
-export function recordAiTelemetry(entry: AiTelemetryRecord): void {
+export function recordAiTelemetry(entry) {
   telemetryRingBuffer.push(entry);
   if (telemetryRingBuffer.length > MAX_TELEMETRY_BUFFER) {
     telemetryRingBuffer.shift();
   }
 }
 
-export function getRecentAiTelemetry(limit = 50): AiTelemetryRecord[] {
+export function getRecentAiTelemetry(limit = 50) {
   const safeLimit = Math.max(1, Math.min(MAX_TELEMETRY_BUFFER, limit));
   return telemetryRingBuffer.slice(-safeLimit).reverse();
 }
 
-export function classifyTaskAndComplexity(
-  prompt: string,
-  options?: { hasAttachment?: boolean; turnsCount?: number },
-): TaskClassificationResult {
-  const trimmed = prompt.trim();
-  const lower = trimmed.toLowerCase();
+export function classifyTaskAndComplexity(prompt, options) {
+  const trimmed = String(prompt || '').trim();
+  const withoutUrls = trimmed.replace(/https?:\/\/\S+/gi, ' ');
+  const lower = withoutUrls.toLowerCase();
   const hasAttachment = Boolean(options?.hasAttachment);
   const turnsCount = options?.turnsCount ?? 1;
 
+  const hasAlgebraicEquation =
+    /(?:[a-z]\s*\^\s*\d+|\b\d*[a-z]\s*[+\-*/]\s*\d+[a-z]?\s*=|=\s*[-+]?\d+|\b(?:sin|cos|tan|cot|sec|cosec|log|ln)\s*\(|\bdy\/dx\b|\\frac|\\int|\\sqrt|\\sum)/i.test(
+      withoutUrls,
+    );
+
   const isComplexMath =
-    /\b(integral|derivative|differentiate|integrate|quadratic|polynomial|trigonometry|trig|matrix|determinant|probability|permutation|combination|theorem|proof|prove that|locus|vector|calculus|equation|simultaneous|mensuration)\b/.test(
+    /\b(integral|integration|derivative|differentiate|differentiation|quadratic|polynomial|trigonometry|trig|matrix|matrices|determinant|probability|permutation|combination|theorem|proof|prove that|locus|vector|calculus|equation|simultaneous|mensuration|arithmetic progression|geometric progression)\b/.test(
       lower,
-    ) || /[\^=+\-*/]{2,}|\\frac|\\int|\\sqrt/.test(trimmed);
+    ) || hasAlgebraicEquation;
 
   const isSimpleMath =
-    /\b(solve|calculate|find value|math|maths|algebra|geometry|lcm|hcf|percentage|ratio)\b/.test(
+    /\b(solve|calculate|find value|find the value|math|maths|algebra|geometry|lcm|hcf|percentage|ratio|factorise|factorize|simplify)\b/.test(
       lower,
     );
 
   if (isComplexMath || isSimpleMath) {
-    const complexity: TaskComplexity =
+    const complexity =
       isComplexMath || hasAttachment || trimmed.length > 260 ? 'high' : 'medium';
     return { taskCategory: 'MATH_PROBLEM', complexity };
   }
 
   if (
-    /\b(exam|board|cbse|icse|ncert|sample paper|marks|1 mark|2 mark|3 mark|5 mark|marking scheme|revision notes|question paper|syllabus|pyq|blueprint|mock test)\b/.test(
+    /\b(exam|board|cbse|icse|ncert|sample paper|marks|1 mark|2 mark|3 mark|5 mark|marking scheme|revision notes|question paper|syllabus|pyq|blueprint|mock test|important questions?|imp questions?|vvi|expected questions?|previous year)\b/.test(
       lower,
     )
   ) {
-    const complexity: TaskComplexity =
-      /\b(5 mark|sample paper|question paper|mock test|revision notes|blueprint)\b/.test(lower) ||
-      trimmed.length > 240
+    const complexity =
+      /\b(5 mark|sample paper|question paper|mock test|revision notes|blueprint|important questions?|imp questions?|previous year|pyq)\b/.test(
+        lower,
+      ) || trimmed.length > 240
         ? 'high'
         : 'medium';
     return { taskCategory: 'EXAM_PREPARATION', complexity };
@@ -143,7 +86,7 @@ export function classifyTaskAndComplexity(
       lower,
     )
   ) {
-    const complexity: TaskComplexity =
+    const complexity =
       /\b(debug|algorithm|recursion|optimize|full program|sql|c\+\+)\b/.test(lower) ||
       trimmed.length > 220
         ? 'high'
@@ -161,16 +104,17 @@ export function classifyTaskAndComplexity(
   }
 
   if (
-    /\b(explain|why|how|samjhao|physics|chemistry|biology|history|geography|political science|civics|economics|photosynthesis|circuit|atom|molecule|gravity|force|constitution|gdp|respiration|refraction)\b/.test(
+    /\b(explain|why|how|samjhao|samjha|batao|science|physics|chemistry|biology|history|geography|political science|civics|economics|photosynthesis|circuit|atom|molecule|gravity|force|newton|constitution|gdp|respiration|refraction|reflection|electricity|magnetism|chemical reaction|periodic table|ohm|numericals?)\b/.test(
       lower,
     )
   ) {
-    const complexity: TaskComplexity =
+    const complexity =
       hasAttachment ||
       trimmed.length > 220 ||
-      /\b(step by step|in detail|mechanism|diagram|derivation|numerical)\b/.test(lower)
+      /\b(step by step|in detail|mechanism|diagram|derivation|numericals?|laws? of)\b/.test(lower)
         ? 'high'
-        : /\b(define|short note|1 line|brief|what is)\b/.test(lower) && trimmed.length < 110
+        : /\b(define|short note|1 line|brief|what is|kya hai|kya hota hai)\b/.test(lower) &&
+            trimmed.length < 110
           ? 'low'
           : 'medium';
     return { taskCategory: 'SCIENCE_EXPLANATION', complexity };
@@ -181,7 +125,7 @@ export function classifyTaskAndComplexity(
       lower,
     )
   ) {
-    const complexity: TaskComplexity =
+    const complexity =
       trimmed.length > 250 || /\b(essay|article|story|speech)\b/.test(lower)
         ? 'medium'
         : 'low';
@@ -209,30 +153,26 @@ export function classifyTaskAndComplexity(
   };
 }
 
-export function classifyTask(prompt: string): TaskCategory {
+export function classifyTask(prompt) {
   return classifyTaskAndComplexity(prompt).taskCategory;
 }
 
-export function needsWebSearch(prompt: string): boolean {
+export function needsWebSearch(prompt) {
   return /\b(latest|recent|current|currently|today|yesterday|news|2025|2026|live|score|weather|price|update|updates|announced|who is the prime minister|who is the president)\b/i.test(
-    prompt,
+    String(prompt || ''),
   );
 }
 
-function coerceThinkingTierForModel(
-  modelId: GeminiExecutionModelId,
-  desired: ConanThinkingTier,
-): ConanThinkingTier {
-  const supported = MODEL_RATE_CARD[modelId].supportedThinkingLevels;
+function coerceThinkingTierForModel(modelId, desired) {
+  const supported = (MODEL_RATE_CARD[modelId] || MODEL_RATE_CARD['gemini-4-hydrogen']).supportedThinkingLevels;
   if (supported.includes(desired)) return desired;
-  // gemini-4-hydrogen does not allow MINIMAL -> bump to LOW
   if (modelId === 'gemini-4-hydrogen' && desired === 'MINIMAL') {
     return 'LOW';
   }
   return supported[0];
 }
 
-function toSdkThinkingLevel(tier: ConanThinkingTier): ThinkingLevel {
+function toSdkThinkingLevel(tier) {
   switch (tier) {
     case 'MINIMAL':
       return ThinkingLevel.MINIMAL;
@@ -242,10 +182,12 @@ function toSdkThinkingLevel(tier: ConanThinkingTier): ThinkingLevel {
       return ThinkingLevel.MEDIUM;
     case 'HIGH':
       return ThinkingLevel.HIGH;
+    default:
+      return ThinkingLevel.MEDIUM;
   }
 }
 
-export function normalizeRequestedMode(requestedModel?: string): ConanSelectableModelId {
+export function normalizeRequestedMode(requestedModel) {
   if (requestedModel === 'gemini-3.1-flash-lite') return 'gemini-3.1-flash-lite';
   if (requestedModel === 'gemini-4-hydrogen') return 'gemini-4-hydrogen';
   if (requestedModel === 'gemini-4-carbon' || requestedModel === 'gemini-4-neon') {
@@ -254,13 +196,7 @@ export function normalizeRequestedMode(requestedModel?: string): ConanSelectable
   return 'conan-auto';
 }
 
-export function resolveRoutingPlan(params: {
-  prompt: string;
-  requestedModel?: string;
-  hasAttachment?: boolean;
-  turnsCount?: number;
-  preferEconomy?: boolean;
-}): RoutingPlan {
+export function resolveRoutingPlan(params) {
   const requestedMode = normalizeRequestedMode(params.requestedModel);
   const { taskCategory, complexity } = classifyTaskAndComplexity(params.prompt, {
     hasAttachment: params.hasAttachment,
@@ -268,23 +204,33 @@ export function resolveRoutingPlan(params: {
   });
   const enableSearch = needsWebSearch(params.prompt);
 
-  let targetModel: GeminiExecutionModelId;
+  let targetModel;
   if (requestedMode === 'gemini-3.1-flash-lite' || requestedMode === 'gemini-4-hydrogen') {
     targetModel = requestedMode;
   } else {
-    // conan-auto: dynamic cost + intelligence routing
     if (params.hasAttachment) {
       targetModel = 'gemini-4-hydrogen';
-    } else if (complexity === 'low' && (taskCategory === 'SIMPLE_QUESTION' || taskCategory === 'GENERAL_CONVERSATION' || taskCategory === 'WRITING_AND_LANGUAGE' || taskCategory === 'SCIENCE_EXPLANATION')) {
+    } else if (
+      complexity === 'low' &&
+      (taskCategory === 'SIMPLE_QUESTION' ||
+        taskCategory === 'GENERAL_CONVERSATION' ||
+        taskCategory === 'WRITING_AND_LANGUAGE' ||
+        taskCategory === 'SCIENCE_EXPLANATION')
+    ) {
       targetModel = 'gemini-3.1-flash-lite';
-    } else if (params.preferEconomy && complexity !== 'high' && taskCategory !== 'MATH_PROBLEM' && taskCategory !== 'CODING_ASSISTANCE') {
+    } else if (
+      params.preferEconomy &&
+      complexity !== 'high' &&
+      taskCategory !== 'MATH_PROBLEM' &&
+      taskCategory !== 'CODING_ASSISTANCE'
+    ) {
       targetModel = 'gemini-3.1-flash-lite';
     } else {
       targetModel = DEFAULT_CONFIG.taskModelMapping[taskCategory] || 'gemini-4-hydrogen';
     }
   }
 
-  let desiredThinking: ConanThinkingTier = 'MEDIUM';
+  let desiredThinking = 'MEDIUM';
   if (targetModel === 'gemini-3.1-flash-lite') {
     desiredThinking = complexity === 'low' ? 'MINIMAL' : 'LOW';
   } else {
@@ -304,9 +250,9 @@ export function resolveRoutingPlan(params: {
   };
 }
 
-const userDailyUsage = new Map<string, { count: number; resetDate: string }>();
+const userDailyUsage = new Map();
 
-export function checkAndIncrementUsage(userId: string): { allowed: boolean; error?: string } {
+export function checkAndIncrementUsage(userId) {
   const today = new Date().toISOString().slice(0, 10);
   if (userDailyUsage.size > 2000) {
     for (const [k, rec] of userDailyUsage.entries()) {
@@ -332,17 +278,6 @@ export function checkAndIncrementUsage(userId: string): { allowed: boolean; erro
   return { allowed: true };
 }
 
-export interface StreamGenerationResult {
-  fullText: string;
-  modelUsed: GeminiExecutionModelId;
-  thinkingTierUsed: ConanThinkingTier;
-  finishReason: string;
-  promptTokens: number;
-  cachedInputTokens: number;
-  candidatesTokens: number;
-  thoughtsTokens: number;
-}
-
 const BLOCKED_FINISH_REASONS = new Set([
   'SAFETY',
   'PROHIBITED_CONTENT',
@@ -352,7 +287,7 @@ const BLOCKED_FINISH_REASONS = new Set([
   'IMAGE_PROHIBITED_CONTENT',
 ]);
 
-function getServerGeminiApiKey(): string {
+export function getServerGeminiApiKey() {
   return (
     process.env.GEMINI_API_KEY ||
     process.env.GOOGLE_API_KEY ||
@@ -361,25 +296,17 @@ function getServerGeminiApiKey(): string {
 }
 
 export class GeminiProviderAdapter {
-  public readonly providerName = 'gemini';
+  constructor() {
+    this.providerName = 'gemini';
+  }
 
-  public isAvailable(): boolean {
+  isAvailable() {
     return Boolean(getServerGeminiApiKey());
   }
 
-  private async runSingleAttempt(params: {
-    ai: GoogleGenAI;
-    modelId: GeminiExecutionModelId;
-    thinkingTier: ConanThinkingTier;
-    systemInstruction: string;
-    contents: Array<{ role: 'user' | 'model'; parts: Array<Record<string, unknown>> }>;
-    enableSearch: boolean;
-    disableThinking?: boolean;
-    externalSignal?: AbortSignal;
-    onDelta: (text: string) => void;
-  }): Promise<StreamGenerationResult> {
+  async runSingleAttempt(params) {
     const attemptAbort = new AbortController();
-    let timeoutReason: 'overall_timeout' | 'idle_timeout' | 'client_abort' | null = null;
+    let timeoutReason = null;
 
     const onExternalAbort = () => {
       timeoutReason = 'client_abort';
@@ -397,7 +324,7 @@ export class GeminiProviderAdapter {
       attemptAbort.abort();
     }, DEFAULT_CONFIG.upstreamTimeoutMs);
 
-    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleTimer = null;
     const resetIdleTimer = () => {
       if (idleTimer) clearTimeout(idleTimer);
       idleTimer = setTimeout(() => {
@@ -408,7 +335,9 @@ export class GeminiProviderAdapter {
     resetIdleTimer();
 
     const compatibleTier = coerceThinkingTierForModel(params.modelId, params.thinkingTier);
-    const maxOutputTokens = MODEL_RATE_CARD[params.modelId].defaultMaxOutputTokens;
+    const maxOutputTokens = (
+      MODEL_RATE_CARD[params.modelId] || MODEL_RATE_CARD['gemini-4-hydrogen']
+    ).defaultMaxOutputTokens;
 
     let fullText = '';
     let finishReason = 'FINISH_REASON_UNSPECIFIED';
@@ -495,7 +424,6 @@ export class GeminiProviderAdapter {
         throw new Error('Model returned an empty response.');
       }
 
-      // Fallback estimate only if upstream omitted usageMetadata
       if (promptTokens === 0) {
         const totalChars = params.systemInstruction.length + JSON.stringify(params.contents).length;
         promptTokens = estimateTokens('x'.repeat(totalChars));
@@ -523,15 +451,7 @@ export class GeminiProviderAdapter {
     }
   }
 
-  public async generateStream(params: {
-    model: GeminiExecutionModelId;
-    thinkingTier: ConanThinkingTier;
-    systemInstruction: string;
-    contents: Array<{ role: 'user' | 'model'; parts: Array<Record<string, unknown>> }>;
-    enableSearch?: boolean;
-    signal?: AbortSignal;
-    onDelta: (text: string) => void;
-  }): Promise<StreamGenerationResult> {
+  async generateStream(params) {
     const apiKey = getServerGeminiApiKey();
     if (!apiKey) {
       throw new Error('GEMINI_API_KEY is not configured on the server.');
@@ -546,14 +466,14 @@ export class GeminiProviderAdapter {
       },
     });
 
-    const candidateModels: GeminiExecutionModelId[] = Array.from(
-      new Set<GeminiExecutionModelId>([
+    const candidateModels = Array.from(
+      new Set([
         params.model,
         params.model === 'gemini-4-hydrogen' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen',
       ]),
     );
 
-    let lastError: unknown = null;
+    let lastError = null;
 
     for (const candidateModel of candidateModels) {
       const startMs = Date.now();
@@ -579,7 +499,7 @@ export class GeminiProviderAdapter {
           `[CONAN AI] model=${result.modelUsed} tier=${result.thinkingTierUsed} finish=${result.finishReason} tokens=${result.promptTokens}+${result.candidatesTokens} (${Date.now() - startMs}ms)`,
         );
         return result;
-      } catch (err: unknown) {
+      } catch (err) {
         lastError = err;
         const msg = err instanceof Error ? err.message : String(err);
         const isAuth = /API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(msg);
@@ -594,7 +514,6 @@ export class GeminiProviderAdapter {
           throw err;
         }
 
-        // Retry same model without search tool or thinkingConfig if unsupported by model/tier
         const isThinkingErr = /thinking|thinking_config|thinkingLevel/i.test(msg);
         if (
           (useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|search/i.test(msg))) ||
@@ -629,16 +548,24 @@ export class GeminiProviderAdapter {
 }
 
 export class MultiModelRouter {
-  private readonly geminiAdapter = new GeminiProviderAdapter();
+  constructor() {
+    this.geminiAdapter = new GeminiProviderAdapter();
+  }
 
-  public getAdapter(): GeminiProviderAdapter {
+  isConfigured() {
+    return this.geminiAdapter.isAvailable();
+  }
+
+  getAdapter() {
     if (!this.geminiAdapter.isAvailable()) {
-      throw new Error('GEMINI_API_KEY is missing or invalid. Please check Settings > Secrets.');
+      throw new Error(
+        'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in Vercel Production Environment Variables and redeploy.',
+      );
     }
     return this.geminiAdapter;
   }
 
-  public resolveModelForTask(task: TaskCategory, requestedModel?: string): GeminiExecutionModelId {
+  resolveModelForTask(task, requestedModel) {
     const mode = normalizeRequestedMode(requestedModel);
     if (mode === 'gemini-4-hydrogen' || mode === 'gemini-3.1-flash-lite') {
       return mode;
@@ -646,40 +573,14 @@ export class MultiModelRouter {
     return DEFAULT_CONFIG.taskModelMapping[task] || 'gemini-4-hydrogen';
   }
 
-  public async routeAndGenerate(params: {
-    requestId?: string;
-    userId: string;
-    prompt: string;
-    selectedClass: string;
-    board: string;
-    requestedModel?: string;
-    hasAttachment?: boolean;
-    turnsCount?: number;
-    preferEconomy?: boolean;
-    contents: Array<{ role: 'user' | 'model'; parts: Array<Record<string, unknown>> }>;
-    systemInstruction: string;
-    skipUsageIncrement?: boolean;
-    signal?: AbortSignal;
-    onDelta: (text: string) => void;
-  }): Promise<{
-    requestId: string;
-    fullText: string;
-    modelUsed: GeminiExecutionModelId;
-    requestedMode: ConanSelectableModelId;
-    taskCategory: TaskCategory;
-    complexity: TaskComplexity;
-    thinkingTier: ConanThinkingTier;
-    finishReason: string;
-    usage: UsageCostBreakdown;
-    latencyMs: number;
-  }> {
-    const requestId = params.requestId || `req_${crypto.randomUUID().slice(0, 12)}`;
+  async routeAndGenerate(params) {
     const startMs = Date.now();
+    const requestId = params.requestId || `req_${crypto.randomUUID().slice(0, 12)}`;
 
     if (!params.skipUsageIncrement) {
       const usageCheck = checkAndIncrementUsage(params.userId);
       if (!usageCheck.allowed) {
-        throw new Error(usageCheck.error || 'Rate limit exceeded.');
+        throw new Error(usageCheck.error || 'Daily study request limit reached.');
       }
     }
 
@@ -693,7 +594,7 @@ export class MultiModelRouter {
 
     const adapter = this.getAdapter();
     let attempts = 0;
-    let lastError: unknown = null;
+    let lastError = null;
 
     while (attempts < DEFAULT_CONFIG.retryAttempts) {
       let hasEmittedDelta = false;
@@ -793,11 +694,13 @@ export class MultiModelRouter {
     });
 
     if (isAuth) {
-      throw new Error('GEMINI_API_KEY is missing or invalid. Please check Settings > Secrets.');
+      throw new Error(
+        'GEMINI_API_KEY is missing or invalid on the server. Verify GEMINI_API_KEY in Vercel Production Environment Variables.',
+      );
     }
     if (isQuota) {
       throw new Error(
-        'Gemini API quota exceeded for the current key. Please wait a moment or select a billing-enabled key in Settings > Secrets.',
+        'Gemini API quota exceeded for the current key. Please wait a moment and retry.',
       );
     }
     throw new Error(rawMessage || 'Unable to get response from CONAN AI.');

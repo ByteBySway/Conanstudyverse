@@ -223,7 +223,9 @@ export function BillingDashboardModal({
 
   if (!open) return null;
 
-  const dailyUsed = billingAccount?.dailyTurnsUsed ?? 0;
+  const todayUtcDate = new Date().toISOString().slice(0, 10);
+  const dailyUsed =
+    billingAccount?.dailyResetDate === todayUtcDate ? (billingAccount?.dailyTurnsUsed ?? 0) : 0;
   const dailyLimit = activePlan.dailyTurnLimit;
   const dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
   const usagePct = Math.min(100, Math.round((dailyUsed / Math.max(1, dailyLimit)) * 100));

@@ -1,8 +1,8 @@
-import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { createBillingRouter } from './billingRoutes.ts';
-import { createConanAiRouter } from './conanAiRoutes.ts';
+import express from 'express';
+import { createBillingRouter } from './billingRoutes.js';
+import { createConanAiRouter } from './conanAiRoutes.js';
 
-function isAllowedOrigin(origin: string, reqHost?: string): boolean {
+function isAllowedOrigin(origin, reqHost) {
   const normalized = origin.trim().toLowerCase();
   if (!normalized) return false;
   if (
@@ -19,10 +19,7 @@ function isAllowedOrigin(origin: string, reqHost?: string): boolean {
     if (reqHost && parsed.host.toLowerCase() === reqHost.toLowerCase()) {
       return true;
     }
-    if (
-      parsed.hostname === 'localhost' ||
-      parsed.hostname === '127.0.0.1'
-    ) {
+    if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
       return true;
     }
     if (
@@ -37,16 +34,15 @@ function isAllowedOrigin(origin: string, reqHost?: string): boolean {
   return false;
 }
 
-export function attachApiMiddleware(app: Express): void {
+export function attachApiMiddleware(app) {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use((req: Request, _res: Response, next: NextFunction) => {
-    const mutableReq = req as Request & { _body?: boolean };
-    const desc = Object.getOwnPropertyDescriptor(mutableReq, 'body');
-    if (desc && !mutableReq._body && ((desc.get && !desc.set) || desc.writable === false)) {
+  app.use((req, _res, next) => {
+    const desc = Object.getOwnPropertyDescriptor(req, 'body');
+    if (desc && !req._body && ((desc.get && !desc.set) || desc.writable === false)) {
       if (desc.configurable) {
-        delete (mutableReq as { body?: unknown }).body;
+        delete req.body;
       }
     }
     next();
@@ -56,12 +52,12 @@ export function attachApiMiddleware(app: Express): void {
     express.json({
       limit: '6mb',
       verify: (req, _res, buf) => {
-        (req as Request & { rawBody?: Buffer }).rawBody = buf;
+        req.rawBody = buf;
       },
     }),
   );
 
-  app.use((req: Request, res: Response, next: NextFunction) => {
+  app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
@@ -82,11 +78,13 @@ export function attachApiMiddleware(app: Express): void {
     next();
   });
 
-  app.get('/api/health', (_req: Request, res: Response) => {
+  app.get('/api/health', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       service: 'conan-ai',
+      runtime: 'native-esm-js',
+      buildRevision: '2026-11-28-esm-v2',
       aiConfigured: Boolean(
         (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim(),
       ),
@@ -97,14 +95,14 @@ export function attachApiMiddleware(app: Express): void {
   app.use('/api', createConanAiRouter());
   app.use('/api', createBillingRouter());
 
-  app.use('/api', (_req: Request, res: Response) => {
+  app.use('/api', (_req, res) => {
     res.status(404).json({
       ok: false,
       error: 'Requested CONAN AI endpoint was not found.',
     });
   });
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err, _req, res, _next) => {
     console.error('[CONAN AI API ERROR]', err);
     if (res.headersSent) {
       if (!res.writableEnded) {
@@ -119,7 +117,7 @@ export function attachApiMiddleware(app: Express): void {
   });
 }
 
-export function createApiApp(): Express {
+export function createApiApp() {
   const app = express();
   attachApiMiddleware(app);
   return app;

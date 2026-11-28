@@ -1,57 +1,15 @@
 import crypto from 'node:crypto';
-import {
-  getConfigurablePlans,
-  getPlanConfig,
-  type GeminiExecutionModelId,
-  type PlanTierId,
-  type SubscriptionPlanConfig,
-} from './pricingAndModels.ts';
-
-export interface SignedEntitlementPayload {
-  v: 1;
-  uid: string;
-  planId: PlanTierId;
-  status: 'active' | 'cancelled';
-  startsAtIso: string;
-  expiresAtIso: string | null;
-  orderId?: string;
-  paymentId?: string;
-  issuedAtIso: string;
-}
-
-export interface ResolvedEntitlement {
-  plan: SubscriptionPlanConfig;
-  planId: PlanTierId;
-  status: 'active' | 'expired' | 'cancelled';
-  startsAtIso: string | null;
-  expiresAtIso: string | null;
-  expiredFromPlan: PlanTierId | null;
-  verifiedByServer: boolean;
-}
-
-export interface PlanQuotaStatus {
-  allowed: boolean;
-  planId: PlanTierId;
-  dailyTurnsUsed: number;
-  dailyTurnLimit: number;
-  dailyTurnsRemaining: number;
-  coreTurnsUsedToday: number;
-  dailyCoreTurnLimit: number;
-  effectiveTargetModel: GeminiExecutionModelId;
-  downgradedToSwift: boolean;
-  error?: string;
-}
+import { getConfigurablePlans, getPlanConfig } from './pricingAndModels.js';
 
 const ephemeralRuntimeSecret = crypto.randomBytes(32).toString('hex');
 
-function getEntitlementSigningSecret(): string {
+function getEntitlementSigningSecret() {
   const configured = (process.env.CONAN_ENTITLEMENT_SECRET || '').trim();
   if (configured.length >= 16) return configured;
-
   return ephemeralRuntimeSecret;
 }
 
-export function signEntitlementToken(payload: SignedEntitlementPayload): string {
+export function signEntitlementToken(payload) {
   const encodedBody = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
     .createHmac('sha256', getEntitlementSigningSecret())
@@ -60,10 +18,7 @@ export function signEntitlementToken(payload: SignedEntitlementPayload): string 
   return `${encodedBody}.${sig}`;
 }
 
-export function verifyEntitlementToken(
-  token: unknown,
-  expectedUid: string,
-): SignedEntitlementPayload | null {
+export function verifyEntitlementToken(token, expectedUid) {
   if (typeof token !== 'string') return null;
   const trimmed = token.trim();
   const dotIdx = trimmed.indexOf('.');
@@ -85,10 +40,7 @@ export function verifyEntitlementToken(
   }
 
   try {
-    const parsed = JSON.parse(
-      Buffer.from(encodedBody, 'base64url').toString('utf8'),
-    ) as SignedEntitlementPayload;
-
+    const parsed = JSON.parse(Buffer.from(encodedBody, 'base64url').toString('utf8'));
     if (
       parsed.v !== 1 ||
       parsed.uid !== expectedUid ||
@@ -103,11 +55,7 @@ export function verifyEntitlementToken(
   }
 }
 
-export function resolveActiveEntitlement(
-  entitlementToken: unknown,
-  uid: string,
-  nowMs = Date.now(),
-): ResolvedEntitlement {
+export function resolveActiveEntitlement(entitlementToken, uid, nowMs = Date.now()) {
   const plans = getConfigurablePlans();
   const verified = verifyEntitlementToken(entitlementToken, uid);
 
@@ -162,32 +110,21 @@ export function resolveActiveEntitlement(
   };
 }
 
-interface DailyPlanCounter {
-  resetDate: string;
-  turnsUsed: number;
-  coreTurnsUsed: number;
-}
+const dailyQuotaMap = new Map();
+const activatedTrialUsers = new Set();
 
-const dailyQuotaMap = new Map<string, DailyPlanCounter>();
-const activatedTrialUsers = new Set<string>();
-
-export function hasActivatedTrialOnServer(uid: string): boolean {
+export function hasActivatedTrialOnServer(uid) {
   return activatedTrialUsers.has(uid);
 }
 
-export function markTrialActivatedOnServer(uid: string): void {
+export function markTrialActivatedOnServer(uid) {
   if (activatedTrialUsers.size > 10_000) {
     activatedTrialUsers.clear();
   }
   activatedTrialUsers.add(uid);
 }
 
-export function checkAndConsumePlanQuota(params: {
-  userId: string;
-  entitlement: ResolvedEntitlement;
-  desiredModel: GeminiExecutionModelId;
-  hasAttachment: boolean;
-}): PlanQuotaStatus {
+export function checkAndConsumePlanQuota(params) {
   const plan = params.entitlement.plan;
   const today = new Date().toISOString().slice(0, 10);
 
@@ -266,4 +203,14 @@ export function checkAndConsumePlanQuota(params: {
     effectiveTargetModel,
     downgradedToSwift,
   };
+}
+
+export function refundPlanQuota(params) {
+  const today = new Date().toISOString().slice(0, 10);
+  const rec = dailyQuotaMap.get(params.userId);
+  if (!rec || rec.resetDate !== today) return;
+  rec.turnsUsed = Math.max(0, rec.turnsUsed - 1);
+  if (params.usedCore) {
+    rec.coreTurnsUsed = Math.max(0, rec.coreTurnsUsed - 1);
+  }
 }
