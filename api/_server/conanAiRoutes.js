@@ -196,18 +196,16 @@ function mapRouterErrorMessage(err) {
   const raw = err instanceof Error ? err.message : String(err);
   if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(raw)) {
     return {
-      status: 502,
+      status: 503,
       message:
-        'CONAN AI could not authenticate with Gemini. Please set a valid GEMINI_API_KEY in Vercel Production Environment Variables and redeploy.',
+        'CONAN AI is temporarily unavailable due to a service configuration issue. Please try again shortly.',
     };
   }
   if (/RESOURCE_EXHAUSTED|429|limit|quota/i.test(raw)) {
     return {
       status: 429,
       message:
-        raw.includes('daily') || raw.includes('Vercel')
-          ? raw
-          : 'Gemini API quota exceeded for the current key. Please wait a moment and retry.',
+        'CONAN AI is handling high study traffic right now. Please wait a moment and retry your question.',
     };
   }
   if (/NOT_FOUND|404/i.test(raw)) {
@@ -218,7 +216,7 @@ function mapRouterErrorMessage(err) {
   }
   return {
     status: 502,
-    message: raw || 'Unable to reach CONAN AI right now. Please try again in a moment.',
+    message: 'Unable to reach CONAN AI right now. Please try again in a moment.',
   };
 }
 
@@ -268,7 +266,7 @@ export function createConanAiRouter() {
         res.status(503).json({
           ok: false,
           error:
-            'CONAN AI is missing GEMINI_API_KEY on the server. Add GEMINI_API_KEY in Vercel Project Settings > Environment Variables (Production) and redeploy.',
+            'CONAN AI study engine is temporarily unavailable. Please try again shortly.',
         });
         return;
       }

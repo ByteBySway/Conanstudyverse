@@ -48,14 +48,17 @@ export function LegalPageLayout({
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           {/* Clean Breadcrumb */}
           <nav aria-label="Breadcrumb" className="mb-8 flex items-center gap-2 text-xs text-slate-400">
-            <button
-              type="button"
-              onClick={() => onNavigatePage('home')}
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePage('home');
+              }}
               className="inline-flex items-center gap-1.5 text-slate-300 transition-colors hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Home</span>
-            </button>
+            </a>
             <span aria-hidden="true">/</span>
             <span className="text-slate-200">{title}</span>
           </nav>

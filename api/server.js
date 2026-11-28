@@ -19,8 +19,6 @@ export default async function handler(req, res) {
         JSON.stringify({
           ok: false,
           error: 'CONAN AI server failed to initialize. Please retry in a moment.',
-          code: err && typeof err === 'object' && 'code' in err ? String(err.code) : 'INIT_ERROR',
-          detail: (err instanceof Error ? err.message : String(err)).slice(0, 260),
         }),
       );
     } else if (!res.writableEnded) {

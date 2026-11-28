@@ -4,6 +4,11 @@ import {
   CBSE_CLASS_GUIDE_MAP,
   type CbseClassSlug,
 } from '../data/cbseGuides.ts';
+import {
+  SEO_LANDING_PAGES,
+  SEO_LANDING_PAGE_MAP,
+  type SeoLandingSlug,
+} from '../data/seoLandingPages.ts';
 
 export const PRODUCTION_SITE_ORIGIN = 'https://conanstudy.co.in';
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
@@ -11,6 +16,7 @@ export const OG_IMAGE_PATH = '/og-card.jpg';
 
 export type PublicPageView =
   | 'home'
+  | SeoLandingSlug
   | 'cbse-ai-tutor'
   | CbseClassSlug
   | 'about'
@@ -72,6 +78,10 @@ export function isCbseClassSlug(view: string): view is CbseClassSlug {
   return view in CBSE_CLASS_GUIDE_MAP;
 }
 
+export function isSeoLandingSlug(view: string): view is SeoLandingSlug {
+  return view in SEO_LANDING_PAGE_MAP;
+}
+
 export function resolveSiteOrigin(explicitOrigin?: string | null): string {
   const candidates: Array<string | undefined | null> = [
     explicitOrigin,
@@ -115,6 +125,7 @@ export function generateRobotsTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     'Allow: /',
     'Disallow: /api/',
     'Disallow: /auth',
+    'Disallow: /chat',
     '',
     `Sitemap: ${cleanOrigin}/sitemap.xml`,
     '',
@@ -132,8 +143,12 @@ export function routeToPath(route: RouteState): string {
   switch (route.view) {
     case 'home':
       return '/';
+    case 'ai-chat':
+    case 'ai-for-students':
+    case 'ai-study-assistant':
+    case 'free-ai-chatbot':
+    case 'ai-homework-helper':
     case 'cbse-ai-tutor':
-      return '/cbse-ai-tutor';
     case 'class-6-cbse':
     case 'class-7-cbse':
     case 'class-8-cbse':
@@ -166,6 +181,7 @@ export function routeToPath(route: RouteState): string {
 export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
+    ...SEO_LANDING_PAGES.map((p) => ({ view: p.slug }) as RouteState),
     { view: 'cbse-ai-tutor' },
     ...CBSE_CLASS_GUIDES.map((g) => ({ view: g.slug }) as RouteState),
     { view: 'about' },
@@ -185,6 +201,11 @@ export function parseLocationRoute(pathname: string): RouteState {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   if (normalized === '/' || normalized === '/index.html') {
     return { view: 'home' };
+  }
+  for (const page of SEO_LANDING_PAGES) {
+    if (normalized === `/${page.slug}` || normalized === `/${page.slug}.html`) {
+      return { view: page.slug };
+    }
   }
   if (
     normalized === '/cbse-ai-tutor' ||
@@ -271,6 +292,64 @@ export function getSeoMetadata(
       'An AI-powered Indian educational platform for Classes 6 to 12 across CBSE, ICSE, NCERT, and State Boards.',
   };
 
+  if (isSeoLandingSlug(route.view)) {
+    const page = SEO_LANDING_PAGE_MAP[route.view];
+    const canonicalUrl = `${cleanOrigin}/${page.slug}`;
+    return {
+      title: page.seoTitle,
+      description: page.seoDescription,
+      keywords: page.keywords,
+      canonicalUrl,
+      ogImageUrl,
+      ogImageAlt: `${page.heroHeading} — CONAN AI`,
+      robots: 'index, follow, max-snippet:-1, max-image-preview:large',
+      ogType: 'website',
+      bootHeading: page.heroHeading,
+      bootSubtitle: page.heroSubtitle,
+      schemaJson: {
+        '@context': 'https://schema.org',
+        '@graph': [
+          organizationNode,
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: page.navLabel,
+                item: canonicalUrl,
+              },
+            ],
+          },
+          {
+            '@type': 'SoftwareApplication',
+            name: `CONAN AI — ${page.navLabel}`,
+            url: canonicalUrl,
+            applicationCategory: 'EducationalApplication',
+            operatingSystem: 'Web, Android, iOS, Windows, macOS',
+            inLanguage: ['en-IN', 'hi-IN'],
+            description: page.seoDescription,
+            offers: {
+              '@type': 'Offer',
+              price: '0',
+              priceCurrency: 'INR',
+              category: 'Free Starter Tier',
+            },
+          },
+          {
+            '@type': 'FAQPage',
+            mainEntity: page.faqs.map((f) => ({
+              '@type': 'Question',
+              name: f.question,
+              acceptedAnswer: { '@type': 'Answer', text: f.answer },
+            })),
+          },
+        ],
+      },
+    };
+  }
+
   if (isCbseClassSlug(route.view)) {
     const guide = CBSE_CLASS_GUIDE_MAP[route.view];
     const canonicalUrl = `${cleanOrigin}/${guide.slug}`;
@@ -339,19 +418,19 @@ export function getSeoMetadata(
   switch (route.view) {
     case 'home': {
       const description =
-        'Free AI study tutor for CBSE, ICSE & NCERT Class 6–12 students. Get step-by-step Maths, Physics, Chemistry & Science doubt solving in English and Hinglish.';
+        'Explore CONAN AI, your intelligent AI assistant and free online study chatbot for asking questions, learning concepts, and solving CBSE, ICSE & NCERT Class 6–12 doubts.';
       return {
-        title: 'CONAN AI — CBSE, ICSE & NCERT Class 6–12 AI Study Tutor',
+        title: 'CONAN AI — Your Intelligent AI Assistant & Study Chatbot',
         description,
         keywords:
-          'CONAN AI, CBSE AI tutor, NCERT AI study helper, Class 10 CBSE board exam AI, Class 12 CBSE Physics Maths AI, Class 6 to 12 study app India, ICSE NCERT doubt solver, Hinglish AI tutor',
+          'CONAN AI, free AI chatbot, AI chat online, AI study assistant, AI homework helper, AI for students, CBSE AI tutor, NCERT Class 6 to 12 study helper, Hinglish AI assistant',
         canonicalUrl: `${cleanOrigin}/`,
         ogImageUrl,
         ogImageAlt: defaultImageAlt,
         robots: 'index, follow, max-snippet:-1, max-image-preview:large',
         ogType: 'website',
-        bootHeading: 'CONAN AI — CBSE, ICSE & NCERT Study Companion',
-        bootSubtitle: 'Step-by-step AI explanations for Classes 6–12 in English, Hindi & Hinglish.',
+        bootHeading: 'CONAN AI — Your Intelligent AI Assistant & Study Companion',
+        bootSubtitle: 'Ask questions, learn faster, and master CBSE, ICSE & NCERT Classes 6–12 in English, Hindi & Hinglish.',
         schemaJson: {
           '@context': 'https://schema.org',
           '@graph': [
@@ -737,6 +816,11 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const lastmod = '2026-11-28';
   const priorityByView: Record<PublicPageView, { priority: string; freq: string }> = {
     home: { priority: '1.0', freq: 'weekly' },
+    'ai-chat': { priority: '0.95', freq: 'weekly' },
+    'ai-for-students': { priority: '0.95', freq: 'weekly' },
+    'ai-study-assistant': { priority: '0.95', freq: 'weekly' },
+    'free-ai-chatbot': { priority: '0.95', freq: 'weekly' },
+    'ai-homework-helper': { priority: '0.95', freq: 'weekly' },
     'cbse-ai-tutor': { priority: '0.95', freq: 'weekly' },
     'class-10-cbse': { priority: '0.92', freq: 'weekly' },
     'class-12-cbse': { priority: '0.92', freq: 'weekly' },
@@ -782,13 +866,37 @@ function escapeHtmlText(val: string): string {
 }
 
 function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
+  const seoLandingLinks = SEO_LANDING_PAGES.map(
+    (p) => `<li><a href="/${p.slug}" style="color:#a5b4fc;">${escapeHtmlText(p.navLabel)} — ${escapeHtmlText(p.heroHeading)}</a></li>`,
+  ).join('');
   const classLinks = CBSE_CLASS_GUIDES.map(
     (g) => `<li><a href="/${g.slug}" style="color:#a5b4fc;">${escapeHtmlText(g.heroHeading)}</a></li>`,
   ).join('');
 
   let bodySection = `<p>${escapeHtmlText(seo.description)}</p>`;
 
-  if (isCbseClassSlug(route.view)) {
+  if (isSeoLandingSlug(route.view)) {
+    const page = SEO_LANDING_PAGE_MAP[route.view];
+    const useCasesHtml = page.useCases
+      .map(
+        (u) =>
+          `<li><strong>${escapeHtmlText(u.title)}:</strong> ${escapeHtmlText(u.detail)}</li>`,
+      )
+      .join('');
+    const examplesHtml = page.examples
+      .map(
+        (ex) =>
+          `<section><h3>${escapeHtmlText(ex.label)}</h3><p><em>"${escapeHtmlText(ex.studentPrompt)}"</em></p><p>${escapeHtmlText(ex.howConanHelps)}</p></section>`,
+      )
+      .join('');
+    const faqsHtml = page.faqs
+      .map(
+        (f) =>
+          `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
+      )
+      .join('');
+    bodySection = `${page.introParagraphs.map((p) => `<p>${escapeHtmlText(p)}</p>`).join('')}<h2>${escapeHtmlText(page.useCasesHeading)}</h2><ul>${useCasesHtml}</ul><h2>${escapeHtmlText(page.examplesHeading)}</h2>${examplesHtml}<h2>Frequently Asked Questions</h2>${faqsHtml}`;
+  } else if (isCbseClassSlug(route.view)) {
     const guide = CBSE_CLASS_GUIDE_MAP[route.view];
     const subjectsHtml = guide.subjects
       .map(
@@ -816,7 +924,7 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
       (f) =>
         `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
     ).join('');
-    bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>CBSE &amp; NCERT Study Guides (Classes 6–12)</h2><ul><li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor Hub</a></li>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
+    bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>AI Assistant &amp; Study Capabilities</h2><ul>${seoLandingLinks}</ul><h2>CBSE &amp; NCERT Study Guides (Classes 6–12)</h2><ul><li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor Hub</a></li>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
   }
 
   return `<noscript>
@@ -827,6 +935,7 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
           <h2>Explore CONAN AI</h2>
           <ul>
             <li><a href="/" style="color:#a5b4fc;">Home</a></li>
+            ${seoLandingLinks}
             <li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor</a></li>
             ${classLinks}
             <li><a href="/about" style="color:#a5b4fc;">About Us</a></li>
@@ -856,7 +965,8 @@ export function injectSeoIntoHtml(
   const safeOgImageAlt = escapeHtmlAttr(seo.ogImageAlt);
   const safeRobots = escapeHtmlAttr(seo.robots);
   const adsenseClientId = normalizeAdsenseClientId(rawAdsenseClientId);
-  const jsonLdScript = `<script id="conan-jsonld" type="application/ld+json">${JSON.stringify(seo.schemaJson)}</script>`;
+  const safeJsonLdPayload = JSON.stringify(seo.schemaJson).replace(/</g, '\\u003c');
+  const jsonLdScript = `<script id="conan-jsonld" type="application/ld+json">${safeJsonLdPayload}</script>`;
 
   let html = baseHtml;
   html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`);

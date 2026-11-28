@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { CBSE_CLASS_GUIDES } from '../data/cbseGuides';
+import { SEO_LANDING_PAGES } from '../data/seoLandingPages';
 import { HOME_FAQ_ITEMS, type PublicPageView } from '../lib/seo';
 
 interface AcademicTrustSectionProps {
@@ -95,13 +96,16 @@ export function AcademicTrustSection({
               >
                 Start Studying Free
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigatePage('about')}
+              <a
+                href="/about"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('about');
+                }}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/15 px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
               >
                 Read Our Academic Mission
-              </button>
+              </a>
             </div>
           </div>
 
@@ -150,6 +154,47 @@ export function AcademicTrustSection({
                   {item.detail}
                 </p>
               </div>
+            ))}
+          </div>
+        </div>
+
+        {/* AI Assistant & Study Capabilities Directory */}
+        <div className="mt-20 border-t border-white/10 pt-14">
+          <div className="max-w-2xl">
+            <h3 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
+              Explore CONAN AI Assistant &amp; Study Capabilities
+            </h3>
+            <p className="mt-2 text-sm leading-7 text-slate-400 sm:text-base">
+              Learn how students use CONAN AI for online AI chat, step-by-step homework help, free
+              daily doubt solving, and structured board exam revision.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {SEO_LANDING_PAGES.map((page) => (
+              <a
+                key={page.slug}
+                href={`/${page.slug}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage(page.slug);
+                }}
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#070b18] p-5 transition-colors hover:border-indigo-400/45 hover:bg-[#0a1024]"
+              >
+                <div>
+                  <p className="font-mono-tabular text-[11px] text-indigo-300">{page.metaTag}</p>
+                  <h4 className="font-display mt-1.5 text-base font-semibold text-white group-hover:text-indigo-200">
+                    {page.navLabel}
+                  </h4>
+                  <p className="mt-2 line-clamp-3 text-xs leading-5 text-slate-400">
+                    {page.heroSubtitle}
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-slate-300 group-hover:text-white">
+                  <span>Explore</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </a>
             ))}
           </div>
         </div>
@@ -243,20 +288,26 @@ export function AcademicTrustSection({
                 protection under India’s DPDP Act, and academic integrity.
               </p>
               <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('dpdp-compliance')}
+                <a
+                  href="/dpdp-compliance"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('dpdp-compliance');
+                  }}
                   className="text-indigo-300 underline underline-offset-4 transition-colors hover:text-indigo-200"
                 >
                   DPDP Act 2023 Compliance
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('contact')}
+                </a>
+                <a
+                  href="/contact"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('contact');
+                  }}
                   className="text-slate-300 underline underline-offset-4 transition-colors hover:text-white"
                 >
                   Contact Support
-                </button>
+                </a>
               </div>
             </div>
 

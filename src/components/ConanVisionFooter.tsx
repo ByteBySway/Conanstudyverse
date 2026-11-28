@@ -48,22 +48,70 @@ export function ConanSiteFooter({
             </p>
           </div>
 
-          {/* Platform Links */}
-          <div className="lg:col-span-2">
+          {/* AI Study Tools Links */}
+          <div className="lg:col-span-3">
             <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
-              Platform
+              AI Tools &amp; Guides
             </h3>
             <ul className="mt-4 space-y-2.5">
               <li>
                 <a
-                  href="/"
+                  href="/ai-chat"
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigatePage('home');
+                    onNavigatePage('ai-chat');
                   }}
                   className={linkClass}
                 >
-                  Home
+                  AI Chat Online
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-for-students"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-for-students');
+                  }}
+                  className={linkClass}
+                >
+                  AI for Students
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-study-assistant"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-study-assistant');
+                  }}
+                  className={linkClass}
+                >
+                  AI Study Assistant
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/free-ai-chatbot"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('free-ai-chatbot');
+                  }}
+                  className={linkClass}
+                >
+                  Free AI Chatbot
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-homework-helper"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-homework-helper');
+                  }}
+                  className={linkClass}
+                >
+                  AI Homework Helper
                 </a>
               </li>
               <li>
@@ -87,30 +135,18 @@ export function ConanSiteFooter({
                   }}
                   className={linkClass}
                 >
-                  Class 10 CBSE Guide
+                  Class 10 &amp; 12 CBSE Guides
                 </a>
               </li>
-              <li>
-                <a
-                  href="/class-12-cbse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('class-12-cbse');
-                  }}
-                  className={linkClass}
-                >
-                  Class 12 CBSE Guide
-                </a>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={onOpenWorkspace}
-                  className={linkClass}
-                >
-                  Study Workspace
-                </button>
-              </li>
+            </ul>
+          </div>
+
+          {/* Company & Legal */}
+          <div className="lg:col-span-2">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
+              Legal &amp; Company
+            </h3>
+            <ul className="mt-4 space-y-2.5">
               <li>
                 <a
                   href="/about"
@@ -135,15 +171,6 @@ export function ConanSiteFooter({
                   Contact Us
                 </a>
               </li>
-            </ul>
-          </div>
-
-          {/* Legal & Compliance */}
-          <div className="lg:col-span-3">
-            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
-              Legal &amp; Privacy
-            </h3>
-            <ul className="mt-4 space-y-2.5">
               <li>
                 <a
                   href="/privacy-policy"
@@ -165,7 +192,7 @@ export function ConanSiteFooter({
                   }}
                   className={linkClass}
                 >
-                  DPDP Act 2023 Compliance
+                  DPDP Act 2023
                 </a>
               </li>
               <li>

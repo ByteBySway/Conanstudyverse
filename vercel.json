@@ -16,15 +16,36 @@
   },
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+      ]
+    },
+    {
       "source": "/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
     },
     {
+      "source": "/(og-card\\.jpg|favicon\\.ico)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }
+      ]
+    },
+    {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Cache-Control", "value": "no-store, max-age=0" }
+        { "key": "Cache-Control", "value": "no-store, max-age=0" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
+    },
+    {
+      "source": "/(auth|chat)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]
     },
     {
@@ -90,6 +111,26 @@
       "destination": "/api/server?__conanPath=$1"
     },
     {
+      "source": "/ai-chat",
+      "destination": "/ai-chat.html"
+    },
+    {
+      "source": "/ai-for-students",
+      "destination": "/ai-for-students.html"
+    },
+    {
+      "source": "/ai-study-assistant",
+      "destination": "/ai-study-assistant.html"
+    },
+    {
+      "source": "/free-ai-chatbot",
+      "destination": "/free-ai-chatbot.html"
+    },
+    {
+      "source": "/ai-homework-helper",
+      "destination": "/ai-homework-helper.html"
+    },
+    {
       "source": "/cbse-ai-tutor",
       "destination": "/cbse-ai-tutor.html"
     },
@@ -146,7 +187,7 @@
       "destination": "/contact.html"
     },
     {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|assets/|src/assets/).*)",
+      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|googleacfe0582c2d77e1b\\.html|assets/|src/assets/).*)",
       "destination": "/index.html"
     }
   ]

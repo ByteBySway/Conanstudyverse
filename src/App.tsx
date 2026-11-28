@@ -11,6 +11,7 @@ import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
 import {
   applySeoToDocument,
   isCbseClassSlug,
+  isSeoLandingSlug,
   parseLocationRoute,
   routeToPath,
   type PublicPageView,
@@ -79,6 +80,10 @@ const CbseAiTutorPage = lazyWithRetry(() =>
 
 const ClassGuidePage = lazyWithRetry(() =>
   import('./components/pages/ClassGuidePage').then((m) => ({ default: m.ClassGuidePage })),
+);
+
+const SeoLandingPage = lazyWithRetry(() =>
+  import('./components/pages/SeoLandingPage').then((m) => ({ default: m.SeoLandingPage })),
 );
 
 type NavigableView = PublicPageView | 'auth' | 'chat';
@@ -269,34 +274,66 @@ export default function App() {
             aria-label="Helpful links"
             className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400"
           >
-            <button
-              type="button"
-              onClick={() => navigateToPublicPage('about')}
+            <a
+              href="/ai-chat"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('ai-chat');
+              }}
+              className="hover:text-white"
+            >
+              AI Chat Online
+            </a>
+            <a
+              href="/ai-for-students"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('ai-for-students');
+              }}
+              className="hover:text-white"
+            >
+              AI for Students
+            </a>
+            <a
+              href="/cbse-ai-tutor"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('cbse-ai-tutor');
+              }}
+              className="hover:text-white"
+            >
+              CBSE AI Tutor
+            </a>
+            <a
+              href="/about"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('about');
+              }}
               className="hover:text-white"
             >
               About Us
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToPublicPage('privacy-policy')}
+            </a>
+            <a
+              href="/privacy-policy"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('privacy-policy');
+              }}
               className="hover:text-white"
             >
               Privacy Policy
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToPublicPage('dpdp-compliance')}
-              className="hover:text-white"
-            >
-              DPDP Act 2023
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateToPublicPage('contact')}
+            </a>
+            <a
+              href="/contact"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('contact');
+              }}
               className="hover:text-white"
             >
               Contact Us
-            </button>
+            </a>
           </nav>
         </div>
       </MotionConfig>
@@ -372,6 +409,7 @@ export default function App() {
   };
 
   if (
+    isSeoLandingSlug(route.view) ||
     route.view === 'cbse-ai-tutor' ||
     isCbseClassSlug(route.view) ||
     route.view === 'about' ||
@@ -384,6 +422,9 @@ export default function App() {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense fallback={<SectionSkeleton heightClass="min-h-screen" />}>
+          {isSeoLandingSlug(route.view) && (
+            <SeoLandingPage slug={route.view} {...publicPageProps} />
+          )}
           {route.view === 'cbse-ai-tutor' && <CbseAiTutorPage {...publicPageProps} />}
           {isCbseClassSlug(route.view) && (
             <ClassGuidePage classSlug={route.view} {...publicPageProps} />

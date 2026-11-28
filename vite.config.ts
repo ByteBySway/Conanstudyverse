@@ -90,6 +90,24 @@ export default defineConfig(() => {
     ],
     build: {
       target: 'es2020',
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/three')) return 'vendor-three';
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('node_modules/react-markdown') ||
+              id.includes('node_modules/katex') ||
+              id.includes('node_modules/rehype-katex') ||
+              id.includes('node_modules/remark-')
+            ) {
+              return 'vendor-markdown';
+            }
+          },
+        },
+      },
     },
     resolve: {
       alias: {

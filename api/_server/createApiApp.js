@@ -22,9 +22,14 @@ function isAllowedOrigin(origin, reqHost) {
     if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
       return true;
     }
+    const vercelUrl = (process.env.VERCEL_URL || '').trim().toLowerCase();
+    if (vercelUrl && parsed.protocol === 'https:' && parsed.host.toLowerCase() === vercelUrl) {
+      return true;
+    }
     if (
       parsed.protocol === 'https:' &&
-      (parsed.hostname.endsWith('.vercel.app') || parsed.hostname.endsWith('.run.app'))
+      parsed.hostname.endsWith('.vercel.app') &&
+      (parsed.hostname.startsWith('conanstudyverse') || parsed.hostname.startsWith('conanstudy'))
     ) {
       return true;
     }
@@ -60,6 +65,9 @@ export function attachApiMiddleware(app) {
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    if (req.path.startsWith('/api')) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
 
     const origin = req.get('origin');
     if (origin) {

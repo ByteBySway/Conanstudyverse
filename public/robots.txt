@@ -5,5 +5,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /auth
+Disallow: /chat
 
 Sitemap: https://conanstudy.co.in/sitemap.xml
