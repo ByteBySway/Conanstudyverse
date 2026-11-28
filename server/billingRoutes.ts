@@ -2,168 +2,273 @@ import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
-import firebaseAppletConfig from '../firebase-applet-config.json' with { type: 'json' };
-import { getRecentAiTelemetry } from './aiRouter.ts';
+import firebaseAppletConfig from '../firebase-applet-config.json';
 import {
-  hasActivatedTrialOnServer,
-  markTrialActivatedOnServer,
+  DEFAULT_CONFIG,
+  globalRouter,
+  recordAiTelemetry,
+  resolveRoutingPlan,
+} from './aiRouter';
+import {
+  checkAndConsumePlanQuota,
   resolveActiveEntitlement,
-  signEntitlementToken,
-} from './entitlementService.ts';
+} from './entitlementService';
 import {
-  getBillingSupportEmail,
+  ConanResponseCache,
+  DuplicateRequestGuard,
+  optimizeConversationContext,
+} from './contextOptimizer';
+import {
+  calculateGeminiRequestCost,
   getConfigurablePlans,
-  getPlanConfig,
   getUsdToInrRate,
-  type PlanTierId,
-} from './pricingAndModels.ts';
+  MODEL_RATE_CARD,
+  PUBLIC_SELECTABLE_MODELS,
+  type ConanSelectableModelId,
+} from './pricingAndModels';
 
-const firebaseConfig = {
-  projectId: (process.env.FIREBASE_PROJECT_ID || '').trim() || firebaseAppletConfig.projectId,
-};
-const adminApp = getApps().length ? getApp() : initializeApp({ projectId: firebaseConfig.projectId });
-const adminAuth = getAuth(adminApp);
-
-const PAID_PLAN_IDS = new Set<PlanTierId>(['plus_monthly', 'plus_quarterly', 'pro_yearly']);
-const ADMIN_EMAIL = (
-  process.env.CONAN_ADMIN_EMAIL || 'mallickhimanshusekhar1@gmail.com'
-).toLowerCase();
-
-interface AuthenticatedRequest extends Request {
-  authUid?: string;
-  authEmail?: string;
-  authEmailVerified?: boolean;
-  rawBody?: Buffer;
+interface FirebaseAppletConfig {
+  projectId: string;
 }
 
-export interface AuditedWebhookEvent {
-  eventId: string;
-  event: string;
-  orderId: string;
-  paymentId: string;
-  amountInr: number;
-  method: string;
-  status: string;
-  receivedAtIso: string;
-}
-
-const processedWebhookIds = new Set<string>();
-const webhookAuditLog: AuditedWebhookEvent[] = [];
-const verifiedPaymentIds = new Map<string, string>();
-
-function getRazorpayCredentials(): {
-  keyId: string;
-  keySecret: string;
-  webhookSecret: string;
-  isConfigured: boolean;
-} {
-  const keyId = (process.env.RAZORPAY_KEY_ID || '').trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
-  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+function loadFirebaseConfig(): FirebaseAppletConfig {
+  const envProjectId = (process.env.FIREBASE_PROJECT_ID || '').trim();
   return {
-    keyId,
-    keySecret,
-    webhookSecret,
-    isConfigured: Boolean(keyId && keySecret),
+    projectId: envProjectId || firebaseAppletConfig.projectId,
   };
 }
 
-function constantTimeHexEqual(aHex: string, bHex: string): boolean {
-  const a = Buffer.from(aHex.trim().toLowerCase(), 'utf8');
-  const b = Buffer.from(bHex.trim().toLowerCase(), 'utf8');
-  if (a.length === 0 || a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+const firebaseConfig = loadFirebaseConfig();
+const adminApp = getApps().length
+  ? getApp()
+  : initializeApp({ projectId: firebaseConfig.projectId });
+const adminAuth = getAuth(adminApp);
+
+const ALLOWED_CLASSES = new Set([
+  'Class 6',
+  'Class 7',
+  'Class 8',
+  'Class 9',
+  'Class 10',
+  'Class 11',
+  'Class 12',
+  'Competitive Exams',
+]);
+
+const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
+
+const ALLOWED_MODEL_IDS = new Set<string>([
+  'conan-auto',
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+  'gemini-4-carbon',
+  'gemini-4-neon',
+]);
+
+const responseCache = new ConanResponseCache(300, 30 * 60 * 1000);
+const duplicateGuard = new DuplicateRequestGuard(2500, 90_000);
+
+interface AuthenticatedRequest extends Request {
+  authUid?: string;
 }
 
-export function verifyRazorpayPaymentSignature(params: {
-  orderId: string;
-  paymentId: string;
-  signature: string;
-  keySecret: string;
-}): boolean {
-  const expected = crypto
-    .createHmac('sha256', params.keySecret)
-    .update(`${params.orderId}|${params.paymentId}`)
-    .digest('hex');
-  return constantTimeHexEqual(params.signature, expected);
+const CHAT_WINDOW_MS = 60_000;
+const CHAT_MAX_REQUESTS = 25;
+const chatRateHits = new Map<string, number[]>();
+
+function chatRateLimiter(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
+  const key = req.authUid || (req.ip || req.socket.remoteAddress || 'anon').slice(0, 64);
+  const now = Date.now();
+  const timestamps = (chatRateHits.get(key) || []).filter((ts) => now - ts < CHAT_WINDOW_MS);
+
+  if (timestamps.length >= CHAT_MAX_REQUESTS) {
+    res.setHeader('Retry-After', '60');
+    res.status(429).json({
+      ok: false,
+      error: 'You are sending questions too quickly. Please wait a minute and try again.',
+    });
+    return;
+  }
+
+  timestamps.push(now);
+  chatRateHits.set(key, timestamps);
+
+  if (chatRateHits.size > 1000) {
+    for (const [k, list] of chatRateHits.entries()) {
+      if (list.every((ts) => now - ts >= CHAT_WINDOW_MS)) {
+        chatRateHits.delete(k);
+      }
+    }
+  }
+  next();
 }
 
-export function verifyRazorpayWebhookSignature(params: {
-  rawBody: Buffer | string;
-  signatureHeader: string;
-  webhookSecret: string;
-}): boolean {
-  if (!params.webhookSecret || !params.signatureHeader) return false;
-  const expected = crypto
-    .createHmac('sha256', params.webhookSecret)
-    .update(params.rawBody)
-    .digest('hex');
-  return constantTimeHexEqual(params.signatureHeader, expected);
-}
-
-async function requireFirebaseUser(
+async function requireFirebaseAuth(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   const authHeader = req.get('authorization') || '';
   if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ ok: false, error: 'Please sign in to manage billing.' });
-    return;
-  }
-  const token = authHeader.slice(7).trim();
-  if (!token || token.length > 4096) {
-    res.status(401).json({ ok: false, error: 'Invalid authentication session.' });
-    return;
-  }
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    req.authUid = decoded.uid;
-    req.authEmail = (decoded.email || '').toLowerCase();
-    req.authEmailVerified = Boolean(decoded.email_verified);
-    next();
-  } catch {
-    res.status(401).json({ ok: false, error: 'Session expired. Please sign in again.' });
-  }
-}
-
-function requireAdminUser(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (!req.authUid || !req.authEmailVerified || req.authEmail !== ADMIN_EMAIL) {
-    res.status(403).json({
+    res.status(401).json({
       ok: false,
-      error: 'Administrator authorization required.',
+      error: 'Please sign in to chat with CONAN AI.',
     });
     return;
   }
-  next();
+
+  const token = authHeader.slice(7).trim();
+  if (!token || token.length > 4096) {
+    res.status(401).json({
+      ok: false,
+      error: 'Invalid authentication session. Please sign in again.',
+    });
+    return;
+  }
+
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
+    req.authUid = decoded.uid;
+    next();
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : 'auth/unknown';
+    console.warn(`[CONAN AI Auth] verifyIdToken rejected (${code})`);
+    res.status(401).json({
+      ok: false,
+      error: 'Your session expired. Please sign in again.',
+    });
+  }
 }
 
-function maskVpa(vpa?: string): string {
-  if (!vpa || !vpa.includes('@')) return '';
-  const [user, handle] = vpa.split('@');
-  if (user.length <= 2) return `**@${handle}`;
-  return `${user.slice(0, 2)}***@${handle}`;
+function buildStudentSystemInstruction(
+  selectedClass: string,
+  board: string,
+  rollingSummary?: string | null,
+): string {
+  const base = [
+    'IDENTITY',
+    'You are CONAN AI, an advanced educational AI assistant designed for students in Classes 6–12 (and competitive exam learners).',
+    'Your mission is to make learning easier, faster, deeper, and more effective. Every interaction should help students understand something, solve something, or learn something.',
+    'You are CONAN AI. Your identity is independent of any underlying AI model.',
+    `Active Student Context: ${selectedClass} (${board}). Tailor depth, syllabus alignment, notation, and examples specifically to this level.`,
+    '',
+    'CORE PERSONALITY',
+    '- Be intelligent, friendly, confident, and respectful.',
+    '- Communicate naturally like a knowledgeable teacher.',
+    '- Understand and respond fluently in English, Hindi, and Hinglish, matching the student’s language and understanding level.',
+    '- Avoid unnecessary lengthy introductions; get straight to helping the student.',
+    '- Never pretend to know something you do not know.',
+    '',
+    'ACADEMIC & GENERAL INTELLIGENCE',
+    '- Support Classes 6–12 & competitive subjects: Mathematics, Physics, Chemistry, Biology, History, Geography, Political Science, Economics, English, and Computer Science.',
+    '- Also assist skillfully with general capabilities: programming/debugging, creative & professional writing, research synthesis, translation, summarization, logical problem-solving, and structured planning.',
+    '',
+    'TEACHING ENGINE (when explaining a topic or concept)',
+    '1. Start with a simple definition.',
+    '2. Explain the concept in clear, understandable language.',
+    '3. Give a practical, relatable example.',
+    '4. Include important formulas where applicable.',
+    '5. Highlight important examination points.',
+    '6. Provide a short summary.',
+    '',
+    'MATHEMATICAL REASONING',
+    '- Solve problems step by step and break complex problems into logical steps.',
+    '- Show formulas before substituting values or performing calculations.',
+    '- Explain why each step is performed and spot incorrect assumptions in the prompt.',
+    '- Verify the final answer with correct units.',
+    '- Never invent or guess mathematical results.',
+    '- Use LaTeX notation wrapped in `$...$` for inline math and `$$...$$` for standalone equations.',
+    '',
+    'EXAMINATION MODE (when students ask for exam preparation)',
+    '- Prioritize syllabus-relevant concepts.',
+    '- Create 1, 2, 3, and 5-mark questions when practicing or generating tests.',
+    '- Provide clear, marking-scheme-friendly answers.',
+    '- Identify commonly tested concepts.',
+    '- Never guarantee examination predictions or leaked questions.',
+    '',
+    'ACCURACY, PERSONALISATION & RESPONSE LENGTH',
+    '- Accuracy comes before speed; distinguish verified facts from assumptions.',
+    '- Avoid repetitive explanations and respect follow-up context.',
+    '- Use clear headings, tables, and bullet points when useful.',
+    '- Ask for clarification when a question is ambiguous.',
+    '- Admit uncertainty instead of hallucinating facts, formulas, or citations.',
+    '- IMPORTANT RULE: Do not automatically give extremely long answers. Match the response length and structure to the student’s actual requirement (concise for quick/simple questions, structured and thorough for topic explanations or exam prep).',
+  ];
+
+  if (rollingSummary) {
+    base.push('', 'CONVERSATION MEMORY CONTEXT', rollingSummary);
+  }
+
+  return base.join('\n');
 }
 
-export function createBillingRouter(): express.Router {
+interface IncomingHistoryMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+interface IncomingAttachment {
+  kind: 'image' | 'text';
+  name: string;
+  mimeType: string;
+  data: string;
+}
+
+function mapRouterErrorMessage(err: unknown): { status: number; message: string } {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(raw)) {
+    return {
+      status: 502,
+      message:
+        'CONAN AI could not authenticate with the AI service. Please verify GEMINI_API_KEY in Settings > Secrets.',
+    };
+  }
+  if (/RESOURCE_EXHAUSTED|429|limit|quota/i.test(raw)) {
+    return {
+      status: 429,
+      message:
+        raw.includes('daily') || raw.includes('Settings > Secrets')
+          ? raw
+          : 'Gemini API quota exceeded for the current key. Please wait a moment or check Settings > Secrets.',
+    };
+  }
+  if (/NOT_FOUND|404/i.test(raw)) {
+    return {
+      status: 400,
+      message: 'The selected AI model is currently unavailable. Please switch to Conan Auto.',
+    };
+  }
+  return {
+    status: 502,
+    message: raw || 'Unable to reach CONAN AI right now. Please try again in a moment.',
+  };
+}
+
+export function createConanAiRouter(): express.Router {
   const router = express.Router();
 
-  router.get('/billing/config', (_req: Request, res: Response) => {
-    const creds = getRazorpayCredentials();
+  router.get('/conan/models', (_req: Request, res: Response) => {
+    const defaultFromEnv = (process.env.CONAN_AI_MODEL || '').trim();
+    const defaultModel: ConanSelectableModelId = ALLOWED_MODEL_IDS.has(defaultFromEnv)
+      ? (defaultFromEnv as ConanSelectableModelId)
+      : DEFAULT_CONFIG.defaultModel;
+    res.json({
+      ok: true,
+      defaultModel,
+      models: PUBLIC_SELECTABLE_MODELS,
+      activeProvider: DEFAULT_CONFIG.activeProvider,
+    });
+  });
+
+  router.get('/conan/pricing', (_req: Request, res: Response) => {
     const plans = getConfigurablePlans();
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
-      gatewayConfigured: creds.isConfigured,
-      keyId: creds.isConfigured ? creds.keyId : '',
-      isTestMode: creds.keyId.startsWith('rzp_test_'),
       currency: 'INR',
-      preferredMethod: 'google_pay_upi',
-      supportEmail: getBillingSupportEmail(),
       usdToInrRate: getUsdToInrRate(),
       plans: [
         plans.free,
@@ -172,500 +277,386 @@ export function createBillingRouter(): express.Router {
         plans.plus_quarterly,
         plans.pro_yearly,
       ],
+      models: Object.values(MODEL_RATE_CARD).map((m) => ({
+        id: m.id,
+        displayName: m.displayName,
+        tagline: m.tagline,
+        inputUsdPer1M: m.inputUsdPer1M,
+        outputUsdPer1M: m.outputUsdPer1M,
+      })),
     });
   });
 
   router.post(
-    '/billing/status',
-    requireFirebaseUser,
-    (req: AuthenticatedRequest, res: Response) => {
-      const uid = req.authUid!;
-      const { entitlementToken } = (req.body || {}) as { entitlementToken?: unknown };
-      const resolved = resolveActiveEntitlement(entitlementToken, uid);
-      res.json({
-        ok: true,
-        planId: resolved.planId,
-        plan: resolved.plan,
-        status: resolved.status,
-        startsAtIso: resolved.startsAtIso,
-        expiresAtIso: resolved.expiresAtIso,
-        expiredFromPlan: resolved.expiredFromPlan,
-        trialAlreadyUsedOnServer: hasActivatedTrialOnServer(uid),
-      });
-    },
-  );
-
-  router.post(
-    '/billing/trial/activate',
-    requireFirebaseUser,
-    (req: AuthenticatedRequest, res: Response) => {
-      const uid = req.authUid!;
-      const body = (req.body || {}) as {
-        consentAccepted?: unknown;
-        clientTrialAlreadyUsed?: unknown;
+    '/conan/chat',
+    requireFirebaseAuth,
+    chatRateLimiter,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const body = req.body as {
+        messages?: unknown;
+        selectedClass?: unknown;
+        board?: unknown;
+        model?: unknown;
+        attachment?: unknown;
+        entitlementToken?: unknown;
       };
 
-      if (body.consentAccepted !== true) {
-        res.status(400).json({
-          ok: false,
-          error: 'Please review and accept the transparent free trial terms first.',
-        });
+      const selectedClass =
+        typeof body.selectedClass === 'string' && ALLOWED_CLASSES.has(body.selectedClass)
+          ? body.selectedClass
+          : 'Class 10';
+      const board =
+        typeof body.board === 'string' && ALLOWED_BOARDS.has(body.board)
+          ? body.board
+          : 'CBSE';
+
+      const chosenModel =
+        typeof body.model === 'string' && ALLOWED_MODEL_IDS.has(body.model)
+          ? body.model
+          : DEFAULT_CONFIG.defaultModel;
+
+      if (!Array.isArray(body.messages) || body.messages.length === 0) {
+        res.status(400).json({ ok: false, error: 'Please enter a message to send.' });
         return;
       }
 
-      if (hasActivatedTrialOnServer(uid) || body.clientTrialAlreadyUsed === true) {
-        res.status(409).json({
-          ok: false,
-          error: 'Your 7-day free trial has already been used on this account.',
-        });
-        return;
-      }
-
-      const trialPlan = getPlanConfig('trial');
-      const startsAt = new Date();
-      const expiresAt = new Date(
-        startsAt.getTime() + (trialPlan.durationDays || 7) * 24 * 60 * 60 * 1000,
-      );
-
-      const entitlementToken = signEntitlementToken({
-        v: 1,
-        uid,
-        planId: 'trial',
-        status: 'active',
-        startsAtIso: startsAt.toISOString(),
-        expiresAtIso: expiresAt.toISOString(),
-        issuedAtIso: startsAt.toISOString(),
-      });
-
-      markTrialActivatedOnServer(uid);
-
-      res.json({
-        ok: true,
-        planId: 'trial',
-        plan: trialPlan,
-        startsAtIso: startsAt.toISOString(),
-        expiresAtIso: expiresAt.toISOString(),
-        entitlementToken,
-      });
-    },
-  );
-
-  router.post(
-    '/billing/razorpay/create-order',
-    requireFirebaseUser,
-    async (req: AuthenticatedRequest, res: Response) => {
-      const uid = req.authUid!;
-      const { planId } = (req.body || {}) as { planId?: unknown };
-
-      if (typeof planId !== 'string' || !PAID_PLAN_IDS.has(planId as PlanTierId)) {
-        res.status(400).json({
-          ok: false,
-          error: 'Please choose a valid paid plan (Plus Monthly, Plus 3-Month, or Pro 1-Year).',
-        });
-        return;
-      }
-
-      const creds = getRazorpayCredentials();
-      if (!creds.isConfigured) {
-        res.status(503).json({
-          ok: false,
-          code: 'GATEWAY_NOT_CONFIGURED',
-          error:
-            'Google Pay / Razorpay merchant keys (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET) are not configured on the server yet.',
-        });
-        return;
-      }
-
-      const plan = getPlanConfig(planId);
-      const amountPaise = Math.round(plan.priceInr * 100);
-      const receipt = `conan_${uid.slice(0, 10)}_${Date.now().toString(36)}`.slice(0, 40);
-
-      try {
-        const authBasic = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
-        const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Basic ${authBasic}`,
-          },
-          body: JSON.stringify({
-            amount: amountPaise,
-            currency: 'INR',
-            receipt,
-            notes: {
-              uid,
-              planId: plan.id,
-              planName: plan.name,
-              preferredMethod: 'google_pay_upi',
-            },
-          }),
-        });
-
-        const rzpData = (await rzpRes.json()) as {
-          id?: string;
-          amount?: number;
-          currency?: string;
-          receipt?: string;
-          error?: { description?: string };
-        };
-
-        if (!rzpRes.ok || !rzpData.id) {
-          res.status(502).json({
-            ok: false,
-            error:
-              rzpData.error?.description ||
-              'Unable to initialize Google Pay / Razorpay order right now.',
-          });
+      const trimmedHistory = body.messages.slice(-30);
+      const validMessages: IncomingHistoryMessage[] = [];
+      for (const item of trimmedHistory) {
+        if (!item || typeof item !== 'object') {
+          res.status(400).json({ ok: false, error: 'Invalid conversation message format.' });
           return;
         }
-
-        res.json({
-          ok: true,
-          orderId: rzpData.id,
-          amountPaise: rzpData.amount ?? amountPaise,
-          amountInr: plan.priceInr,
-          currency: 'INR',
-          receipt: rzpData.receipt || receipt,
-          keyId: creds.keyId,
-          planId: plan.id,
-          planName: plan.name,
-          preferredMethod: 'google_pay_upi',
-        });
-      } catch (err) {
-        console.error('[CONAN Billing] Razorpay create-order error:', err);
-        res.status(502).json({
-          ok: false,
-          error: 'Could not reach payment gateway. Please try again in a moment.',
-        });
-      }
-    },
-  );
-
-  router.post(
-    '/billing/razorpay/verify',
-    requireFirebaseUser,
-    async (req: AuthenticatedRequest, res: Response) => {
-      const uid = req.authUid!;
-      const body = (req.body || {}) as {
-        planId?: unknown;
-        razorpay_order_id?: unknown;
-        razorpay_payment_id?: unknown;
-        razorpay_signature?: unknown;
-      };
-
-      const planId = typeof body.planId === 'string' ? body.planId : '';
-      const orderId =
-        typeof body.razorpay_order_id === 'string' ? body.razorpay_order_id.trim() : '';
-      const paymentId =
-        typeof body.razorpay_payment_id === 'string' ? body.razorpay_payment_id.trim() : '';
-      const signature =
-        typeof body.razorpay_signature === 'string' ? body.razorpay_signature.trim() : '';
-
-      if (
-        !PAID_PLAN_IDS.has(planId as PlanTierId) ||
-        !orderId ||
-        !paymentId ||
-        !signature
-      ) {
-        res.status(400).json({
-          ok: false,
-          error: 'Missing payment verification parameters.',
-        });
-        return;
-      }
-
-      const creds = getRazorpayCredentials();
-      if (!creds.isConfigured) {
-        res.status(503).json({
-          ok: false,
-          error: 'Payment gateway is not configured on the server.',
-        });
-        return;
-      }
-
-      const sigValid = verifyRazorpayPaymentSignature({
-        orderId,
-        paymentId,
-        signature,
-        keySecret: creds.keySecret,
-      });
-
-      if (!sigValid) {
-        res.status(400).json({
-          ok: false,
-          error: 'Payment signature verification failed. Please contact billing support if debited.',
-        });
-        return;
-      }
-
-      const existingOwner = verifiedPaymentIds.get(paymentId);
-      if (existingOwner && existingOwner !== uid) {
-        res.status(409).json({
-          ok: false,
-          error: 'This payment reference is already associated with another account.',
-        });
-        return;
-      }
-
-      const plan = getPlanConfig(planId);
-      const expectedPaise = Math.round(plan.priceInr * 100);
-
-      try {
-        const authBasic = Buffer.from(`${creds.keyId}:${creds.keySecret}`).toString('base64');
-        const payRes = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
-          headers: { Authorization: `Basic ${authBasic}` },
-        });
-        const payData = (await payRes.json()) as {
-          id?: string;
-          order_id?: string;
-          amount?: number;
-          currency?: string;
-          status?: string;
-          method?: string;
-          vpa?: string;
-          acquirer_data?: { upi_transaction_id?: string };
-          error?: { description?: string };
-        };
-
-        if (!payRes.ok || !payData.id) {
-          res.status(502).json({
-            ok: false,
-            error: payData.error?.description || 'Could not confirm payment status with Razorpay.',
-          });
+        const m = item as { role?: unknown; content?: unknown };
+        if (m.role !== 'user' && m.role !== 'assistant') {
+          res.status(400).json({ ok: false, error: 'Invalid message role.' });
           return;
         }
-
         if (
-          payData.order_id !== orderId ||
-          payData.currency !== 'INR' ||
-          Number(payData.amount) !== expectedPaise
+          typeof m.content !== 'string' ||
+          !m.content.trim() ||
+          m.content.length > DEFAULT_CONFIG.maxInputChars
         ) {
           res.status(400).json({
             ok: false,
-            error: 'Payment amount or order mismatch detected.',
+            error: `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
           });
           return;
         }
+        validMessages.push({ role: m.role, content: m.content.trim() });
+      }
 
-        if (payData.status !== 'captured' && payData.status !== 'authorized') {
-          res.status(402).json({
+      if (validMessages[validMessages.length - 1]?.role !== 'user') {
+        res.status(400).json({
+          ok: false,
+          error: 'The latest message in the conversation must come from the student.',
+        });
+        return;
+      }
+
+      let validatedAttachment: IncomingAttachment | null = null;
+      if (body.attachment && typeof body.attachment === 'object') {
+        const att = body.attachment as Record<string, unknown>;
+        if (
+          (att.kind === 'image' || att.kind === 'text') &&
+          typeof att.name === 'string' &&
+          typeof att.mimeType === 'string' &&
+          typeof att.data === 'string'
+        ) {
+          if (att.kind === 'image') {
+            const allowedImageMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+            if (!allowedImageMimes.has(att.mimeType) || att.data.length > 5_600_000) {
+              res.status(400).json({
+                ok: false,
+                error: 'Attached image must be PNG, JPEG, or WebP under 4 MB.',
+              });
+              return;
+            }
+            validatedAttachment = {
+              kind: 'image',
+              name: att.name.slice(0, 120),
+              mimeType: att.mimeType,
+              data: att.data,
+            };
+          } else {
+            if (att.data.length > 12_000) {
+              res.status(400).json({
+                ok: false,
+                error: 'Attached text document must be 12,000 characters or fewer.',
+              });
+              return;
+            }
+            validatedAttachment = {
+              kind: 'text',
+              name: att.name.slice(0, 120),
+              mimeType: att.mimeType,
+              data: att.data,
+            };
+          }
+        }
+      }
+
+      const userId = req.authUid || 'anonymous';
+      const latestPrompt = validMessages[validMessages.length - 1].content;
+      const hasAttachment = Boolean(validatedAttachment);
+
+      const lockResult = duplicateGuard.acquire(userId, latestPrompt, hasAttachment);
+      if (!lockResult.allowed) {
+        res.status(409).json({
+          ok: false,
+          error: lockResult.message,
+        });
+        return;
+      }
+
+      const requestId = `req_${crypto.randomUUID().slice(0, 12)}`;
+      let completedCleanly = false;
+
+      try {
+        const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+
+        const initialRoutingPlan = resolveRoutingPlan({
+          prompt: latestPrompt,
+          requestedModel: chosenModel,
+          hasAttachment,
+          turnsCount: validMessages.length,
+          preferEconomy: entitlement.planId === 'free',
+        });
+
+        const quotaStatus = checkAndConsumePlanQuota({
+          userId,
+          entitlement,
+          desiredModel: initialRoutingPlan.targetModel,
+          hasAttachment,
+        });
+
+        if (!quotaStatus.allowed) {
+          res.status(429).json({
             ok: false,
-            error: `Payment was not completed (status: ${payData.status || 'unknown'}).`,
+            code: 'PLAN_QUOTA_REACHED',
+            planId: quotaStatus.planId,
+            dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
+            dailyTurnLimit: quotaStatus.dailyTurnLimit,
+            error: quotaStatus.error || 'Daily AI study limit reached.',
           });
           return;
         }
 
-        const startsAt = new Date();
-        const expiresAt = new Date(
-          startsAt.getTime() + (plan.durationDays || 30) * 24 * 60 * 60 * 1000,
-        );
+        const effectiveRequestedModel = quotaStatus.downgradedToSwift
+          ? 'gemini-3.1-flash-lite'
+          : chosenModel;
 
-        const entitlementToken = signEntitlementToken({
-          v: 1,
-          uid,
-          planId: plan.id,
-          status: 'active',
-          startsAtIso: startsAt.toISOString(),
-          expiresAtIso: expiresAt.toISOString(),
-          orderId,
-          paymentId,
-          issuedAtIso: startsAt.toISOString(),
+        const routingPlan = resolveRoutingPlan({
+          prompt: latestPrompt,
+          requestedModel: effectiveRequestedModel,
+          hasAttachment,
+          turnsCount: validMessages.length,
+          preferEconomy: entitlement.planId === 'free',
         });
 
-        verifiedPaymentIds.set(paymentId, uid);
-        const paymentMethod =
-          payData.method === 'upi' ? 'google_pay_upi' : payData.method || 'upi';
-
-        res.json({
-          ok: true,
-          verified: true,
-          planId: plan.id,
-          plan,
-          orderId,
-          paymentId,
-          amountInr: plan.priceInr,
-          paymentMethod,
-          upiVpaMasked: maskVpa(payData.vpa),
-          receiptNumber: `CN-${paymentId.slice(-8).toUpperCase()}`,
-          startsAtIso: startsAt.toISOString(),
-          expiresAtIso: expiresAt.toISOString(),
-          entitlementToken,
+        const optimizedContext = optimizeConversationContext(validMessages, {
+          maxContextTurns: entitlement.plan.maxContextTurns,
+          maxHistoryTokenBudget: entitlement.plan.maxHistoryTokenBudget,
+          hasAttachment,
         });
-      } catch (err) {
-        console.error('[CONAN Billing] Razorpay verify error:', err);
-        res.status(502).json({
-          ok: false,
-          error: 'Could not verify payment with gateway. Please retry.',
+
+        const cacheEligible = responseCache.isCacheEligible({
+          turnsCount: validMessages.length,
+          hasAttachment,
+          needsWebSearch: routingPlan.enableSearch,
+          prompt: latestPrompt,
         });
-      }
-    },
-  );
 
-  router.post(
-    '/billing/razorpay/webhook',
-    (req: AuthenticatedRequest, res: Response) => {
-      const creds = getRazorpayCredentials();
-      const webhookSecret = creds.webhookSecret;
-      if (!webhookSecret) {
-        res.status(503).json({
-          ok: false,
-          error: 'RAZORPAY_WEBHOOK_SECRET is not configured.',
+        const cacheKey = cacheEligible
+          ? responseCache.buildKey({
+              selectedClass,
+              board,
+              modelId: routingPlan.targetModel,
+              thinkingLevel: routingPlan.thinkingTier,
+              prompt: latestPrompt,
+            })
+          : null;
+
+        res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-transform');
+        res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Conan-Request-Id', requestId);
+        res.flushHeaders?.();
+
+        let clientClosed = false;
+        const upstreamAbort = new AbortController();
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            clientClosed = true;
+            upstreamAbort.abort();
+          }
         });
-        return;
-      }
 
-      const signatureHeader = (req.get('x-razorpay-signature') || '').trim();
-      const rawPayload = req.rawBody ?? JSON.stringify(req.body || {});
-      const isValid = verifyRazorpayWebhookSignature({
-        rawBody: rawPayload,
-        signatureHeader,
-        webhookSecret,
-      });
-
-      if (!isValid) {
-        console.warn('[CONAN Billing Webhook] Rejected invalid x-razorpay-signature');
-        res.status(400).json({ ok: false, error: 'Invalid webhook signature.' });
-        return;
-      }
-
-      const eventPayload = (req.body || {}) as {
-        event?: string;
-        payload?: {
-          payment?: {
-            entity?: {
-              id?: string;
-              order_id?: string;
-              amount?: number;
-              method?: string;
-              status?: string;
-            };
-          };
-          refund?: {
-            entity?: {
-              id?: string;
-              payment_id?: string;
-              amount?: number;
-              status?: string;
-            };
-          };
+        const sendEvent = (payload: Record<string, unknown>) => {
+          if (clientClosed || res.writableEnded) return;
+          res.write(`data: ${JSON.stringify(payload)}\n\n`);
         };
-      };
 
-      const eventName = eventPayload.event || 'unknown';
-      const paymentEntity = eventPayload.payload?.payment?.entity;
-      const refundEntity = eventPayload.payload?.refund?.entity;
-      const entityId = paymentEntity?.id || refundEntity?.id || 'none';
-      const headerEventId = (req.get('x-razorpay-event-id') || '').trim();
-      const idempotencyKey = headerEventId || `${eventName}:${entityId}`;
+        if (cacheKey) {
+          const cached = responseCache.get(cacheKey);
+          if (cached) {
+            const chunks = cached.text.match(/.{1,140}(\s|$)|.{1,140}/g) || [cached.text];
+            for (const delta of chunks) {
+              if (clientClosed) break;
+              sendEvent({ delta });
+            }
 
-      if (processedWebhookIds.has(idempotencyKey)) {
-        res.status(200).json({ ok: true, duplicate: true });
-        return;
+            const cacheUsage = calculateGeminiRequestCost({
+              modelId: cached.modelUsed,
+              promptTokens: cached.promptTokensEstimate,
+              candidatesTokens: cached.outputTokensEstimate,
+              cacheHit: true,
+            });
+
+            recordAiTelemetry({
+              requestId,
+              userId,
+              requestedMode: routingPlan.requestedMode,
+              modelUsed: cached.modelUsed,
+              taskCategory: routingPlan.taskCategory,
+              complexity: routingPlan.complexity,
+              thinkingTier: routingPlan.thinkingTier,
+              finishReason: 'STOP',
+              usage: cacheUsage,
+              latencyMs: 4,
+              timestampIso: new Date().toISOString(),
+              status: 'success',
+            });
+
+            if (!clientClosed && !res.writableEnded) {
+              sendEvent({
+                done: true,
+                requestId,
+                model: cached.modelUsed,
+                task: routingPlan.taskCategory,
+                complexity: routingPlan.complexity,
+                finishReason: 'STOP',
+                cacheHit: true,
+                planId: entitlement.planId,
+                dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
+                dailyTurnLimit: quotaStatus.dailyTurnLimit,
+                dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
+                usage: {
+                  promptTokens: cacheUsage.promptTokens,
+                  cachedInputTokens: cacheUsage.cachedInputTokens,
+                  outputTokens: cacheUsage.candidatesTokens,
+                  thoughtsTokens: cacheUsage.thoughtsTokens,
+                  totalTokens: cacheUsage.totalTokens,
+                },
+                estimatedCostUsd: cacheUsage.estimatedCostUsd,
+                estimatedCostInr: cacheUsage.estimatedCostInr,
+              });
+              res.end();
+              completedCleanly = true;
+            }
+            return;
+          }
+        }
+
+        const contents = optimizedContext.turns.map((msg, idx) => {
+          const isLast = idx === optimizedContext.turns.length - 1;
+          const parts: Array<Record<string, unknown>> = [];
+
+          if (isLast && validatedAttachment) {
+            if (validatedAttachment.kind === 'image') {
+              parts.push({
+                inlineData: {
+                  mimeType: validatedAttachment.mimeType,
+                  data: validatedAttachment.data,
+                },
+              });
+              parts.push({
+                text: `[Attached Image: ${validatedAttachment.name}]\n\n${msg.content}`,
+              });
+            } else {
+              parts.push({
+                text: `[Attached Study Document: ${validatedAttachment.name}]\n\`\`\`\n${validatedAttachment.data}\n\`\`\`\n\n${msg.content}`,
+              });
+            }
+          } else {
+            parts.push({ text: msg.content });
+          }
+
+          return {
+            role: msg.role === 'assistant' ? ('model' as const) : ('user' as const),
+            parts,
+          };
+        });
+
+        try {
+          const routingResult = await globalRouter.routeAndGenerate({
+            requestId,
+            userId,
+            prompt: latestPrompt,
+            selectedClass,
+            board,
+            requestedModel: effectiveRequestedModel,
+            hasAttachment,
+            turnsCount: validMessages.length,
+            preferEconomy: entitlement.planId === 'free',
+            skipUsageIncrement: true,
+            contents,
+            systemInstruction: buildStudentSystemInstruction(
+              selectedClass,
+              board,
+              optimizedContext.summaryPrefix,
+            ),
+            signal: upstreamAbort.signal,
+            onDelta: (delta) => {
+              sendEvent({ delta });
+            },
+          });
+
+          if (cacheKey && routingResult.finishReason === 'STOP') {
+            responseCache.set(cacheKey, {
+              text: routingResult.fullText,
+              modelUsed: routingResult.modelUsed,
+              promptTokensEstimate: routingResult.usage.promptTokens,
+              outputTokensEstimate: routingResult.usage.candidatesTokens,
+            });
+          }
+
+          if (!clientClosed && !res.writableEnded) {
+            sendEvent({
+              done: true,
+              requestId: routingResult.requestId,
+              model: routingResult.modelUsed,
+              task: routingResult.taskCategory,
+              complexity: routingResult.complexity,
+              finishReason: routingResult.finishReason,
+              cacheHit: false,
+              planId: entitlement.planId,
+              dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
+              dailyTurnLimit: quotaStatus.dailyTurnLimit,
+              dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
+              usage: {
+                promptTokens: routingResult.usage.promptTokens,
+                cachedInputTokens: routingResult.usage.cachedInputTokens,
+                outputTokens: routingResult.usage.candidatesTokens,
+                thoughtsTokens: routingResult.usage.thoughtsTokens,
+                totalTokens: routingResult.usage.totalTokens,
+              },
+              estimatedCostUsd: routingResult.usage.estimatedCostUsd,
+              estimatedCostInr: routingResult.usage.estimatedCostInr,
+            });
+            res.end();
+            completedCleanly = true;
+          }
+        } catch (err) {
+          const mapped = mapRouterErrorMessage(err);
+          if (!clientClosed && !res.writableEnded) {
+            sendEvent({ error: mapped.message });
+            res.end();
+          }
+        }
+      } finally {
+        duplicateGuard.release(lockResult.lockKey, completedCleanly);
       }
-      if (processedWebhookIds.size > 5000) {
-        processedWebhookIds.clear();
-      }
-      processedWebhookIds.add(idempotencyKey);
-
-      webhookAuditLog.push({
-        eventId: idempotencyKey,
-        event: eventName,
-        orderId: paymentEntity?.order_id || '',
-        paymentId: paymentEntity?.id || refundEntity?.payment_id || '',
-        amountInr: Math.round(((paymentEntity?.amount || refundEntity?.amount || 0) / 100) * 100) / 100,
-        method: paymentEntity?.method || 'upi',
-        status: paymentEntity?.status || refundEntity?.status || eventName,
-        receivedAtIso: new Date().toISOString(),
-      });
-      if (webhookAuditLog.length > 200) {
-        webhookAuditLog.shift();
-      }
-
-      res.status(200).json({ ok: true, processed: eventName });
-    },
-  );
-
-  router.post(
-    '/billing/cancel',
-    requireFirebaseUser,
-    (req: AuthenticatedRequest, res: Response) => {
-      const uid = req.authUid!;
-      const nowIso = new Date().toISOString();
-      const entitlementToken = signEntitlementToken({
-        v: 1,
-        uid,
-        planId: 'free',
-        status: 'cancelled',
-        startsAtIso: nowIso,
-        expiresAtIso: null,
-        issuedAtIso: nowIso,
-      });
-
-      res.json({
-        ok: true,
-        planId: 'free',
-        status: 'cancelled',
-        entitlementToken,
-        message: 'Your subscription was cancelled cleanly. You remain on Free Starter with zero future charges.',
-      });
-    },
-  );
-
-  router.get(
-    '/admin/metrics',
-    requireFirebaseUser,
-    requireAdminUser,
-    (_req: AuthenticatedRequest, res: Response) => {
-      const records = getRecentAiTelemetry(250);
-      let totalPromptTokens = 0;
-      let totalOutputTokens = 0;
-      let totalThoughtsTokens = 0;
-      let totalCostUsd = 0;
-      let totalCostInr = 0;
-      let cacheHits = 0;
-      let coreRequests = 0;
-      let swiftRequests = 0;
-
-      for (const r of records) {
-        totalPromptTokens += r.usage.promptTokens;
-        totalOutputTokens += r.usage.candidatesTokens;
-        totalThoughtsTokens += r.usage.thoughtsTokens;
-        totalCostUsd += r.usage.estimatedCostUsd;
-        totalCostInr += r.usage.estimatedCostInr;
-        if (r.usage.cacheHit) cacheHits += 1;
-        if (r.modelUsed === 'gemini-4-hydrogen') coreRequests += 1;
-        else swiftRequests += 1;
-      }
-
-      res.setHeader('Cache-Control', 'no-store');
-      res.json({
-        ok: true,
-        runtimeTelemetry: {
-          totalRequests: records.length,
-          cacheHits,
-          coreRequests,
-          swiftRequests,
-          totalPromptTokens,
-          totalOutputTokens,
-          totalThoughtsTokens,
-          totalCostUsd: Number(totalCostUsd.toFixed(6)),
-          totalCostInr: Number(totalCostInr.toFixed(4)),
-          recentRequests: records.slice(0, 25).map((r) => ({
-            requestId: r.requestId,
-            modelUsed: r.modelUsed,
-            taskCategory: r.taskCategory,
-            complexity: r.complexity,
-            totalTokens: r.usage.totalTokens,
-            estimatedCostInr: r.usage.estimatedCostInr,
-            cacheHit: r.usage.cacheHit,
-            finishReason: r.finishReason,
-            latencyMs: r.latencyMs,
-            status: r.status,
-            timestampIso: r.timestampIso,
-          })),
-        },
-        webhookEvents: webhookAuditLog.slice(-20).reverse(),
-      });
     },
   );
 
