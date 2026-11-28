@@ -10,6 +10,7 @@ import { ensureConanProfile, subscribeConanProfile } from './lib/conanFirestore'
 import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
 import {
   applySeoToDocument,
+  isCbseClassSlug,
   parseLocationRoute,
   routeToPath,
   type PublicPageView,
@@ -70,6 +71,14 @@ const DisclaimerPage = lazyWithRetry(() =>
 
 const ContactPage = lazyWithRetry(() =>
   import('./components/pages/ContactPage').then((m) => ({ default: m.ContactPage })),
+);
+
+const CbseAiTutorPage = lazyWithRetry(() =>
+  import('./components/pages/CbseAiTutorPage').then((m) => ({ default: m.CbseAiTutorPage })),
+);
+
+const ClassGuidePage = lazyWithRetry(() =>
+  import('./components/pages/ClassGuidePage').then((m) => ({ default: m.ClassGuidePage })),
 );
 
 type NavigableView = PublicPageView | 'auth' | 'chat';
@@ -363,6 +372,8 @@ export default function App() {
   };
 
   if (
+    route.view === 'cbse-ai-tutor' ||
+    isCbseClassSlug(route.view) ||
     route.view === 'about' ||
     route.view === 'privacy-policy' ||
     route.view === 'dpdp-compliance' ||
@@ -373,6 +384,10 @@ export default function App() {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense fallback={<SectionSkeleton heightClass="min-h-screen" />}>
+          {route.view === 'cbse-ai-tutor' && <CbseAiTutorPage {...publicPageProps} />}
+          {isCbseClassSlug(route.view) && (
+            <ClassGuidePage classSlug={route.view} {...publicPageProps} />
+          )}
           {route.view === 'about' && <AboutPage {...publicPageProps} />}
           {route.view === 'privacy-policy' && <PrivacyPolicyPage {...publicPageProps} />}
           {route.view === 'dpdp-compliance' && <DpdpCompliancePage {...publicPageProps} />}

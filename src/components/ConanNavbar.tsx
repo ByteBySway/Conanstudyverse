@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
-import type { PublicPageView } from '../lib/seo';
+import { isCbseClassSlug, type PublicPageView } from '../lib/seo';
 
 interface ConanNavbarProps {
   activeView?: PublicPageView;
@@ -85,14 +85,16 @@ export function ConanNavbar({
         {/* Zone 2: 4 Clean Single-Line Navigation Links */}
         <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
           <a
-            href="/#subjects"
+            href="/cbse-ai-tutor"
             onClick={(e) => {
               e.preventDefault();
-              handleSubjectsClick();
+              handleLinkPage('cbse-ai-tutor');
             }}
-            className={navLinkClasses(activeView === 'home')}
+            className={navLinkClasses(
+              activeView === 'cbse-ai-tutor' || isCbseClassSlug(activeView),
+            )}
           >
-            Subjects
+            CBSE Guides
           </a>
           <a
             href="/about"
@@ -165,6 +167,16 @@ export function ConanNavbar({
           className="border-t border-white/10 bg-[#050814]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
+            <a
+              href="/cbse-ai-tutor"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkPage('cbse-ai-tutor');
+              }}
+              className="rounded-lg px-3 py-2.5 text-slate-200 hover:bg-white/[0.06] hover:text-white"
+            >
+              CBSE &amp; NCERT Guides (Class 6–12)
+            </a>
             <a
               href="/#subjects"
               onClick={(e) => {

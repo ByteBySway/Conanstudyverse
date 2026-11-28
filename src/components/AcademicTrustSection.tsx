@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
+import { CBSE_CLASS_GUIDES } from '../data/cbseGuides';
 import { HOME_FAQ_ITEMS, type PublicPageView } from '../lib/seo';
 
 interface AcademicTrustSectionProps {
@@ -150,6 +151,83 @@ export function AcademicTrustSection({
                 </p>
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* Class 6–12 CBSE & NCERT Study Directory */}
+        <div className="mt-20 border-t border-white/10 pt-14">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <h3 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                CBSE &amp; NCERT Class 6–12 Study Guides
+              </h3>
+              <p className="mt-2 text-sm leading-7 text-slate-400 sm:text-base">
+                Browse NCERT chapter maps, board exam preparation tips, and sample doubts tailored
+                for every class from Class 6 to Class 12.
+              </p>
+            </div>
+            <a
+              href="/cbse-ai-tutor"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePage('cbse-ai-tutor');
+              }}
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 text-sm font-medium text-indigo-300 underline underline-offset-4 transition-colors hover:text-indigo-200 whitespace-nowrap"
+            >
+              <span>CBSE AI Tutor Hub</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {CBSE_CLASS_GUIDES.map((guide) => (
+              <a
+                key={guide.slug}
+                href={`/${guide.slug}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage(guide.slug);
+                }}
+                className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#070b18] p-5 transition-colors hover:border-indigo-400/45 hover:bg-[#0a1024]"
+              >
+                <div>
+                  <p className="font-mono-tabular text-xs text-indigo-300">{guide.shortTag}</p>
+                  <h4 className="font-display mt-1.5 text-base font-semibold text-white group-hover:text-indigo-200">
+                    {guide.classLabel} CBSE &amp; NCERT
+                  </h4>
+                  <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-400">
+                    {guide.heroSubtitle}
+                  </p>
+                </div>
+                <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-slate-300 group-hover:text-white">
+                  <span>Open guide</span>
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </a>
+            ))}
+            <a
+              href="/cbse-ai-tutor"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePage('cbse-ai-tutor');
+              }}
+              className="group flex flex-col justify-between rounded-2xl border border-indigo-400/25 bg-indigo-500/[0.06] p-5 transition-colors hover:border-indigo-400/50 hover:bg-indigo-500/[0.12]"
+            >
+              <div>
+                <p className="font-mono-tabular text-xs text-indigo-200">All Boards · Free AI</p>
+                <h4 className="font-display mt-1.5 text-base font-semibold text-white">
+                  CBSE, ICSE &amp; NCERT AI Tutor
+                </h4>
+                <p className="mt-2 text-xs leading-5 text-slate-300">
+                  Explore how CONAN AI solves numericals, derivations, and Hinglish doubts across
+                  all grades.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-indigo-200 group-hover:text-white">
+                <span>Explore hub</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </span>
+            </a>
           </div>
         </div>
 

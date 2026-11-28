@@ -68,14 +68,38 @@ export function ConanSiteFooter({
               </li>
               <li>
                 <a
-                  href="/#subjects"
+                  href="/cbse-ai-tutor"
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigateHomeSection('subjects');
+                    onNavigatePage('cbse-ai-tutor');
                   }}
                   className={linkClass}
                 >
-                  Subjects
+                  CBSE &amp; NCERT AI Tutor
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/class-10-cbse"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('class-10-cbse');
+                  }}
+                  className={linkClass}
+                >
+                  Class 10 CBSE Guide
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/class-12-cbse"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('class-12-cbse');
+                  }}
+                  className={linkClass}
+                >
+                  Class 12 CBSE Guide
                 </a>
               </li>
               <li>

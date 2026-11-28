@@ -90,6 +90,38 @@
       "destination": "/api/server?__conanPath=$1"
     },
     {
+      "source": "/cbse-ai-tutor",
+      "destination": "/cbse-ai-tutor.html"
+    },
+    {
+      "source": "/class-6-cbse",
+      "destination": "/class-6-cbse.html"
+    },
+    {
+      "source": "/class-7-cbse",
+      "destination": "/class-7-cbse.html"
+    },
+    {
+      "source": "/class-8-cbse",
+      "destination": "/class-8-cbse.html"
+    },
+    {
+      "source": "/class-9-cbse",
+      "destination": "/class-9-cbse.html"
+    },
+    {
+      "source": "/class-10-cbse",
+      "destination": "/class-10-cbse.html"
+    },
+    {
+      "source": "/class-11-cbse",
+      "destination": "/class-11-cbse.html"
+    },
+    {
+      "source": "/class-12-cbse",
+      "destination": "/class-12-cbse.html"
+    },
+    {
       "source": "/about",
       "destination": "/about.html"
     },
@@ -114,7 +146,7 @@
       "destination": "/contact.html"
     },
     {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/|src/assets/).*)",
+      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|assets/|src/assets/).*)",
       "destination": "/index.html"
     }
   ]
