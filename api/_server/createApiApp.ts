@@ -1,6 +1,6 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { createBillingRouter } from './billingRoutes.js';
-import { createConanAiRouter } from './conanAiRoutes.js';
+import { createBillingRouter } from './billingRoutes.ts';
+import { createConanAiRouter } from './conanAiRoutes.ts';
 
 function isAllowedOrigin(origin: string, reqHost?: string): boolean {
   const normalized = origin.trim().toLowerCase();
@@ -87,6 +87,9 @@ export function attachApiMiddleware(app: Express): void {
     res.json({
       ok: true,
       service: 'conan-ai',
+      aiConfigured: Boolean(
+        (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim(),
+      ),
       timestamp: new Date().toISOString(),
     });
   });

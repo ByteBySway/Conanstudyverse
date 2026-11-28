@@ -7,8 +7,8 @@ import {
   type ConanThinkingTier,
   type GeminiExecutionModelId,
   type UsageCostBreakdown,
-} from './pricingAndModels.js';
-import { estimateTokens } from './contextOptimizer.js';
+} from './pricingAndModels.ts';
+import { estimateTokens } from './contextOptimizer.ts';
 
 export type TaskCategory =
   | 'SIMPLE_QUESTION'
@@ -374,6 +374,7 @@ export class GeminiProviderAdapter {
     systemInstruction: string;
     contents: Array<{ role: 'user' | 'model'; parts: Array<Record<string, unknown>> }>;
     enableSearch: boolean;
+    disableThinking?: boolean;
     externalSignal?: AbortSignal;
     onDelta: (text: string) => void;
   }): Promise<StreamGenerationResult> {
@@ -424,9 +425,13 @@ export class GeminiProviderAdapter {
           systemInstruction: params.systemInstruction,
           maxOutputTokens,
           abortSignal: attemptAbort.signal,
-          thinkingConfig: {
-            thinkingLevel: toSdkThinkingLevel(compatibleTier),
-          },
+          ...(!params.disableThinking
+            ? {
+                thinkingConfig: {
+                  thinkingLevel: toSdkThinkingLevel(compatibleTier),
+                },
+              }
+            : {}),
           ...(params.enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
         },
       });
@@ -589,8 +594,12 @@ export class GeminiProviderAdapter {
           throw err;
         }
 
-        // Retry same model without search tool if search tool triggered failure
-        if (useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|search/i.test(msg))) {
+        // Retry same model without search tool or thinkingConfig if unsupported by model/tier
+        const isThinkingErr = /thinking|thinking_config|thinkingLevel/i.test(msg);
+        if (
+          (useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|search/i.test(msg))) ||
+          isThinkingErr
+        ) {
           try {
             const withoutToolResult = await this.runSingleAttempt({
               ai,
@@ -599,6 +608,7 @@ export class GeminiProviderAdapter {
               systemInstruction: params.systemInstruction,
               contents: params.contents,
               enableSearch: false,
+              disableThinking: isThinkingErr,
               externalSignal: params.signal,
               onDelta: (delta) => {
                 emittedForAttempt = true;

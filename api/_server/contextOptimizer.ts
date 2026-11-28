@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { GeminiExecutionModelId } from './pricingAndModels.js';
+import type { GeminiExecutionModelId } from './pricingAndModels.ts';
 
 export interface HistoryTurn {
   role: 'user' | 'assistant';

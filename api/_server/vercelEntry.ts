@@ -1,18 +1,14 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Express } from 'express';
+import { createApiApp } from './createApiApp.ts';
 
-let cachedAppPromise: Promise<Express> | null = null;
+let cachedApp: Express | null = null;
 
-async function getApiApp(): Promise<Express> {
-  if (!cachedAppPromise) {
-    cachedAppPromise = import('./_server/createApiApp.js')
-      .then((mod) => mod.createApiApp())
-      .catch((err) => {
-        cachedAppPromise = null;
-        throw err;
-      });
+function getApiApp(): Express {
+  if (!cachedApp) {
+    cachedApp = createApiApp();
   }
-  return cachedAppPromise;
+  return cachedApp;
 }
 
 /**
@@ -29,7 +25,9 @@ function normalizeVercelApiUrl(req: IncomingMessage): void {
       const cleanSubpath = rewrittenPath.replace(/^\/+/, '');
       const remainingQuery = parsed.searchParams.toString();
       const targetPath =
-        parsed.pathname === '/api/index' || parsed.pathname === '/api'
+        parsed.pathname === '/api/server' ||
+        parsed.pathname === '/api/index' ||
+        parsed.pathname === '/api'
           ? `/api/${cleanSubpath}`
           : parsed.pathname;
       req.url = remainingQuery ? `${targetPath}?${remainingQuery}` : targetPath;
@@ -110,7 +108,7 @@ export default async function handler(
   try {
     normalizeVercelApiUrl(req);
     normalizeVercelRequestBody(req);
-    app = await getApiApp();
+    app = getApiApp();
   } catch (err) {
     console.error('[CONAN AI Vercel Boot Error]', err);
     if (!res.headersSent) {

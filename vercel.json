@@ -6,7 +6,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
-    "api/index.ts": {
+    "api/server.mjs": {
       "maxDuration": 60,
       "includeFiles": "firebase-applet-config.json"
     },
@@ -87,7 +87,7 @@
   "rewrites": [
     {
       "source": "/api/((?!health$).+)",
-      "destination": "/api/index?__conanPath=$1"
+      "destination": "/api/server?__conanPath=$1"
     },
     {
       "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/|src/assets/).*)",

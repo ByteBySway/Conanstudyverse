@@ -1,19 +1,19 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { getRecentAiTelemetry } from './aiRouter.js';
+import { getRecentAiTelemetry } from './aiRouter.ts';
 import {
   hasActivatedTrialOnServer,
   markTrialActivatedOnServer,
   resolveActiveEntitlement,
   signEntitlementToken,
-} from './entitlementService.js';
-import { getAdminAuth } from './firebaseAdmin.js';
+} from './entitlementService.ts';
+import { getAdminAuth } from './firebaseAdmin.ts';
 import {
   getBillingSupportEmail,
   getConfigurablePlans,
   getPlanConfig,
   getUsdToInrRate,
-} from './pricingAndModels.js';
+} from './pricingAndModels.ts';
 
 const ADMIN_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 const MERCHANT_UPI_ID = (process.env.CONAN_MERCHANT_UPI_ID || 'mallickhimanshusekhar1@okaxis').trim();
