@@ -33,6 +33,7 @@ export function getFirebaseProjectId(): string {
 
   const candidatePaths = [
     path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    path.resolve(getModuleDir(), '..', '..', 'firebase-applet-config.json'),
     path.resolve(getModuleDir(), '..', 'firebase-applet-config.json'),
   ];
 
