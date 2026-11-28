@@ -46,10 +46,10 @@
       "has": [
         {
           "type": "host",
-          "value": "www.conanverse.co.in"
+          "value": "conanverse.co.in"
         }
       ],
-      "destination": "https://conanverse.co.in/:path*",
+      "destination": "https://conanstudy.co.in/:path*",
       "permanent": true
     },
     {
@@ -57,10 +57,10 @@
       "has": [
         {
           "type": "host",
-          "value": "conanstudy.co.in"
+          "value": "www.conanverse.co.in"
         }
       ],
-      "destination": "https://conanverse.co.in/:path*",
+      "destination": "https://conanstudy.co.in/:path*",
       "permanent": true
     },
     {
@@ -71,7 +71,7 @@
           "value": "www.conanstudy.co.in"
         }
       ],
-      "destination": "https://conanverse.co.in/:path*",
+      "destination": "https://conanstudy.co.in/:path*",
       "permanent": true
     }
   ],

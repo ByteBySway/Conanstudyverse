@@ -6,10 +6,10 @@ function isAllowedOrigin(origin: string, reqHost?: string): boolean {
   const normalized = origin.trim().toLowerCase();
   if (!normalized) return false;
   if (
-    normalized === 'https://conanverse.co.in' ||
-    normalized === 'https://www.conanverse.co.in' ||
     normalized === 'https://conanstudy.co.in' ||
-    normalized === 'https://www.conanstudy.co.in'
+    normalized === 'https://www.conanstudy.co.in' ||
+    normalized === 'https://conanverse.co.in' ||
+    normalized === 'https://www.conanverse.co.in'
   ) {
     return true;
   }

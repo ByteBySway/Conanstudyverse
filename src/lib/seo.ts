@@ -1,4 +1,4 @@
-export const PRODUCTION_SITE_ORIGIN = 'https://conanverse.co.in';
+export const PRODUCTION_SITE_ORIGIN = 'https://conanstudy.co.in';
 export const DEFAULT_ADSENSE_CLIENT_ID = 'ca-pub-2382170229648190';
 
 export type RouteState =
