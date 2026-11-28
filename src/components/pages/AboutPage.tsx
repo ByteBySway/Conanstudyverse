@@ -1,0 +1,181 @@
+import type { PublicPageView } from '../../lib/seo';
+import { SITE_LEGAL_CONFIG } from '../../lib/siteConfig';
+import { LegalPageLayout } from '../LegalPageLayout';
+
+interface PageCommonProps {
+  isSignedIn: boolean;
+  onNavigatePage: (view: PublicPageView) => void;
+  onNavigateHomeSection: (sectionId: string) => void;
+  onOpenWorkspace: () => void;
+}
+
+const TOC = [
+  { id: 'mission', label: 'Our Mission' },
+  { id: 'methodology', label: 'Teaching Methodology' },
+  { id: 'subjects', label: 'Subjects & Boards Covered' },
+  { id: 'editorial', label: 'Academic Integrity & Review' },
+  { id: 'privacy-first', label: 'Student Privacy Commitment' },
+];
+
+export function AboutPage(props: PageCommonProps) {
+  return (
+    <LegalPageLayout
+      currentView="about"
+      title="About CONAN AI"
+      subtitle="Built for Indian students across Classes 6 to 12 who want clear conceptual explanations, step-by-step problem solving, and a calm, distraction-free study desk."
+      metaItems={[
+        SITE_LEGAL_CONFIG.legalEntityName,
+        SITE_LEGAL_CONFIG.domain,
+        `Operated in ${SITE_LEGAL_CONFIG.jurisdiction}`,
+      ]}
+      toc={TOC}
+      {...props}
+    >
+      <section id="mission" className="scroll-mt-24 space-y-4">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+          Our Mission
+        </h2>
+        <p>
+          Students preparing for school examinations and board assessments often hit roadblocks late
+          in the evening when a single missed step in a derivation, a confusing grammar rule, or an
+          unclear historical timeline stalls hours of self-study. {SITE_LEGAL_CONFIG.legalEntityName}{' '}
+          was developed to bridge that gap with structured, syllabus-aware explanations that feel
+          like sitting down with an attentive subject teacher.
+        </p>
+        <p>
+          Instead of overwhelming learners with raw web snippets or unverified shortcuts, CONAN AI
+          focuses on conceptual depth. Every explanation is calibrated to the student’s chosen class
+          and board so a Class 7 learner studying friction receives intuitive everyday examples,
+          while a Class 12 student working on electrostatics gets rigorous derivations and SI unit
+          checks.
+        </p>
+      </section>
+
+      <section id="methodology" className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+          Teaching Methodology
+        </h2>
+        <p>
+          Effective learning follows a predictable progression. Our study workspace is engineered
+          around four classroom-tested principles:
+        </p>
+        <ul className="list-disc space-y-2.5 pl-5 text-slate-300">
+          <li>
+            <strong className="font-semibold text-white">Concept Before Memorization:</strong>{' '}
+            Topic explanations begin with a plain-language definition, build intuition with a
+            relatable real-world illustration, and conclude with concise revision takeaways.
+          </li>
+          <li>
+            <strong className="font-semibold text-white">Transparent Step-by-Step Math:</strong>{' '}
+            Numerical questions state the governing formula first, show intermediate substitutions
+            in readable KaTeX mathematical notation, and verify the final answer with proper units.
+          </li>
+          <li>
+            <strong className="font-semibold text-white">Bilingual &amp; Hinglish Fluency:</strong>{' '}
+            Indian classrooms naturally blend English technical terms with Hindi reasoning. Students
+            can ask questions in English, Hindi, or Hinglish without losing mathematical accuracy.
+          </li>
+          <li>
+            <strong className="font-semibold text-white">Board Marking-Scheme Structure:</strong>{' '}
+            When practicing for exams, students can request structured 1-, 2-, 3-, and 5-mark
+            practice answers organized with clear headings and bullet points.
+          </li>
+        </ul>
+      </section>
+
+      <section id="subjects" className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+          Subjects &amp; Boards Covered
+        </h2>
+        <p>
+          CONAN AI supports learners enrolled in <strong className="text-white">CBSE</strong>,{' '}
+          <strong className="text-white">ICSE</strong>, and{' '}
+          <strong className="text-white">Indian State Boards</strong> from Class 6 through Class 12,
+          as well as foundation preparation for competitive exams. Core disciplines include:
+        </p>
+        <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-white/10 bg-[#070b18] p-4">
+            <h3 className="font-display text-base font-semibold text-white">
+              STEM &amp; Quantitative Subjects
+            </h3>
+            <p className="mt-1.5 text-sm leading-6 text-slate-400">
+              Mathematics (Algebra, Geometry, Trigonometry, Calculus, Statistics), Physics,
+              Chemistry (Organic, Inorganic, Physical), Biology, and Computer Science (Python, SQL,
+              Algorithms).
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[#070b18] p-4">
+            <h3 className="font-display text-base font-semibold text-white">
+              Humanities &amp; Languages
+            </h3>
+            <p className="mt-1.5 text-sm leading-6 text-slate-400">
+              History, Geography, Political Science &amp; Civics, Economics, English Grammar,
+              Literature analysis, and structured essay or letter writing.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="editorial" className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+          Academic Integrity &amp; Editorial Standards
+        </h2>
+        <p>
+          CONAN AI is built as a study companion to reinforce classroom learning—never to replace
+          prescribed textbooks, school teachers, or honest exam preparation. We strictly avoid
+          misleading claims such as guaranteed exam predictions or leaked question papers.
+        </p>
+        <p>
+          If a student, parent, or educator spots a factual inaccuracy, syllabus mismatch, or
+          formatting issue anywhere on the platform, it can be reported directly through our{' '}
+          <button
+            type="button"
+            onClick={() => props.onNavigatePage('contact')}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            Contact &amp; Content Review Desk
+          </button>
+          .
+        </p>
+      </section>
+
+      <section id="privacy-first" className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+          Student Privacy &amp; Indian Regulatory Alignment
+        </h2>
+        <p>
+          Because school learners use our workspace every day, privacy is treated as a foundational
+          engineering requirement. CONAN AI aligns with India’s{' '}
+          <strong className="text-white">
+            Digital Personal Data Protection (DPDP) Act, 2023
+          </strong>
+          , keeps student chats isolated in private owner-only storage, and maintains child-safe,
+          non-personalized advertising standards.
+        </p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm">
+          <button
+            type="button"
+            onClick={() => props.onNavigatePage('privacy-policy')}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            Read our Privacy Policy
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onNavigatePage('dpdp-compliance')}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            DPDP Act 2023 Compliance Center
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onNavigatePage('disclaimer')}
+            className="text-slate-300 underline underline-offset-4 hover:text-white"
+          >
+            Academic Disclaimer
+          </button>
+        </div>
+      </section>
+    </LegalPageLayout>
+  );
+}

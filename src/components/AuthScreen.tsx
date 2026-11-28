@@ -10,6 +10,7 @@ import {
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { ensureConanProfile } from '../lib/conanFirestore';
 import { auth, formatFirestoreErrorForUi, googleProvider } from '../lib/firebaseClient';
+import type { PublicPageView } from '../lib/seo';
 import type { ConanClassLevel } from '../types/conan';
 
 type AuthMode = 'login' | 'signup' | 'forgot';
@@ -59,9 +60,10 @@ function formatFirebaseAuthError(err: unknown): string {
 interface AuthScreenProps {
   onBackToHome: () => void;
   onAuthenticated: () => void;
+  onNavigatePage?: (view: PublicPageView) => void;
 }
 
-export function AuthScreen({ onBackToHome, onAuthenticated }: AuthScreenProps) {
+export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: AuthScreenProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>('Class 10');
@@ -440,8 +442,35 @@ export function AuthScreen({ onBackToHome, onAuthenticated }: AuthScreenProps) {
         </motion.div>
       </main>
 
-      <footer className="relative z-10 text-center text-[11px] text-slate-500">
-        Your study chats and account settings stay private to your authenticated session.
+      <footer className="relative z-10 space-y-2 text-center text-[11px] text-slate-500">
+        <p>
+          By continuing, you acknowledge our{' '}
+          <button
+            type="button"
+            onClick={() => onNavigatePage?.('terms')}
+            className="text-slate-300 underline underline-offset-2 hover:text-white"
+          >
+            Terms of Service
+          </button>
+          ,{' '}
+          <button
+            type="button"
+            onClick={() => onNavigatePage?.('privacy-policy')}
+            className="text-slate-300 underline underline-offset-2 hover:text-white"
+          >
+            Privacy Policy
+          </button>
+          , and{' '}
+          <button
+            type="button"
+            onClick={() => onNavigatePage?.('dpdp-compliance')}
+            className="text-slate-300 underline underline-offset-2 hover:text-white"
+          >
+            DPDP Act 2023 Compliance
+          </button>
+          . Students under 18 should use CONAN AI with parental consent.
+        </p>
+        <p>Your study chats and account settings stay private to your authenticated session.</p>
       </footer>
     </div>
   );

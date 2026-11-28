@@ -1,60 +1,280 @@
 import { motion } from 'motion/react';
 import { ArrowUp } from 'lucide-react';
+import type { PublicPageView } from '../lib/seo';
+import { SITE_LEGAL_CONFIG } from '../lib/siteConfig';
+
+interface ConanSiteFooterProps {
+  onNavigatePage: (view: PublicPageView) => void;
+  onNavigateHomeSection: (sectionId: string) => void;
+  onOpenWorkspace: () => void;
+}
+
+export function ConanSiteFooter({
+  onNavigatePage,
+  onNavigateHomeSection,
+  onOpenWorkspace,
+}: ConanSiteFooterProps) {
+  const linkClass =
+    'text-sm text-slate-400 transition-colors hover:text-white';
+
+  return (
+    <footer className="border-t border-white/10 bg-[#03050c] text-slate-400">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
+          {/* Brand Column */}
+          <div className="lg:col-span-4">
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePage('home');
+              }}
+              className="font-display text-base font-semibold tracking-[0.2em] text-white"
+            >
+              CONAN AI
+            </a>
+            <p className="mt-3 max-w-sm text-sm leading-6 text-slate-400">
+              An Indian student learning platform built by {SITE_LEGAL_CONFIG.legalEntityName} for
+              Classes 6–12 across CBSE, ICSE, and State Boards.
+            </p>
+            <p className="mt-4 text-xs text-slate-400">
+              Support &amp; Grievance Desk:{' '}
+              <a
+                href={`mailto:${SITE_LEGAL_CONFIG.supportEmail}`}
+                className="text-slate-200 underline underline-offset-4 hover:text-white"
+              >
+                {SITE_LEGAL_CONFIG.supportEmail}
+              </a>
+            </p>
+          </div>
+
+          {/* Platform Links */}
+          <div className="lg:col-span-2">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
+              Platform
+            </h3>
+            <ul className="mt-4 space-y-2.5">
+              <li>
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('home');
+                  }}
+                  className={linkClass}
+                >
+                  Home
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/#subjects"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateHomeSection('subjects');
+                  }}
+                  className={linkClass}
+                >
+                  Subjects
+                </a>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={onOpenWorkspace}
+                  className={linkClass}
+                >
+                  Study Workspace
+                </button>
+              </li>
+              <li>
+                <a
+                  href="/about"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('about');
+                  }}
+                  className={linkClass}
+                >
+                  About Us
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/contact"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('contact');
+                  }}
+                  className={linkClass}
+                >
+                  Contact Us
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          {/* Legal & Compliance */}
+          <div className="lg:col-span-3">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
+              Legal &amp; Privacy
+            </h3>
+            <ul className="mt-4 space-y-2.5">
+              <li>
+                <a
+                  href="/privacy-policy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('privacy-policy');
+                  }}
+                  className={linkClass}
+                >
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/dpdp-compliance"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('dpdp-compliance');
+                  }}
+                  className={linkClass}
+                >
+                  DPDP Act 2023 Compliance
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/terms"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('terms');
+                  }}
+                  className={linkClass}
+                >
+                  Terms of Service
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/disclaimer"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('disclaimer');
+                  }}
+                  className={linkClass}
+                >
+                  Academic Disclaimer
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          {/* Student Safety Commitment */}
+          <div className="lg:col-span-3">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
+              Student Safety Standards
+            </h3>
+            <p className="mt-4 text-sm leading-6 text-slate-400">
+              Operated under Indian privacy principles (Digital Personal Data Protection Act,
+              2023) with child-safe, non-personalized advertising standards and transparent data
+              deletion controls.
+            </p>
+            <a
+              href="/dpdp-compliance"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigatePage('dpdp-compliance');
+              }}
+              className="mt-3 inline-block text-xs font-medium text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+            >
+              Exercise Your Data Rights
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-white/8 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+          <p>
+            © {new Date().getFullYear()} {SITE_LEGAL_CONFIG.legalEntityName}. All rights reserved.
+          </p>
+          <p>
+            {SITE_LEGAL_CONFIG.domain} · {SITE_LEGAL_CONFIG.jurisdiction}
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
 
 interface ConanVisionFooterProps {
   reducedMotion: boolean;
+  onNavigatePage: (view: PublicPageView) => void;
+  onNavigateHomeSection: (sectionId: string) => void;
+  onOpenWorkspace: () => void;
 }
 
-export function ConanVisionFooter({ reducedMotion }: ConanVisionFooterProps) {
+export function ConanVisionFooter({
+  reducedMotion,
+  onNavigatePage,
+  onNavigateHomeSection,
+  onOpenWorkspace,
+}: ConanVisionFooterProps) {
   return (
-    <section
-      id="vision"
-      aria-labelledby="vision-heading"
-      className="relative overflow-hidden border-t border-white/8 bg-[#03050c] py-28 sm:py-36"
-    >
-      {/* Distant cosmic halo glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_45%,rgba(124,107,242,0.14),rgba(59,130,246,0.08)_42%,transparent_75%)]"
-      />
+    <div id="vision" className="relative overflow-hidden border-t border-white/8 bg-[#03050c]">
+      <section aria-labelledby="vision-heading" className="relative py-24 sm:py-32">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_45%,rgba(124,107,242,0.12),rgba(59,130,246,0.06)_42%,transparent_75%)]"
+        />
 
-      <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-        <motion.div
-          initial={reducedMotion ? false : { opacity: 0, y: 26 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.35 }}
-          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <div className="mx-auto mb-8 h-px w-20 bg-gradient-to-r from-transparent via-indigo-300/60 to-transparent" />
-
-          <h2
-            id="vision-heading"
-            className="font-display text-3xl font-semibold tracking-[0.12em] text-white uppercase sm:text-5xl lg:text-6xl"
+        <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.35 }}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
           >
-            LEARN WITHOUT LIMITS.
-          </h2>
+            <div className="mx-auto mb-8 h-px w-20 bg-gradient-to-r from-transparent via-indigo-300/60 to-transparent" />
 
-          <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            One intelligent companion. Every subject. Endless possibilities.
-          </p>
-
-          <div className="mt-12 flex justify-center">
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-5 py-2.5 text-xs font-medium tracking-[0.16em] text-slate-200 uppercase transition-all hover:border-white/35 hover:bg-white/10 hover:text-white"
+            <h2
+              id="vision-heading"
+              className="font-display text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-5xl"
             >
-              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Return to Orbit</span>
-            </button>
-          </div>
-        </motion.div>
-      </div>
+              Learn without limits.
+            </h2>
 
-      <footer className="relative mx-auto mt-20 flex max-w-7xl flex-col items-center justify-between gap-3 border-t border-white/8 px-4 pt-8 text-xs text-slate-400 sm:flex-row sm:px-6 lg:px-8">
-        <span className="font-display tracking-[0.2em] text-slate-200">CONAN AI</span>
-        <span>Crafted for focused curiosity across every discipline.</span>
-      </footer>
-    </section>
+            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              One dependable companion for every subject, from daily homework doubts to board exam
+              revision.
+            </p>
+
+            <div className="mt-10 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-white px-6 py-2.5 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
+              >
+                Open Study Workspace
+              </button>
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+              >
+                <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                <span>Back to Top</span>
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      <ConanSiteFooter
+        onNavigatePage={onNavigatePage}
+        onNavigateHomeSection={onNavigateHomeSection}
+        onOpenWorkspace={onOpenWorkspace}
+      />
+    </div>
   );
 }

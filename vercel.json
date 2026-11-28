@@ -90,6 +90,30 @@
       "destination": "/api/server?__conanPath=$1"
     },
     {
+      "source": "/about",
+      "destination": "/about.html"
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy-policy.html"
+    },
+    {
+      "source": "/dpdp-compliance",
+      "destination": "/dpdp-compliance.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
+      "source": "/disclaimer",
+      "destination": "/disclaimer.html"
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html"
+    },
+    {
       "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|favicon\\.ico|assets/|src/assets/).*)",
       "destination": "/index.html"
     }

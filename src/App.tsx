@@ -4,14 +4,15 @@ import { MotionConfig } from 'motion/react';
 import { AuthScreen } from './components/AuthScreen';
 import { ConanChatWorkspace } from './components/ConanChatWorkspace';
 import { ConanNavbar } from './components/ConanNavbar';
+import { DpdpConsentBanner } from './components/DpdpConsentBanner';
 import { GalaxyHeroSection } from './components/GalaxyHeroSection';
 import { ensureConanProfile, subscribeConanProfile } from './lib/conanFirestore';
 import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
 import {
-  getSeoMetadata,
+  applySeoToDocument,
   parseLocationRoute,
-  resolveSiteOrigin,
   routeToPath,
+  type PublicPageView,
   type RouteState,
 } from './lib/seo';
 import type { ConanProfile } from './types/conan';
@@ -35,13 +36,43 @@ const SubjectFlashcardsSection = lazyWithRetry(() =>
   })),
 );
 
+const AcademicTrustSection = lazyWithRetry(() =>
+  import('./components/AcademicTrustSection').then((m) => ({
+    default: m.AcademicTrustSection,
+  })),
+);
+
 const ConanVisionFooter = lazyWithRetry(() =>
   import('./components/ConanVisionFooter').then((m) => ({
     default: m.ConanVisionFooter,
   })),
 );
 
-type NavigableView = 'home' | 'auth' | 'chat';
+const AboutPage = lazyWithRetry(() =>
+  import('./components/pages/AboutPage').then((m) => ({ default: m.AboutPage })),
+);
+
+const PrivacyPolicyPage = lazyWithRetry(() =>
+  import('./components/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+
+const DpdpCompliancePage = lazyWithRetry(() =>
+  import('./components/pages/DpdpCompliancePage').then((m) => ({ default: m.DpdpCompliancePage })),
+);
+
+const TermsPage = lazyWithRetry(() =>
+  import('./components/pages/TermsPage').then((m) => ({ default: m.TermsPage })),
+);
+
+const DisclaimerPage = lazyWithRetry(() =>
+  import('./components/pages/DisclaimerPage').then((m) => ({ default: m.DisclaimerPage })),
+);
+
+const ContactPage = lazyWithRetry(() =>
+  import('./components/pages/ContactPage').then((m) => ({ default: m.ContactPage })),
+);
+
+type NavigableView = PublicPageView | 'auth' | 'chat';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
   return <div aria-hidden="true" className={`w-full bg-[#03050c] ${heightClass}`} />;
@@ -76,6 +107,16 @@ export default function App() {
     [],
   );
 
+  const navigateToPublicPage = useCallback(
+    (nextView: PublicPageView) => {
+      navigateToView(nextView);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [navigateToView],
+  );
+
   useEffect(() => {
     const handlePopState = () => {
       setRoute(parseLocationRoute(window.location.pathname));
@@ -85,8 +126,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const seo = getSeoMetadata(route, resolveSiteOrigin(window.location.origin));
-    document.title = seo.title;
+    applySeoToDocument(route, window.location.origin);
   }, [route]);
 
   useEffect(() => {
@@ -166,6 +206,18 @@ export default function App() {
     [reducedMotion],
   );
 
+  const navigateToHomeSection = useCallback(
+    (sectionId: string) => {
+      if (route.view !== 'home') {
+        navigateToView('home');
+        window.setTimeout(() => scrollToSection(sectionId), 120);
+      } else {
+        scrollToSection(sectionId);
+      }
+    },
+    [navigateToView, route.view, scrollToSection],
+  );
+
   const handleGoWithConan = useCallback(() => {
     if (authUser) {
       navigateToView('chat');
@@ -180,10 +232,10 @@ export default function App() {
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <div className="flex min-h-screen flex-col items-center justify-center bg-[#03050c] px-4 text-center text-[#f5f7ff]">
           <p className="font-mono text-xs uppercase tracking-[0.22em] text-indigo-300/80">
-            404 · Route Not Found
+            404 · Page Not Found
           </p>
-          <h1 className="mt-3 font-['Space_Grotesk'] text-3xl font-semibold tracking-tight sm:text-4xl">
-            That orbital path does not exist.
+          <h1 className="font-display mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+            That study route does not exist.
           </h1>
           <p className="mt-2 max-w-md text-sm text-slate-400">
             No page was found at <span className="font-mono text-slate-200">{route.path}</span>.
@@ -191,7 +243,7 @@ export default function App() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
-              onClick={() => navigateToView('home')}
+              onClick={() => navigateToPublicPage('home')}
               className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#05060b] transition hover:bg-indigo-100"
             >
               Return Home
@@ -204,6 +256,39 @@ export default function App() {
               Open CONAN AI
             </button>
           </div>
+          <nav
+            aria-label="Helpful links"
+            className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400"
+          >
+            <button
+              type="button"
+              onClick={() => navigateToPublicPage('about')}
+              className="hover:text-white"
+            >
+              About Us
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToPublicPage('privacy-policy')}
+              className="hover:text-white"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToPublicPage('dpdp-compliance')}
+              className="hover:text-white"
+            >
+              DPDP Act 2023
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateToPublicPage('contact')}
+              className="hover:text-white"
+            >
+              Contact Us
+            </button>
+          </nav>
         </div>
       </MotionConfig>
     );
@@ -213,8 +298,9 @@ export default function App() {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <AuthScreen
-          onBackToHome={() => navigateToView('home')}
+          onBackToHome={() => navigateToPublicPage('home')}
           onAuthenticated={() => navigateToView('chat')}
+          onNavigatePage={navigateToPublicPage}
         />
       </MotionConfig>
     );
@@ -237,7 +323,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => navigateToView('home')}
+                onClick={() => navigateToPublicPage('home')}
                 className="rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
               >
                 Back Home
@@ -262,9 +348,39 @@ export default function App() {
         <ConanChatWorkspace
           user={authUser}
           profile={profile}
-          onGoHome={() => navigateToView('home')}
+          onGoHome={() => navigateToPublicPage('home')}
           onSignedOut={() => navigateToView('home', { replace: true })}
         />
+      </MotionConfig>
+    );
+  }
+
+  const publicPageProps = {
+    isSignedIn: Boolean(authUser),
+    onNavigatePage: navigateToPublicPage,
+    onNavigateHomeSection: navigateToHomeSection,
+    onOpenWorkspace: handleGoWithConan,
+  };
+
+  if (
+    route.view === 'about' ||
+    route.view === 'privacy-policy' ||
+    route.view === 'dpdp-compliance' ||
+    route.view === 'terms' ||
+    route.view === 'disclaimer' ||
+    route.view === 'contact'
+  ) {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense fallback={<SectionSkeleton heightClass="min-h-screen" />}>
+          {route.view === 'about' && <AboutPage {...publicPageProps} />}
+          {route.view === 'privacy-policy' && <PrivacyPolicyPage {...publicPageProps} />}
+          {route.view === 'dpdp-compliance' && <DpdpCompliancePage {...publicPageProps} />}
+          {route.view === 'terms' && <TermsPage {...publicPageProps} />}
+          {route.view === 'disclaimer' && <DisclaimerPage {...publicPageProps} />}
+          {route.view === 'contact' && <ContactPage {...publicPageProps} />}
+        </Suspense>
+        <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
       </MotionConfig>
     );
   }
@@ -273,7 +389,9 @@ export default function App() {
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
       <div className="min-h-screen bg-[#03050c] text-[#f5f7ff]">
         <ConanNavbar
-          onNavigateToSection={scrollToSection}
+          activeView="home"
+          onNavigatePage={navigateToPublicPage}
+          onNavigateToSection={navigateToHomeSection}
           onOpenWorkspace={handleGoWithConan}
           isSignedIn={Boolean(authUser)}
         />
@@ -291,10 +409,24 @@ export default function App() {
             />
           </Suspense>
 
+          <Suspense fallback={<SectionSkeleton heightClass="min-h-[560px]" />}>
+            <AcademicTrustSection
+              onNavigatePage={navigateToPublicPage}
+              onOpenWorkspace={handleGoWithConan}
+            />
+          </Suspense>
+
           <Suspense fallback={<SectionSkeleton heightClass="min-h-[380px]" />}>
-            <ConanVisionFooter reducedMotion={reducedMotion} />
+            <ConanVisionFooter
+              reducedMotion={reducedMotion}
+              onNavigatePage={navigateToPublicPage}
+              onNavigateHomeSection={navigateToHomeSection}
+              onOpenWorkspace={handleGoWithConan}
+            />
           </Suspense>
         </main>
+
+        <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
       </div>
     </MotionConfig>
   );

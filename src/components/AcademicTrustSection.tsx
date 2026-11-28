@@ -1,0 +1,218 @@
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { HOME_FAQ_ITEMS, type PublicPageView } from '../lib/seo';
+
+interface AcademicTrustSectionProps {
+  onNavigatePage: (view: PublicPageView) => void;
+  onOpenWorkspace: () => void;
+}
+
+const CURRICULUM_PILLARS = [
+  {
+    index: '01',
+    title: 'NCERT & Indian Board Alignment',
+    description:
+      'Every explanation adapts to your selected grade from Class 6 to Class 12 across CBSE, ICSE, and State Boards. Answers follow textbook terminology, SI units, and standard marking-scheme steps rather than generic summaries.',
+  },
+  {
+    index: '02',
+    title: 'Step-by-Step Mathematical Clarity',
+    description:
+      'Instead of jumping straight to final numbers, numericals in Algebra, Calculus, Physics, and Chemistry begin with the governing formula, show clear substitutions in clean LaTeX notation, and verify final units.',
+  },
+  {
+    index: '03',
+    title: 'English, Hindi & Hinglish Understanding',
+    description:
+      'Students learn fastest in the language they think in. Ask conceptual questions in English, Hindi, or natural Hinglish and receive structured definitions, relatable daily examples, and concise revision takeaways.',
+  },
+  {
+    index: '04',
+    title: 'Child-Safe & India DPDP Act Compliant',
+    description:
+      'Built for school learners under India’s Digital Personal Data Protection (DPDP) Act, 2023. Study chats stay private to your signed-in account, we never sell student records, and ad configurations remain strictly non-personalized for minors.',
+  },
+];
+
+const STUDY_WORKFLOW = [
+  {
+    step: 'Step 1',
+    heading: 'Set Your Class & Board',
+    detail:
+      'Choose your grade (Classes 6–12 or Competitive Exams) and board (CBSE, ICSE, State Board) once in your profile so depth and syllabus scope match your coursework.',
+  },
+  {
+    step: 'Step 2',
+    heading: 'Ask a Doubt or Share Study Notes',
+    detail:
+      'Type an equation, ask for a chapter breakdown, or practice 1-, 2-, 3-, and 5-mark board exam questions. Eligible plans also support uploading textbook photos or handwritten sums.',
+  },
+  {
+    step: 'Step 3',
+    heading: 'Revise & Verify with Confidence',
+    detail:
+      'Review step-by-step derivations, copy formatted formulas, and save conversations by topic for pre-exam revision alongside your prescribed NCERT or board textbook.',
+  },
+];
+
+export function AcademicTrustSection({
+  onNavigatePage,
+  onOpenWorkspace,
+}: AcademicTrustSectionProps) {
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+
+  return (
+    <section
+      id="academic-standards"
+      aria-labelledby="academic-standards-heading"
+      className="relative border-t border-white/8 bg-[#040712] py-20 sm:py-28"
+    >
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Editorial Introduction */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-5">
+            <p className="text-xs font-medium tracking-wide text-indigo-300">
+              Built for Indian School &amp; Board Learners
+            </p>
+            <h2
+              id="academic-standards-heading"
+              className="font-display mt-3 text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-4xl"
+            >
+              Structured academic guidance you can study with every day.
+            </h2>
+            <p className="mt-4 text-sm leading-7 text-slate-300 sm:text-base">
+              CONAN AI (ConanStudyVerse) is designed as a dependable digital study desk for
+              students across Classes 6 to 12. Whether you are clearing a late-night Physics
+              derivation, practicing CBSE board-style questions, or revising History timelines,
+              every response prioritizes conceptual understanding over shortcuts.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={onOpenWorkspace}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
+              >
+                Start Studying Free
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigatePage('about')}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/15 px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+              >
+                Read Our Academic Mission
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:col-span-7">
+            {CURRICULUM_PILLARS.map((pillar) => (
+              <div
+                key={pillar.index}
+                className="border-t border-white/10 pt-5"
+              >
+                <p className="font-mono-tabular text-xs text-slate-400">{pillar.index}</p>
+                <h3 className="font-display mt-2 text-lg font-semibold text-white">
+                  {pillar.title}
+                </h3>
+                <p className="mt-2.5 text-sm leading-7 text-slate-300">
+                  {pillar.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* How It Works */}
+        <div className="mt-20 border-t border-white/10 pt-14">
+          <div className="max-w-2xl">
+            <h3 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
+              How students use CONAN AI for daily revision
+            </h3>
+            <p className="mt-2 text-sm leading-7 text-slate-400 sm:text-base">
+              A straightforward workflow built to complement classroom teaching and NCERT textbooks.
+            </p>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
+            {STUDY_WORKFLOW.map((item) => (
+              <div
+                key={item.step}
+                className="rounded-2xl border border-white/10 bg-[#070b18] p-6"
+              >
+                <p className="font-mono-tabular text-xs font-medium text-indigo-300">
+                  {item.step}
+                </p>
+                <h4 className="font-display mt-2 text-base font-semibold text-white">
+                  {item.heading}
+                </h4>
+                <p className="mt-2.5 text-sm leading-6 text-slate-300">
+                  {item.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Frequently Asked Questions */}
+        <div className="mt-20 border-t border-white/10 pt-14">
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <h3 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                Frequently asked questions
+              </h3>
+              <p className="mt-3 text-sm leading-7 text-slate-400">
+                Clear answers for students, parents, and educators on syllabus coverage, data
+                protection under India’s DPDP Act, and academic integrity.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('dpdp-compliance')}
+                  className="text-indigo-300 underline underline-offset-4 transition-colors hover:text-indigo-200"
+                >
+                  DPDP Act 2023 Compliance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('contact')}
+                  className="text-slate-300 underline underline-offset-4 transition-colors hover:text-white"
+                >
+                  Contact Support
+                </button>
+              </div>
+            </div>
+
+            <div className="divide-y divide-white/10 border-t border-b border-white/10 lg:col-span-8">
+              {HOME_FAQ_ITEMS.map((faq, idx) => {
+                const isOpen = openFaqIndex === idx;
+                return (
+                  <div key={faq.question}>
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                      className="flex min-h-[56px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-indigo-200 sm:text-base"
+                    >
+                      <span>{faq.question}</span>
+                      <ChevronDown
+                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                          isOpen ? 'rotate-180 text-indigo-300' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    {isOpen && (
+                      <p className="pb-5 pr-8 text-sm leading-7 text-slate-300">
+                        {faq.answer}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
