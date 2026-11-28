@@ -102,6 +102,24 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
 
     let renderer: THREE.WebGLRenderer;
     let envTexture: THREE.Texture | null = null;
+    const geometries: THREE.BufferGeometry[] = [];
+    const materials: THREE.Material[] = [];
+    const textures: THREE.Texture[] = [];
+
+    const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+      geometries.push(g);
+      return g;
+    };
+    const trackMat = <T extends THREE.Material>(m: T): T => {
+      materials.push(m);
+      return m;
+    };
+    const trackTex = <T extends THREE.Texture>(t: T): T => {
+      textures.push(t);
+      return t;
+    };
+
+    let texSuite: ReturnType<typeof generateEarthTextures>;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
@@ -123,37 +141,25 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       scene.environment = envTexture;
       scene.environmentIntensity = 0.28;
       pmremGenerator.dispose();
+
+      const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isMobileViewport ? 2 : 4);
+      texSuite = generateEarthTextures(maxAnisotropy, isMobileViewport);
+      trackTex(texSuite.albedoMap);
+      trackTex(texSuite.roughnessMap);
+      trackTex(texSuite.bumpMap);
+      trackTex(texSuite.emissiveMap);
+      trackTex(texSuite.cloudMap);
+      trackTex(texSuite.starSpriteMap);
+      trackTex(texSuite.nebulaSpriteMap);
     } catch {
+      for (const tex of textures) tex.dispose();
+      envTexture?.dispose();
+      if (container.firstChild) {
+        container.replaceChildren();
+      }
       setWebglUnavailable(true);
       return;
     }
-
-    const geometries: THREE.BufferGeometry[] = [];
-    const materials: THREE.Material[] = [];
-    const textures: THREE.Texture[] = [];
-
-    const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
-      geometries.push(g);
-      return g;
-    };
-    const trackMat = <T extends THREE.Material>(m: T): T => {
-      materials.push(m);
-      return m;
-    };
-    const trackTex = <T extends THREE.Texture>(t: T): T => {
-      textures.push(t);
-      return t;
-    };
-
-    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isMobileViewport ? 2 : 4);
-    const texSuite = generateEarthTextures(maxAnisotropy, isMobileViewport);
-    trackTex(texSuite.albedoMap);
-    trackTex(texSuite.roughnessMap);
-    trackTex(texSuite.bumpMap);
-    trackTex(texSuite.emissiveMap);
-    trackTex(texSuite.cloudMap);
-    trackTex(texSuite.starSpriteMap);
-    trackTex(texSuite.nebulaSpriteMap);
 
     // Cinematic Space Lighting
     const sunDirection = new THREE.Vector3(5.2, 2.4, 3.8);

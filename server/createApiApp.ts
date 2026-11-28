@@ -1,6 +1,6 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
-import { createBillingRouter } from './billingRoutes.ts';
-import { createConanAiRouter } from './conanAiRoutes.ts';
+import { createBillingRouter } from './billingRoutes.js';
+import { createConanAiRouter } from './conanAiRoutes.js';
 
 function isAllowedOrigin(origin: string, reqHost?: string): boolean {
   const normalized = origin.trim().toLowerCase();

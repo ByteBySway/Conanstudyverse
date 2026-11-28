@@ -5,7 +5,7 @@ import {
   type GeminiExecutionModelId,
   type PlanTierId,
   type SubscriptionPlanConfig,
-} from './pricingAndModels.ts';
+} from './pricingAndModels.js';
 
 export interface SignedEntitlementPayload {
   v: 1;

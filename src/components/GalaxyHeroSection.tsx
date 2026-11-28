@@ -1,7 +1,25 @@
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowDown, ChevronRight } from 'lucide-react';
-import { GalaxyEarthStage3D } from './GalaxyEarthStage3D';
+
+const GalaxyEarthStage3D = lazy(() =>
+  import('./GalaxyEarthStage3D').then((m) => ({ default: m.GalaxyEarthStage3D })),
+);
+
+function CosmicEarthFallback() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#03050c]"
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(79,140,255,0.22),rgba(111,98,245,0.12)_35%,transparent_68%)]" />
+      <div className="relative h-56 w-56 rounded-full border border-indigo-300/20 bg-[radial-gradient(circle_at_35%_32%,#3b82f6_0%,#0f295c_42%,#040814_82%)] shadow-[0_0_80px_rgba(79,140,255,0.35)] sm:h-72 sm:w-72">
+        <div className="absolute -inset-8 rounded-full border border-blue-300/20" />
+        <div className="absolute -inset-14 rotate-12 rounded-full border border-violet-300/15" />
+      </div>
+    </div>
+  );
+}
 
 interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
@@ -32,12 +50,14 @@ export function GalaxyHeroSection({
       className="relative h-[165vh] min-h-[1040px] w-full bg-[#03050c]"
     >
       <div className="sticky top-0 h-screen min-h-[640px] w-full overflow-hidden">
-        {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth */}
+        {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth (lazy-loaded so hero paints immediately) */}
         <div className="absolute inset-0 z-0">
-          <GalaxyEarthStage3D
-            scrollMotionValue={scrollYProgress}
-            reducedMotion={reducedMotion}
-          />
+          <Suspense fallback={<CosmicEarthFallback />}>
+            <GalaxyEarthStage3D
+              scrollMotionValue={scrollYProgress}
+              reducedMotion={reducedMotion}
+            />
+          </Suspense>
         </div>
 
         {/* Subtle atmospheric radial vignette keeping monochrome contrast crisp */}
@@ -46,13 +66,10 @@ export function GalaxyHeroSection({
           className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_24%,rgba(3,5,12,0.52)_72%,rgba(3,5,12,0.88)_100%)]"
         />
 
-        {/* Minimal, High-Impact Hero Copy & Single Prominent CTA */}
+        {/* Minimal, High-Impact Hero Copy & Single Prominent CTA — always visible on first paint */}
         <div className="pointer-events-none relative z-30 mx-auto flex h-full max-w-7xl flex-col items-center justify-between px-4 pt-24 pb-10 text-center sm:px-6 lg:px-8 lg:pt-28 lg:pb-12">
           <motion.div
             style={reducedMotion ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
-            initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
             className="flex max-w-2xl flex-col items-center"
           >
             <div className="mb-4 inline-flex items-center gap-2.5 rounded-full border border-white/14 bg-[#070c1b]/75 px-4 py-1.5 backdrop-blur-md">
@@ -74,9 +91,6 @@ export function GalaxyHeroSection({
           {/* Bottom-Center CTA + Scroll Prompt (positioned cleanly without blocking Earth's center) */}
           <motion.div
             style={reducedMotion ? undefined : { opacity: heroCopyOpacity }}
-            initial={reducedMotion ? false : { opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-auto flex flex-col items-center gap-4 self-end sm:self-center"
           >
             <button

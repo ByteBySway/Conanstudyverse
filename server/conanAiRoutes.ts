@@ -5,17 +5,17 @@ import {
   globalRouter,
   recordAiTelemetry,
   resolveRoutingPlan,
-} from './aiRouter.ts';
+} from './aiRouter.js';
 import {
   checkAndConsumePlanQuota,
   resolveActiveEntitlement,
-} from './entitlementService.ts';
+} from './entitlementService.js';
 import {
   ConanResponseCache,
   DuplicateRequestGuard,
   optimizeConversationContext,
-} from './contextOptimizer.ts';
-import { getAdminAuth } from './firebaseAdmin.ts';
+} from './contextOptimizer.js';
+import { getAdminAuth } from './firebaseAdmin.js';
 import {
   calculateGeminiRequestCost,
   getConfigurablePlans,
@@ -23,7 +23,7 @@ import {
   MODEL_RATE_CARD,
   PUBLIC_SELECTABLE_MODELS,
   type ConanSelectableModelId,
-} from './pricingAndModels.ts';
+} from './pricingAndModels.js';
 
 const ALLOWED_CLASSES = new Set([
   'Class 6',

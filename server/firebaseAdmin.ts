@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 
@@ -7,6 +8,14 @@ const FALLBACK_PROJECT_ID = 'august-xray-kk4jk';
 
 let cachedProjectId: string | null = null;
 let cachedAuth: Auth | null = null;
+
+function getModuleDir(): string {
+  try {
+    return path.dirname(fileURLToPath(import.meta.url));
+  } catch {
+    return process.cwd();
+  }
+}
 
 export function getFirebaseProjectId(): string {
   if (cachedProjectId) return cachedProjectId;
@@ -24,7 +33,7 @@ export function getFirebaseProjectId(): string {
 
   const candidatePaths = [
     path.resolve(process.cwd(), 'firebase-applet-config.json'),
-    path.resolve(import.meta.dirname ?? process.cwd(), '..', 'firebase-applet-config.json'),
+    path.resolve(getModuleDir(), '..', 'firebase-applet-config.json'),
   ];
 
   for (const configPath of candidatePaths) {

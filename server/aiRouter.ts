@@ -7,8 +7,8 @@ import {
   type ConanThinkingTier,
   type GeminiExecutionModelId,
   type UsageCostBreakdown,
-} from './pricingAndModels.ts';
-import { estimateTokens } from './contextOptimizer.ts';
+} from './pricingAndModels.js';
+import { estimateTokens } from './contextOptimizer.js';
 
 export type TaskCategory =
   | 'SIMPLE_QUESTION'

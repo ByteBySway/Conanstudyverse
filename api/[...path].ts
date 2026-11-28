@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Express } from 'express';
-import { createApiApp } from '../server/createApiApp.ts';
+import { createApiApp } from '../server/createApiApp.js';
 
 let cachedApp: Express | null = null;
 

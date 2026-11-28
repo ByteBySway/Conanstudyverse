@@ -75,7 +75,10 @@ function createRadialSpriteTexture(
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('2D canvas context unavailable');
+  }
   const half = size / 2;
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
   for (const [offset, color] of stops) {
@@ -94,37 +97,42 @@ export function generateEarthTextures(
   maxAnisotropy: number,
   isMobile: boolean,
 ): EarthTextureSuite {
-  const width = isMobile ? 640 : 1024;
-  const height = isMobile ? 320 : 512;
+  const width = isMobile ? 256 : 384;
+  const height = isMobile ? 128 : 192;
 
   const albedoCanvas = document.createElement('canvas');
   albedoCanvas.width = width;
   albedoCanvas.height = height;
-  const albedoCtx = albedoCanvas.getContext('2d')!;
-  const albedoImg = albedoCtx.createImageData(width, height);
+  const albedoCtx = albedoCanvas.getContext('2d');
 
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = width;
   roughCanvas.height = height;
-  const roughCtx = roughCanvas.getContext('2d')!;
-  const roughImg = roughCtx.createImageData(width, height);
+  const roughCtx = roughCanvas.getContext('2d');
 
   const bumpCanvas = document.createElement('canvas');
   bumpCanvas.width = width;
   bumpCanvas.height = height;
-  const bumpCtx = bumpCanvas.getContext('2d')!;
-  const bumpImg = bumpCtx.createImageData(width, height);
+  const bumpCtx = bumpCanvas.getContext('2d');
 
   const emissiveCanvas = document.createElement('canvas');
   emissiveCanvas.width = width;
   emissiveCanvas.height = height;
-  const emissiveCtx = emissiveCanvas.getContext('2d')!;
-  const emissiveImg = emissiveCtx.createImageData(width, height);
+  const emissiveCtx = emissiveCanvas.getContext('2d');
 
   const cloudCanvas = document.createElement('canvas');
   cloudCanvas.width = width;
   cloudCanvas.height = height;
-  const cloudCtx = cloudCanvas.getContext('2d')!;
+  const cloudCtx = cloudCanvas.getContext('2d');
+
+  if (!albedoCtx || !roughCtx || !bumpCtx || !emissiveCtx || !cloudCtx) {
+    throw new Error('2D canvas context unavailable for Earth textures');
+  }
+
+  const albedoImg = albedoCtx.createImageData(width, height);
+  const roughImg = roughCtx.createImageData(width, height);
+  const bumpImg = bumpCtx.createImageData(width, height);
+  const emissiveImg = emissiveCtx.createImageData(width, height);
   const cloudImg = cloudCtx.createImageData(width, height);
 
   const aData = albedoImg.data;
@@ -150,16 +158,16 @@ export function generateEarthTextures(
       const nz = sinPhi * Math.sin(theta);
 
       // Domain warp for organic coastlines
-      const warpX = fbm3(nx * 1.9 + 3.1, ny * 1.9 - 1.4, nz * 1.9 + 0.7, 3);
-      const warpZ = fbm3(nx * 1.9 - 2.2, ny * 1.9 + 2.7, nz * 1.9 - 1.9, 3);
+      const warpX = fbm3(nx * 1.9 + 3.1, ny * 1.9 - 1.4, nz * 1.9 + 0.7, 2);
+      const warpZ = fbm3(nx * 1.9 - 2.2, ny * 1.9 + 2.7, nz * 1.9 - 1.9, 2);
       const elevation = fbm3(
         (nx + (warpX - 0.5) * 0.42) * 2.15 + 4.3,
         (ny + (warpZ - 0.5) * 0.25) * 2.15 - 2.1,
         (nz + (warpZ - 0.5) * 0.42) * 2.15 + 1.8,
-        5,
+        4,
       );
 
-      const detail = fbm3(nx * 8.5 + 11.2, ny * 8.5 - 6.4, nz * 8.5 + 3.5, 3);
+      const detail = fbm3(nx * 8.5 + 11.2, ny * 8.5 - 6.4, nz * 8.5 + 3.5, 2);
       const idx = (py * width + px) * 4;
 
       // Polar ice threshold
