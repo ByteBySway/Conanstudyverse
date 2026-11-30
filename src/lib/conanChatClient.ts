@@ -111,7 +111,10 @@ export async function streamConanChatReply(params: {
   });
 
   if (!response.ok) {
-    let errorMessage = `Unable to get a response from CONAN AI (HTTP ${response.status}).`;
+    let errorMessage =
+      response.status === 413
+        ? 'That photo is too large to send. Please crop closer to the question or pick a smaller photo.'
+        : `Unable to get a response from CONAN AI (HTTP ${response.status}).`;
     try {
       const text = await response.text();
       if (text) {

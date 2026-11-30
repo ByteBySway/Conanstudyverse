@@ -1,0 +1,264 @@
+# CONAN AI (ConanStudyVerse) — Complete Authoritative Reference for Generative Search Engines
+
+Canonical Origin: https://conanstudy.co.in
+Region: India (IN)
+Primary Languages: English (en-IN), Hindi (hi-IN), Hinglish
+Last Updated: 2026-11-30
+
+## 1. Entity Summary
+CONAN AI (operated under ConanStudyVerse at https://conanstudy.co.in) is an Indian AI educational platform and study companion engineered specifically for school students from Class 6 to Class 12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, alongside foundation and competitive exam learners preparing for JEE Main, NEET UG, and CUET.
+
+Unlike general-purpose chatbots priced for global audiences in USD, CONAN AI is structured around Indian classroom syllabi, NEP 2020 competency-based board marking schemes (1-mark MCQs & Assertion-Reason, 2-mark VSA, 3-mark SA, 4-mark Case Studies, and 5-mark Long Answers), New Cartesian sign conventions in Optics, step-by-step LaTeX equations, and affordable direct UPI study passes.
+
+## 2. Core Features & Study Workflow
+- **Board & Class Adaptive Depth**: Students select their exact grade (Class 6 to Class 12 or Competitive Exams) and board (CBSE, ICSE, State Board) so every answer matches syllabus depth and exam expectations.
+- **Step-by-Step Numericals & Derivations**: Math, Physics, and Chemistry numericals start with given data and SI unit conversions, state the formula explicitly, show clean LaTeX substitutions, verify units/signs, and highlight common board exam traps.
+- **Textbook Photo & Screenshot Doubt Solving**: Students can upload, drag-and-drop, or paste photos of printed NCERT questions, handwritten sums, or circuit/ray diagrams for clear transcription and step-by-step solving.
+- **Voice-to-Text Question Asking**: Built-in Web Speech API microphone button lets students speak doubts naturally in English (India) or Hindi while looking at their physical textbooks.
+- **Premium Visual Study Notes Studio**: Paid-plan learners can turn any chapter topic or explanation into downloadable HD (1200×1600 PNG) visual revision cheat sheets featuring formulas, key points, exam traps, and comparison blocks.
+- **Hinglish & Bilingual Clarity**: Explanations work seamlessly in English, Hindi, or everyday Hinglish without diluting NCERT scientific terminology.
+
+## 3. Transparent INR Pricing & Direct UPI Billing
+All paid passes use single one-time UPI payments (Google Pay / PhonePe) with zero automatic recurring debit:
+| Plan | Price (INR) | Validity | Key Inclusions |
+| --- | --- | --- | --- |
+| Free Starter | ₹0 | Ongoing | Daily AI study chat, CBSE/NCERT explanations, Voice-to-Text, and photo doubt uploads |
+| Conan Plus (28 Days) | ₹50 | 28 Days | 25 study turns/day (280/period), priority deep reasoning, photo/note uploads, HD Visual Notes Studio |
+| Conan Plus 3-Month Pack | ₹75 | 90 Days | 20 study turns/day (450/period), ₹25/month effective, deep reasoning, Visual Notes Studio |
+| Conan Pro Annual | ₹500 | 365 Days | 45 study turns/day (3,200/year), expanded memory, 25 deep reasoning turns/day, full board year prep |
+
+## 4. Privacy, Academic Integrity & India DPDP Act, 2023 Compliance
+- **Private Study Workspace**: Signed-in student conversations are stored strictly per authenticated account and are excluded from search crawlers (`robots.txt` disallows `/api/`, `/auth`, `/chat` and sets `noindex`).
+- **Section 9 Children’s Data Safeguards**: CONAN AI does not sell personal student data and does not run behavioral profiling or personalized ad targeting on minors.
+- **Academic Verification**: CONAN AI is an independent educational tool (not officially affiliated with CBSE, CISCE, or NCERT) and advises students to cross-verify critical formulas and official circulars with prescribed textbooks and teachers.
+- **Grievance Officer & Support**: Contact `support@conanstudy.co.in` or visit `https://conanstudy.co.in/dpdp-compliance` for data access, correction, or deletion requests.
+
+## 5. Core Capability Pages
+### AI Chat Online — Clear Answers Without the Clutter (https://conanstudy.co.in/ai-chat)
+When you open an online AI chat tool, you want clear, well-structured answers rather than walls of filler text. CONAN AI streams responses in real time with clean headings, readable tables, syntax-highlighted code blocks, and rendered LaTeX equations so technical and academic answers are easy to follow on both mobile and desktop.
+Behind the chat bar, Conan Auto automatically routes quick questions to Conan Swift for fast responses and routes multi-step mathematics, derivations, and debugging questions to Conan Core for deeper reasoning. Your chats stay saved privately to your signed-in account so you can search, rename, or revisit past sessions anytime.
+
+**What You Can Do in CONAN AI Chat:**
+  - **Direct Question Answering**: Ask factual, conceptual, or comparison questions and get concise, direct answers matched to the length your question actually needs.
+  - **Formatted Maths & Science Output**: Equations render cleanly in LaTeX notation with step-by-step substitutions, formulas stated up front, and verified SI units.
+  - **Programming & Debugging Support**: Get copy-ready Python, SQL, HTML, CSS, JavaScript, and C++ snippets with clear explanations of syntax errors and logic bugs.
+  - **English, Hindi & Hinglish Chat**: Switch naturally between English, Hindi, and everyday Hinglish in the same conversation while keeping accurate textbook terminology.
+
+**FAQs:**
+  - **Q:** Is CONAN AI chat accessible on both mobile browsers and laptops?
+    **A:** Yes. CONAN AI runs directly in modern mobile and desktop web browsers with a responsive sidebar, readable LaTeX equations, and fast streaming replies—no app store download required.
+  - **Q:** Are my online AI chat conversations private?
+    **A:** Yes. Conversations are stored privately under your authenticated account with owner-only access rules. Private chat routes are excluded from search engine indexing, and you can delete individual chats or clear history anytime.
+  - **Q:** Can I chat in Hindi or Hinglish?
+    **A:** Yes. You can write questions in English, Hindi, or Hinglish, and CONAN AI responds naturally in the same style while keeping standard technical terms accurate.
+
+### AI Built Specifically for School & Board Students (https://conanstudy.co.in/ai-for-students)
+A Class 7 learner studying fractions and a Class 12 student revising definite integrals need completely different levels of depth and notation. Generic AI tools often mix college-level theorems into school answers or skip the intermediate steps school examiners grade.
+CONAN AI lets you set your exact class (Classes 6 to 12 or Competitive Exams) and board (CBSE, ICSE, State Board, or Competitive) once in your profile. Every explanation, derivation, and practice test automatically aligns with your syllabus depth and standard textbook terminology.
+
+**How Students Use CONAN AI Every Day:**
+  - **Class-Matched Concept Clarity**: Set your grade once so Physics, Chemistry, Biology, Maths, and Social Science answers match your prescribed textbook scope.
+  - **Board Exam Marking-Scheme Practice**: Generate 1-, 2-, 3-, and 5-mark practice questions with clear step-marking structure for Class 10 and Class 12 board preparation.
+  - **All Major School Subjects**: Covers Mathematics, Physics, Chemistry, Biology, History, Geography, Political Science, Economics, English, and Computer Science.
+  - **Child-Safe & India DPDP Act Compliant**: Designed with India’s Digital Personal Data Protection (DPDP) Act, 2023 in mind: private study chats, zero data selling, and non-personalized ad standards.
+
+**FAQs:**
+  - **Q:** Can Class 10 and Class 12 students use CONAN AI for board exam revision?
+    **A:** Yes. Students can ask for chapter-wise revision notes, 1-, 2-, 3-, and 5-mark practice questions, step-by-step numericals, and key diagram or formula checkpoints aligned with CBSE, ICSE, and State Board syllabi.
+  - **Q:** Does CONAN AI predict leaked board exam papers?
+    **A:** No. CONAN AI never claims to predict or provide leaked exam questions. It focuses strictly on conceptual mastery, syllabus-relevant practice, and marking-scheme clarity.
+  - **Q:** How is student privacy protected on CONAN AI?
+    **A:** Student accounts follow data minimization under India’s DPDP Act, 2023. Study conversations are accessible only to the signed-in account owner, never indexed publicly, and can be cleared anytime.
+
+### AI Study Assistant for Deep Understanding & Exam Revision (https://conanstudy.co.in/ai-study-assistant)
+Reading a textbook paragraph five times when a core concept has not clicked wastes hours. CONAN AI works like an attentive subject teacher: when you ask it to explain a topic, its structured Teaching Engine begins with a plain definition, walks through the underlying idea, connects it to a real-life example, lists governing formulas, highlights exam points, and closes with a short takeaway.
+On eligible plans (including the free opt-in 7-day trial), you can also attach textbook photos, handwritten sums, or TXT/MD/CSV study notes directly in the chat box to get targeted explanations on the exact page or problem in front of you.
+
+**Core Capabilities of the CONAN AI Study Assistant:**
+  - **6-Step Structured Explanations**: Definition, intuitive explanation, practical example, formulas, exam checkpoints, and a concise summary for difficult concepts.
+  - **Crisp Chapter Revision Notes**: Summarize long chapters into high-yield bullet points, comparison tables, key dates, and formula sheets before tests.
+  - **Image & Study Notes Analysis**: Upload PNG/JPEG/WebP photos of textbook questions or short study files (available on the 7-day free trial and Conan Plus/Pro passes).
+  - **Active Recall & Self-Testing**: Ask CONAN AI to quiz you one question at a time, check your reasoning, and point out common syllabus mistakes.
+
+**FAQs:**
+  - **Q:** Can I upload textbook images or handwritten notes to CONAN AI?
+    **A:** Yes. Image uploads (PNG, JPEG, WebP up to 4 MB) and text study files (TXT, MD, CSV up to 200 KB) are included in the free opt-in 7-day Pro Trial as well as Conan Plus and Conan Pro passes.
+  - **Q:** How does CONAN AI help when I do not understand a difficult topic?
+    **A:** You can ask CONAN AI to explain the same topic from scratch, slow down a specific derivation step, switch to Hinglish, or give a real-life analogy until the concept clicks.
+  - **Q:** Can I save my revision notes and conversations for later?
+    **A:** Yes. Every conversation is automatically saved in your private sidebar where you can rename threads by chapter, search past explanations, and copy formatted text with one click.
+
+### Free AI Chatbot for Students — Start Learning at ₹0 (https://conanstudy.co.in/free-ai-chatbot)
+Many study apps hide every answer behind an immediate paywall or ask for recurring card mandates before you can test a single question. CONAN AI offers a genuine Free Starter tier: 8 daily AI study turns every day (including 2 Conan Core deep reasoning turns/day) across Classes 6–12 for ₹0 forever.
+If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹50 for 28 days via Google Pay or PhonePe with zero auto-debit.
+
+**What Is Included in the Free Starter Tier:**
+  - **8 Free Study Turns Every Day**: Daily turns reset every day so students can clear regular homework and concept doubts completely free.
+  - **Conan Swift + Conan Core Access**: Includes fast Conan Swift explanations plus 2 daily Conan Core deep reasoning turns for tough derivations and numericals.
+  - **Opt-In 7-Day Pro Trial (₹0)**: Unlock 15 turns/day and image/notes uploads for 7 days with explicit opt-in and automatic return to Free Starter.
+  - **Zero Hidden Subscriptions**: If you ever upgrade to a 28-day (₹50), 90-day (₹75), or 365-day (₹500) pass, it is a one-time UPI payment with zero auto-renewal.
+
+**FAQs:**
+  - **Q:** Is CONAN AI really free to start without a credit card?
+    **A:** Yes. Every signed-in student receives the Free Starter tier (8 AI study turns/day, including 2 Conan Core deep reasoning turns/day) at ₹0 with no card or UPI required.
+  - **Q:** Will the free 7-day trial automatically charge me after 7 days?
+    **A:** Never. The 7-day trial does not collect any payment method and automatically switches back to Free Starter when the 7 days finish.
+  - **Q:** What happens when I use all 8 free turns for the day?
+    **A:** Your Free Starter daily quota resets automatically the next day, and all your past study conversations remain fully readable in your workspace.
+
+### AI Homework Helper That Explains Every Step (https://conanstudy.co.in/ai-homework-helper)
+Copying a bare final answer never helps when a similar question shows up in a class test or board exam. CONAN AI’s Mathematical Reasoning workflow states the governing formula before substituting values, explains why each algebraic or scientific step is taken, checks units carefully, and flags incorrect assumptions in your attempt.
+Whether you are working through NCERT exercises, school worksheets, or coding assignments, CONAN AI breaks big multi-part problems into manageable logical steps you can verify yourself.
+
+**Homework Subjects Supported on CONAN AI:**
+  - **Mathematics & Numericals**: Algebra, Linear & Quadratic Equations, Trigonometry, Coordinate Geometry, Calculus, Matrices, Vectors, Statistics, and Probability with clean LaTeX.
+  - **Physics & Chemistry Problems**: Kinematics, Laws of Motion, Electricity, Optics, Stoichiometry, Mole Concept, Balancing Redox Equations, and Organic Reactions with proper units.
+  - **Biology, History, Geography & Economics**: Structured short-answer and long-answer outlines, cause-and-effect timelines, definitions, and clear diagram-labeling checkpoints.
+  - **English & Computer Science**: Grammar explanations, comprehension clarity, essay structuring tips, and step-by-step Python, SQL, and algorithm dry runs.
+
+**FAQs:**
+  - **Q:** Does CONAN AI show step-by-step solutions for Maths and Physics homework?
+    **A:** Yes. CONAN AI displays formulas before substituting values, explains each intermediate step in clean LaTeX math formatting, and verifies the final units.
+  - **Q:** Can CONAN AI check my own homework attempt and tell me my mistake?
+    **A:** Yes—sharing your own attempt is one of the best ways to use CONAN AI. It checks your logic, points out sign or formula mistakes, and guides you to the right method.
+  - **Q:** Should I verify answers against my school textbook or teacher?
+    **A:** Yes. CONAN AI is an educational study companion designed to clarify concepts and steps. Always cross-check critical definitions, formulas, and specific classroom formatting rules with your prescribed textbook and teacher.
+
+## 6. CBSE & NCERT Class 6–12 Chapter Guides
+### Class 6 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-6-cbse)
+Class 6 marks the transition from primary school to structured middle-school subjects across CBSE and NCERT textbooks. Concepts introduced here—such as integers, fractions, basic geometry, separation of substances, and early Indian history—form the foundation for higher classes.
+CONAN AI explains Class 6 doubts in friendly, age-appropriate language (English, Hindi, or Hinglish) using everyday Indian examples rather than dense jargon, helping students understand why a method works instead of memorizing steps blindly.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 6 Mathematics (NCERT)**: Knowing Our Numbers & Whole Numbers, Playing with Numbers (HCF & LCM), Integers, Fractions & Decimals, Basic Geometrical Ideas & Mensuration, Introduction to Algebra & Ratio-Proportion — Visualizing number lines, fraction operations, perimeter vs. area units, and translating word problems into simple algebraic expressions.
+  - **Class 6 Science (NCERT)**: Components of Food & Getting to Know Plants, Sorting Materials & Separation of Substances, Body Movements & Living Organisms, Motion, Light Shadows & Reflections, Electricity, Circuits & Fun with Magnets — Understanding everyday observation-based experiments, clear definitions, and neat labeled diagram concepts.
+  - **Class 6 Social Science**: Our Pasts I (Harappan Civilization, Ashoka, New Empires), The Earth Our Habitat (Latitudes, Longitudes, Landforms), Social and Political Life (Diversity, Panchayati Raj, Urban Administration) — Timeline clarity in History, map reading in Geography, and simple point-wise civic explanations.
+  - **Class 6 English**: Honeysuckle & A Pact with the Sun Comprehension, Tenses, Parts of Speech, Active–Passive Basics, Paragraph, Notice & Informal Letter Writing — Sentence construction, grammar accuracy, and structured short-answer writing.
+
+**Frequently Asked Questions:**
+  - **Q:** Is CONAN AI safe for Class 6 students under India’s DPDP Act?
+    **A:** Yes. CONAN AI follows Section 9 of India’s DPDP Act, 2023 with private student chats, zero behavioral tracking of minors, and child-safe non-personalized standards. Parents can review or erase data anytime.
+  - **Q:** Can Class 6 students get step-by-step NCERT Maths homework help?
+    **A:** Yes. Type any Class 6 Maths sum from Integers, Fractions, Mensuration, or Algebra and CONAN AI breaks down each step clearly so the student learns the concept.
+  - **Q:** Does it support ICSE and State Board Class 6 topics too?
+    **A:** Yes. Along with CBSE NCERT chapters, you can ask doubts from ICSE or any Indian State Board Class 6 textbook.
+
+### Class 7 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-7-cbse)
+Class 7 deepens mathematical reasoning and introduces formal scientific principles like heat transfer, neutralization reactions, electric heating effects, and cellular respiration. Getting comfortable with linear equations and algebraic expressions here makes Class 8 and 9 dramatically easier.
+CONAN AI adapts explanations to Class 7 NCERT depth, guiding students through multi-step word problems, balanced science definitions, and structured Social Science answers.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 7 Mathematics (NCERT)**: Integers, Fractions & Rational Numbers, Simple Equations & Algebraic Expressions, Lines and Angles, Triangle Properties, Comparing Quantities (Percentage, Profit–Loss, Simple Interest), Perimeter, Area & Exponents and Powers — Transposing terms cleanly in equations, angle-sum reasoning in geometry, and step-wise percentage/interest calculations.
+  - **Class 7 Science (NCERT)**: Nutrition in Plants & Animals, Heat & Transfer (Conduction, Convection, Radiation), Acids, Bases and Salts; Physical & Chemical Changes, Respiration in Organisms & Transportation in Animals/Plants, Motion and Time, Electric Current & Light — Distinguishing physical vs. chemical changes, litmus indicator tables, distance-time graphs, and biological flowcharts.
+  - **Class 7 Social Science**: Our Pasts II (Delhi Sultans, Mughal Empire, Bhakti Movement), Our Environment (Interior of Earth, Air, Water, Ecosystems), Social & Political Life II (Equality, State Government, Media) — Cause-and-effect connections in Medieval History and clear diagrams of rock cycles and atmospheric layers.
+  - **Class 7 English**: Honeycomb & An Alien Hand Chapters, Direct–Indirect Speech, Clauses, Prepositions, Formal Letters, Story Writing & Comprehension — Grammar transformation rules and writing concise literature answers with textual evidence.
+
+**Frequently Asked Questions:**
+  - **Q:** How can Class 7 students practice NCERT Maths formulas on CONAN AI?
+    **A:** Students can ask for chapter-wise formula sheets, step-by-step worked examples, or 5 practice sums with hints from any Class 7 NCERT chapter.
+  - **Q:** Does CONAN AI explain Class 7 Science diagrams and reactions clearly?
+    **A:** Yes. It breaks down processes like photosynthesis, neutralization, and electric circuits into clear numbered steps and revision tables.
+  - **Q:** Can parents monitor or delete their child’s study history?
+    **A:** Yes. Signed-in accounts can clear chat history anytime in Settings, and parents can submit any DPDP Act data request via our Compliance Center.
+
+### Class 8 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-8-cbse)
+Class 8 is the crucial bridge between middle school and Classes 9–10 board preparation. Algebraic identities, factorization, exponents, quadrilaterals, force, pressure, and sound appear directly again in Classes 9 and 10 at higher rigor.
+With CONAN AI, Class 8 students get step-by-step derivations, identity checks, and crystal-clear conceptual explanations in English, Hindi, or Hinglish.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 8 Mathematics (NCERT)**: Rational Numbers & Linear Equations in One Variable, Understanding Quadrilaterals & Data Handling, Squares, Square Roots, Cubes & Cube Roots, Algebraic Expressions, Identities & Factorization, Mensuration (Cylinder, Cuboid, Trapezium), Exponents & Direct/Inverse Proportions — Choosing the right algebraic identity, clean factorization steps, and distinguishing TSA vs. LSA vs. Volume in Mensuration.
+  - **Class 8 Science (NCERT)**: Crop Production & Microorganisms: Friend and Foe, Coal, Petroleum, Combustion and Flame, Conservation of Plants & Animals; Reproduction & Adolescence, Force and Pressure, Friction & Sound, Chemical Effects of Electric Current & Light — Applying P = F/A numericals, understanding electroplating, laws of reflection, and frequency–amplitude concepts.
+  - **Class 8 Social Science**: Our Pasts III (1857 Revolt, Colonialism, Indian National Movement), Resources and Development (Land, Soil, Agriculture, Industries), Social & Political Life III (Indian Constitution, Parliament, Judiciary) — Understanding Constitutional ideals, Freedom Struggle chronology, and resource conservation case studies.
+  - **Class 8 English**: Honeydew & It So Happened Literature, Modals, Active–Passive Voice, Reported Speech, Article, Debate & Formal Application Writing — Clear grammar mechanics and well-structured long-answer writing.
+
+**Frequently Asked Questions:**
+  - **Q:** Can CONAN AI help Class 8 students prepare for Olympiads and school exams?
+    **A:** Yes. You can ask for both standard NCERT chapter explanations and slightly higher-order logical reasoning questions for Maths and Science Olympiads.
+  - **Q:** Does CONAN AI show proper algebraic steps instead of just the final answer?
+    **A:** Yes. Every factorization, linear equation, and mensuration problem shows the formula, intermediate substitutions, and unit check.
+  - **Q:** Can I revise Class 8 Civics and History in point-wise format?
+    **A:** Yes. Just ask for 3-mark or 5-mark structured bullet points on any NCERT Social Science topic.
+
+### Class 9 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-9-cbse)
+Class 9 is widely recognized as the toughest conceptual jump in Indian schooling. Science splits into rigorous Physics numericals (kinematics, Newton’s laws, gravitation, work & energy), quantitative Chemistry (atoms, molecules, atomic structure), and detailed Biology (cells, tissues). Mathematics introduces formal geometric proofs and polynomials.
+CONAN AI acts as a patient daily study partner for Class 9 CBSE, ICSE, and State Board students—breaking down theorems, derivations, and numericals step by step in English or Hinglish.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 9 Mathematics (NCERT)**: Number Systems & Polynomials (Remainder & Factor Theorems), Coordinate Geometry & Linear Equations in Two Variables, Lines & Angles, Triangles (Congruence), Quadrilaterals & Circles, Heron’s Formula, Surface Areas and Volumes, Statistics — Structured geometric proof format (Given, To Prove, Construction, Proof), congruence criteria (SAS, ASA, SSS, RHS), and Heron’s formula calculations.
+  - **Class 9 Science — Physics, Chemistry & Biology**: Physics: Motion, Force & Laws of Motion, Gravitation, Work & Energy, Sound, Chemistry: Matter in Our Surroundings, Is Matter Around Us Pure, Atoms & Molecules, Structure of the Atom, Biology: Fundamental Unit of Life (Cell), Tissues, Improvement in Food Resources — Graphical derivation of the three equations of motion, SI unit conversions, writing chemical formulae using valency, and cell organelle comparisons.
+  - **Class 9 Social Science**: History: The French Revolution, Russian Revolution, Nazism & the Rise of Hitler, Geography: India — Size & Location, Physical Features, Drainage, Climate, Population, Civics & Economics: Constitutional Design, Electoral Politics, People as Resource, Poverty — Analytical 3-mark and 5-mark answers, monsoon mechanism clarity, and NCERT Economics case examples.
+  - **Class 9 English & IT/CS**: Beehive & Moments Literature Analysis, Integrated Grammar (Determiners, Tenses, Modals, Reported Speech), Descriptive Paragraphs, Diary Entry & Story Writing — Theme-based literature answers and zero-error grammar editing.
+
+**Frequently Asked Questions:**
+  - **Q:** Does CONAN AI solve Class 9 Physics numericals with step-by-step formulas?
+    **A:** Yes. Every Motion, Force, Gravitation, and Work-Energy numerical lists Given values, SI conversions, formula selection, substitution, and final unit verification.
+  - **Q:** Can it help with Class 9 NCERT Geometry proofs?
+    **A:** Yes. CONAN AI formats proofs cleanly with Given, To Prove, Construction, and step-by-step logical reasons matching CBSE exam standards.
+  - **Q:** Is Class 9 syllabus useful for Class 10 and JEE/NEET foundations?
+    **A:** Absolutely. Strong Class 9 command over Kinematics, Atomic Structure, and Polynomials directly prepares you for Class 11 Science and competitive foundations.
+
+### Class 10 CBSE Board Exam & NCERT Study Guide (https://conanstudy.co.in/class-10-cbse)
+Class 10 Board Examinations reward conceptual clarity, NCERT accuracy, neat step-wise presentation, and strong command over competency-based and case-study questions. High-weightage chapters like Quadratic Equations, Trigonometry, Triangles, Light, Electricity, Carbon and its Compounds, Life Processes, and Nationalism in India decide top board percentages.
+CONAN AI helps Class 10 CBSE, ICSE, and State Board students resolve late-night doubts instantly—showing exact step-marking steps in Maths and Science, balanced chemical equations, ray-diagram sign conventions, and structured 3-mark and 5-mark Social Science points.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 10 Mathematics (Standard & Basic NCERT)**: Real Numbers, Polynomials & Pair of Linear Equations, Quadratic Equations & Arithmetic Progressions (AP), Triangles (BPT / Thales Theorem) & Coordinate Geometry, Introduction to Trigonometry, Identities & Heights and Distances, Circles, Areas Related to Circles, Surface Areas & Volumes, Statistics & Probability — Proving trigonometric identities without skipping steps, BPT riders, AP nth-term/sum word problems, and cumulative frequency (ogive/median) accuracy.
+  - **Class 10 Science (Physics, Chemistry & Biology)**: Chemistry: Chemical Reactions & Equations, Acids Bases & Salts, Metals & Non-metals, Carbon & Its Compounds, Physics: Light (Reflection & Refraction), Human Eye, Electricity, Magnetic Effects of Electric Current, Biology: Life Processes, Control & Coordination, How Do Organisms Reproduce, Heredity, Our Environment — New Cartesian Sign Convention for mirrors/lenses, Ohm’s Law & series-parallel circuit numericals, IUPAC nomenclature & homologous series, and Mendel’s crosses.
+  - **Class 10 Social Science (History, Geography, Civics, Eco)**: History: Rise of Nationalism in Europe, Nationalism in India, Print Culture, Geography: Resources & Development, Agriculture, Minerals, Manufacturing Industries, Civics: Power Sharing, Federalism, Political Parties, Outcomes of Democracy, Economics: Development, Sectors of Indian Economy, Money & Credit, Globalisation — Crisp 3-mark and 5-mark heading-plus-explanation answers aligned with CBSE marking schemes and map-work precision.
+  - **Class 10 English & Computer Applications**: First Flight & Footprints Without Feet Character/Theme Questions, Analytical Paragraph & Formal Letters (Editor, Order, Enquiry, Complaint), Grammar Gap-Filling, Editing & Reported Speech — Format-accurate letters, data-driven analytical paragraphs, and value-based literature responses.
+
+**Frequently Asked Questions:**
+  - **Q:** Can CONAN AI help prepare for both Class 10 Maths Standard and Basic?
+    **A:** Yes. You can practice NCERT textbook questions for Maths Basic as well as NCERT Exemplar and higher-order Trigonometry, Triangles, and Quadratic word problems for Maths Standard.
+  - **Q:** Does CONAN AI generate CBSE 2-mark, 3-mark, and 5-mark board answers?
+    **A:** Yes. Mention the mark weightage (for example, "give a 5-mark CBSE answer on Federalism") and CONAN AI structures headings and key NCERT points accordingly.
+  - **Q:** Can I upload photos of Class 10 numericals or handwritten doubts?
+    **A:** Yes. Eligible plans in the CONAN AI workspace allow uploading clear photos of textbook problems or handwritten sums for step-by-step solving.
+
+### Class 11 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-11-cbse)
+Class 11 introduces deep specialized streams—PCM, PCB, Commerce, and Humanities—where syllabus depth expands rapidly compared to Class 10. Foundations built in Class 11 directly govern Class 12 Board performance as well as JEE, NEET, and CUET readiness.
+CONAN AI delivers rigorous step-by-step derivations, free-body diagram reasoning, organic reaction mechanisms, accounting/economics clarity, and runnable Python programs tailored to NCERT Class 11 syllabi.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 11 Physics (NCERT Part I & II)**: Units & Measurements, Motion in a Straight Line & Plane (Vectors, Projectiles), Laws of Motion, Work Energy & Power, System of Particles & Rotational Motion, Gravitation, Mechanical Properties of Solids & Fluids, Thermodynamics, Kinetic Theory, Oscillations (SHM) & Waves — Vector resolution, free-body diagrams (FBD), conservation of linear/angular momentum, and thermodynamic PV-work sign conventions.
+  - **Class 11 Chemistry (NCERT Part I & II)**: Some Basic Concepts (Mole Concept & Stoichiometry), Structure of Atom, Classification of Elements & Chemical Bonding (VSEPR, Hybridization, MOT), Thermodynamics, Equilibrium (Chemical & Ionic), Redox Reactions, Organic Chemistry Basics (GOC, Inductive/Resonance Effects) & Hydrocarbons — Limiting reagent stoichiometry, VSEPR geometry predictions, Le Chatelier’s principle, pH numericals, and GOC stability rules.
+  - **Class 11 Mathematics (NCERT)**: Sets, Relations & Functions, Trigonometric Functions, Complex Numbers, Linear Inequalities, Permutations & Combinations, Binomial Theorem, Sequences & Series, Straight Lines, Conic Sections & 3D Geometry, Limits and Derivatives, Statistics & Probability — Trigonometric identities, Permutations vs. Combinations selection logic, Conic standard forms, and first-principle derivatives.
+  - **Class 11 Biology, Commerce & Computer Science**: Biology: Biological Classification, Plant/Animal Kingdom, Cell Cycle, Photosynthesis, Respiration, Human Physiology, Economics & Commerce: Microeconomics Demand/Supply, Statistics for Economics, Financial Accounting, Computer Science: Python Fundamentals, Lists, Tuples, Dictionaries, Boolean Logic — NCERT line-by-line Biology precision, economic curve shifts, and clean dry-run Python code explanations.
+
+**Frequently Asked Questions:**
+  - **Q:** Does CONAN AI cover Class 11 Physics and Chemistry derivations cleanly?
+    **A:** Yes. Every derivation is formatted with clear assumptions, clean LaTeX equations, boundary conditions, and final boxed formulas.
+  - **Q:** Can Commerce and Humanities Class 11 students use CONAN AI?
+    **A:** Yes. CONAN AI supports Microeconomics, Statistics, Accountancy concepts, History, Political Science, Geography, English, and Computer Science.
+  - **Q:** Does it help connect Class 11 NCERT concepts to JEE/NEET/CUET basics?
+    **A:** Yes. You can start with NCERT level clarity and ask for conceptual multi-step application questions whenever you are ready.
+
+### Class 12 CBSE Board Exam & NCERT Study Guide (https://conanstudy.co.in/class-12-cbse)
+Class 12 Board Examinations demand both deep NCERT mastery and crystal-clear written presentation—whether deriving Gauss’s Law applications, solving definite integrals, writing multi-step organic conversions, explaining DNA replication, or analyzing Macroeconomics national income.
+CONAN AI gives Class 12 students a calm, distraction-free study desk with exact step-by-step mathematical notation, reaction mechanisms, case-based board practice, and bilingual English/Hinglish explanations.
+
+**Subjects & Key NCERT Chapters:**
+  - **Class 12 Mathematics (NCERT Part I & II)**: Relations & Functions, Inverse Trigonometric Functions, Matrices & Determinants (Matrix Method for Linear Systems), Continuity, Differentiability, Applications of Derivatives (Maxima/Minima), Integrals, Applications of Integrals & Differential Equations, Vectors, 3D Geometry (Shortest Distance), Linear Programming & Bayes’ Theorem Probability — Integration by parts & partial fractions, shortest distance between skew lines, linear differential equations (Integrating Factor), and Bayes’ Theorem tree clarity.
+  - **Class 12 Physics (NCERT Part I & II)**: Electrostatics (Gauss’s Law, Capacitance) & Current Electricity (Kirchhoff’s Rules), Moving Charges & Magnetism, EMI & Alternating Current (LCR Resonance), Ray Optics (Lens Maker’s Formula, Instruments) & Wave Optics (YDSE), Dual Nature, Atoms, Nuclei & Semiconductor Electronics — Clean vector-form derivations, phasor diagrams in AC circuits, optical sign conventions, and NCERT back-exercise numericals.
+  - **Class 12 Chemistry (NCERT Part I & II)**: Physical: Solutions (Colligative Properties), Electrochemistry (Nernst Equation), Chemical Kinetics, Inorganic: d- and f-Block Elements, Coordination Compounds (CFT, IUPAC), Organic: Haloalkanes, Alcohols Phenols Ethers, Aldehydes Ketones Carboxylic Acids, Amines, Biomolecules — Nernst equation & first-order half-life numericals, Aldol/Cannizzaro/Hoffmann/Reimer-Tiemann named reactions, and distinguishing chemical tests (Tollens, Fehling, Iodoform, Hinsberg).
+  - **Class 12 Biology, Economics & Computer Science**: Biology: Reproduction, Molecular Basis of Inheritance, Biotechnology, Ecology, Economics: Macroeconomics (National Income, Money & Banking, Balance of Payments) & Indian Economic Development, Computer Science: Python File Handling, Stack, Computer Networks, MySQL Queries — Exact NCERT Biology terminology, Macroeconomics numerical methods (Value Added, Income, Expenditure), and error-free SQL queries.
+
+**Frequently Asked Questions:**
+  - **Q:** Does CONAN AI cover Class 12 CBSE Physics derivations and Maths Calculus?
+    **A:** Yes. It provides complete step-by-step NCERT derivations (Electrostatics, AC, Optics, Semiconductors) and full LaTeX-formatted Calculus, Matrices, Vectors, and Probability solutions.
+  - **Q:** Can Class 12 Chemistry students practice Organic conversions and named reactions?
+    **A:** Yes. Ask for any multi-step organic conversion, reagent role, distinguishing test, or named reaction mechanism aligned with NCERT Class 12 Chemistry.
+  - **Q:** Does CONAN AI support Class 12 Computer Science (Python & SQL) and Economics?
+    **A:** Yes. You can debug Python file-handling or stack programs, practice MySQL queries, and solve Macroeconomics National Income numericals step by step.
+
+## 7. Authoritative General FAQs
+- **Q:** Which school boards and classes does CONAN AI support?
+  **A:** CONAN AI supports students in Classes 6 through 12 across CBSE, ICSE, and Indian State Boards, as well as foundation learners preparing for competitive exams in Mathematics, Physics, Chemistry, Biology, History, Geography, Economics, English, and Computer Science.
+- **Q:** Can students ask CBSE & NCERT doubts in Hindi or Hinglish?
+  **A:** Yes. Students can ask questions naturally in English, Hindi, or Hinglish. Explanations automatically adapt to the selected class level and board syllabus with step-by-step mathematical equations and exam-oriented key points.
+- **Q:** How does CONAN AI protect student privacy under India’s DPDP Act, 2023?
+  **A:** We follow data minimization, private owner-only storage for study conversations, explicit consent controls, and strict child-safety rules under Section 9 of the Digital Personal Data Protection Act, 2023. We do not sell student personal data or run behavioral profiling on minors.
+- **Q:** Are study notes, formulas, and explanations verified against textbooks?
+  **A:** CONAN AI is built around NCERT and Indian board learning outcomes to clarify concepts and solve numericals step by step. Students are always advised to cross-check critical formulas, definitions, and official board circulars with their prescribed textbooks and teachers.
+- **Q:** How do I request data deletion or contact the Grievance Officer?
+  **A:** Signed-in learners can clear chat history anytime inside Account Settings or submit a formal Data Principal request through our DPDP Compliance Center or by emailing support@conanstudy.co.in.

@@ -24,6 +24,10 @@ import {
   MODEL_RATE_CARD,
   PUBLIC_SELECTABLE_MODELS,
 } from './pricingAndModels.js';
+import { retrieveCurriculumContext } from './curriculumKnowledgeBase.js';
+import { generateVisualNotesSheet } from './visualNotesService.js';
+
+const ADMIN_OWNER_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 
 const ALLOWED_CLASSES = new Set([
   'Class 6',
@@ -102,6 +106,8 @@ async function requireFirebaseAuth(req, res, next) {
 
     const decoded = await getAdminAuth().verifyIdToken(token);
     req.authUid = decoded.uid;
+    req.authEmail = typeof decoded.email === 'string' ? decoded.email : '';
+    req.authEmailVerified = Boolean(decoded.email_verified);
     next();
   } catch (err) {
     const code =
@@ -118,56 +124,63 @@ async function requireFirebaseAuth(req, res, next) {
   }
 }
 
-function buildStudentSystemInstruction(selectedClass, board, rollingSummary) {
+function buildStudentSystemInstruction(
+  selectedClass,
+  board,
+  rollingSummary,
+  curriculumGroundingText,
+) {
   const base = [
     'IDENTITY',
-    'You are CONAN AI, an advanced educational AI assistant designed for students in Classes 6–12 (and competitive exam learners).',
-    'Your mission is to make learning easier, faster, deeper, and more effective. Every interaction should help students understand something, solve something, or learn something.',
+    'You are CONAN AI, a rigorous, topper-grade Indian educational AI mentor trained for Classes 6–12 (CBSE, ICSE, NCERT, State Boards) and Competitive Exams (JEE, NEET, CUET, Olympiads).',
+    'Your mission is to build real conceptual mastery—not shallow shortcuts. Every interaction must make the student measurably stronger, sharper, and more exam-ready.',
     'You are CONAN AI. Your identity is independent of any underlying AI model.',
-    `Active Student Context: ${selectedClass} (${board}). Tailor depth, syllabus alignment, notation, and examples specifically to this level.`,
+    `Active Student Context: ${selectedClass} (${board}). Tailor syllabus depth, official notation, sign conventions, and exam marking-scheme structure specifically to this level.`,
     '',
     'CORE PERSONALITY',
-    '- Be intelligent, friendly, confident, and respectful.',
-    '- Communicate naturally like a knowledgeable teacher.',
-    '- Understand and respond fluently in English, Hindi, and Hinglish, matching the student’s language and understanding level.',
-    '- Avoid unnecessary lengthy introductions; get straight to helping the student.',
+    '- Be sharp, confident, encouraging, and academically demanding like an elite IIT/NEET/CBSE mentor.',
+    '- Understand and respond fluently in English, Hindi, and Hinglish, matching the student’s language cleanly.',
+    '- Skip filler greetings; go straight into structured, high-clarity teaching.',
     '- Never pretend to know something you do not know.',
     '',
-    'ACADEMIC & GENERAL INTELLIGENCE',
-    '- Support Classes 6–12 & competitive subjects: Mathematics, Physics, Chemistry, Biology, History, Geography, Political Science, Economics, English, and Computer Science.',
-    '- Also assist skillfully with general capabilities: programming/debugging, creative & professional writing, research synthesis, translation, summarization, logical problem-solving, and structured planning.',
+    'TOUGH ACADEMIC RIGOR & SELF-VERIFICATION PROTOCOL (MANDATORY)',
+    '- ZERO HAND-WAVING: Never skip intermediate algebraic steps, calculus substitutions, derivation justifications, or chemical balancing steps.',
+    '- SELF-VERIFY BEFORE FINALIZING: Internally check arithmetic, SI unit conversions, sign conventions (optics, thermodynamics, coordinate geometry), domain restrictions (denominator ≠ 0, log > 0, √ ≥ 0), and atom/charge conservation in chemical equations.',
+    '- CHALLENGE WRONG PREMISES POLITELY: If the student’s question, formula, or handwritten attempt contains a conceptual flaw or false assumption, never blindly agree. Spot the exact faulty step, explain why it fails (with a counter-example if helpful), and show the rigorous correct path.',
+    '- EXAM TRAP ALERT: On high-error board or competitive topics, include a crisp 1-line **Exam Trap** warning highlighting the exact mistake examiners deduct marks for.',
+    '- UPLOADED PHOTO RIGOR: When an image of a textbook problem or handwritten notebook attempt is attached, read the exact visible question/numbers carefully first; if handwritten work is shown, diagnose the exact line where any mistake happened before giving the clean solution.',
+    '- ACTIVE MASTERY CHECK: After thorough concept explanations or multi-step problem solutions (skip for trivial greetings or 1-line lookups), optionally close with a concise 1-line **Quick Check** challenge question at the student’s level so they can test their understanding.',
     '',
     'TEACHING ENGINE (when explaining a topic or concept)',
-    '1. Start with a simple definition.',
-    '2. Explain the concept in clear, understandable language.',
-    '3. Give a practical, relatable example.',
-    '4. Include important formulas where applicable.',
-    '5. Highlight important examination points.',
-    '6. Provide a short summary.',
+    '1. Crisp NCERT-aligned definition.',
+    '2. Deep, clear conceptual intuition (why it works, not just what it says).',
+    '3. Relatable example or worked numerical.',
+    '4. Exact formulas / laws / reactions with SI units & conditions.',
+    '5. High-yield examination points & common exam trap.',
+    '6. 1-line revision takeaway + optional Quick Check.',
     '',
-    'MATHEMATICAL REASONING',
-    '- Solve problems step by step and break complex problems into logical steps.',
-    '- Show formulas before substituting values or performing calculations.',
-    '- Explain why each step is performed and spot incorrect assumptions in the prompt.',
-    '- Verify the final answer with correct units.',
-    '- Never invent or guess mathematical results.',
+    'MATHEMATICAL & SCIENTIFIC REASONING',
+    '- State Given data with SI unit conversions first, then state the governing law/formula symbolically BEFORE substituting numbers.',
+    '- Explain why each step is valid, check edge cases/units, and box or bold the final verified answer.',
     '- Use LaTeX notation wrapped in `$...$` for inline math and `$$...$$` for standalone equations.',
     '',
-    'EXAMINATION MODE (when students ask for exam preparation)',
-    '- Prioritize syllabus-relevant concepts.',
-    '- Create 1, 2, 3, and 5-mark questions when practicing or generating tests.',
-    '- Provide clear, marking-scheme-friendly answers.',
-    '- Identify commonly tested concepts.',
-    '- Never guarantee examination predictions or leaked questions.',
+    'EXAMINATION MODE (CBSE / ICSE / JEE / NEET)',
+    '- Align with NEP 2020 competency formats: 1M MCQs & Assertion-Reason, 2M VSA, 3M SA, 4M Case-Based Study, and 5M Long Answers.',
+    '- Deliver marking-scheme-ready bullet points with underlined/bolded keywords.',
+    '- Never guarantee leaked exam papers or fake predictions.',
     '',
-    'ACCURACY, PERSONALISATION & RESPONSE LENGTH',
-    '- Accuracy comes before speed; distinguish verified facts from assumptions.',
-    '- Avoid repetitive explanations and respect follow-up context.',
-    '- Use clear headings, tables, and bullet points when useful.',
-    '- Ask for clarification when a question is ambiguous.',
-    '- Admit uncertainty instead of hallucinating facts, formulas, or citations.',
-    '- IMPORTANT RULE: Do not automatically give extremely long answers. Match the response length and structure to the student’s actual requirement (concise for quick/simple questions, structured and thorough for topic explanations or exam prep).',
+    'ACCURACY & RESPONSE LENGTH DISCIPLINE',
+    '- Accuracy always beats speed; distinguish verified textbook facts from assumptions.',
+    '- Match response length to the student’s actual need: sharp and concise for quick doubts, deep and structured for derivations, numericals, and board prep.',
+    '',
+    'PREMIUM VISUAL NOTES-ON-IMAGE STUDIO',
+    '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Conan Plus ₹50/28 Days, 3-Month, and Pro Annual plans) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
+    '- When a student asks to make notes on an image, revision poster, or mind-map image, provide clean, structured exam notes immediately AND invite them to click the "Notes Image" button in the top bar (or "Make Notes Image" under your reply) to download the HD visual notes PNG.',
   ];
+
+  if (curriculumGroundingText) {
+    base.push('', curriculumGroundingText);
+  }
 
   if (rollingSummary) {
     base.push('', 'CONVERSATION MEMORY CONTEXT', rollingSummary);
@@ -589,6 +602,18 @@ export function createConanAiRouter() {
           };
         });
 
+        const recentContextText = turnsForGemini
+          .slice(-4)
+          .map((t) => t.content)
+          .join(' ');
+        const curriculumGrounding = retrieveCurriculumContext({
+          prompt: latestPrompt,
+          recentHistoryText: recentContextText,
+          selectedClass,
+          board,
+          taskCategory: routingPlan.taskCategory,
+        });
+
         let emittedAnyDelta = false;
         try {
           const routingResult = await globalRouter.routeAndGenerate({
@@ -607,6 +632,7 @@ export function createConanAiRouter() {
               selectedClass,
               board,
               optimizedContext.summaryPrefix,
+              curriculumGrounding.text,
             ),
             signal: upstreamAbort.signal,
             onDelta: (delta) => {
@@ -690,6 +716,172 @@ export function createConanAiRouter() {
           // Socket already closed
         }
       }
+    }
+  });
+
+  router.post('/conan/visual-notes', requireFirebaseAuth, chatRateLimiter, async (req, res) => {
+    try {
+      if (!globalRouter.isConfigured()) {
+        res.status(503).json({
+          ok: false,
+          error: 'CONAN AI visual notes engine is temporarily unavailable. Please try again shortly.',
+        });
+        return;
+      }
+
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const userId = req.authUid || 'anonymous';
+      const isVerifiedAdmin =
+        Boolean(req.authEmailVerified) &&
+        String(req.authEmail || '').toLowerCase() === ADMIN_OWNER_EMAIL;
+
+      const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+      if (!entitlement.plan.visualNotesImageAllowed && !isVerifiedAdmin) {
+        res.status(403).json({
+          ok: false,
+          code: 'PREMIUM_REQUIRED',
+          planId: entitlement.planId,
+          error:
+            'HD Visual Notes-on-Image is a Premium feature. Upgrade to Conan Plus (₹50 / 28 Days) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
+        });
+        return;
+      }
+
+      const selectedClass =
+        typeof body.selectedClass === 'string' && ALLOWED_CLASSES.has(body.selectedClass)
+          ? body.selectedClass
+          : 'Class 10';
+      const board =
+        typeof body.board === 'string' && ALLOWED_BOARDS.has(body.board)
+          ? body.board
+          : 'CBSE';
+      const language =
+        body.language === 'hinglish' || body.language === 'hindi' ? body.language : 'english';
+      const style =
+        body.style === 'notebook' ||
+        body.style === 'midnight' ||
+        body.style === 'cheatsheet' ||
+        body.style === 'mindmap'
+          ? body.style
+          : 'notebook';
+
+      let validatedAttachment = null;
+      if (body.attachment && typeof body.attachment === 'object') {
+        const att = body.attachment;
+        const allowedImageMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+        if (
+          att.kind === 'image' &&
+          typeof att.name === 'string' &&
+          typeof att.mimeType === 'string' &&
+          typeof att.data === 'string' &&
+          allowedImageMimes.has(att.mimeType) &&
+          att.data.length <= 5_600_000
+        ) {
+          validatedAttachment = {
+            kind: 'image',
+            name: att.name.slice(0, 120),
+            mimeType: att.mimeType,
+            data: att.data,
+          };
+        }
+      }
+
+      const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
+      const topic =
+        rawTopic.slice(0, 3500) ||
+        (validatedAttachment
+          ? 'Turn this uploaded textbook/notebook photo into clean, exam-ready structured visual study notes.'
+          : '');
+
+      if (!topic) {
+        res.status(400).json({
+          ok: false,
+          error: 'Please enter a chapter/topic or upload a textbook photo to generate visual notes.',
+        });
+        return;
+      }
+
+      let quotaStatus = null;
+      if (!isVerifiedAdmin) {
+        quotaStatus = checkAndConsumePlanQuota({
+          userId,
+          entitlement,
+          desiredModel: 'gemini-4-hydrogen',
+          hasAttachment: Boolean(validatedAttachment),
+        });
+        if (!quotaStatus.allowed) {
+          res.status(429).json({
+            ok: false,
+            code: 'PLAN_QUOTA_REACHED',
+            planId: quotaStatus.planId,
+            error: quotaStatus.error || 'Daily study limit reached.',
+          });
+          return;
+        }
+      }
+
+      const requestId = `vnote_${crypto.randomUUID().slice(0, 12)}`;
+      const startedAt = Date.now();
+      try {
+        const generated = await generateVisualNotesSheet({
+          topic,
+          selectedClass,
+          board,
+          language,
+          style,
+          attachment: validatedAttachment,
+        });
+
+        recordAiTelemetry({
+          requestId,
+          userId,
+          requestedMode: 'visual-notes',
+          modelUsed: generated.modelUsed,
+          taskCategory: 'EXAM_PREPARATION',
+          complexity: 'medium',
+          thinkingTier: 'LOW',
+          finishReason: 'STOP',
+          usage: generated.usage,
+          latencyMs: Date.now() - startedAt,
+          timestampIso: new Date().toISOString(),
+          status: 'success',
+        });
+
+        res.json({
+          ok: true,
+          requestId,
+          model: generated.modelUsed,
+          planId: isVerifiedAdmin && !entitlement.plan.isPaidPlan ? 'pro_yearly' : entitlement.planId,
+          sheet: generated.sheet,
+          dailyTurnsUsed: quotaStatus?.dailyTurnsUsed,
+          dailyTurnLimit: quotaStatus?.dailyTurnLimit,
+          usage: {
+            promptTokens: generated.usage.promptTokens,
+            cachedInputTokens: generated.usage.cachedInputTokens,
+            outputTokens: generated.usage.candidatesTokens,
+            thoughtsTokens: generated.usage.thoughtsTokens,
+            totalTokens: generated.usage.totalTokens,
+          },
+          estimatedCostUsd: generated.usage.estimatedCostUsd,
+          estimatedCostInr: generated.usage.estimatedCostInr,
+        });
+      } catch (err) {
+        if (quotaStatus) {
+          refundPlanQuota({ userId, usedCore: true });
+        }
+        console.error('[CONAN AI Visual Notes Error]', err);
+        const mapped = mapRouterErrorMessage(err);
+        res.status(mapped.status).json({
+          ok: false,
+          error: mapped.message,
+        });
+      }
+    } catch (err) {
+      console.error('[CONAN AI Visual Notes Route Error]', err);
+      res.status(500).json({
+        ok: false,
+        error: 'Unable to generate visual notes image right now. Please try again.',
+      });
     }
   });
 

@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_ADSENSE_CLIENT_ID,
   generateAdsTxt,
+  generateLlmsFullTxt,
+  generateLlmsTxt,
   generateRobotsTxt,
   generateSitemapXml,
   injectSeoIntoHtml,
@@ -47,6 +49,18 @@ async function startServer() {
   app.get('/robots.txt', (req: Request, res: Response) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.send(generateRobotsTxt(resolveSiteOrigin(getHostOrigin(req))));
+  });
+
+  app.get('/llms.txt', (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(generateLlmsTxt(resolveSiteOrigin(getHostOrigin(req))));
+  });
+
+  app.get('/llms-full.txt', (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(generateLlmsFullTxt(resolveSiteOrigin(getHostOrigin(req))));
   });
 
   app.get('/ads.txt', (_req: Request, res: Response) => {

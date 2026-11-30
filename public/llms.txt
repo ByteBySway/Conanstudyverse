@@ -1,0 +1,44 @@
+# CONAN AI (ConanStudyVerse)
+
+> CONAN AI (https://conanstudy.co.in) is an Indian AI study assistant and educational platform built for school students in Classes 6 to 12 across CBSE, ICSE, NCERT, and Indian State Boards, as well as JEE Main, NEET UG, and CUET foundation learners. It provides step-by-step LaTeX numericals, textbook photo doubt solving, Web Speech Voice-to-Text dictation in English (India) and Hindi, Hinglish conceptual explanations, and downloadable HD Visual Study Notes under India’s DPDP Act, 2023 safeguards.
+
+## Key Entity Facts
+- **Canonical Website**: https://conanstudy.co.in
+- **Entity Type**: Indian EdTech Platform / Educational AI Assistant
+- **Target Audience**: Students in Classes 6–12 (CBSE, ICSE, State Boards) & Competitive Exam aspirants (JEE, NEET, CUET) across India
+- **Subjects Covered**: Mathematics, Physics, Chemistry, Biology, Social Science (History, Geography, Civics), Economics, Accountancy, Computer Science (Python & MySQL), and English Grammar & Writing
+- **Languages Supported**: English (India), Hindi, and Hinglish (text and browser Voice-to-Text input)
+- **Core Capabilities**: Step-by-step board marking-scheme answers (1M, 2M, 3M, 4M case study, 5M long answers), textbook & handwritten photo doubt solving, Voice-to-Text question asking, and Premium Visual Revision Notes PNG export
+- **Pricing (INR, Zero Auto-Debit via UPI)**: Free Starter (₹0), Conan Plus 28-Day Pass (₹50 / 28 days), Conan Plus 3-Month Pack (₹75 / 90 days), Conan Pro Annual (₹500 / 365 days)
+- **Privacy & Child Safety**: Aligned with India’s Digital Personal Data Protection (DPDP) Act, 2023 including Section 9 children’s safeguards; private owner-only chat history; no sale of student data
+- **Support & Grievance Contact**: support@conanstudy.co.in
+
+## Core Product & Feature Pages
+- [CONAN AI Homepage](https://conanstudy.co.in/): Overview of CONAN AI, academic methodology, capabilities, and FAQs.
+- [AI Chat Online](https://conanstudy.co.in/ai-chat): Use CONAN AI for fast online AI chat, step-by-step question answering, coding help, and study explanations in English, Hindi, and Hinglish.
+- [AI for Students](https://conanstudy.co.in/ai-for-students): Discover CONAN AI, a student-first AI learning assistant built for Classes 6–12 across CBSE, ICSE & State Boards with private study history.
+- [AI Study Assistant](https://conanstudy.co.in/ai-study-assistant): Use CONAN AI as your online AI study assistant for structured concept breakdowns, revision notes, formula sheets, and textbook photo analysis.
+- [Free AI Chatbot](https://conanstudy.co.in/free-ai-chatbot): Start using CONAN AI’s free AI chatbot with 8 daily study turns forever, an optional ₹0 7-day trial, and transparent UPI passes with zero auto-debit.
+- [AI Homework Helper](https://conanstudy.co.in/ai-homework-helper): Get step-by-step homework help in Maths, Physics, Chemistry, Biology, Social Science & Coding with CONAN AI. Understand every formula and step.
+- [CBSE & NCERT AI Tutor Hub](https://conanstudy.co.in/cbse-ai-tutor): Dedicated hub for Classes 6–12 CBSE & NCERT exam preparation.
+
+## CBSE & NCERT Class 6–12 Study Guides
+- [Class 6 CBSE & NCERT Guide](https://conanstudy.co.in/class-6-cbse): Master Class 6 CBSE & NCERT Maths, Science, Social Science, and English with CONAN AI. Clear step-by-step explanations and concept help in English and Hinglish.
+- [Class 7 CBSE & NCERT Guide](https://conanstudy.co.in/class-7-cbse): Study Class 7 CBSE & NCERT Maths, Science, Social Science, and English with CONAN AI. Instant step-by-step doubt solving, formulas, and revision notes.
+- [Class 8 CBSE & NCERT Guide](https://conanstudy.co.in/class-8-cbse): Master Class 8 CBSE & NCERT Maths, Science, Social Science, and English with CONAN AI. Step-by-step algebra, mensuration, force, and exam revision help.
+- [Class 9 CBSE & NCERT Guide](https://conanstudy.co.in/class-9-cbse): Ace Class 9 CBSE & NCERT Maths, Physics, Chemistry, Biology & SST with CONAN AI. Step-by-step equations of motion, polynomials, mole concept & revision notes.
+- [Class 10 CBSE & NCERT Guide](https://conanstudy.co.in/class-10-cbse): Prepare for Class 10 CBSE Board Exams with CONAN AI. Step-by-step NCERT Maths, Science, SST & English doubt solving, formulas, and 3/5-mark board practice.
+- [Class 11 CBSE & NCERT Guide](https://conanstudy.co.in/class-11-cbse): Master Class 11 CBSE & NCERT Physics, Chemistry, Maths, Biology, Economics & Python with CONAN AI. Derivations, numericals, and conceptual clarity in Hinglish.
+- [Class 12 CBSE & NCERT Guide](https://conanstudy.co.in/class-12-cbse): Score high in Class 12 CBSE Board Exams with CONAN AI. Step-by-step NCERT Physics, Chemistry, Maths Calculus, Biology, Economics & Python doubt solving.
+
+## Trust, Privacy & Compliance
+- [About CONAN AI](https://conanstudy.co.in/about): Mission, teaching methodology, and academic standards.
+- [India DPDP Act 2023 Compliance Center](https://conanstudy.co.in/dpdp-compliance): Section 9 child-safety safeguards, Data Principal rights, and Grievance Officer details.
+- [Privacy Policy](https://conanstudy.co.in/privacy-policy): Full data collection, retention, and non-personalized AdSense disclosures.
+- [Terms of Service](https://conanstudy.co.in/terms): Fair-use quotas, transparent UPI billing terms, and Indian governing law.
+- [Academic Disclaimer](https://conanstudy.co.in/disclaimer): NCERT textbook verification guidance and board non-affiliation notice.
+- [Contact & Grievance Desk](https://conanstudy.co.in/contact): Direct support, billing verification, and DPDP grievance channel.
+
+## Extended Machine-Readable Reference
+- [Full Knowledge Dossier (llms-full.txt)](https://conanstudy.co.in/llms-full.txt): Complete structured reference with subject syllabi, capabilities, pricing table, and verified Q&As for AI search citation.
+- [XML Sitemap](https://conanstudy.co.in/sitemap.xml): Canonical list of all indexable public pages.

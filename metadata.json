@@ -1,6 +1,6 @@
 {
   "name": "STUDYVERSE — CBSE Class 10",
   "description": "CONAN AI — Cinematic, futuristic student intelligence platform built to illuminate every subject.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

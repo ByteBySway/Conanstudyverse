@@ -64,6 +64,9 @@ export interface ConanAttachment {
   mimeType: string;
   data: string;
   previewUrl?: string;
+  sizeBytes?: number;
+  width?: number;
+  height?: number;
 }
 
 export type SubjectId = 'maths' | 'science' | 'social-science';
@@ -89,10 +92,46 @@ export interface ConanPlanOption {
   maxContextTurns: number;
   maxHistoryTokenBudget: number;
   attachmentsAllowed: boolean;
+  visualNotesImageAllowed?: boolean;
   priorityRouting: boolean;
   isPaidPlan: boolean;
   highlights: string[];
   fairUseNotice: string;
+}
+
+export type VisualNotesStyle = 'notebook' | 'midnight' | 'cheatsheet' | 'mindmap';
+export type VisualNotesLanguage = 'english' | 'hinglish' | 'hindi';
+
+export interface VisualNotesConceptCard {
+  heading: string;
+  highlight: string;
+  points: string[];
+}
+
+export interface VisualNotesFormulaItem {
+  label: string;
+  expression: string;
+  unitOrNote: string;
+}
+
+export interface VisualNotesFlowStep {
+  step: string;
+  detail: string;
+}
+
+export interface VisualNotesSheet {
+  title: string;
+  subtitle: string;
+  subject: string;
+  classLabel: string;
+  boardLabel: string;
+  coreDefinition: string;
+  keyConcepts: VisualNotesConceptCard[];
+  formulas: VisualNotesFormulaItem[];
+  flowSteps: VisualNotesFlowStep[];
+  examTips: string[];
+  memoryTrick: string;
+  summaryLine: string;
 }
 
 export type UpiAppMethod = 'google_pay_upi' | 'phonepe_upi';

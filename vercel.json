@@ -68,6 +68,13 @@
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
+    },
+    {
+      "source": "/(llms\\.txt|llms-full\\.txt)",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
     }
   ],
   "redirects": [
@@ -187,7 +194,7 @@
       "destination": "/contact.html"
     },
     {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|googleacfe0582c2d77e1b\\.html|assets/|src/assets/).*)",
+      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|googleacfe0582c2d77e1b\\.html|assets/|src/assets/).*)",
       "destination": "/index.html"
     }
   ]

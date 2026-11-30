@@ -45,17 +45,44 @@ const STUDY_WORKFLOW = [
   },
   {
     step: 'Step 2',
-    heading: 'Ask a Doubt or Share Study Notes',
+    heading: 'Type, Speak by Voice, or Upload a Photo',
     detail:
-      'Type an equation, ask for a chapter breakdown, or practice 1-, 2-, 3-, and 5-mark board exam questions. Eligible plans also support uploading textbook photos or handwritten sums.',
+      'Type an equation, use the built-in Voice-to-Text mic in English or Hindi, or upload/paste a photo of a textbook or handwritten sum for 1-, 2-, 3-, 4-, and 5-mark board exam answers.',
   },
   {
     step: 'Step 3',
-    heading: 'Revise & Verify with Confidence',
+    heading: 'Revise & Export Visual Study Notes',
     detail:
-      'Review step-by-step derivations, copy formatted formulas, and save conversations by topic for pre-exam revision alongside your prescribed NCERT or board textbook.',
+      'Review step-by-step derivations, exam-trap warnings, and formatted formulas—save chats by topic or generate downloadable HD Visual Revision Notes PNGs on Plus and Pro plans.',
   },
 ];
+
+const PLATFORM_SPECIFICATIONS = [
+  {
+    label: 'Target Learners & Classes',
+    value: 'Classes 6 to 12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, plus JEE Main, NEET UG, and CUET foundation learners.',
+  },
+  {
+    label: 'Subjects Covered',
+    value: 'Mathematics, Physics, Chemistry, Biology, Social Science (History, Geography, Civics), Economics, Accountancy, Computer Science (Python & MySQL), and English.',
+  },
+  {
+    label: 'Languages & Input Modes',
+    value: 'English (India), Hindi, and Hinglish — via keyboard chat, browser Web Speech Voice-to-Text dictation, and textbook or handwritten photo uploads.',
+  },
+  {
+    label: 'Exam & Revision Tools',
+    value: 'NEP 2020 marking-scheme answers (1M–5M), step-by-step LaTeX derivations, exam-trap alerts, and HD (1200×1600) Visual Study Notes PNG Studio.',
+  },
+  {
+    label: 'Transparent INR Plans (UPI)',
+    value: 'Free Starter (₹0), Conan Plus (₹50 / 28 Days), Conan Plus 3-Month Pack (₹75 / 90 Days), and Conan Pro Annual (₹500 / 365 Days) via direct UPI with zero auto-debit.',
+  },
+  {
+    label: 'Privacy & Compliance',
+    value: 'Aligned with India’s DPDP Act, 2023 (Section 9 children’s safeguards), private owner-only chat history, no sale of student data, and non-personalized ad settings.',
+  },
+] as const;
 
 export function AcademicTrustSection({
   onNavigatePage,
@@ -274,6 +301,41 @@ export function AcademicTrustSection({
               </span>
             </a>
           </div>
+        </div>
+
+        {/* Platform Specifications & Academic Coverage (Citation-Ready Summary) */}
+        <div
+          data-geo-summary="true"
+          className="mt-20 border-t border-white/10 pt-14"
+        >
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium tracking-wide text-indigo-300">
+              Platform Overview &amp; Verified Specifications
+            </p>
+            <h3 className="font-display mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+              CONAN AI at a glance for Indian school students
+            </h3>
+            <p className="mt-2 text-sm leading-7 text-slate-400 sm:text-base">
+              A concise, factual summary of supported boards, study capabilities, transparent INR
+              UPI plans, and student privacy protections on conanstudy.co.in.
+            </p>
+          </div>
+
+          <dl className="mt-8 overflow-hidden rounded-2xl border border-white/10 bg-[#070b18] divide-y divide-white/8">
+            {PLATFORM_SPECIFICATIONS.map((spec) => (
+              <div
+                key={spec.label}
+                className="grid grid-cols-1 gap-2 px-5 py-4 sm:grid-cols-12 sm:gap-6 sm:px-6"
+              >
+                <dt className="text-xs font-semibold tracking-wide text-indigo-200 sm:col-span-4 sm:text-sm">
+                  {spec.label}
+                </dt>
+                <dd className="text-sm leading-6 text-slate-300 sm:col-span-8">
+                  {spec.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         {/* Frequently Asked Questions */}

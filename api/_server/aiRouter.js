@@ -69,8 +69,13 @@ export function classifyTaskAndComplexity(prompt, options) {
       withoutUrls,
     );
 
+  const isToughAcademic =
+    /\b(jee|neet|cuet|olympiad|ntse|ncert exemplar|exemplar|hots|assertion[\s-]*reason|case[\s-]*study|case[\s-]*based|tricky|tough|hardest|challenge me|test me hard|advanced|derive|derivation|prove|proof|prove that|show that|verify that|first principles|sn1|sn2|nernst|kirchhoff|gauss|biot[\s-]*savart|lensmaker|ydse|lcr|lac operon|bayes|king.?s property|van.?t hoff|arrhenius|kohlrausch)\b/.test(
+      lower,
+    );
+
   const isComplexMath =
-    /\b(integral|integration|derivative|differentiate|differentiation|quadratic|polynomial|trigonometry|trig|matrix|matrices|determinant|probability|permutation|combination|theorem|proof|prove that|locus|vector|calculus|equation|simultaneous|mensuration|arithmetic progression|geometric progression)\b/.test(
+    /\b(integral|integration|derivative|differentiate|differentiation|quadratic|polynomial|trigonometry|trig|matrix|matrices|determinant|probability|permutation|combination|theorem|proof|prove that|locus|vector|calculus|equation|simultaneous|mensuration|arithmetic progression|geometric progression|differential equation|conic|parabola|ellipse|hyperbola|complex number|binomial|maxima|minima)\b/.test(
       lower,
     ) || hasAlgebraicEquation;
 
@@ -81,42 +86,48 @@ export function classifyTaskAndComplexity(prompt, options) {
 
   if (isComplexMath || isSimpleMath) {
     const complexity =
-      isComplexMath || hasAttachment || trimmed.length > 260 ? 'high' : 'medium';
+      isComplexMath || isToughAcademic || hasAttachment || trimmed.length > 220 ? 'high' : 'medium';
     return { taskCategory: 'MATH_PROBLEM', complexity };
   }
 
   if (
-    /\b(exam|board|cbse|icse|ncert|sample paper|marks|1 mark|2 mark|3 mark|5 mark|marking scheme|revision notes|question paper|syllabus|pyq|blueprint|mock test|important questions?|imp questions?|vvi|expected questions?|previous year)\b/.test(
+    /\b(exam|board|cbse|icse|ncert|sample paper|marks|1 mark|2 mark|3 mark|5 mark|marking scheme|revision notes|question paper|syllabus|pyq|blueprint|mock test|important questions?|imp questions?|vvi|expected questions?|previous year|jee|neet|cuet|olympiad|assertion[\s-]*reason|case[\s-]*study)\b/.test(
       lower,
     )
   ) {
     const complexity =
+      isToughAcademic ||
       /\b(5 mark|sample paper|question paper|mock test|revision notes|blueprint|important questions?|imp questions?|previous year|pyq)\b/.test(
         lower,
-      ) || trimmed.length > 240
+      ) ||
+      trimmed.length > 200
         ? 'high'
         : 'medium';
     return { taskCategory: 'EXAM_PREPARATION', complexity };
   }
 
   if (
-    /\b(code|python|javascript|typescript|java|c\+\+|html|css|sql|algorithm|debug|function|program|bug|computer science|recursion|binary search|loop)\b/.test(
+    /\b(code|python|javascript|typescript|java|c\+\+|html|css|sql|mysql|algorithm|debug|function|program|bug|computer science|recursion|binary search|loop|dry run|output of|stack|queue|pickle|file handling)\b/.test(
       lower,
     )
   ) {
     const complexity =
-      /\b(debug|algorithm|recursion|optimize|full program|sql|c\+\+)\b/.test(lower) ||
-      trimmed.length > 220
+      isToughAcademic ||
+      /\b(debug|algorithm|recursion|optimize|full program|sql|mysql|c\+\+|dry run|time complexity)\b/.test(
+        lower,
+      ) ||
+      trimmed.length > 200
         ? 'high'
         : 'medium';
     return { taskCategory: 'CODING_ASSISTANCE', complexity };
   }
 
   if (
-    /\b(prove|analyze|analyse|evaluate|compare|contrast|difference between|deduce|derive|derivation|quantum|thermodynamics|electromagnetism|organic chemistry|stoichiometry|genetics)\b/.test(
+    isToughAcademic ||
+    /\b(prove|analyze|analyse|evaluate|compare|contrast|difference between|deduce|derive|derivation|quantum|thermodynamics|electromagnetism|organic chemistry|stoichiometry|genetics|electrochemistry|chemical kinetics|coordination compounds|rotational|optics|photoelectric|semiconductor)\b/.test(
       lower,
     ) ||
-    trimmed.length > 480
+    trimmed.length > 420
   ) {
     return { taskCategory: 'COMPLEX_REASONING', complexity: 'high' };
   }
@@ -253,7 +264,7 @@ export function resolveRoutingPlan(params) {
 
   let desiredThinking = 'MEDIUM';
   if (targetModel === 'gemini-3.1-flash-lite') {
-    desiredThinking = complexity === 'low' ? 'MINIMAL' : 'LOW';
+    desiredThinking = complexity === 'low' ? 'MINIMAL' : 'MEDIUM';
   } else {
     desiredThinking =
       complexity === 'high' ? 'HIGH' : complexity === 'low' ? 'LOW' : 'MEDIUM';

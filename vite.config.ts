@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 import {
   DEFAULT_ADSENSE_CLIENT_ID,
   generateAdsTxt,
+  generateLlmsFullTxt,
+  generateLlmsTxt,
   generateRobotsTxt,
   generateSitemapXml,
   getPrerenderRoutes,
@@ -79,6 +81,12 @@ export default defineConfig(() => {
 
             const robotsTxt = generateRobotsTxt(siteOrigin);
             fs.writeFileSync(path.join(distDir, 'robots.txt'), robotsTxt, 'utf8');
+
+            const llmsTxt = generateLlmsTxt(siteOrigin);
+            fs.writeFileSync(path.join(distDir, 'llms.txt'), llmsTxt, 'utf8');
+
+            const llmsFullTxt = generateLlmsFullTxt(siteOrigin);
+            fs.writeFileSync(path.join(distDir, 'llms-full.txt'), llmsFullTxt, 'utf8');
 
             const adsTxt = generateAdsTxt(adsenseClientId);
             if (adsTxt) {
