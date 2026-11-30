@@ -186,7 +186,9 @@ export function ConanChatWorkspace({
   const composerRef = useRef<ChatComposerHandle>(null);
   const scrollContainerRef = useRef<HTMLElement>(null);
   const isNearBottomRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
   const dragDepthRef = useRef(0);
+  const pendingLocalMessagesRef = useRef<Map<string, ConanMessage[]>>(new Map());
 
   // Refs for throttled SSE streaming updates (avoids re-parsing Markdown/KaTeX 60+ times/sec)
   const pendingStreamTextRef = useRef('');
@@ -452,32 +454,90 @@ export function ConanChatWorkspace({
     return () => unsub();
   }, [user.uid]);
 
+  const mergeMessagesWithPending = useCallback(
+    (convId: string, remoteList: ConanMessage[]): ConanMessage[] => {
+      const remoteIds = new Set(remoteList.map((m) => m.id));
+      const existingPending = pendingLocalMessagesRef.current.get(convId) || [];
+      const stillPending = existingPending.filter((m) => !remoteIds.has(m.id));
+      if (stillPending.length > 0) {
+        pendingLocalMessagesRef.current.set(convId, stillPending);
+      } else {
+        pendingLocalMessagesRef.current.delete(convId);
+      }
+
+      const byId = new Map<string, ConanMessage>();
+      for (const m of remoteList) byId.set(m.id, m);
+      for (const m of stillPending) {
+        if (!byId.has(m.id)) byId.set(m.id, m);
+      }
+      const merged = Array.from(byId.values());
+      merged.sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso));
+      return merged;
+    },
+    [],
+  );
+
+  const upsertLocalMessage = useCallback(
+    (convId: string, nextMsg: ConanMessage, replaceMessageId?: string) => {
+      const existingPending = pendingLocalMessagesRef.current.get(convId) || [];
+      const filteredPending = existingPending.filter(
+        (m) => m.id !== nextMsg.id && (!replaceMessageId || m.id !== replaceMessageId),
+      );
+      filteredPending.push(nextMsg);
+      pendingLocalMessagesRef.current.set(convId, filteredPending);
+
+      if (activeConversationIdRef.current === convId) {
+        setMessages((prev) => {
+          const next = prev.filter(
+            (m) =>
+              m.conversationId === convId &&
+              m.id !== nextMsg.id &&
+              (!replaceMessageId || m.id !== replaceMessageId),
+          );
+          next.push(nextMsg);
+          next.sort((a, b) => a.createdAtIso.localeCompare(b.createdAtIso));
+          return next;
+        });
+      }
+    },
+    [],
+  );
+
   // Subscribe to active conversation messages
   useEffect(() => {
     if (!activeConversationId) {
       setMessages([]);
       return;
     }
+    const pendingForConv = pendingLocalMessagesRef.current.get(activeConversationId);
+    if (pendingForConv && pendingForConv.length > 0) {
+      setMessages((prev) => {
+        const sameConv = prev.filter((m) => m.conversationId === activeConversationId);
+        return mergeMessagesWithPending(activeConversationId, sameConv);
+      });
+    }
     const unsub = subscribeConversationMessages(
       user.uid,
       activeConversationId,
       (list) => {
-        setMessages(list);
+        setMessages(mergeMessagesWithPending(activeConversationId, list));
       },
       (err) => {
         setChatError(formatFirestoreErrorForUi(err, 'Unable to load messages for this chat.'));
       },
     );
     return () => unsub();
-  }, [user.uid, activeConversationId]);
+  }, [user.uid, activeConversationId, mergeMessagesWithPending]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const el = scrollContainerRef.current;
     if (!el) return;
     if (behavior === 'smooth') {
+      lastScrollTopRef.current = el.scrollTop;
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     } else {
       el.scrollTop = el.scrollHeight;
+      lastScrollTopRef.current = el.scrollTop;
     }
     isNearBottomRef.current = true;
     setShowScrollToBottom(false);
@@ -486,18 +546,29 @@ export function ConanChatWorkspace({
   const handleMainScroll = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const nearBottom = distanceFromBottom < 140;
+    const currentTop = el.scrollTop;
+    const scrolledUp = currentTop < lastScrollTopRef.current - 4;
+    lastScrollTopRef.current = currentTop;
+
+    const distanceFromBottom = el.scrollHeight - currentTop - el.clientHeight;
+    if (scrolledUp && distanceFromBottom > 24) {
+      isNearBottomRef.current = false;
+      setShowScrollToBottom(messagesRef.current.length > 0 || isStreamingRef.current);
+      return;
+    }
+
+    const nearBottom = distanceFromBottom < 48;
     isNearBottomRef.current = nearBottom;
     setShowScrollToBottom(!nearBottom && (messagesRef.current.length > 0 || isStreamingRef.current));
   }, []);
 
-  // Instant non-janky scroll during streaming ONLY when user is near the bottom
+  // Follow streaming ONLY while user stays pinned at the bottom; never hijack upward scrolling
   useEffect(() => {
     if (!isNearBottomRef.current) return;
     const el = scrollContainerRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
+    lastScrollTopRef.current = el.scrollTop;
   }, [messages.length, streamingContent, isStreaming]);
 
   const filteredConversations = useMemo(() => {
@@ -621,26 +692,49 @@ export function ConanChatWorkspace({
         setStreamingContent(result.text);
 
         lastFailedAttachmentRef.current = null;
-        if (params.replaceMessageId) {
-          await replaceAssistantMessage({
-            uid: user.uid,
+        try {
+          if (params.replaceMessageId) {
+            const replacedMsg = await replaceAssistantMessage({
+              uid: user.uid,
+              conversationId: params.conversationId,
+              previousMessageId: params.replaceMessageId,
+              content: result.text,
+              model: result.model,
+              selectedClass: profile.selectedClass,
+              nextMessageCount: params.nextCount,
+            });
+            upsertLocalMessage(params.conversationId, replacedMsg, params.replaceMessageId);
+          } else {
+            const savedAssistantMsg = await appendMessageToConversation({
+              uid: user.uid,
+              conversationId: params.conversationId,
+              role: 'assistant',
+              content: result.text,
+              model: result.model,
+              selectedClass: profile.selectedClass,
+              nextMessageCount: params.nextCount,
+            });
+            upsertLocalMessage(params.conversationId, savedAssistantMsg);
+          }
+        } catch (persistErr) {
+          // Never erase the generated answer from the chat even if cloud sync fails
+          const fallbackMsg: ConanMessage = {
+            id: `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
             conversationId: params.conversationId,
-            previousMessageId: params.replaceMessageId,
-            content: result.text,
-            model: result.model,
-            selectedClass: profile.selectedClass,
-            nextMessageCount: params.nextCount,
-          });
-        } else {
-          await appendMessageToConversation({
-            uid: user.uid,
-            conversationId: params.conversationId,
+            userId: user.uid,
             role: 'assistant',
             content: result.text,
             model: result.model,
-            selectedClass: profile.selectedClass,
-            nextMessageCount: params.nextCount,
-          });
+            attachmentName: '',
+            createdAtIso: new Date().toISOString(),
+          };
+          upsertLocalMessage(params.conversationId, fallbackMsg, params.replaceMessageId);
+          setChatError(
+            formatFirestoreErrorForUi(
+              persistErr,
+              'Answer displayed below, but cloud history sync failed temporarily.',
+            ),
+          );
         }
 
         if (result.usage) {
@@ -716,6 +810,32 @@ export function ConanChatWorkspace({
         }
       } catch (err) {
         if ((err as Error).name === 'AbortError') {
+          const partialText = pendingStreamTextRef.current.trim();
+          if (partialText && !params.replaceMessageId) {
+            try {
+              const savedPartial = await appendMessageToConversation({
+                uid: user.uid,
+                conversationId: params.conversationId,
+                role: 'assistant',
+                content: partialText,
+                model: selectedModelRef.current,
+                selectedClass: profile.selectedClass,
+                nextMessageCount: params.nextCount,
+              });
+              upsertLocalMessage(params.conversationId, savedPartial);
+            } catch {
+              upsertLocalMessage(params.conversationId, {
+                id: `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+                conversationId: params.conversationId,
+                userId: user.uid,
+                role: 'assistant',
+                content: partialText,
+                model: selectedModelRef.current,
+                attachmentName: '',
+                createdAtIso: new Date().toISOString(),
+              });
+            }
+          }
           return;
         }
         lastFailedAttachmentRef.current = params.currentAttachment ?? null;
@@ -735,6 +855,7 @@ export function ConanChatWorkspace({
       profile.board,
       profile.selectedClass,
       scheduleStreamFlush,
+      upsertLocalMessage,
       user.uid,
     ],
   );
@@ -775,11 +896,13 @@ export function ConanChatWorkspace({
             attachmentName: activeAtt?.name,
           });
           convId = created.conversation.id;
+          activeConversationIdRef.current = convId;
           setActiveConversationId(convId);
+          upsertLocalMessage(convId, created.userMessage);
           priorHistory = [{ role: 'user', content: promptToSend }];
           currentCount = 1;
         } else {
-          await appendMessageToConversation({
+          const savedUserMsg = await appendMessageToConversation({
             uid: user.uid,
             conversationId: convId,
             role: 'user',
@@ -789,6 +912,7 @@ export function ConanChatWorkspace({
             nextMessageCount: currentCount + 1,
             attachmentName: activeAtt?.name,
           });
+          upsertLocalMessage(convId, savedUserMsg);
           priorHistory = [...priorHistory, { role: 'user', content: promptToSend }];
           currentCount += 1;
         }
@@ -815,7 +939,7 @@ export function ConanChatWorkspace({
         setChatError(formatFirestoreErrorForUi(err, 'Could not send message.'));
       }
     },
-    [profile.selectedClass, runAssistantTurn, scrollToBottom, user.uid],
+    [profile.selectedClass, runAssistantTurn, scrollToBottom, upsertLocalMessage, user.uid],
   );
 
   const handleRegenerate = useCallback(
@@ -856,6 +980,7 @@ export function ConanChatWorkspace({
   const handleConfirmDeleteConversation = async (convId: string) => {
     try {
       await deleteConversation(user.uid, convId);
+      pendingLocalMessagesRef.current.delete(convId);
       setConfirmDeleteConvId(null);
       if (activeConversationId === convId) {
         setActiveConversationId(null);
@@ -1239,7 +1364,7 @@ export function ConanChatWorkspace({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className="relative flex min-w-0 flex-1 flex-col"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         {isDraggingFile && (
           <div className="pointer-events-none absolute inset-3 z-30 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-indigo-400 bg-[#070a14]/92 text-center">
@@ -1399,7 +1524,15 @@ export function ConanChatWorkspace({
         <main
           ref={scrollContainerRef}
           onScroll={handleMainScroll}
-          className="relative flex-1 overflow-y-auto overscroll-contain px-3 py-6 sm:px-6"
+          onWheel={(e) => {
+            if (e.deltaY < 0) {
+              isNearBottomRef.current = false;
+              if (messagesRef.current.length > 0 || isStreamingRef.current) {
+                setShowScrollToBottom(true);
+              }
+            }
+          }}
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 sm:px-6"
         >
           <div className="mx-auto flex w-full max-w-3xl flex-col">
             {messages.length === 0 && !isStreaming ? (
@@ -1612,6 +1745,7 @@ export function ConanChatWorkspace({
           onSignedOut();
         }}
         onClearedConversations={() => {
+          pendingLocalMessagesRef.current.clear();
           setActiveConversationId(null);
           setMessages([]);
         }}

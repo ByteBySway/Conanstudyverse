@@ -35,7 +35,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 
   if (message.role === 'user') {
     return (
-      <div className="flex justify-end [content-visibility:auto] [contain-intrinsic-size:auto_84px]">
+      <div className="flex justify-end">
         <div className="max-w-[88%] rounded-2xl border border-white/12 bg-white/[0.08] px-4 py-3 text-sm leading-relaxed text-white sm:max-w-[76%]">
           {localImagePreviewUrl && (
             <button
@@ -72,7 +72,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   }
 
   return (
-    <div className="flex items-start gap-3.5 [content-visibility:auto] [contain-intrinsic-size:auto_180px]">
+    <div className="flex items-start gap-3.5">
       <ConanLogoMark
         framed={false}
         className="mt-1 h-8 w-8 rounded-full border border-indigo-300/30 shadow-[0_0_14px_rgba(124,107,242,0.18)]"
