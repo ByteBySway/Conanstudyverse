@@ -22,7 +22,9 @@ import type {
   ConanProfile,
   ConanProfileStoredModelId,
   ConanTheme,
+  SubscriptionBadgeTier,
 } from '../types/conan';
+import { StudentAvatar, SubscriptionBadge } from './SubscriptionBadge';
 
 const CLASS_LEVELS: ConanClassLevel[] = [
   'Class 6',
@@ -47,9 +49,12 @@ interface AccountMenuModalProps {
   open: boolean;
   user: User;
   profile: ConanProfile;
+  photoUrl?: string;
+  badgeTier: SubscriptionBadgeTier;
   models: ConanModelOption[];
   activePlanLabel?: string;
   onOpenBilling?: () => void;
+  onOpenCustomizeProfile?: () => void;
   onClose: () => void;
   onSignedOut: () => void;
   onClearedConversations: () => void;
@@ -59,14 +64,16 @@ export function AccountMenuModal({
   open,
   user,
   profile,
+  photoUrl,
+  badgeTier,
   models,
   activePlanLabel,
   onOpenBilling,
+  onOpenCustomizeProfile,
   onClose,
   onSignedOut,
   onClearedConversations,
 }: AccountMenuModalProps) {
-  const [displayName, setDisplayName] = useState(profile.displayName);
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>(profile.selectedClass);
   const [board, setBoard] = useState<ConanBoard>(profile.board);
   const [themePreference, setThemePreference] = useState<ConanTheme>(profile.themePreference);
@@ -84,7 +91,6 @@ export function AccountMenuModal({
 
   useEffect(() => {
     if (!open) return;
-    setDisplayName(profile.displayName);
     setSelectedClass(profile.selectedClass);
     setBoard(profile.board);
     setThemePreference(profile.themePreference);
@@ -95,7 +101,6 @@ export function AccountMenuModal({
     setSaveSuccess(false);
   }, [
     open,
-    profile.displayName,
     profile.selectedClass,
     profile.board,
     profile.themePreference,
@@ -129,7 +134,6 @@ export function AccountMenuModal({
     setIsSaving(true);
     try {
       await updateConanProfile(user.uid, {
-        displayName: displayName.trim() || profile.displayName,
         selectedClass,
         board,
         themePreference,
@@ -208,15 +212,20 @@ export function AccountMenuModal({
     >
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/12 bg-[#0b0e17] p-6 text-slate-100 shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-indigo-300/30 bg-indigo-500/15 text-sm font-semibold text-indigo-200">
-              <UserIcon className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 id="account-modal-title" className="font-display text-lg font-semibold text-white">
-                Account &amp; Preferences
-              </h2>
-              <p className="text-xs text-slate-400">{profile.email}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <StudentAvatar
+              photoUrl={photoUrl || profile.photoUrl}
+              displayName={profile.displayName}
+              size="md"
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="account-modal-title" className="truncate font-display text-lg font-semibold text-white">
+                  {profile.displayName}
+                </h2>
+                <SubscriptionBadge tier={badgeTier} size="sm" />
+              </div>
+              <p className="truncate text-xs text-slate-400">{profile.email}</p>
             </div>
           </div>
 
@@ -224,26 +233,34 @@ export function AccountMenuModal({
             type="button"
             onClick={onClose}
             aria-label="Close account settings"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-colors hover:border-white/25 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-colors hover:border-white/25 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         <div className="mt-5 space-y-5">
-          {/* Profile Name */}
-          <div>
-            <label htmlFor="settings-name" className="mb-1.5 block text-xs font-medium text-slate-300">
-              Display Name
-            </label>
-            <input
-              id="settings-name"
-              type="text"
-              maxLength={80}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
-            />
+          {/* Profile Identity & Customization Link */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#06080f] p-3.5">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-slate-300">Display Name &amp; Profile Picture</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">
+                1st name change &amp; 1st picture change are free · ₹5 per additional change.
+              </p>
+            </div>
+            {onOpenCustomizeProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenCustomizeProfile();
+                }}
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+              >
+                <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Customize Profile</span>
+              </button>
+            )}
           </div>
 
           {/* Class & Board */}

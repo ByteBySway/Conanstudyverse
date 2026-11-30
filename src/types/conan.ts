@@ -33,6 +33,7 @@ export interface ConanProfile {
   board: ConanBoard;
   themePreference: ConanTheme;
   preferredModel: ConanModelId;
+  photoUrl?: string;
 }
 
 export interface ConanConversation {
@@ -201,5 +202,121 @@ export interface ConanAiUsageLog {
   estimatedCostInr: number;
   cacheHit: boolean;
   planId: PlanTierId;
+  createdAtIso: string;
+}
+
+export type SubscriptionBadgeTier = 'silver' | 'gold' | 'platinum';
+
+export type LeaderboardClassLevel =
+  | 'Class 6'
+  | 'Class 7'
+  | 'Class 8'
+  | 'Class 9'
+  | 'Class 10'
+  | 'Class 11'
+  | 'Class 12';
+
+export interface IstWeekInfo {
+  weekKey: string;
+  weekLabel: string;
+  timezone: 'Asia/Kolkata';
+  resetScheduleLabel: string;
+  weekStartUtcIso: string;
+  nextResetUtcIso: string;
+  msUntilReset: number;
+}
+
+export interface ConanQuizHistoryItem {
+  id: string;
+  subject: string;
+  score: number;
+  totalQuestions: number;
+  starsEarned: number;
+  completedAtIso: string;
+}
+
+export interface ConanReferralHistoryItem {
+  id: string;
+  referredLabel: string;
+  starsEarned: number;
+  createdAtIso: string;
+}
+
+export interface ConanStudentHubAccount {
+  uid: string;
+  photoUrl: string;
+  lifetimeStars: number;
+  weeklyStars: number;
+  currentWeekKey: string;
+  badgeTier: SubscriptionBadgeTier;
+  badgeSignature: string;
+  nameChangeCount: number;
+  avatarChangeCount: number;
+  customizationStateToken: string;
+  referralCode: string;
+  quizHistoryCount: number;
+  recentQuizzes: ConanQuizHistoryItem[];
+  referralHistoryCount: number;
+  recentReferrals: ConanReferralHistoryItem[];
+  updatedAtIso: string;
+}
+
+export interface ConanWeeklyLeaderboardEntry {
+  id: string;
+  uid: string;
+  weekKey: string;
+  classLevel: LeaderboardClassLevel;
+  displayName: string;
+  photoUrl: string;
+  badgeTier: SubscriptionBadgeTier;
+  badgeSignature: string;
+  weeklyStars: number;
+  updatedAtIso: string;
+}
+
+export interface PublicWeeklyLeaderboardRow {
+  rank: number;
+  uid: string;
+  displayName: string;
+  photoUrl: string;
+  classLevel: LeaderboardClassLevel;
+  weekKey: string;
+  badgeTier: SubscriptionBadgeTier;
+  weeklyStars: number;
+  isCurrentUser: boolean;
+}
+
+export type ProfileCustomizationField = 'name' | 'avatar';
+
+export interface ConanProfileOrder {
+  id: string;
+  userId: string;
+  idempotencyKey: string;
+  targetField: ProfileCustomizationField;
+  previousValue: string;
+  newValue: string;
+  amountInr: 5;
+  currency: 'INR';
+  orderRef: string;
+  upiApp: 'google_pay_upi' | 'phonepe_upi' | 'razorpay_upi';
+  upiReferenceId: string;
+  receiptNumber: string;
+  status: 'created' | 'pending_verification' | 'verified' | 'failed' | 'cancelled';
+  consumed: boolean;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface ConanProfileChangeLog {
+  id: string;
+  userId: string;
+  targetField: ProfileCustomizationField;
+  previousValue: string;
+  newValue: string;
+  amountInr: 0 | 5;
+  paymentStatus: 'free_first_change' | 'verified_paid';
+  orderId: string;
+  receiptNumber: string;
+  upiReferenceId: string;
   createdAtIso: string;
 }

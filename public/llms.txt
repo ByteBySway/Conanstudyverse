@@ -16,10 +16,13 @@
 ## Core Product & Feature Pages
 - [CONAN AI Homepage](https://conanstudy.co.in/): Overview of CONAN AI, academic methodology, capabilities, and FAQs.
 - [AI Chat Online](https://conanstudy.co.in/ai-chat): Use CONAN AI for fast online AI chat, step-by-step question answering, coding help, and study explanations in English, Hindi, and Hinglish.
-- [AI for Students](https://conanstudy.co.in/ai-for-students): Discover CONAN AI, a student-first AI learning assistant built for Classes 6–12 across CBSE, ICSE & State Boards with private study history.
+- [AI for Students](https://conanstudy.co.in/ai-for-students): Discover CONAN AI, an affordable AI tutor and learning assistant for Indian students in Classes 6–12 across CBSE, ICSE, NCERT & State Boards.
 - [AI Study Assistant](https://conanstudy.co.in/ai-study-assistant): Use CONAN AI as your online AI study assistant for structured concept breakdowns, revision notes, formula sheets, and textbook photo analysis.
 - [Free AI Chatbot](https://conanstudy.co.in/free-ai-chatbot): Start using CONAN AI’s free AI chatbot with 8 daily study turns forever, an optional ₹0 7-day trial, and transparent UPI passes with zero auto-debit.
 - [AI Homework Helper](https://conanstudy.co.in/ai-homework-helper): Get step-by-step homework help in Maths, Physics, Chemistry, Biology, Social Science & Coding with CONAN AI. Understand every formula and step.
+- [CBSE Class 10 AI Tutor](https://conanstudy.co.in/cbse-class-10-ai): Prepare for CBSE Class 10 boards with CONAN AI: Class 10 Maths doubt solver, Class 10 Science AI numericals, NCERT revision notes & 1M–5M answer prep.
+- [AI PDF & Notes Solver](https://conanstudy.co.in/ai-pdf-solver): Solve NCERT PDF questions, summarize long chapters, and create clean study notes with CONAN AI using PDF page screenshots, text files & Visual Notes.
+- [CBSE Answer Evaluator](https://conanstudy.co.in/cbse-answer-evaluator): Check 2-, 3-, 4- & 5-mark practice answers with CONAN AI’s CBSE answer checker. Spot missing NCERT keywords, formula errors & sign mistakes before exams.
 - [CBSE & NCERT AI Tutor Hub](https://conanstudy.co.in/cbse-ai-tutor): Dedicated hub for Classes 6–12 CBSE & NCERT exam preparation.
 
 ## CBSE & NCERT Class 6–12 Study Guides

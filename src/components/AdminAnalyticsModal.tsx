@@ -20,11 +20,20 @@ import {
 import {
   fetchAdminFirestoreAnalytics,
   updateConanBillingAccount,
+  updateConanProfile,
   updatePaymentTransactionRecord,
   type AdminFirestoreAnalytics,
 } from '../lib/conanFirestore';
+import {
+  fetchAllProfileOrdersForAdmin,
+  recordProfileChangeLogInFirestore,
+  rejectPaidProfileOrderAsAdmin,
+  updateProfileOrderInFirestore,
+  updateStudentHubAccount,
+  verifyPaidProfileOrderAsAdmin,
+} from '../lib/studentHubClient';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
-import type { ConanPaymentTransaction } from '../types/conan';
+import type { ConanPaymentTransaction, ConanProfileOrder } from '../types/conan';
 
 interface AdminAnalyticsModalProps {
   open: boolean;
@@ -38,17 +47,20 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
   const [successText, setSuccessText] = useState('');
   const [firestoreData, setFirestoreData] = useState<AdminFirestoreAnalytics | null>(null);
   const [runtimeData, setRuntimeData] = useState<AdminRuntimeMetricsResponse | null>(null);
+  const [profileOrders, setProfileOrders] = useState<ConanProfileOrder[]>([]);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
     setErrorText('');
     try {
-      const [fsAnalytics, serverMetrics] = await Promise.all([
+      const [fsAnalytics, serverMetrics, pOrders] = await Promise.all([
         fetchAdminFirestoreAnalytics(),
         fetchAdminRuntimeMetrics(),
+        fetchAllProfileOrdersForAdmin().catch(() => [] as ConanProfileOrder[]),
       ]);
       setFirestoreData(fsAnalytics);
       setRuntimeData(serverMetrics);
+      setProfileOrders(pOrders);
     } catch (err) {
       setErrorText(formatFirestoreErrorForUi(err, 'Unable to load admin analytics.'));
     } finally {
@@ -120,6 +132,71 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
       await loadAnalytics();
     } catch (err) {
       setErrorText(formatFirestoreErrorForUi(err, 'Could not reject transaction.'));
+    } finally {
+      setActionTxId(null);
+    }
+  };
+
+  const handleApproveProfileOrder = async (order: ConanProfileOrder) => {
+    setErrorText('');
+    setSuccessText('');
+    setActionTxId(order.id);
+    try {
+      const verified = await verifyPaidProfileOrderAsAdmin({
+        orderId: order.id,
+        targetUserId: order.userId,
+        targetField: order.targetField,
+        newValue: order.newValue,
+        utrNumber: order.upiReferenceId,
+      });
+
+      await updateProfileOrderInFirestore(order.id, {
+        status: 'verified',
+        consumed: true,
+        receiptNumber: verified.order.receiptNumber,
+      });
+
+      if (verified.targetField === 'name') {
+        await updateConanProfile(order.userId, { displayName: verified.appliedValue });
+        await updateStudentHubAccount(order.userId, {
+          nameChangeCount: verified.nameChangeCount,
+          customizationStateToken: verified.customizationStateToken,
+        });
+      } else {
+        await updateConanProfile(order.userId, { photoUrl: verified.appliedValue });
+        await updateStudentHubAccount(order.userId, {
+          photoUrl: verified.appliedValue,
+          avatarChangeCount: verified.avatarChangeCount,
+          customizationStateToken: verified.customizationStateToken,
+        });
+      }
+
+      await recordProfileChangeLogInFirestore(verified.changeLog);
+      setSuccessText(
+        `Verified ₹5 UPI payment (${order.upiReferenceId || order.orderRef}) and applied ${order.targetField} change.`,
+      );
+      await loadAnalytics();
+    } catch (err) {
+      setErrorText(formatFirestoreErrorForUi(err, 'Could not verify ₹5 profile payment.'));
+    } finally {
+      setActionTxId(null);
+    }
+  };
+
+  const handleRejectProfileOrder = async (order: ConanProfileOrder) => {
+    setErrorText('');
+    setSuccessText('');
+    setActionTxId(order.id);
+    try {
+      await rejectPaidProfileOrderAsAdmin({
+        orderId: order.id,
+        targetUserId: order.userId,
+      }).catch(() => undefined);
+      await updateProfileOrderInFirestore(order.id, { status: 'failed' });
+      setSuccessText(`Rejected ₹5 profile order ${order.orderRef}. Student profile unchanged.`);
+      await loadAnalytics();
+    } catch (err) {
+      setErrorText(formatFirestoreErrorForUi(err, 'Could not reject profile order.'));
     } finally {
       setActionTxId(null);
     }
@@ -390,6 +467,91 @@ export function AdminAnalyticsModal({ open, onClose }: AdminAnalyticsModalProps)
                                       type="button"
                                       disabled={isBusy}
                                       onClick={() => void handleRejectTx(tx)}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                                    >
+                                      <XCircle className="h-3 w-3" />
+                                      <span>Reject</span>
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-slate-500">—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* ₹5 Profile Customization UPI Orders */}
+              <div className="rounded-2xl border border-white/10 bg-[#0d1220] p-4">
+                <h3 className="font-display text-sm font-semibold text-white">
+                  ₹5 Profile Customization UPI Orders
+                </h3>
+                {profileOrders.length === 0 ? (
+                  <p className="mt-2 text-xs text-slate-400">
+                    No ₹5 profile customization orders submitted yet.
+                  </p>
+                ) : (
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-white/10 text-[11px] text-slate-400 uppercase">
+                        <tr>
+                          <th className="py-2 pr-3">Order / UTR</th>
+                          <th className="py-2 pr-3">Field</th>
+                          <th className="py-2 pr-3">Requested Value</th>
+                          <th className="py-2 pr-3">Amount</th>
+                          <th className="py-2 pr-3">Status</th>
+                          <th className="py-2">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/8 text-slate-200">
+                        {profileOrders.slice(0, 20).map((ord) => {
+                          const isPending = ord.status === 'pending_verification';
+                          const isBusy = actionTxId === ord.id;
+                          return (
+                            <tr key={ord.id}>
+                              <td className="py-2 pr-3 font-mono-tabular">
+                                <div>{ord.orderRef}</div>
+                                {ord.upiReferenceId && (
+                                  <div className="text-[10px] text-indigo-300">
+                                    UTR: {ord.upiReferenceId}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 pr-3 capitalize">{ord.targetField}</td>
+                              <td className="max-w-[180px] truncate py-2 pr-3">
+                                {ord.targetField === 'name'
+                                  ? ord.newValue
+                                  : ord.newValue.startsWith('preset:')
+                                    ? ord.newValue
+                                    : 'Uploaded Photo'}
+                              </td>
+                              <td className="py-2 pr-3 font-mono-tabular">₹{ord.amountInr}</td>
+                              <td className="py-2 pr-3 uppercase">{ord.status.replace(/_/g, ' ')}</td>
+                              <td className="py-2">
+                                {isPending ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleApproveProfileOrder(ord)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-400 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-emerald-300 disabled:opacity-50"
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="h-3 w-3" />
+                                      )}
+                                      <span>Verify &amp; Apply</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleRejectProfileOrder(ord)}
                                       className="inline-flex items-center gap-1 rounded-lg border border-rose-400/35 bg-rose-500/10 px-2 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
                                     >
                                       <XCircle className="h-3 w-3" />

@@ -32,6 +32,7 @@ export function SeoLandingPage({
     { id: 'capabilities', label: 'Key Capabilities' },
     { id: 'examples', label: 'Real Study Examples' },
     { id: 'how-to-start', label: 'How to Start' },
+    { id: 'pricing', label: 'Free & Paid Plans' },
     { id: 'faqs', label: 'FAQs' },
     { id: 'explore-more', label: 'Related Guides' },
   ];
@@ -154,6 +155,62 @@ export function SeoLandingPage({
               <p className="mt-2 text-sm leading-6 text-slate-300">{step.detail}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Section 4.5: Transparent Free vs Paid Plans */}
+      <section
+        id="pricing"
+        className="scroll-mt-24 space-y-5 border-t border-white/10 pt-8"
+      >
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+          <div>
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+              Transparent Free &amp; Student UPI Plans
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-400">
+              Start free with zero card required. Upgrade only when you need higher daily limits or
+              HD Visual Study Notes—always one-time UPI with zero auto-debit.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenWorkspace}
+            className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
+          >
+            <span>{page.ctaLabel}</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-white/10 bg-[#070b18] p-5">
+            <p className="font-mono-tabular text-xs text-slate-400">Free Starter · ₹0 Forever</p>
+            <h3 className="font-display mt-1 text-lg font-semibold text-white">
+              8 Daily Study Turns
+            </h3>
+            <ul className="mt-3 space-y-1.5 text-sm leading-6 text-slate-300">
+              <li>• 8 AI study turns/day (2 Conan Core deep turns included)</li>
+              <li>• Photo/screenshot doubt uploads &amp; Voice-to-Text mic</li>
+              <li>• Optional ₹0 7-day trial (auto-returns to Free Starter)</li>
+              <li>• Limitation: 8 turns/day cap; Visual Notes PNG is paid-only</li>
+            </ul>
+          </div>
+
+          <div className="rounded-2xl border border-indigo-400/35 bg-indigo-500/[0.08] p-5">
+            <p className="font-mono-tabular text-xs text-indigo-300">
+              Conan Plus &amp; Pro · From ₹50 / 28 Days
+            </p>
+            <h3 className="font-display mt-1 text-lg font-semibold text-white">
+              25–45 Turns/Day + Visual Notes Studio
+            </h3>
+            <ul className="mt-3 space-y-1.5 text-sm leading-6 text-slate-200">
+              <li>• Conan Plus: ₹50 / 28 days or ₹75 / 90 days (₹25/mo)</li>
+              <li>• Conan Pro Annual: ₹500 / 365 days (45 turns/day)</li>
+              <li>• Includes HD Visual Study Notes PNG export &amp; priority reasoning</li>
+              <li>• Direct Google Pay / PhonePe UPI — zero automatic renewal</li>
+            </ul>
+          </div>
         </div>
       </section>
 

@@ -118,6 +118,42 @@ export function ConanSiteFooter({
               </li>
               <li>
                 <a
+                  href="/cbse-class-10-ai"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('cbse-class-10-ai');
+                  }}
+                  className={linkClass}
+                >
+                  CBSE Class 10 AI Tutor
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-pdf-solver"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-pdf-solver');
+                  }}
+                  className={linkClass}
+                >
+                  AI PDF &amp; Notes Solver
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/cbse-answer-evaluator"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('cbse-answer-evaluator');
+                  }}
+                  className={linkClass}
+                >
+                  CBSE Answer Evaluator
+                </a>
+              </li>
+              <li>
+                <a
                   href="/cbse-ai-tutor"
                   onClick={(e) => {
                     e.preventDefault();
@@ -137,7 +173,7 @@ export function ConanSiteFooter({
                   }}
                   className={linkClass}
                 >
-                  Class 10 &amp; 12 CBSE Guides
+                  Class 10 &amp; 12 Syllabus Guides
                 </a>
               </li>
             </ul>

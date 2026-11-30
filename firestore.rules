@@ -673,7 +673,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'email', 'selectedClass', 'board',
-          'themePreference', 'preferredModel', 'createdAt', 'updatedAt'
+          'themePreference', 'preferredModel', 'photoUrl', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
@@ -682,8 +682,120 @@ service cloud.firestore {
         && data.board in ['CBSE', 'ICSE', 'State Board', 'Competitive']
         && data.themePreference in ['midnight', 'obsidian', 'graphite']
         && data.preferredModel in ['conan-auto', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite']
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 90000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidConanStudentHub(data) {
+      return data.keys().hasAll([
+          'uid', 'photoUrl', 'lifetimeStars', 'weeklyStars', 'currentWeekKey',
+          'badgeTier', 'badgeSignature', 'nameChangeCount', 'avatarChangeCount',
+          'customizationStateToken', 'referralCode', 'quizHistoryCount', 'recentQuizzes',
+          'referralHistoryCount', 'recentReferrals', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'photoUrl', 'lifetimeStars', 'weeklyStars', 'currentWeekKey',
+          'badgeTier', 'badgeSignature', 'nameChangeCount', 'avatarChangeCount',
+          'customizationStateToken', 'referralCode', 'quizHistoryCount', 'recentQuizzes',
+          'referralHistoryCount', 'recentReferrals', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.photoUrl is string && data.photoUrl.size() >= 1 && data.photoUrl.size() <= 90000
+        && data.lifetimeStars is number && data.lifetimeStars >= 0 && data.lifetimeStars <= 10000000
+        && data.weeklyStars is number && data.weeklyStars >= 0 && data.weeklyStars <= 1000000
+        && data.currentWeekKey is string && data.currentWeekKey.size() == 10 && data.currentWeekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.badgeTier in ['silver', 'gold', 'platinum']
+        && data.badgeSignature is string && data.badgeSignature.size() <= 1024
+        && data.nameChangeCount is number && data.nameChangeCount >= 0 && data.nameChangeCount <= 1000
+        && data.avatarChangeCount is number && data.avatarChangeCount >= 0 && data.avatarChangeCount <= 1000
+        && data.customizationStateToken is string && data.customizationStateToken.size() <= 1024
+        && data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 24
+        && data.quizHistoryCount is number && data.quizHistoryCount >= 0 && data.quizHistoryCount <= 100000
+        && data.recentQuizzes is list && data.recentQuizzes.size() <= 25
+        && (data.recentQuizzes.size() == 0 || data.recentQuizzes[0] is map)
+        && data.referralHistoryCount is number && data.referralHistoryCount >= 0 && data.referralHistoryCount <= 100000
+        && data.recentReferrals is list && data.recentReferrals.size() <= 25
+        && (data.recentReferrals.size() == 0 || data.recentReferrals[0] is map)
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanWeeklyLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'weekKey', 'classLevel', 'displayName', 'photoUrl',
+          'badgeTier', 'badgeSignature', 'weeklyStars', 'updatedAtIso', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'weekKey', 'classLevel', 'displayName', 'photoUrl',
+          'badgeTier', 'badgeSignature', 'weeklyStars', 'updatedAtIso', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && data.weekKey is string && data.weekKey.size() == 10 && data.weekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.classLevel in ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12']
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.photoUrl is string && data.photoUrl.size() >= 1 && data.photoUrl.size() <= 90000
+        && data.badgeTier in ['silver', 'gold', 'platinum']
+        && data.badgeSignature is string && data.badgeSignature.size() <= 1024
+        && data.weeklyStars is number && data.weeklyStars >= 0 && data.weeklyStars <= 1000000
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanProfileOrder(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'idempotencyKey', 'targetField', 'previousValue', 'newValue',
+          'amountInr', 'currency', 'orderRef', 'upiApp', 'upiReferenceId', 'receiptNumber',
+          'status', 'consumed', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'idempotencyKey', 'targetField', 'previousValue', 'newValue',
+          'amountInr', 'currency', 'orderRef', 'upiApp', 'upiReferenceId', 'receiptNumber',
+          'status', 'consumed', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isValidId(data.idempotencyKey)
+        && data.targetField in ['name', 'avatar']
+        && data.previousValue is string && data.previousValue.size() <= 200
+        && data.newValue is string && data.newValue.size() >= 1 && data.newValue.size() <= 90000
+        && data.amountInr == 5
+        && data.currency == 'INR'
+        && data.orderRef is string && data.orderRef.size() >= 4 && data.orderRef.size() <= 48
+        && data.upiApp in ['google_pay_upi', 'phonepe_upi', 'razorpay_upi']
+        && data.upiReferenceId is string && data.upiReferenceId.size() <= 128
+        && data.receiptNumber is string && data.receiptNumber.size() <= 64
+        && data.status in ['created', 'pending_verification', 'verified', 'failed', 'cancelled']
+        && data.consumed is bool
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanProfileChangeLog(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'targetField', 'previousValue', 'newValue', 'amountInr',
+          'paymentStatus', 'orderId', 'receiptNumber', 'upiReferenceId', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'targetField', 'previousValue', 'newValue', 'amountInr',
+          'paymentStatus', 'orderId', 'receiptNumber', 'upiReferenceId', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.targetField in ['name', 'avatar']
+        && data.previousValue is string && data.previousValue.size() <= 200
+        && data.newValue is string && data.newValue.size() >= 1 && data.newValue.size() <= 200
+        && (data.amountInr == 0 || data.amountInr == 5)
+        && data.paymentStatus in ['free_first_change', 'verified_paid']
+        && data.orderId is string && data.orderId.size() <= 128
+        && data.receiptNumber is string && data.receiptNumber.size() <= 64
+        && data.upiReferenceId is string && data.upiReferenceId.size() <= 128
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
     }
 
     function isValidConanBillingAccount(data) {
@@ -1720,15 +1832,20 @@ service cloud.firestore {
 
       allow update: if isSignedIn()
         && isValidId(userId)
-        && isOwner(userId)
         && isValidConanProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'selectedClass', 'board', 'themePreference', 'preferredModel', 'updatedAt'
-        ]);
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'selectedClass', 'board', 'themePreference', 'preferredModel', 'updatedAt'
+            ])
+          )
+        );
 
       allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
     }
@@ -1875,6 +1992,168 @@ service cloud.firestore {
           && isValidId(messageId)
           && existing().userId == request.auth.uid;
       }
+    }
+
+    // --- 21. CONAN AI STUDENT HUB: STARS LEDGER, WEEKLY LEADERBOARD & ₹5 PROFILE ORDERS ---
+    match /conan_student_hub/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidConanStudentHub(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().nameChangeCount == 0
+        && incoming().avatarChangeCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidConanStudentHub(incoming())
+        && incoming().uid == existing().uid
+        && incoming().referralCode == existing().referralCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().lifetimeStars >= existing().lifetimeStars
+        && incoming().quizHistoryCount >= existing().quizHistoryCount
+        && incoming().referralHistoryCount >= existing().referralHistoryCount
+        && incoming().nameChangeCount >= existing().nameChangeCount
+        && incoming().avatarChangeCount >= existing().avatarChangeCount
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'photoUrl', 'lifetimeStars', 'weeklyStars', 'currentWeekKey',
+              'badgeTier', 'badgeSignature', 'nameChangeCount', 'avatarChangeCount',
+              'customizationStateToken', 'quizHistoryCount', 'recentQuizzes',
+              'referralHistoryCount', 'recentReferrals', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /conan_weekly_leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn()
+        && resource.data.classLevel in ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
+
+      allow create: if isSignedIn()
+        && isValidId(entryId)
+        && isValidConanWeeklyLeaderboardEntry(incoming())
+        && incoming().id == entryId
+        && (incoming().uid == request.auth.uid || isAdmin())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(entryId)
+        && isValidConanWeeklyLeaderboardEntry(incoming())
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().weekKey == existing().weekKey
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'classLevel', 'badgeTier', 'badgeSignature',
+              'weeklyStars', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(entryId) && (isOwner(existing().uid) || isAdmin());
+    }
+
+    match /conan_profile_orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidConanProfileOrder(incoming())
+        && incoming().id == orderId
+        && incoming().userId == request.auth.uid
+        && incoming().amountInr == 5
+        && incoming().status == 'created'
+        && incoming().consumed == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidConanProfileOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().targetField == existing().targetField
+        && incoming().amountInr == existing().amountInr
+        && incoming().orderRef == existing().orderRef
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['verified', 'failed', 'cancelled'])
+        && existing().consumed == false
+        && (
+          (
+            isAdmin()
+            && incoming().status in ['verified', 'failed', 'cancelled']
+            && (incoming().status != 'verified' || incoming().consumed == true)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'consumed', 'receiptNumber', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+          || (
+            isOwner(existing().userId)
+            && existing().status == 'created'
+            && incoming().status == 'pending_verification'
+            && incoming().consumed == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'upiApp', 'upiReferenceId', 'receiptNumber', 'status', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+          || (
+            isOwner(existing().userId)
+            && existing().status in ['created', 'pending_verification']
+            && incoming().status in ['cancelled', 'failed']
+            && incoming().consumed == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'updatedAtIso', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /conan_profile_change_logs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(logId)
+        && isValidConanProfileChangeLog(incoming())
+        && incoming().id == logId
+        && incoming().createdAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().amountInr == 5
+            && incoming().paymentStatus == 'verified_paid'
+          )
+          || (
+            incoming().userId == request.auth.uid
+            && incoming().amountInr == 0
+            && incoming().paymentStatus == 'free_first_change'
+          )
+        );
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
     }
   }
 }

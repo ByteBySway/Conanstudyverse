@@ -52,7 +52,7 @@ Behind the chat bar, Conan Auto automatically routes quick questions to Conan Sw
   - **Q:** Can I chat in Hindi or Hinglish?
     **A:** Yes. You can write questions in English, Hindi, or Hinglish, and CONAN AI responds naturally in the same style while keeping standard technical terms accurate.
 
-### AI Built Specifically for School & Board Students (https://conanstudy.co.in/ai-for-students)
+### AI Built Specifically for Indian School & Board Students (https://conanstudy.co.in/ai-for-students)
 A Class 7 learner studying fractions and a Class 12 student revising definite integrals need completely different levels of depth and notation. Generic AI tools often mix college-level theorems into school answers or skip the intermediate steps school examiners grade.
 CONAN AI lets you set your exact class (Classes 6 to 12 or Competitive Exams) and board (CBSE, ICSE, State Board, or Competitive) once in your profile. Every explanation, derivation, and practice test automatically aligns with your syllabus depth and standard textbook terminology.
 
@@ -72,21 +72,21 @@ CONAN AI lets you set your exact class (Classes 6 to 12 or Competitive Exams) an
 
 ### AI Study Assistant for Deep Understanding & Exam Revision (https://conanstudy.co.in/ai-study-assistant)
 Reading a textbook paragraph five times when a core concept has not clicked wastes hours. CONAN AI works like an attentive subject teacher: when you ask it to explain a topic, its structured Teaching Engine begins with a plain definition, walks through the underlying idea, connects it to a real-life example, lists governing formulas, highlights exam points, and closes with a short takeaway.
-On eligible plans (including the free opt-in 7-day trial), you can also attach textbook photos, handwritten sums, or TXT/MD/CSV study notes directly in the chat box to get targeted explanations on the exact page or problem in front of you.
+You can also upload or paste photos of textbook questions and handwritten sums, attach TXT/MD/CSV/JSON study notes, or use the built-in Voice-to-Text mic in English (India) and Hindi to ask doubts naturally while studying.
 
 **Core Capabilities of the CONAN AI Study Assistant:**
-  - **6-Step Structured Explanations**: Definition, intuitive explanation, practical example, formulas, exam checkpoints, and a concise summary for difficult concepts.
-  - **Crisp Chapter Revision Notes**: Summarize long chapters into high-yield bullet points, comparison tables, key dates, and formula sheets before tests.
-  - **Image & Study Notes Analysis**: Upload PNG/JPEG/WebP photos of textbook questions or short study files (available on the 7-day free trial and Conan Plus/Pro passes).
-  - **Active Recall & Self-Testing**: Ask CONAN AI to quiz you one question at a time, check your reasoning, and point out common syllabus mistakes.
+  - **6-Step Structured Explanations**: Definition, intuitive explanation, practical example, formulas, exam-trap alerts, and a concise summary for difficult NCERT concepts.
+  - **Chapter Notes & Visual Study Sheets**: Summarize long chapters into high-yield bullet points and tables, or export HD Visual Revision Note PNGs on Conan Plus and Pro plans.
+  - **Photo, Voice & Study Notes Input**: Upload textbook or handwritten photos (JPG, PNG, WebP), attach text notes (TXT, MD, CSV, JSON), or speak doubts naturally with CONAN Voice.
+  - **Active Recall & Marking-Scheme Checks**: Ask CONAN AI to quiz you one question at a time, check your reasoning steps, and highlight common CBSE board exam mistakes.
 
 **FAQs:**
   - **Q:** Can I upload textbook images or handwritten notes to CONAN AI?
-    **A:** Yes. Image uploads (PNG, JPEG, WebP up to 4 MB) and text study files (TXT, MD, CSV up to 200 KB) are included in the free opt-in 7-day Pro Trial as well as Conan Plus and Conan Pro passes.
+    **A:** Yes. You can upload, drag-and-drop, or paste photos of textbook pages, diagrams, or handwritten sums (JPG, PNG, WebP) and short text study files (TXT, MD, CSV, JSON up to 200 KB) directly in chat—including on the Free Starter tier.
   - **Q:** How does CONAN AI help when I do not understand a difficult topic?
     **A:** You can ask CONAN AI to explain the same topic from scratch, slow down a specific derivation step, switch to Hinglish, or give a real-life analogy until the concept clicks.
   - **Q:** Can I save my revision notes and conversations for later?
-    **A:** Yes. Every conversation is automatically saved in your private sidebar where you can rename threads by chapter, search past explanations, and copy formatted text with one click.
+    **A:** Yes. Every conversation is automatically saved in your private sidebar where you can rename threads by chapter, search past explanations, and export HD Visual Study Notes PNGs on paid plans.
 
 ### Free AI Chatbot for Students — Start Learning at ₹0 (https://conanstudy.co.in/free-ai-chatbot)
 Many study apps hide every answer behind an immediate paywall or ask for recurring card mandates before you can test a single question. CONAN AI offers a genuine Free Starter tier: 8 daily AI study turns every day (including 2 Conan Core deep reasoning turns/day) across Classes 6–12 for ₹0 forever.
@@ -123,6 +123,60 @@ Whether you are working through NCERT exercises, school worksheets, or coding as
     **A:** Yes—sharing your own attempt is one of the best ways to use CONAN AI. It checks your logic, points out sign or formula mistakes, and guides you to the right method.
   - **Q:** Should I verify answers against my school textbook or teacher?
     **A:** Yes. CONAN AI is an educational study companion designed to clarify concepts and steps. Always cross-check critical definitions, formulas, and specific classroom formatting rules with your prescribed textbook and teacher.
+
+### CBSE Class 10 AI Tutor for Science, Maths & Board Exams (https://conanstudy.co.in/cbse-class-10-ai)
+CBSE Class 10 board exams reward structured step-marking—stating the governing NCERT formula before substitution, converting units to SI, applying the New Cartesian Sign Convention correctly in Light & Optics, balancing chemical equations, and presenting crisp numbered points in Biology and Social Science. Generic AI chatbots frequently skip these marking checkpoints or give college-level explanations that confuse Class 10 students.
+When you set your grade to Class 10 (CBSE) in CONAN AI, every response adapts directly to the NCERT Class 10 syllabus and NEP 2020 competency-based pattern (1-mark MCQs & Assertion-Reason, 2-mark VSA, 3-mark SA, 4-mark Case-Based Study passages, and 5-mark Long Answers). You can type doubts, speak aloud with the Voice-to-Text mic, or upload a photo of any textbook question.
+
+**How Class 10 Students Use CONAN AI Before Pre-Boards & Boards:**
+  - **Class 10 Maths Doubt Solver**: Solve Quadratic Equations, Arithmetic Progressions, Triangles (BPT), Trigonometry, Heights & Distances, Circles, Surface Areas & Volumes, and Statistics with verified LaTeX steps.
+  - **Class 10 Science AI (Physics, Chemistry & Bio)**: Practice Light mirror/lens numericals with strict sign conventions, Electricity circuit problems, Chemical Reactions & Carbon Compounds balancing, and Life Processes & Heredity point-wise answers.
+  - **Competency, Assertion-Reason & Case Study Practice**: Generate CBSE-style 1-mark Assertion-Reason checks (verifying both Assertion, Reason, and whether R explains A) and 4-mark Case-Based passage questions.
+  - **Quick Chapter Revision & Visual Study Sheets**: Turn lengthy SST History timelines, Geography soil/resource maps, and Science formula lists into crisp revision tables—plus downloadable HD Visual Notes PNGs on Plus and Pro plans.
+
+**FAQs:**
+  - **Q:** Does CONAN AI cover the full CBSE Class 10 Maths and Science NCERT syllabus?
+    **A:** Yes. CONAN AI supports all Class 10 NCERT chapters across Mathematics, Physics, Chemistry, Biology, History, Geography, Political Science, Economics, and English, aligned with CBSE step-marking conventions.
+  - **Q:** Can I upload photos of Class 10 NCERT or sample paper questions?
+    **A:** Yes. You can upload, drag-and-drop, or paste photos of printed NCERT questions, circuit/ray diagrams, or handwritten sums directly in the chat box—even on the Free Starter tier.
+  - **Q:** How much does the CBSE Class 10 AI tutor cost?
+    **A:** You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹50 for 28 days (Conan Plus) with zero auto-debit.
+
+### AI PDF Question Solver, Chapter Summarizer & Study Notes Maker (https://conanstudy.co.in/ai-pdf-solver)
+Most Indian students study from official NCERT chapter PDFs, coaching assignment PDFs, and teacher-shared worksheets on phones or laptops. Instead of retyping long word problems, circuit diagrams, or tables by hand, CONAN AI lets you screenshot or photograph the exact PDF page (JPG, PNG, or WebP) and paste or upload it directly into the chat composer—or attach text/markdown study files (TXT, MD, CSV, JSON up to 200 KB) or paste copied PDF paragraphs.
+CONAN AI reads the exact question or excerpt, solves numericals step by step in clean LaTeX, summarizes dense chapters into bullet-point revision notes, and—on Conan Plus and Pro plans—lets you turn any topic or uploaded page into a downloadable HD (1200×1600) Visual Study Notes PNG sheet for 60-second revision.
+
+**What You Can Do With PDF Pages, Worksheets & Notes:**
+  - **Ask Questions From PDF Page Screenshots**: Snip or screenshot any question, math equation, graph, or diagram from an NCERT or sample-paper PDF and paste (Ctrl+V) or upload it straight into chat for a step-by-step solution.
+  - **AI Chapter Summarizer for Long Readings**: Paste a chapter excerpt or attach a TXT/MD notes file to condense multi-page History, Biology, Economics, or Science text into clean headings, definitions, and comparison tables.
+  - **AI Study Notes Maker & Formula Sheets**: Generate structured chapter notes with key definitions, NCERT formulas, balanced reactions, and common exam traps tailored to your exact class (Classes 6–12).
+  - **Downloadable HD Visual Notes PNG Studio**: On Conan Plus (₹50 / 28 days) and Conan Pro passes, export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.
+
+**FAQs:**
+  - **Q:** How do I ask questions from an NCERT PDF on CONAN AI?
+    **A:** CONAN AI works directly with screenshots/photos of PDF pages (JPG, PNG, WebP — drag, upload, or Ctrl+V paste), pasted PDF text, and text study files (TXT, MD, CSV, JSON up to 200 KB). Capturing the exact question page as a screenshot gives sharper math/diagram accuracy than uploading a 50-page raw PDF.
+  - **Q:** Can CONAN AI create visual study notes from my chapter or photo?
+    **A:** Yes. Every user can generate structured text revision notes and formula tables in chat, and Conan Plus (₹50 / 28 days) and Conan Pro users also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.
+  - **Q:** Does photo and screenshot uploading work on the Free Starter plan?
+    **A:** Yes. Free Starter users can upload or paste photos of textbook and PDF questions within their 8 daily study turns at ₹0, with automatic client-side image optimization so uploads stay fast on mobile data.
+
+### CBSE Answer Evaluation AI & Subjective Answer Checker (https://conanstudy.co.in/cbse-answer-evaluator)
+Many Class 10 and Class 12 students understand a chapter while reading it, yet lose 1 to 2 marks per question in school tests and pre-boards because of missing NCERT keywords, skipped formula statements, missing SI units, unbalanced equations, or vague paragraph writing.
+CONAN AI acts as a strict CBSE subjective answer evaluator and exam preparation assistant. Share the question, the mark weightage (2M, 3M, 4M case study, or 5M long answer), and your typed or photographed handwritten attempt. CONAN AI evaluates each step against NCERT concepts and CBSE NEP 2020 marking expectations—telling you clearly what earned credit, what is missing, and how to rewrite it cleanly for full marks.
+
+**What CONAN AI Checks in Your Practice Answers:**
+  - **Missing NCERT Keywords & Value Points**: Highlights essential scientific, historical, or economic terms that examiners look for in 2-mark VSA, 3-mark SA, and 5-mark Long Answers.
+  - **Maths & Physics Step-Error Diagnosis**: Reads your typed working or handwritten photo to catch sign convention errors, dropped negative signs, algebra slips, and missing SI units.
+  - **Chemistry Balancing & Reaction Conditions**: Verifies LHS/RHS atom balance, missing catalysts or temperatures (such as conc. H₂SO₄ or 373 K), and accurate IUPAC naming.
+  - **English & Social Science Structure Feedback**: Checks CBSE formal letter, notice writing, and analytical paragraph formats, as well as point-wise clarity and date accuracy in History and Civics.
+
+**FAQs:**
+  - **Q:** Can CONAN AI evaluate photos of handwritten student answers?
+    **A:** Yes. Take a well-lit, clear photo of your handwritten numerical or subjective answer and upload it in chat. CONAN AI reads the visible steps, pinpoints mistakes or missing NCERT points, and suggests improvements.
+  - **Q:** Does CONAN AI give official CBSE board marks?
+    **A:** No. CONAN AI is an independent study and self-evaluation assistant, not officially affiliated with CBSE or any examination board. Its feedback helps you practice marking-scheme structure and verify concepts alongside your teachers and textbooks.
+  - **Q:** Which subjects can I check subjective answers for?
+    **A:** You can check practice answers across Science (Physics, Chemistry, Biology), Mathematics, Social Science (History, Geography, Civics, Economics), English writing formats, Accountancy, and Computer Science (Python & SQL) for Classes 6–12.
 
 ## 6. CBSE & NCERT Class 6–12 Chapter Guides
 ### Class 6 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-6-cbse)

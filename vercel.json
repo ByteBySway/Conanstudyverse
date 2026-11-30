@@ -138,6 +138,18 @@
       "destination": "/ai-homework-helper.html"
     },
     {
+      "source": "/cbse-class-10-ai",
+      "destination": "/cbse-class-10-ai.html"
+    },
+    {
+      "source": "/ai-pdf-solver",
+      "destination": "/ai-pdf-solver.html"
+    },
+    {
+      "source": "/cbse-answer-evaluator",
+      "destination": "/cbse-answer-evaluator.html"
+    },
+    {
       "source": "/cbse-ai-tutor",
       "destination": "/cbse-ai-tutor.html"
     },

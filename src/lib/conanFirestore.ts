@@ -137,6 +137,7 @@ export async function updateConanProfile(
   uid: string,
   patch: Partial<{
     displayName: string;
+    photoUrl: string;
     selectedClass: ConanClassLevel;
     board: ConanBoard;
     themePreference: ConanTheme;
@@ -148,6 +149,9 @@ export async function updateConanProfile(
   const sanitized: Record<string, unknown> = { updatedAt: serverTimestamp() };
   if (typeof patch.displayName === 'string') {
     sanitized.displayName = clampString(patch.displayName, 80, 'Student');
+  }
+  if (typeof patch.photoUrl === 'string' && patch.photoUrl.trim()) {
+    sanitized.photoUrl = patch.photoUrl.trim().slice(0, 90000);
   }
   if (patch.selectedClass) sanitized.selectedClass = patch.selectedClass;
   if (patch.board) sanitized.board = patch.board;

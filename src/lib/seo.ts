@@ -348,6 +348,9 @@ export function routeToPath(route: RouteState): string {
     case 'ai-study-assistant':
     case 'free-ai-chatbot':
     case 'ai-homework-helper':
+    case 'cbse-class-10-ai':
+    case 'ai-pdf-solver':
+    case 'cbse-answer-evaluator':
     case 'cbse-ai-tutor':
     case 'class-6-cbse':
     case 'class-7-cbse':
@@ -682,12 +685,12 @@ export function getSeoMetadata(
   switch (route.view) {
     case 'home': {
       const description =
-        'Explore CONAN AI, your intelligent AI assistant and free online study chatbot for asking questions, learning concepts, and solving CBSE, ICSE & NCERT Class 6–12 doubts.';
+        'CONAN AI is an affordable AI study assistant, doubt solver & CBSE Class 6–12 tutor for Indian students. Solve Maths, Science & board exam doubts step by step.';
       return {
-        title: 'CONAN AI — Your Intelligent AI Assistant & Study Chatbot',
+        title: 'CONAN AI — AI Study Assistant & CBSE Class 6–12 Tutor',
         description,
         keywords:
-          'CONAN AI, free AI chatbot, AI chat online, AI study assistant, AI homework helper, AI for students, CBSE AI tutor, NCERT Class 6 to 12 study helper, Hinglish AI assistant',
+          'CONAN AI, AI for CBSE students, AI study assistant, AI tutor for students, AI doubt solver, AI homework helper, CBSE Class 10 AI tutor, affordable AI assistant India, NCERT study AI',
         canonicalUrl: `${cleanOrigin}/`,
         ogImageUrl,
         ogImageAlt: defaultImageAlt,
@@ -1147,11 +1150,14 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const lastmod = '2026-11-30';
   const priorityByView: Record<PublicPageView, { priority: string; freq: string }> = {
     home: { priority: '1.0', freq: 'weekly' },
-    'ai-chat': { priority: '0.95', freq: 'weekly' },
-    'ai-for-students': { priority: '0.95', freq: 'weekly' },
+    'cbse-class-10-ai': { priority: '0.96', freq: 'weekly' },
     'ai-study-assistant': { priority: '0.95', freq: 'weekly' },
-    'free-ai-chatbot': { priority: '0.95', freq: 'weekly' },
-    'ai-homework-helper': { priority: '0.95', freq: 'weekly' },
+    'ai-for-students': { priority: '0.95', freq: 'weekly' },
+    'ai-pdf-solver': { priority: '0.95', freq: 'weekly' },
+    'cbse-answer-evaluator': { priority: '0.95', freq: 'weekly' },
+    'ai-chat': { priority: '0.93', freq: 'weekly' },
+    'free-ai-chatbot': { priority: '0.93', freq: 'weekly' },
+    'ai-homework-helper': { priority: '0.93', freq: 'weekly' },
     'cbse-ai-tutor': { priority: '0.95', freq: 'weekly' },
     'class-10-cbse': { priority: '0.92', freq: 'weekly' },
     'class-12-cbse': { priority: '0.92', freq: 'weekly' },

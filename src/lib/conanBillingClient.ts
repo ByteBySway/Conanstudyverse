@@ -192,6 +192,9 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
   startsAtIso: string | null;
   expiresAtIso: string | null;
   expiredFromPlan: PlanTierId | null;
+  badgeTier: 'silver' | 'gold' | 'platinum';
+  badgeLabel: string;
+  badgeSignature: string;
 }> {
   const token = await getIdToken();
   const res = await fetch('/api/billing/status', {
@@ -210,6 +213,9 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
     startsAtIso?: string | null;
     expiresAtIso?: string | null;
     expiredFromPlan?: PlanTierId | null;
+    badgeTier?: 'silver' | 'gold' | 'platinum';
+    badgeLabel?: string;
+    badgeSignature?: string;
   };
   if (!res.ok || !data.ok) {
     throw new Error(data.error || 'Could not sync subscription status.');
@@ -220,6 +226,9 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
     startsAtIso: data.startsAtIso ?? null,
     expiresAtIso: data.expiresAtIso ?? null,
     expiredFromPlan: data.expiredFromPlan ?? null,
+    badgeTier: data.badgeTier || 'silver',
+    badgeLabel: data.badgeLabel || 'Silver',
+    badgeSignature: data.badgeSignature || '',
   };
 }
 

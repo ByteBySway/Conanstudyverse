@@ -84,6 +84,65 @@ const PLATFORM_SPECIFICATIONS = [
   },
 ] as const;
 
+const TRANSPARENT_PLANS = [
+  {
+    name: 'Free Starter',
+    price: '₹0',
+    period: 'Free forever · No card needed',
+    highlight: false,
+    summary: 'Ideal for daily homework checks and trying CONAN AI risk-free.',
+    points: [
+      '8 AI study turns/day (including 2 Conan Core deep turns)',
+      'Photo/screenshot doubt uploads & CONAN Voice mic',
+      'CBSE, ICSE & NCERT Class 6–12 alignment in Hinglish',
+      'Limit: Text-based revision notes only (no HD PNG export)',
+    ],
+    cta: 'Start Studying Free',
+  },
+  {
+    name: 'Conan Plus (28 Days)',
+    price: '₹50',
+    period: 'One-time UPI · 28 Days',
+    highlight: true,
+    summary: 'Built for Class 10 & 12 unit tests, pre-boards, and regular revision.',
+    points: [
+      '25 AI study turns/day (280 turns across 28 days)',
+      'Up to 10 Conan Core deep reasoning turns/day',
+      'Unlocks HD Visual Study Notes PNG Studio',
+      'Direct Google Pay / PhonePe UPI — zero auto-debit',
+    ],
+    cta: 'Get Started Free & Upgrade Anytime',
+  },
+  {
+    name: 'Conan Plus 3-Month',
+    price: '₹75',
+    period: 'One-time UPI · 90 Days (₹25/mo)',
+    highlight: false,
+    summary: 'Best-value term pass covering full school term & pre-board prep.',
+    points: [
+      '20 AI study turns/day (450 turns across 90 days)',
+      'Conan Auto + up to 8 Conan Core turns/day',
+      'Full photo, notes & Visual Notes PNG Studio access',
+      'Single ₹75 UPI payment — zero recurring charges',
+    ],
+    cta: 'View 3-Month Pass in Workspace',
+  },
+  {
+    name: 'Conan Pro Annual',
+    price: '₹500',
+    period: 'One-time UPI · 365 Days',
+    highlight: false,
+    summary: 'Full academic year pass for heavy board exam and JEE/NEET prep.',
+    points: [
+      '45 AI study turns/day (3,200 turns/year fair-use)',
+      'Up to 25 priority Conan Core deep turns/day',
+      'Expanded 14-turn memory & 1M–5M board answer checks',
+      'Full 365-day access via one UPI checkout',
+    ],
+    cta: 'View Annual Pass in Workspace',
+  },
+] as const;
+
 export function AcademicTrustSection({
   onNavigatePage,
   onOpenWorkspace,
@@ -197,7 +256,7 @@ export function AcademicTrustSection({
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SEO_LANDING_PAGES.map((page) => (
               <a
                 key={page.slug}
@@ -336,6 +395,86 @@ export function AcademicTrustSection({
               </div>
             ))}
           </dl>
+        </div>
+
+        {/* Transparent Pricing & Free vs Paid Plans (Conversion Clarity) */}
+        <div
+          id="plans"
+          className="mt-20 scroll-mt-24 border-t border-white/10 pt-14"
+        >
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <p className="text-xs font-medium tracking-wide text-indigo-300">
+                Transparent Student Pricing · Zero Auto-Debit
+              </p>
+              <h3 className="font-display mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                Start free forever—upgrade by UPI only when you need more turns
+              </h3>
+              <p className="mt-2 text-sm leading-7 text-slate-400 sm:text-base">
+                Every student gets 8 free AI study turns daily plus an optional ₹0 7-day trial.
+                Paid passes use one-time Google Pay or PhonePe UPI payments with no hidden renewals.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenWorkspace}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
+            >
+              <span>Start Free — No Card Needed</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {TRANSPARENT_PLANS.map((plan) => (
+              <div
+                key={plan.name}
+                className={`flex flex-col justify-between rounded-2xl border p-5 ${
+                  plan.highlight
+                    ? 'border-indigo-400/45 bg-indigo-500/[0.08]'
+                    : 'border-white/10 bg-[#070b18]'
+                }`}
+              >
+                <div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h4 className="font-display text-base font-semibold text-white">
+                      {plan.name}
+                    </h4>
+                    {plan.highlight && (
+                      <span className="rounded-md bg-indigo-500/25 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-200 uppercase">
+                        Popular
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-display mt-3 text-3xl font-semibold tracking-tight text-white">
+                    {plan.price}
+                  </p>
+                  <p className="mt-1 text-xs text-indigo-200/80">{plan.period}</p>
+                  <p className="mt-3 text-xs leading-5 text-slate-400">{plan.summary}</p>
+                  <ul className="mt-4 space-y-2 border-t border-white/8 pt-4 text-xs leading-5 text-slate-300">
+                    {plan.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-2">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenWorkspace}
+                  className={`mt-6 inline-flex min-h-[40px] w-full items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+                    plan.highlight
+                      ? 'bg-white text-[#05060b] hover:bg-indigo-100'
+                      : 'border border-white/15 bg-white/[0.04] text-slate-200 hover:border-white/30 hover:text-white'
+                  }`}
+                >
+                  {plan.cta}
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Frequently Asked Questions */}

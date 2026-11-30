@@ -766,6 +766,11 @@
           "type": "string",
           "enum": ["conan-auto", "gemini-4-hydrogen", "gemini-3.1-flash-lite"]
         },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 90000,
+          "description": "Preset avatar ID or compressed profile picture data URL."
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -919,6 +924,118 @@
         "id", "conversationId", "userId", "role", "content",
         "model", "attachmentName", "createdAtIso", "createdAt"
       ]
+    },
+    "ConanStudentHub": {
+      "title": "ConanStudentHub",
+      "description": "Private student hub ledger storing lifetime stars, current IST week stars, quiz/referral history, profile customization counters, and server-verified badge attestation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "photoUrl": { "type": "string", "maxLength": 90000 },
+        "lifetimeStars": { "type": "number" },
+        "weeklyStars": { "type": "number" },
+        "currentWeekKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "badgeTier": { "type": "string", "enum": ["silver", "gold", "platinum"] },
+        "badgeSignature": { "type": "string", "maxLength": 1024 },
+        "nameChangeCount": { "type": "number" },
+        "avatarChangeCount": { "type": "number" },
+        "customizationStateToken": { "type": "string", "maxLength": 1024 },
+        "referralCode": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "quizHistoryCount": { "type": "number" },
+        "recentQuizzes": { "type": "array" },
+        "referralHistoryCount": { "type": "number" },
+        "recentReferrals": { "type": "array" },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "photoUrl", "lifetimeStars", "weeklyStars", "currentWeekKey",
+        "badgeTier", "badgeSignature", "nameChangeCount", "avatarChangeCount",
+        "customizationStateToken", "referralCode", "quizHistoryCount", "recentQuizzes",
+        "referralHistoryCount", "recentReferrals", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "ConanWeeklyLeaderboardEntry": {
+      "title": "ConanWeeklyLeaderboardEntry",
+      "description": "Public non-PII weekly leaderboard entry for Classes 6-12 scoped to a Monday 00:00 IST week key.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "weekKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+        },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "photoUrl": { "type": "string", "maxLength": 90000 },
+        "badgeTier": { "type": "string", "enum": ["silver", "gold", "platinum"] },
+        "badgeSignature": { "type": "string", "maxLength": 1024 },
+        "weeklyStars": { "type": "number" },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "uid", "weekKey", "classLevel", "displayName", "photoUrl",
+        "badgeTier", "badgeSignature", "weeklyStars", "updatedAtIso", "updatedAt"
+      ]
+    },
+    "ConanProfileOrder": {
+      "title": "ConanProfileOrder",
+      "description": "Server-verified ₹5 profile name or picture customization payment order with idempotency and terminal state locking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 96 },
+        "targetField": { "type": "string", "enum": ["name", "avatar"] },
+        "previousValue": { "type": "string", "maxLength": 200 },
+        "newValue": { "type": "string", "maxLength": 90000 },
+        "amountInr": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "orderRef": { "type": "string", "maxLength": 48 },
+        "upiApp": { "type": "string", "enum": ["google_pay_upi", "phonepe_upi", "razorpay_upi"] },
+        "upiReferenceId": { "type": "string", "maxLength": 128 },
+        "receiptNumber": { "type": "string", "maxLength": 64 },
+        "status": {
+          "type": "string",
+          "enum": ["created", "pending_verification", "verified", "failed", "cancelled"]
+        },
+        "consumed": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "idempotencyKey", "targetField", "previousValue", "newValue",
+        "amountInr", "currency", "orderRef", "upiApp", "upiReferenceId", "receiptNumber",
+        "status", "consumed", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "ConanProfileChangeLog": {
+      "title": "ConanProfileChangeLog",
+      "description": "Immutable append-only history of free first and ₹5 verified profile name or picture changes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "targetField": { "type": "string", "enum": ["name", "avatar"] },
+        "previousValue": { "type": "string", "maxLength": 200 },
+        "newValue": { "type": "string", "maxLength": 200 },
+        "amountInr": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["free_first_change", "verified_paid"] },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "receiptNumber": { "type": "string", "maxLength": 64 },
+        "upiReferenceId": { "type": "string", "maxLength": 128 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "targetField", "previousValue", "newValue", "amountInr",
+        "paymentStatus", "orderId", "receiptNumber", "upiReferenceId", "createdAtIso", "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -1041,6 +1158,22 @@
     "/conan_conversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/ConanMessage" },
       "description": "Ordered messages inside a private CONAN AI conversation."
+    },
+    "/conan_student_hub/{userId}": {
+      "schema": { "$ref": "#/entities/ConanStudentHub" },
+      "description": "Private student star ledger (lifetime + current IST week), quiz/referral history, customization counters, and badge attestation."
+    },
+    "/conan_weekly_leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/ConanWeeklyLeaderboardEntry" },
+      "description": "Public non-PII weekly leaderboard entries segmented by IST week key and Class 6-12."
+    },
+    "/conan_profile_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ConanProfileOrder" },
+      "description": "Server-verified ₹5 profile customization payment orders with idempotency and anti-replay protection."
+    },
+    "/conan_profile_change_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ConanProfileChangeLog" },
+      "description": "Immutable append-only audit log of student profile name and picture changes."
     }
   }
 }

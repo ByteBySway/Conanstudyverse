@@ -26,7 +26,9 @@ import {
   Search,
   Settings,
   Shield,
+  Star,
   Trash2,
+  Trophy,
   X,
 } from 'lucide-react';
 import {
@@ -63,8 +65,21 @@ import type {
   ConanModelOption,
   ConanPaymentTransaction,
   ConanProfile,
+  ConanStudentHubAccount,
+  IstWeekInfo,
   PlanTierId,
+  SubscriptionBadgeTier,
 } from '../types/conan';
+import {
+  awardStarsOnServer,
+  ensureStudentHubAccount,
+  getClientIstWeekInfo,
+  isLeaderboardClassLevel,
+  subscribeStudentHubAccount,
+  syncStudentHubWithServer,
+  updateStudentHubAccount,
+  upsertWeeklyLeaderboardEntry,
+} from '../lib/studentHubClient';
 import { AccountMenuModal } from './AccountMenuModal';
 import { AdminAnalyticsModal } from './AdminAnalyticsModal';
 import { BillingDashboardModal } from './BillingDashboardModal';
@@ -72,6 +87,8 @@ import { ChatComposer, type ChatComposerHandle } from './ChatComposer';
 import { ChatMessageRow } from './ChatMessageRow';
 import { ConanLogoMark } from './ConanLogoMark';
 import { ConanMarkdownRenderer } from './ConanMarkdownRenderer';
+import { StudentHubModal } from './StudentHubModal';
+import { StudentAvatar, SubscriptionBadge } from './SubscriptionBadge';
 import { VisualNotesModal } from './VisualNotesModal';
 
 const WELCOME_SUGGESTIONS = [
@@ -144,8 +161,16 @@ export function ConanChatWorkspace({
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [billingModalOpen, setBillingModalOpen] = useState(false);
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [studentHubOpen, setStudentHubOpen] = useState(false);
+  const [studentHubInitialTab, setStudentHubInitialTab] = useState<
+    'leaderboard' | 'customize' | 'stars'
+  >('leaderboard');
   const [billingAccount, setBillingAccount] = useState<ConanBillingAccount | null>(null);
   const [effectivePlanId, setEffectivePlanId] = useState<PlanTierId>('free');
+  const [studentHub, setStudentHub] = useState<ConanStudentHubAccount | null>(null);
+  const [badgeTier, setBadgeTier] = useState<SubscriptionBadgeTier>('silver');
+  const [badgeSignature, setBadgeSignature] = useState<string>('');
+  const [weekInfo, setWeekInfo] = useState<IstWeekInfo>(() => getClientIstWeekInfo());
   const [latestPendingTx, setLatestPendingTx] = useState<ConanPaymentTransaction | null>(null);
   const [expiryNotice, setExpiryNotice] = useState('');
 
@@ -180,6 +205,8 @@ export function ConanChatWorkspace({
   billingAccountRef.current = billingAccount;
   const effectivePlanIdRef = useRef<PlanTierId>(effectivePlanId);
   effectivePlanIdRef.current = effectivePlanId;
+  const studentHubRef = useRef<ConanStudentHubAccount | null>(studentHub);
+  studentHubRef.current = studentHub;
   const selectedModelRef = useRef<ConanModelId>(selectedModel);
   selectedModelRef.current = selectedModel;
 
@@ -268,6 +295,8 @@ export function ConanChatWorkspace({
             .then((statusRes) => {
               if (!active) return;
               setEffectivePlanId(statusRes.planId);
+              setBadgeTier(statusRes.badgeTier);
+              setBadgeSignature(statusRes.badgeSignature);
               if (statusRes.status === 'expired' && account.planId !== 'free') {
                 setExpiryNotice(
                   'Your 7-day trial or pass has ended. You have been smoothly switched back to Free Starter with zero charges.',
@@ -280,10 +309,15 @@ export function ConanChatWorkspace({
               }
             })
             .catch(() => {
-              if (active) setEffectivePlanId('free');
+              if (active) {
+                setEffectivePlanId('free');
+                setBadgeTier('silver');
+                setBadgeSignature('');
+              }
             });
         } else {
           setEffectivePlanId('free');
+          setBadgeTier('silver');
         }
       },
       () => undefined,
@@ -293,6 +327,102 @@ export function ConanChatWorkspace({
       unsub();
     };
   }, [user.uid]);
+
+  // Subscribe to Student Hub account (stars, customization counts, quiz/referral history)
+  useEffect(() => {
+    let active = true;
+    void ensureStudentHubAccount({
+      uid: user.uid,
+      initialPhotoUrl: profile.photoUrl || 'preset:nebula',
+    })
+      .then((initial) => {
+        if (active) setStudentHub(initial);
+      })
+      .catch(() => undefined);
+
+    const unsub = subscribeStudentHubAccount(
+      user.uid,
+      (hub) => {
+        if (active && hub) setStudentHub(hub);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [user.uid, profile.photoUrl]);
+
+  // Server-authoritative badge, IST weekly rollover, and leaderboard sync
+  useEffect(() => {
+    if (!studentHub) return;
+    let active = true;
+    const token = billingAccount?.entitlementToken || '';
+    const photoUrl = studentHub.photoUrl || profile.photoUrl || 'preset:nebula';
+
+    void syncStudentHubWithServer({
+      entitlementToken: token,
+      displayName: profile.displayName,
+      photoUrl,
+      classLevel: profile.selectedClass,
+      lifetimeStars: studentHub.lifetimeStars,
+      weeklyStars: studentHub.weeklyStars,
+      currentWeekKey: studentHub.currentWeekKey,
+      nameChangeCount: studentHub.nameChangeCount,
+      avatarChangeCount: studentHub.avatarChangeCount,
+      customizationStateToken: studentHub.customizationStateToken,
+    })
+      .then((res) => {
+        if (!active) return;
+        setWeekInfo(res.weekInfo);
+        setBadgeTier(res.badge.tier);
+        setBadgeSignature(res.badge.signature);
+
+        const needsHubUpdate =
+          studentHub.currentWeekKey !== res.weekInfo.weekKey ||
+          studentHub.badgeTier !== res.badge.tier ||
+          studentHub.badgeSignature !== res.badge.signature ||
+          (!studentHub.customizationStateToken && Boolean(res.customization.customizationStateToken));
+
+        if (needsHubUpdate) {
+          void updateStudentHubAccount(user.uid, {
+            currentWeekKey: res.weekInfo.weekKey,
+            weeklyStars: res.stars.weeklyStars,
+            badgeTier: res.badge.tier,
+            badgeSignature: res.badge.signature,
+            customizationStateToken: res.customization.customizationStateToken,
+          }).catch(() => undefined);
+        }
+
+        if (isLeaderboardClassLevel(profile.selectedClass)) {
+          void upsertWeeklyLeaderboardEntry({
+            uid: user.uid,
+            weekKey: res.weekInfo.weekKey,
+            classLevel: profile.selectedClass,
+            displayName: profile.displayName,
+            photoUrl,
+            badgeTier: res.badge.tier,
+            badgeSignature: res.badge.signature,
+            weeklyStars: res.stars.weeklyStars,
+          }).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [
+    user.uid,
+    profile.displayName,
+    profile.selectedClass,
+    profile.photoUrl,
+    billingAccount?.entitlementToken,
+    studentHub?.currentWeekKey,
+    studentHub?.weeklyStars,
+    studentHub?.photoUrl,
+    studentHub?.badgeTier,
+  ]);
 
   useEffect(() => {
     const unsub = subscribeUserTransactions(
@@ -544,6 +674,45 @@ export function ConanChatWorkspace({
             dailyResetDate: today,
             periodTurnsUsed: (currentBilling?.periodTurnsUsed ?? 0) + 1,
           }).catch(() => undefined);
+
+          // Award +5 weekly & lifetime stars for each completed AI study turn
+          const hubSnapshot = studentHubRef.current;
+          if (hubSnapshot) {
+            const actionId = result.requestId || `turn_${Date.now().toString(36)}`;
+            void awardStarsOnServer({
+              source: 'ai_study_turn',
+              actionId,
+              stars: 5,
+              entitlementToken: currentBilling?.entitlementToken || '',
+              currentLifetimeStars: hubSnapshot.lifetimeStars,
+              currentWeeklyStars: hubSnapshot.weeklyStars,
+              currentWeekKey: hubSnapshot.currentWeekKey,
+            })
+              .then((starRes) => {
+                if (starRes.duplicate) return;
+                const activePhoto = hubSnapshot.photoUrl || profile.photoUrl || 'preset:nebula';
+                void updateStudentHubAccount(user.uid, {
+                  lifetimeStars: starRes.lifetimeStars,
+                  weeklyStars: starRes.weeklyStars,
+                  currentWeekKey: starRes.currentWeekKey,
+                  badgeTier: starRes.badge.tier,
+                  badgeSignature: starRes.badge.signature,
+                }).catch(() => undefined);
+                if (isLeaderboardClassLevel(profile.selectedClass)) {
+                  void upsertWeeklyLeaderboardEntry({
+                    uid: user.uid,
+                    weekKey: starRes.currentWeekKey,
+                    classLevel: profile.selectedClass,
+                    displayName: profile.displayName,
+                    photoUrl: activePhoto,
+                    badgeTier: starRes.badge.tier,
+                    badgeSignature: starRes.badge.signature,
+                    weeklyStars: starRes.weeklyStars,
+                  }).catch(() => undefined);
+                }
+              })
+              .catch(() => undefined);
+          }
         }
       } catch (err) {
         if ((err as Error).name === 'AbortError') {
@@ -776,7 +945,9 @@ export function ConanChatWorkspace({
     return { daysLeft, totalDays, pct };
   }, [effectivePlanId, billingAccount, activePlanMeta]);
 
-  const userInitial = (profile.displayName || profile.email || 'S').slice(0, 1).toUpperCase();
+  const activePhotoUrl = studentHub?.photoUrl || profile.photoUrl || 'preset:nebula';
+  const currentWeeklyStars =
+    studentHub && studentHub.currentWeekKey === weekInfo.weekKey ? studentHub.weeklyStars : 0;
 
   return (
     <div className={`flex h-dvh w-full overflow-hidden text-[#f5f7ff] ${themeClasses.root}`}>
@@ -959,8 +1130,26 @@ export function ConanChatWorkspace({
           )}
         </div>
 
-        {/* Live Plan & Payment Track Card */}
-        <div className="border-t border-white/8 px-3 pt-3">
+        {/* Student Hub Quick Entry + Live Plan Card */}
+        <div className="space-y-2 border-t border-white/8 px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              setStudentHubInitialTab('leaderboard');
+              setStudentHubOpen(true);
+            }}
+            className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2.5 text-left transition-colors hover:border-amber-300/45 hover:bg-amber-400/[0.13]"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Trophy className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <span className="truncate text-xs font-semibold text-white">Student Hub</span>
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 font-mono-tabular text-[11px] font-semibold text-amber-200">
+              <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
+              {currentWeeklyStars}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setBillingModalOpen(true)}
@@ -1016,11 +1205,16 @@ export function ConanChatWorkspace({
               onClick={() => setAccountModalOpen(true)}
               className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-left transition-colors hover:border-white/10 hover:bg-white/[0.05]"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-indigo-300/35 bg-indigo-500/20 text-xs font-semibold text-indigo-100">
-                {userInitial}
-              </span>
+              <StudentAvatar
+                photoUrl={activePhotoUrl}
+                displayName={profile.displayName}
+                size="sm"
+              />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">{profile.displayName}</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-xs font-semibold text-white">{profile.displayName}</p>
+                  <SubscriptionBadge tier={badgeTier} size="xs" showLabel={false} />
+                </div>
                 <p className="truncate text-[11px] text-slate-400">
                   {profile.selectedClass} · {profile.board}
                 </p>
@@ -1098,6 +1292,23 @@ export function ConanChatWorkspace({
             <button
               type="button"
               onClick={() => {
+                setStudentHubInitialTab('leaderboard');
+                setStudentHubOpen(true);
+              }}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-amber-300/45 hover:bg-amber-400/10"
+              title="Weekly Leaderboard & Profile Customization"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+              <span className="hidden sm:inline">Student Hub</span>
+              <span className="inline-flex items-center gap-0.5 font-mono-tabular text-amber-200">
+                <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
+                {currentWeeklyStars}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setVisualNotesTopic('');
                 setVisualNotesOpen(true);
               }}
@@ -1140,10 +1351,14 @@ export function ConanChatWorkspace({
 
             <button
               type="button"
-              onClick={() => setAccountModalOpen(true)}
-              className="hidden min-h-[36px] items-center rounded-full border border-white/12 bg-white/[0.04] px-3 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 sm:inline-flex"
+              onClick={() => {
+                setStudentHubInitialTab('customize');
+                setStudentHubOpen(true);
+              }}
+              className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 md:inline-flex"
             >
-              {profile.selectedClass}
+              <span className="max-w-[100px] truncate">{profile.displayName}</span>
+              <SubscriptionBadge tier={badgeTier} size="xs" />
             </button>
 
             <button
@@ -1382,9 +1597,15 @@ export function ConanChatWorkspace({
         open={accountModalOpen}
         user={user}
         profile={profile}
+        photoUrl={activePhotoUrl}
+        badgeTier={badgeTier}
         models={models}
         activePlanLabel={activePlanMeta.name}
         onOpenBilling={() => setBillingModalOpen(true)}
+        onOpenCustomizeProfile={() => {
+          setStudentHubInitialTab('customize');
+          setStudentHubOpen(true);
+        }}
         onClose={() => setAccountModalOpen(false)}
         onSignedOut={() => {
           setAccountModalOpen(false);
@@ -1394,6 +1615,22 @@ export function ConanChatWorkspace({
           setActiveConversationId(null);
           setMessages([]);
         }}
+      />
+
+      {/* CONAN Student Hub: Weekly Leaderboard, Profile Customization & Stars */}
+      <StudentHubModal
+        open={studentHubOpen}
+        initialTab={studentHubInitialTab}
+        user={user}
+        profile={profile}
+        billingAccount={billingAccount}
+        effectivePlanId={effectivePlanId}
+        studentHub={studentHub}
+        badgeTier={badgeTier}
+        badgeSignature={badgeSignature}
+        weekInfo={weekInfo}
+        onOpenBilling={() => setBillingModalOpen(true)}
+        onClose={() => setStudentHubOpen(false)}
       />
 
       {/* User Plans & Google Pay Billing Dashboard */}

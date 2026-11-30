@@ -14,6 +14,7 @@ import {
   getPlanConfig,
   getUsdToInrRate,
 } from './pricingAndModels.js';
+import { deriveSubscriptionBadge } from './studentHubService.js';
 
 const ADMIN_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 const MERCHANT_UPI_ID = (process.env.CONAN_MERCHANT_UPI_ID || 'mallickhimanshusekhar1@okaxis').trim();
@@ -91,6 +92,7 @@ export function createBillingRouter() {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const resolved = resolveActiveEntitlement(body.entitlementToken, uid);
+    const badge = deriveSubscriptionBadge(body.entitlementToken, uid);
     res.json({
       ok: true,
       planId: resolved.planId,
@@ -98,6 +100,9 @@ export function createBillingRouter() {
       startsAtIso: resolved.startsAtIso,
       expiresAtIso: resolved.expiresAtIso,
       expiredFromPlan: resolved.expiredFromPlan,
+      badgeTier: badge.badgeTier,
+      badgeLabel: badge.badgeLabel,
+      badgeSignature: badge.badgeSignature,
     });
   });
 
