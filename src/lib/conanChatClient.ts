@@ -228,3 +228,68 @@ export async function streamConanChatReply(params: {
 
   return { text: accumulated, model: resolvedModel, ...doneMeta };
 }
+
+function cleanFallbackTranscript(raw: string): string {
+  const compact = raw.replace(/\s+/g, ' ').trim();
+  if (!compact) return '';
+  return compact.charAt(0).toUpperCase() + compact.slice(1);
+}
+
+export async function refineVoiceTranscript(params: {
+  transcript: string;
+  selectedClass: string;
+  board?: string;
+  language?: 'en-IN' | 'hi-IN';
+}): Promise<{ refinedText: string; correctionsMade: boolean }> {
+  const raw = params.transcript.replace(/\s+/g, ' ').trim();
+  if (!raw) {
+    return { refinedText: '', correctionsMade: false };
+  }
+
+  const user = auth.currentUser;
+  if (!user) {
+    const fallback = cleanFallbackTranscript(raw);
+    return { refinedText: fallback, correctionsMade: fallback !== raw };
+  }
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 7500);
+  try {
+    const idToken = await user.getIdToken();
+    const res = await fetch('/api/conan/refine-voice', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        transcript: raw,
+        selectedClass: params.selectedClass,
+        board: params.board || 'CBSE',
+        language: params.language || 'en-IN',
+      }),
+    });
+
+    if (res.ok) {
+      const data = (await res.json()) as {
+        ok?: boolean;
+        refinedText?: string;
+        correctionsMade?: boolean;
+      };
+      if (data.ok && typeof data.refinedText === 'string' && data.refinedText.trim()) {
+        return {
+          refinedText: data.refinedText.trim(),
+          correctionsMade: Boolean(data.correctionsMade),
+        };
+      }
+    }
+  } catch {
+    // Graceful fallback if offline or timed out
+  } finally {
+    window.clearTimeout(timer);
+  }
+
+  const fallback = cleanFallbackTranscript(raw);
+  return { refinedText: fallback, correctionsMade: fallback !== raw };
+}

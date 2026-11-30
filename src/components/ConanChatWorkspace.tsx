@@ -1322,6 +1322,7 @@ export function ConanChatWorkspace({
         <ChatComposer
           ref={composerRef}
           selectedClass={profile.selectedClass}
+          board={profile.board}
           surfaceClass={themeClasses.surface}
           isStreaming={isStreaming}
           onSend={handleSend}

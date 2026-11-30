@@ -26,6 +26,7 @@ import {
 } from './pricingAndModels.js';
 import { retrieveCurriculumContext } from './curriculumKnowledgeBase.js';
 import { generateVisualNotesSheet } from './visualNotesService.js';
+import { refineVoiceWording } from './voiceRefinerService.js';
 
 const ADMIN_OWNER_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 
@@ -881,6 +882,47 @@ export function createConanAiRouter() {
       res.status(500).json({
         ok: false,
         error: 'Unable to generate visual notes image right now. Please try again.',
+      });
+    }
+  });
+
+  router.post('/conan/refine-voice', requireFirebaseAuth, chatRateLimiter, async (req, res) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const transcript = typeof body.transcript === 'string' ? body.transcript.trim() : '';
+      if (!transcript) {
+        res.status(400).json({ ok: false, error: 'No voice transcript provided.' });
+        return;
+      }
+
+      const selectedClass =
+        typeof body.selectedClass === 'string' && ALLOWED_CLASSES.has(body.selectedClass)
+          ? body.selectedClass
+          : 'Class 10';
+      const board =
+        typeof body.board === 'string' && ALLOWED_BOARDS.has(body.board)
+          ? body.board
+          : 'CBSE';
+      const language = body.language === 'hi-IN' ? 'hi-IN' : 'en-IN';
+
+      const result = await refineVoiceWording({
+        transcript: transcript.slice(0, 2000),
+        selectedClass,
+        board,
+        language,
+      });
+
+      res.json({
+        ok: true,
+        refinedText: result.refinedText,
+        correctionsMade: result.correctionsMade,
+        usedAi: result.usedAi,
+      });
+    } catch (err) {
+      console.error('[CONAN AI Refine Voice Route Error]', err);
+      res.status(500).json({
+        ok: false,
+        error: 'Unable to refine voice transcript right now.',
       });
     }
   });

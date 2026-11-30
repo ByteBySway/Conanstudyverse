@@ -17,20 +17,18 @@ import {
   Loader2,
   Maximize2,
   Mic,
-  MicOff,
   Paperclip,
   Square,
   X,
 } from 'lucide-react';
-import {
-  useVoiceToText,
-  VOICE_LANGUAGE_OPTIONS,
-} from '../hooks/useVoiceToText';
+import { useVoiceToText } from '../hooks/useVoiceToText';
+import { refineVoiceTranscript } from '../lib/conanChatClient';
 import {
   formatFileSize,
   processStudyAttachmentFile,
 } from '../lib/imageUploadOptimizer';
 import type { ConanAttachment } from '../types/conan';
+import { ConanVoiceBubble } from './ConanVoiceBubble';
 
 function joinTranscriptText(existing: string, addition: string): string {
   const cleanAdd = addition.trim();
@@ -49,6 +47,7 @@ export interface ChatComposerHandle {
 
 interface ChatComposerProps {
   selectedClass: string;
+  board?: string;
   surfaceClass: string;
   isStreaming: boolean;
   onSend: (text: string, attachment: ConanAttachment | null) => Promise<void> | void;
@@ -58,46 +57,34 @@ interface ChatComposerProps {
 
 export const ChatComposer = memo(
   forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer(
-    { selectedClass, surfaceClass, isStreaming, onSend, onStop, onPreviewImage },
+    { selectedClass, board = 'CBSE', surfaceClass, isStreaming, onSend, onStop, onPreviewImage },
     ref,
   ) {
     const [inputText, setInputText] = useState('');
     const [attachment, setAttachment] = useState<ConanAttachment | null>(null);
     const [attachmentError, setAttachmentError] = useState('');
     const [isProcessingFile, setIsProcessingFile] = useState(false);
+    const [isAnalyzingVoice, setIsAnalyzingVoice] = useState(false);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const photoInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const resizeRafRef = useRef<number | null>(null);
 
-    const handleFinalTranscript = useCallback((transcript: string) => {
-      setInputText((prev) => joinTranscriptText(prev, transcript));
-      requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (el) {
-          el.focus();
-        }
-      });
-    }, []);
-
     const {
       isSupported: isVoiceSupported,
       isListening,
-      interimTranscript,
+      hasDetectedSpeech,
+      elapsedSeconds,
       voiceError,
       language: voiceLanguage,
       setLanguage: setVoiceLanguage,
-      stopListening,
-      abortListening,
-      toggleListening,
+      startListening,
+      finishAndGetTranscript,
+      cancelListening,
       clearVoiceError,
-    } = useVoiceToText({ onFinalTranscript: handleFinalTranscript });
-
-    const displayedText =
-      isListening && interimTranscript
-        ? joinTranscriptText(inputText, interimTranscript)
-        : inputText;
+      sampleAudioFrame,
+    } = useVoiceToText();
 
     const scheduleResize = useCallback(() => {
       if (resizeRafRef.current !== null) {
@@ -119,13 +106,13 @@ export const ChatComposer = memo(
           cancelAnimationFrame(resizeRafRef.current);
         }
       };
-    }, [displayedText, scheduleResize]);
+    }, [inputText, scheduleResize]);
 
     useEffect(() => {
       if (isStreaming && isListening) {
-        stopListening();
+        cancelListening();
       }
-    }, [isStreaming, isListening, stopListening]);
+    }, [isStreaming, isListening, cancelListening]);
 
     const handleAttachFile = useCallback(async (file: File) => {
       setAttachmentError('');
@@ -147,7 +134,7 @@ export const ChatComposer = memo(
       ref,
       () => ({
         setTextAndFocus: (text: string) => {
-          if (isListening) abortListening();
+          if (isListening) cancelListening();
           setInputText(text);
           requestAnimationFrame(() => {
             const el = textareaRef.current;
@@ -165,7 +152,7 @@ export const ChatComposer = memo(
           void handleAttachFile(file);
         },
         clear: () => {
-          if (isListening) abortListening();
+          if (isListening) cancelListening();
           setInputText('');
           setAttachment(null);
           setAttachmentError('');
@@ -175,7 +162,7 @@ export const ChatComposer = memo(
           textareaRef.current?.focus();
         },
       }),
-      [handleAttachFile, isListening, abortListening, clearVoiceError],
+      [handleAttachFile, isListening, cancelListening, clearVoiceError],
     );
 
     const handleFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -207,41 +194,80 @@ export const ChatComposer = memo(
       }
     };
 
-    const handleTextareaChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
-      if (isListening) {
-        abortListening();
+    const handleOpenVoiceBubble = useCallback(() => {
+      if (isStreaming || isProcessingFile || isAnalyzingVoice) return;
+      setAttachmentError('');
+      clearVoiceError();
+      startListening();
+    }, [isStreaming, isProcessingFile, isAnalyzingVoice, clearVoiceError, startListening]);
+
+    const handleStopAndAskVoice = useCallback(async () => {
+      if (isAnalyzingVoice) return;
+      const rawSpoken = await finishAndGetTranscript();
+
+      if (!rawSpoken.trim()) {
+        setAttachmentError(
+          'No speech was detected. Tap the mic, speak your question, then tap Stop & Ask.',
+        );
+        return;
       }
-      setInputText(e.target.value);
-    };
+
+      setIsAnalyzingVoice(true);
+      try {
+        const { refinedText } = await refineVoiceTranscript({
+          transcript: rawSpoken,
+          selectedClass,
+          board,
+          language: voiceLanguage,
+        });
+
+        const polished = refinedText.trim() || rawSpoken.trim();
+        const combinedMessage = joinTranscriptText(inputText.trim(), polished);
+        const currentAtt = attachment;
+
+        setInputText('');
+        setAttachment(null);
+        setAttachmentError('');
+        clearVoiceError();
+        setIsAnalyzingVoice(false);
+
+        if (combinedMessage || currentAtt) {
+          void onSend(combinedMessage, currentAtt);
+        }
+      } catch {
+        const combinedMessage = joinTranscriptText(inputText.trim(), rawSpoken.trim());
+        const currentAtt = attachment;
+        setInputText('');
+        setAttachment(null);
+        setIsAnalyzingVoice(false);
+        if (combinedMessage || currentAtt) {
+          void onSend(combinedMessage, currentAtt);
+        }
+      }
+    }, [
+      isAnalyzingVoice,
+      finishAndGetTranscript,
+      selectedClass,
+      board,
+      voiceLanguage,
+      inputText,
+      attachment,
+      clearVoiceError,
+      onSend,
+    ]);
 
     const triggerSend = useCallback(() => {
-      if (isStreaming || isProcessingFile) return;
-      const fullText =
-        isListening && interimTranscript
-          ? joinTranscriptText(inputText, interimTranscript)
-          : inputText;
-      const raw = fullText.trim();
+      if (isStreaming || isProcessingFile || isAnalyzingVoice) return;
+      const raw = inputText.trim();
       if (!raw && !attachment) return;
-      if (isListening) {
-        abortListening();
-      }
+      const currentText = inputText;
       const currentAtt = attachment;
       setInputText('');
       setAttachment(null);
       setAttachmentError('');
       clearVoiceError();
-      void onSend(fullText, currentAtt);
-    }, [
-      isStreaming,
-      isProcessingFile,
-      isListening,
-      interimTranscript,
-      inputText,
-      attachment,
-      abortListening,
-      clearVoiceError,
-      onSend,
-    ]);
+      void onSend(currentText, currentAtt);
+    }, [isStreaming, isProcessingFile, isAnalyzingVoice, inputText, attachment, clearVoiceError, onSend]);
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -250,11 +276,28 @@ export const ChatComposer = memo(
       }
     };
 
-    const canSend = (Boolean(displayedText.trim()) || Boolean(attachment)) && !isProcessingFile;
+    const canSend =
+      (Boolean(inputText.trim()) || Boolean(attachment)) &&
+      !isProcessingFile &&
+      !isAnalyzingVoice;
     const activeError = attachmentError || voiceError;
+    const showVoiceBubble = isListening || isAnalyzingVoice;
 
     return (
       <div className="shrink-0 px-3 pt-2 pb-4 sm:px-6 sm:pb-6">
+        {showVoiceBubble && (
+          <ConanVoiceBubble
+            phase={isAnalyzingVoice ? 'analyzing' : 'listening'}
+            elapsedSeconds={elapsedSeconds}
+            hasDetectedSpeech={hasDetectedSpeech}
+            language={voiceLanguage}
+            onChangeLanguage={setVoiceLanguage}
+            onStopAndAsk={() => void handleStopAndAskVoice()}
+            onCancel={cancelListening}
+            sampleAudioFrame={sampleAudioFrame}
+          />
+        )}
+
         <div className="mx-auto max-w-3xl">
           {activeError && (
             <div
@@ -273,56 +316,6 @@ export const ChatComposer = memo(
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-            </div>
-          )}
-
-          {isListening && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-400/35 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-100"
-            >
-              <div className="flex items-center gap-2.5">
-                <span className="relative flex h-2.5 w-2.5 shrink-0">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-                </span>
-                <span className="font-medium text-white">
-                  Listening… speak your question clearly
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <div
-                  className="inline-flex items-center rounded-lg border border-white/12 bg-black/30 p-0.5"
-                  role="group"
-                  aria-label="Voice recognition language"
-                >
-                  {VOICE_LANGUAGE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.code}
-                      type="button"
-                      onClick={() => setVoiceLanguage(opt.code)}
-                      title={opt.label}
-                      className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                        voiceLanguage === opt.code
-                          ? 'bg-rose-500 text-white'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      {opt.shortLabel}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={stopListening}
-                  className="rounded-lg border border-rose-300/30 bg-rose-500/20 px-2.5 py-1 text-[11px] font-medium text-rose-100 transition-colors hover:bg-rose-500/30 hover:text-white"
-                >
-                  Stop
-                </button>
-              </div>
             </div>
           )}
 
@@ -382,11 +375,7 @@ export const ChatComposer = memo(
           )}
 
           <div
-            className={`flex items-end gap-1.5 rounded-3xl border px-2.5 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.38)] transition-colors sm:gap-2 sm:px-3 sm:py-2.5 ${
-              isListening
-                ? 'border-rose-400/55 ring-1 ring-rose-500/25'
-                : 'border-white/14 focus-within:border-indigo-400/55'
-            } ${surfaceClass}`}
+            className={`flex items-end gap-1.5 rounded-3xl border border-white/14 px-2.5 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.38)] transition-colors focus-within:border-indigo-400/55 sm:gap-2 sm:px-3 sm:py-2.5 ${surfaceClass}`}
           >
             {/* Dedicated Photo / Camera picker */}
             <input
@@ -408,7 +397,7 @@ export const ChatComposer = memo(
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
-              disabled={isStreaming || isProcessingFile}
+              disabled={isStreaming || isProcessingFile || showVoiceBubble}
               aria-label="Upload photo of question or notes"
               title="Upload photo (camera, gallery, or paste screenshot)"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-indigo-300 transition-colors hover:bg-indigo-500/15 hover:text-indigo-200 disabled:opacity-40"
@@ -419,7 +408,7 @@ export const ChatComposer = memo(
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={isStreaming || isProcessingFile}
+              disabled={isStreaming || isProcessingFile || showVoiceBubble}
               aria-label="Attach study file"
               title="Attach study notes (TXT, MD, CSV, JSON)"
               className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/8 hover:text-white disabled:opacity-40 sm:flex"
@@ -430,16 +419,14 @@ export const ChatComposer = memo(
             <textarea
               ref={textareaRef}
               rows={1}
-              value={displayedText}
-              onChange={handleTextareaChange}
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               placeholder={
-                isListening
-                  ? 'Listening… speak your doubt or topic aloud'
-                  : attachment?.kind === 'image'
-                    ? 'Add a question about this photo (or press Send to solve)...'
-                    : 'Ask CONAN AI, tap mic to speak, or upload a photo...'
+                attachment?.kind === 'image'
+                  ? 'Add a question about this photo (or press Send to solve)...'
+                  : 'Ask CONAN AI, tap mic to speak, or upload a photo...'
               }
               aria-label="Ask CONAN AI anything"
               className="max-h-44 flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:outline-none sm:text-[15px]"
@@ -447,36 +434,21 @@ export const ChatComposer = memo(
 
             <button
               type="button"
-              onClick={toggleListening}
-              disabled={isStreaming || isProcessingFile}
-              aria-label={isListening ? 'Stop voice-to-text' : 'Start voice-to-text'}
-              aria-pressed={isListening}
+              onClick={handleOpenVoiceBubble}
+              disabled={isStreaming || isProcessingFile || showVoiceBubble}
+              aria-label="Open CONAN Voice assistant"
               title={
                 !isVoiceSupported
-                  ? 'Voice-to-text is not supported in this browser (try Chrome, Edge, or Safari)'
-                  : isListening
-                    ? 'Stop voice input'
-                    : 'Ask by voice (Web Speech API)'
+                  ? 'Voice input is not supported in this browser (try Chrome, Edge, or Safari)'
+                  : 'Tap to speak — smart voice bubble with automatic wording correction'
               }
-              className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all disabled:opacity-40 ${
-                isListening
-                  ? 'bg-rose-500/20 text-rose-300 ring-2 ring-rose-500/60 hover:bg-rose-500/30 hover:text-white'
-                  : isVoiceSupported
-                    ? 'text-slate-300 hover:bg-white/10 hover:text-white'
-                    : 'text-slate-500 opacity-60 hover:bg-white/5 hover:text-slate-300'
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all disabled:opacity-40 ${
+                isVoiceSupported
+                  ? 'text-indigo-300 hover:bg-indigo-500/15 hover:text-white'
+                  : 'text-slate-500 opacity-60 hover:bg-white/5 hover:text-slate-300'
               }`}
             >
-              {isListening ? (
-                <>
-                  <span className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                    <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-                  </span>
-                  <MicOff className="h-4 w-4" aria-hidden="true" />
-                </>
-              ) : (
-                <Mic className="h-4 w-4" aria-hidden="true" />
-              )}
+              <Mic className="h-4 w-4" aria-hidden="true" />
             </button>
 
             {isStreaming ? (
@@ -502,7 +474,7 @@ export const ChatComposer = memo(
           </div>
 
           <p className="mt-2 text-center text-[11px] text-slate-500">
-            CONAN AI explains concepts for {selectedClass}. Tip: Tap the mic to ask by voice, or upload, drag &amp; drop, or paste textbook photos.
+            CONAN AI explains concepts for {selectedClass}. Tip: Tap the mic to speak naturally, or upload, drag &amp; drop, or paste textbook photos.
           </p>
         </div>
       </div>
