@@ -266,13 +266,16 @@ export function PrivacyPolicyPage(props: PageCommonProps) {
         </ul>
         <p>
           Submit any request directly through our{' '}
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('dpdp-compliance')}
+          <a
+            href="/dpdp-compliance"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('dpdp-compliance');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             DPDP Act 2023 Compliance &amp; Data Rights Center
-          </button>
+          </a>
           .
         </p>
       </section>

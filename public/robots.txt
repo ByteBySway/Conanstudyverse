@@ -60,6 +60,24 @@ Disallow: /api/
 Disallow: /auth
 Disallow: /chat
 
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Meta-ExternalAgent
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
 User-agent: Bingbot
 Allow: /
 Disallow: /api/

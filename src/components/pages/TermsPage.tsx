@@ -40,13 +40,16 @@ export function TermsPage(props: PageCommonProps) {
         <p>
           By accessing or using <strong className="text-white">{SITE_LEGAL_CONFIG.origin}</strong>{' '}
           and the CONAN AI study workspace, you agree to these Terms of Service and our{' '}
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('privacy-policy')}
+          <a
+            href="/privacy-policy"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('privacy-policy');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             Privacy Policy
-          </button>
+          </a>
           . If you do not agree with these terms, please discontinue using the platform.
         </p>
       </section>
@@ -139,13 +142,16 @@ export function TermsPage(props: PageCommonProps) {
           CONAN AI is provided on an “as-is” and “as-available” educational basis. While we strive
           for accuracy across NCERT, CBSE, ICSE, and State Board concepts, automated explanations
           can occasionally contain errors. Please read our{' '}
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('disclaimer')}
+          <a
+            href="/disclaimer"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('disclaimer');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             Academic Disclaimer
-          </button>{' '}
+          </a>{' '}
           and always verify critical exam formulas with your prescribed textbook. To the maximum
           extent permitted under Indian law, {SITE_LEGAL_CONFIG.legalEntityName} is not liable for
           indirect academic outcomes or exam scores.

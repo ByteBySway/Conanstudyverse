@@ -1,14 +1,163 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { MotionValue } from 'motion/react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { generateEarthTextures } from '../scene/earthTextures';
+import earthDayUrl from '../assets/textures/earth-day.webp';
+import earthNightUrl from '../assets/textures/earth-night.webp';
+import earthCloudsUrl from '../assets/textures/earth-clouds.webp';
+import galaxySkyUrl from '../assets/textures/galaxy-sky.webp';
 
 interface GalaxyEarthStage3DProps {
   scrollMotionValue?: MotionValue<number>;
   reducedMotion: boolean;
 }
 
+// Ultra-fast single-pass galaxy lighting sky dome (1 texture lookup per pixel — 60 FPS on mobile)
+const GALAXY_SKY_VERTEX_SHADER = `
+  varying vec2 vUv;
+  varying vec3 vDir;
+  void main() {
+    vUv = uv;
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const GALAXY_SKY_FRAGMENT_SHADER = `
+  uniform sampler2D uGalaxyMap;
+  uniform vec2 uPointer;
+  varying vec2 vUv;
+  varying vec3 vDir;
+
+  void main() {
+    vec3 texCol = texture2D(uGalaxyMap, vUv).rgb;
+    // Deep pitch-dark cosmic void with subtle moody Milky Way galaxy lighting
+    vec3 col = pow(texCol, vec3(1.52)) * 0.36;
+
+    // Subtle directional indigo/sapphire galaxy sheen tracking pointer parallax
+    vec3 lightDir = normalize(vec3(-0.35 + uPointer.x * 0.16, 0.22 + uPointer.y * 0.12, -0.9));
+    float glow = pow(max(dot(normalize(vDir), lightDir), 0.0), 3.4);
+    col += vec3(0.06, 0.09, 0.24) * glow * 0.22;
+
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+// Single-pass photorealistic Earth shader:
+// Day satellite albedo + ocean specular glint + drifting clouds with soft shadow +
+// twilight terminator scatter + Black Marble night city lights + inner Rayleigh rim.
+const EARTH_VERTEX_SHADER = `
+  varying vec2 vUv;
+  varying vec3 vNormalWorld;
+  varying vec3 vWorldPos;
+
+  void main() {
+    vUv = uv;
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorldPos = worldPos.xyz;
+    vNormalWorld = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * worldPos;
+  }
+`;
+
+const EARTH_FRAGMENT_SHADER = `
+  uniform sampler2D uDayMap;
+  uniform sampler2D uNightMap;
+  uniform sampler2D uCloudMap;
+  uniform vec3 uSunDir;
+  uniform vec3 uGalaxyRimDir;
+  uniform vec3 uCursorLightDir;
+  uniform float uCloudOffset;
+  uniform float uTexturesReady;
+
+  varying vec2 vUv;
+  varying vec3 vNormalWorld;
+  varying vec3 vWorldPos;
+
+  void main() {
+    vec3 N = normalize(vNormalWorld);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 L = normalize(uSunDir);
+    vec3 G = normalize(uGalaxyRimDir);
+    vec3 C = normalize(uCursorLightDir);
+
+    vec3 dayTex = texture2D(uDayMap, vUv).rgb;
+    vec3 nightTex = texture2D(uNightMap, vUv).rgb;
+
+    // Drifting global satellite cloud layer (softly masks polar seam)
+    vec2 cloudUv = vec2(fract(vUv.x + uCloudOffset), vUv.y);
+    float poleFade = smoothstep(0.92, 0.72, vUv.y) * smoothstep(0.06, 0.20, vUv.y);
+    float cloudSample = texture2D(uCloudMap, cloudUv).r;
+    float cloudAlpha = smoothstep(0.14, 0.78, cloudSample) * poleFade * 0.82;
+
+    // Soft cloud shadow offset slightly away from the sun for palpable orbital altitude
+    vec2 shadowUv = vec2(fract(cloudUv.x - 0.0045), clamp(cloudUv.y - 0.0025, 0.002, 0.998));
+    float shadowSample = texture2D(uCloudMap, shadowUv).r;
+    float cloudShadow = smoothstep(0.22, 0.80, shadowSample) * poleFade * 0.34;
+
+    // Subtle 2-tap terrain micro-relief shading from satellite surface luminance
+    float lumC = dot(dayTex, vec3(0.299, 0.587, 0.114));
+    float lumE = dot(texture2D(uDayMap, vec2(fract(vUv.x + 0.0012), vUv.y)).rgb, vec3(0.299, 0.587, 0.114));
+    float lumN = dot(texture2D(uDayMap, vec2(vUv.x, clamp(vUv.y + 0.0024, 0.001, 0.999))).rgb, vec3(0.299, 0.587, 0.114));
+    float relief = clamp((lumC - lumE) * 1.4 + (lumC - lumN) * 0.9, -0.14, 0.14);
+
+    // Accurate ocean mask from satellite color signature (deep sapphire/turquoise water vs land/ice)
+    float isBlueWater = smoothstep(0.015, 0.095, dayTex.b - max(dayTex.r * 1.08, dayTex.g * 0.86));
+    float notPolarSnow = 1.0 - smoothstep(0.55, 0.78, min(dayTex.r, min(dayTex.g, dayTex.b)));
+    float oceanMask = clamp(isBlueWater * notPolarSnow, 0.0, 1.0);
+
+    // Solar diffuse + soft wrap illumination
+    float ndotl = dot(N, L);
+    float diffuse = smoothstep(-0.14, 0.85, ndotl);
+    float landRelief = mix(1.0 + relief * 1.35, 1.0, oceanMask);
+    vec3 litSurface = dayTex * landRelief * (0.045 + 1.24 * diffuse);
+
+    // Cast subtle cloud shadow onto sunlit land & sea
+    litSurface *= 1.0 - cloudShadow * smoothstep(0.0, 0.35, ndotl);
+
+    // Crisp Blinn-Phong solar specular glint strictly on oceans
+    vec3 H = normalize(L + V);
+    float specSun = pow(max(dot(N, H), 0.0), 42.0) * oceanMask * smoothstep(0.0, 0.35, ndotl);
+    vec3 Hc = normalize(C + V);
+    float specGalaxy = pow(max(dot(N, Hc), 0.0), 28.0) * oceanMask * 0.24;
+    litSurface += vec3(1.0, 0.95, 0.88) * specSun * 0.62;
+    litSurface += vec3(0.45, 0.66, 1.0) * specGalaxy;
+
+    // Warm sunset/twilight Rayleigh tint right along the day-night terminator
+    float terminator = exp(-pow(ndotl + 0.02, 2.0) / 0.028);
+    litSurface += vec3(0.68, 0.30, 0.16) * terminator * 0.18;
+
+    // Composite sunlit & twilight-tinted clouds on top of surface
+    vec3 cloudLitColor = mix(vec3(0.14, 0.20, 0.42), vec3(0.98, 0.99, 1.0), smoothstep(-0.18, 0.55, ndotl));
+    cloudLitColor += vec3(0.52, 0.32, 0.26) * terminator * 0.22;
+    vec3 surfaceWithClouds = mix(litSurface, cloudLitColor, cloudAlpha);
+
+    // Black Marble golden city lights glowing on the dark hemisphere (softly veiled under thick clouds)
+    float nightMask = smoothstep(0.08, -0.24, ndotl);
+    vec3 cityGlow = nightTex * vec3(1.18, 0.92, 0.66) * nightMask * (1.0 - cloudAlpha * 0.68) * 1.65;
+
+    // Physical Fresnel atmospheric limb scattering (cerulean day rim + indigo-violet galaxy rim)
+    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);
+    float sunRim = smoothstep(-0.28, 0.72, ndotl);
+    float galRim = smoothstep(-0.18, 0.85, dot(N, G));
+    vec3 atmoRim =
+      vec3(0.28, 0.68, 1.0) * fresnel * sunRim * 0.88 +
+      vec3(0.52, 0.38, 1.0) * fresnel * galRim * 0.48;
+
+    vec3 finalColor = surfaceWithClouds + cityGlow + atmoRim;
+
+    // Clean deep-blue globe fallback during the ~25ms texture decode frame
+    vec3 fallbackEarth = mix(vec3(0.03, 0.08, 0.22), vec3(0.16, 0.42, 0.85), diffuse) + atmoRim;
+    finalColor = mix(fallbackEarth, finalColor, uTexturesReady);
+
+    gl_FragColor = vec4(finalColor, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
+// Crisp outer Rayleigh atmospheric halo (BackSide additive glow)
 const ATMOSPHERE_VERTEX_SHADER = `
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
@@ -23,22 +172,74 @@ const ATMOSPHERE_VERTEX_SHADER = `
 
 const ATMOSPHERE_FRAGMENT_SHADER = `
   uniform vec3 uSunDir;
+  uniform vec3 uGalaxyRimDir;
   varying vec3 vNormalWorld;
   varying vec3 vViewDir;
 
   void main() {
-    float ndotv = clamp(dot(vNormalWorld, -vViewDir), 0.0, 1.0);
-    float outerFade = smoothstep(0.0, 0.28, ndotv);
-    float limbPeak = pow(1.0 - ndotv, 2.6);
-    float rim = outerFade * limbPeak * 2.1;
-    float sunFactor = smoothstep(-0.38, 0.78, dot(vNormalWorld, normalize(uSunDir)));
-    vec3 blueScatter = vec3(0.32, 0.62, 1.0);
-    vec3 violetScatter = vec3(0.56, 0.45, 0.98);
-    vec3 color = mix(violetScatter, blueScatter, sunFactor);
-    float alpha = clamp(rim * (0.28 + 0.68 * sunFactor), 0.0, 0.9);
-    gl_FragColor = vec4(color, alpha);
+    vec3 N = normalize(vNormalWorld);
+    vec3 V = normalize(vViewDir);
+    float ndotv = clamp(dot(N, -V), 0.0, 1.0);
+    float outerFade = smoothstep(0.0, 0.34, ndotv);
+    float limbPeak = pow(1.0 - ndotv, 3.1);
+    float rim = outerFade * limbPeak * 2.45;
+
+    float sunFactor = smoothstep(-0.34, 0.78, dot(N, normalize(uSunDir)));
+    float galFactor = smoothstep(-0.20, 0.85, dot(N, normalize(uGalaxyRimDir)));
+
+    vec3 azureGlow = vec3(0.26, 0.66, 1.0);
+    vec3 violetGalaxy = vec3(0.54, 0.38, 0.98);
+    vec3 col = mix(violetGalaxy, azureGlow, sunFactor);
+
+    float alpha = clamp(rim * (0.20 + 0.68 * sunFactor + 0.30 * galFactor), 0.0, 0.88);
+    gl_FragColor = vec4(col, alpha);
   }
 `;
+
+// Lightweight twinkling foreground stars for 3D depth parallax
+const STARFIELD_VERTEX_SHADER = `
+  attribute float aSize;
+  attribute float aPhase;
+  uniform float uPixelRatio;
+  uniform float uTime;
+  uniform float uTwinkle;
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main() {
+    vColor = color;
+    float tw = 0.76 + 0.24 * sin(uTime * (1.2 + fract(aPhase * 5.7) * 1.4) + aPhase * 6.28318);
+    vAlpha = mix(1.0, tw, uTwinkle);
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = clamp((aSize * uPixelRatio * 200.0) / max(-mvPos.z, 1.0), 1.2, 12.0);
+    gl_Position = projectionMatrix * mvPos;
+  }
+`;
+
+const STARFIELD_FRAGMENT_SHADER = `
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  void main() {
+    vec2 uv = gl_PointCoord - 0.5;
+    float r2 = dot(uv, uv) * 4.0;
+    if (r2 > 1.0) discard;
+    float core = exp(-r2 * 10.0);
+    float halo = exp(-r2 * 2.8) * 0.42;
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), core * 0.6), clamp((core + halo) * vAlpha, 0.0, 1.0));
+  }
+`;
+
+function computeResponsiveCameraZ(aspect: number, isMobile: boolean): { base: number; min: number } {
+  // Keep Earth generously framed & never horizontally clipped on narrow portrait mobile screens
+  if (aspect < 0.72) {
+    return { base: 8.4, min: 6.2 };
+  }
+  if (aspect < 1.0 || isMobile) {
+    return { base: 7.4, min: 5.3 };
+  }
+  return { base: 6.2, min: 4.1 };
+}
 
 export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
   scrollMotionValue,
@@ -90,18 +291,21 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     const height = Math.max(container.clientHeight, 320);
     const isMobileViewport =
       window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const maxDpr = isSoftwareGl ? 1 : isMobileViewport ? 1.25 : Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = isSoftwareGl
+      ? 1
+      : isMobileViewport
+        ? Math.min(window.devicePixelRatio || 1, 1.5)
+        : Math.min(window.devicePixelRatio || 1, 2);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x03050c);
-    scene.fog = new THREE.FogExp2(0x03050c, 0.028);
+    scene.background = new THREE.Color(0x010205);
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 140);
-    camera.position.set(0, 0.14, isMobileViewport ? 7.6 : 6.75);
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 160);
+    let camZRange = computeResponsiveCameraZ(width / height, isMobileViewport);
+    camera.position.set(0, 0.08, camZRange.base);
     camera.lookAt(0, 0, 0);
 
     let renderer: THREE.WebGLRenderer;
-    let envTexture: THREE.Texture | null = null;
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
     const textures: THREE.Texture[] = [];
@@ -119,7 +323,6 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       return t;
     };
 
-    let texSuite: ReturnType<typeof generateEarthTextures>;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: !isSoftwareGl,
@@ -130,30 +333,13 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       renderer.setPixelRatio(maxDpr);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.18;
+      renderer.toneMappingExposure = 1.08;
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
+      renderer.domElement.style.touchAction = 'pan-y';
       container.appendChild(renderer.domElement);
-
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-      scene.environment = envTexture;
-      scene.environmentIntensity = 0.28;
-      pmremGenerator.dispose();
-
-      const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), isMobileViewport ? 2 : 4);
-      texSuite = generateEarthTextures(maxAnisotropy, isMobileViewport);
-      trackTex(texSuite.albedoMap);
-      trackTex(texSuite.roughnessMap);
-      trackTex(texSuite.bumpMap);
-      trackTex(texSuite.emissiveMap);
-      trackTex(texSuite.cloudMap);
-      trackTex(texSuite.starSpriteMap);
-      trackTex(texSuite.nebulaSpriteMap);
     } catch {
-      for (const tex of textures) tex.dispose();
-      envTexture?.dispose();
       if (container.firstChild) {
         container.replaceChildren();
       }
@@ -161,83 +347,129 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       return;
     }
 
-    // Cinematic Space Lighting
-    const sunDirection = new THREE.Vector3(5.2, 2.4, 3.8);
-    const sunLight = new THREE.DirectionalLight(0xf6f8ff, 3.0);
-    sunLight.position.copy(sunDirection);
-    scene.add(sunLight);
+    // Load optimized static WebP satellite & galaxy textures asynchronously (zero main-thread freeze!)
+    const maxAnisotropy = Math.min(
+      renderer.capabilities.getMaxAnisotropy(),
+      isMobileViewport ? 4 : 8,
+    );
+    const loader = new THREE.TextureLoader();
 
-    const cosmicRimLight = new THREE.DirectionalLight(0x7c6bf2, 1.35);
-    cosmicRimLight.position.set(-5.4, -1.8, -4.2);
-    scene.add(cosmicRimLight);
+    const configurePlanetTexture = (
+      tex: THREE.Texture,
+      colorSpace: THREE.ColorSpace = THREE.SRGBColorSpace,
+    ) => {
+      tex.colorSpace = colorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = maxAnisotropy;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.needsUpdate = true;
+      return trackTex(tex);
+    };
 
-    const blueFillLight = new THREE.DirectionalLight(0x3b82f6, 0.58);
-    blueFillLight.position.set(-2.5, 4.2, 2.5);
-    scene.add(blueFillLight);
+    let readyFadeTarget = 0;
+    let readyFadeCurrent = 0;
+    let isDisposed = false;
 
-    const ambientLight = new THREE.AmbientLight(0x162244, 0.42);
-    scene.add(ambientLight);
+    const handleTextureError = () => {
+      // Keep clean deep-blue globe fallback without throwing console errors
+    };
 
-    // Distant Nebula Glow Sprites
-    const nebulaConfigs = [
-      { pos: [-5.8, 2.6, -15], scale: 14, color: 0x3b6ce8, opacity: 0.24 },
-      { pos: [6.4, -2.2, -17], scale: 16, color: 0x6f5ef7, opacity: 0.22 },
-      { pos: [0.4, 1.2, -20], scale: 20, color: 0x1d3573, opacity: 0.3 },
-    ];
-    for (const cfg of nebulaConfigs) {
-      const mat = trackMat(
-        new THREE.SpriteMaterial({
-          map: texSuite.nebulaSpriteMap,
-          color: cfg.color,
-          transparent: true,
-          opacity: cfg.opacity,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      const sprite = new THREE.Sprite(mat);
-      sprite.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
-      sprite.scale.set(cfg.scale, cfg.scale * 0.72, 1);
-      scene.add(sprite);
-    }
+    const dayTex = configurePlanetTexture(
+      loader.load(
+        earthDayUrl,
+        () => {
+          if (!isDisposed) readyFadeTarget = 1;
+        },
+        undefined,
+        handleTextureError,
+      ),
+      THREE.SRGBColorSpace,
+    );
+    const nightTex = configurePlanetTexture(
+      loader.load(earthNightUrl, undefined, undefined, handleTextureError),
+      THREE.SRGBColorSpace,
+    );
+    // Cloud opacity mask is linear data (not sRGB albedo)
+    const cloudTex = configurePlanetTexture(
+      loader.load(earthCloudsUrl, undefined, undefined, handleTextureError),
+      THREE.NoColorSpace,
+    );
+    const galaxyTex = configurePlanetTexture(
+      loader.load(galaxySkyUrl, undefined, undefined, handleTextureError),
+      THREE.SRGBColorSpace,
+    );
 
-    // Multi-layered Galaxy Starfield
-    const starCount = isMobileViewport ? 850 : 1650;
+    // 1. High-Speed Photorealistic Milky Way Galaxy Sky Dome (1 texture sample/pixel)
+    const skyUniforms = {
+      uGalaxyMap: { value: galaxyTex },
+      uPointer: { value: new THREE.Vector2(0, 0) },
+    };
+    const skyGeo = trackGeo(new THREE.SphereGeometry(64, 32, 24));
+    const skyMat = trackMat(
+      new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        vertexShader: GALAXY_SKY_VERTEX_SHADER,
+        fragmentShader: GALAXY_SKY_FRAGMENT_SHADER,
+        side: THREE.BackSide,
+        depthWrite: false,
+      }),
+    );
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    // Align the luminous Milky Way band diagonally behind Earth
+    skyDome.rotation.set(0.14, 1.45, -0.18);
+    scene.add(skyDome);
+
+    // 2. Lightweight Twinkling Parallax Starfield
+    const starCount = isMobileViewport ? 420 : 880;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
-    const starColorPalette = [
-      new THREE.Color(0xf8faff),
-      new THREE.Color(0xbcd3ff),
-      new THREE.Color(0xc4b5fd),
-      new THREE.Color(0x93c5fd),
+    const starSizes = new Float32Array(starCount);
+    const starPhases = new Float32Array(starCount);
+
+    const palette = [
+      new THREE.Color(0xf8fbff),
+      new THREE.Color(0xb8d4ff),
+      new THREE.Color(0xd8b4fe),
+      new THREE.Color(0xfef3c7),
     ];
 
     for (let i = 0; i < starCount; i++) {
-      const r = 16 + Math.random() * 44;
+      const r = 14 + Math.random() * 34;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       starPositions[i * 3 + 1] = r * Math.cos(phi);
-      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta) - 6;
+      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta) - 4;
 
-      const c = starColorPalette[i % starColorPalette.length];
-      const brightness = 0.58 + Math.random() * 0.42;
-      starColors[i * 3] = c.r * brightness;
-      starColors[i * 3 + 1] = c.g * brightness;
-      starColors[i * 3 + 2] = c.b * brightness;
+      const c = palette[i % palette.length];
+      const b = 0.55 + Math.random() * 0.45;
+      starColors[i * 3] = c.r * b;
+      starColors[i * 3 + 1] = c.g * b;
+      starColors[i * 3 + 2] = c.b * b;
+      starSizes[i] = Math.random() > 0.93 ? 1.4 + Math.random() * 0.9 : 0.45 + Math.random() * 0.7;
+      starPhases[i] = Math.random();
     }
 
     const starGeo = trackGeo(new THREE.BufferGeometry());
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+    starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSizes, 1));
+    starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
 
+    const starUniforms = {
+      uPixelRatio: { value: maxDpr },
+      uTime: { value: 0 },
+      uTwinkle: { value: reducedMotionRef.current ? 0 : 1 },
+    };
     const starMat = trackMat(
-      new THREE.PointsMaterial({
-        size: isMobileViewport ? 0.16 : 0.14,
-        map: texSuite.starSpriteMap,
+      new THREE.ShaderMaterial({
+        uniforms: starUniforms,
+        vertexShader: STARFIELD_VERTEX_SHADER,
+        fragmentShader: STARFIELD_FRAGMENT_SHADER,
         vertexColors: true,
         transparent: true,
-        opacity: 0.9,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -245,80 +477,51 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     const starPoints = new THREE.Points(starGeo, starMat);
     scene.add(starPoints);
 
-    // Subtle Near Cosmic Dust Particles around Earth
-    const dustCount = isMobileViewport ? 90 : 180;
-    const dustPositions = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i++) {
-      const r = 2.4 + Math.random() * 3.8;
-      const theta = Math.random() * Math.PI * 2;
-      const y = (Math.random() - 0.5) * 3.2;
-      dustPositions[i * 3] = Math.cos(theta) * r;
-      dustPositions[i * 3 + 1] = y;
-      dustPositions[i * 3 + 2] = Math.sin(theta) * r;
-    }
-    const dustGeo = trackGeo(new THREE.BufferGeometry());
-    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
-    const dustMat = trackMat(
-      new THREE.PointsMaterial({
-        size: 0.055,
-        map: texSuite.starSpriteMap,
-        color: 0xa5b4fc,
-        transparent: true,
-        opacity: 0.55,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    const dustPoints = new THREE.Points(dustGeo, dustMat);
-    scene.add(dustPoints);
-
-    // Central Earth Group
+    // 3. Central Photorealistic Earth System (Single-Pass Earth + Outer Atmosphere Corona)
     const earthSystemGroup = new THREE.Group();
-    earthSystemGroup.rotation.z = THREE.MathUtils.degToRad(16);
+    const baseTiltZ = THREE.MathUtils.degToRad(14.5);
+    earthSystemGroup.rotation.z = baseTiltZ;
     scene.add(earthSystemGroup);
 
-    const sphereSegs = isMobileViewport ? 48 : 64;
-    const earthRadius = 1.48;
+    const segsW = isMobileViewport ? 56 : 96;
+    const segsH = isMobileViewport ? 42 : 72;
+    const earthRadius = 1.56;
 
-    const earthGeo = trackGeo(new THREE.SphereGeometry(earthRadius, sphereSegs, sphereSegs));
+    const sunDir = new THREE.Vector3(5.6, 2.2, 4.0).normalize();
+    const galaxyRimDir = new THREE.Vector3(-5.8, -1.5, -3.2).normalize();
+    const cursorLightDir = new THREE.Vector3(0.0, 0.3, 1.0).normalize();
+
+    const earthUniforms = {
+      uDayMap: { value: dayTex },
+      uNightMap: { value: nightTex },
+      uCloudMap: { value: cloudTex },
+      uSunDir: { value: sunDir.clone() },
+      uGalaxyRimDir: { value: galaxyRimDir.clone() },
+      uCursorLightDir: { value: cursorLightDir.clone() },
+      uCloudOffset: { value: 0 },
+      uTexturesReady: { value: 0 },
+    };
+
+    const earthGeo = trackGeo(new THREE.SphereGeometry(earthRadius, segsW, segsH));
     const earthMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        map: texSuite.albedoMap,
-        roughnessMap: texSuite.roughnessMap,
-        bumpMap: texSuite.bumpMap,
-        bumpScale: 0.032,
-        emissiveMap: texSuite.emissiveMap,
-        emissive: new THREE.Color(0xc7d2fe),
-        emissiveIntensity: 0.85,
-        roughness: 0.9,
-        metalness: 0.06,
+      new THREE.ShaderMaterial({
+        uniforms: earthUniforms,
+        vertexShader: EARTH_VERTEX_SHADER,
+        fragmentShader: EARTH_FRAGMENT_SHADER,
       }),
     );
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
-    earthMesh.rotation.y = -1.25;
+    // Center India, Indian Ocean, Europe & Africa right into the sunlit spotlight + twilight terminator
+    const initialEarthYaw = -2.48;
+    earthMesh.rotation.y = initialEarthYaw;
     earthSystemGroup.add(earthMesh);
 
-    // Translucent Cloud Layer
-    const cloudGeo = trackGeo(new THREE.SphereGeometry(earthRadius * 1.018, sphereSegs, sphereSegs));
-    const cloudMat = trackMat(
-      new THREE.MeshStandardMaterial({
-        map: texSuite.cloudMap,
-        transparent: true,
-        opacity: 0.72,
-        roughness: 0.95,
-        metalness: 0,
-        depthWrite: false,
-      }),
-    );
-    const cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
-    earthSystemGroup.add(cloudMesh);
-
-    // Fresnel Atmospheric Rim Glow
-    const atmoGeo = trackGeo(new THREE.SphereGeometry(earthRadius * 1.135, sphereSegs, sphereSegs));
+    const atmoGeo = trackGeo(new THREE.SphereGeometry(earthRadius * 1.145, segsW, segsH));
     const atmoMat = trackMat(
       new THREE.ShaderMaterial({
         uniforms: {
-          uSunDir: { value: sunDirection.clone().normalize() },
+          uSunDir: { value: sunDir.clone() },
+          uGalaxyRimDir: { value: galaxyRimDir.clone() },
         },
         vertexShader: ATMOSPHERE_VERTEX_SHADER,
         fragmentShader: ATMOSPHERE_FRAGMENT_SHADER,
@@ -331,87 +534,118 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     const atmosphereMesh = new THREE.Mesh(atmoGeo, atmoMat);
     earthSystemGroup.add(atmosphereMesh);
 
-    // Subtle Orbital Rings & Satellite Nodes
-    const orbitGroup = new THREE.Group();
-    earthSystemGroup.add(orbitGroup);
-
-    const ring1Geo = trackGeo(new THREE.TorusGeometry(2.14, 0.0042, 8, 128));
-    const ring1Mat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0x93c5fd,
-        transparent: true,
-        opacity: 0.24,
-      }),
-    );
-    const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
-    ring1.rotation.x = Math.PI * 0.44;
-    ring1.rotation.y = 0.22;
-    orbitGroup.add(ring1);
-
-    const ring2Geo = trackGeo(new THREE.TorusGeometry(2.44, 0.0032, 8, 128));
-    const ring2Mat = trackMat(
-      new THREE.MeshBasicMaterial({
-        color: 0xa78bfa,
-        transparent: true,
-        opacity: 0.16,
-      }),
-    );
-    const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
-    ring2.rotation.x = Math.PI * 0.56;
-    ring2.rotation.y = -0.34;
-    orbitGroup.add(ring2);
-
-    const nodeGeo = trackGeo(new THREE.SphereGeometry(0.028, 12, 12));
-    const nodeMat1 = trackMat(new THREE.MeshBasicMaterial({ color: 0xe0e7ff }));
-    const nodeMat2 = trackMat(new THREE.MeshBasicMaterial({ color: 0x93c5fd }));
-
-    const satellite1 = new THREE.Mesh(nodeGeo, nodeMat1);
-    const satellite2 = new THREE.Mesh(nodeGeo, nodeMat2);
-    ring1.add(satellite1);
-    ring2.add(satellite2);
-
-    // State & Lifecycle Control
+    // 4. Animation Lifecycle State & Cursor/Touch Tracking
     let animId = 0;
-    let isDisposed = false;
     let isContextLost = false;
     let isVisible = true;
     let isPageActive = document.visibilityState === 'visible';
     let lastTime = performance.now();
     let smoothedScroll = scrollRef.current;
     let ambientSpin = 0;
+    let elapsedTime = 0;
 
-    const baseCameraZ = isMobileViewport ? 7.6 : 6.75;
-    const minCameraZ = isMobileViewport ? 5.15 : 4.3;
+    const pointerTarget = { x: 0, y: 0 };
+    const pointerCurrent = { x: 0, y: 0 };
+    const pointerLag = { x: 0, y: 0 };
+    const lookAtTarget = new THREE.Vector3();
+
+    const updatePointerFromClient = (clientX: number, clientY: number) => {
+      if (isDisposed || !isVisible) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      if (clientY < rect.top - 80 || clientY > rect.bottom + 80) {
+        pointerTarget.x = 0;
+        pointerTarget.y = 0;
+        return;
+      }
+
+      const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
+      pointerTarget.x = Math.max(-1, Math.min(1, nx));
+      pointerTarget.y = Math.max(-1, Math.min(1, ny));
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      updatePointerFromClient(e.clientX, e.clientY);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        updatePointerFromClient(t.clientX, t.clientY);
+      }
+    };
+
+    const resetPointer = () => {
+      pointerTarget.x = 0;
+      pointerTarget.y = 0;
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('touchmove', handleTouchMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', resetPointer, { passive: true });
+    window.addEventListener('blur', resetPointer);
 
     const renderFrame = (dt: number) => {
       smoothedScroll = THREE.MathUtils.damp(smoothedScroll, scrollRef.current, 6, dt);
+      readyFadeCurrent = THREE.MathUtils.damp(readyFadeCurrent, readyFadeTarget, 8, dt);
+      earthUniforms.uTexturesReady.value = readyFadeCurrent;
+
       const isReduced = reducedMotionRef.current;
-
       if (!isReduced) {
-        ambientSpin += dt * 0.085;
+        ambientSpin += dt * 0.068;
+        elapsedTime += dt;
       }
 
-      // Smooth Earth rotation driven by gentle spin + scroll storytelling
-      earthMesh.rotation.y = -1.25 + ambientSpin + smoothedScroll * 1.15;
-      cloudMesh.rotation.y = -1.1 + ambientSpin * 1.28 + smoothedScroll * 1.32;
+      const targetPx = isReduced ? 0 : pointerTarget.x;
+      const targetPy = isReduced ? 0 : pointerTarget.y;
+      pointerCurrent.x = THREE.MathUtils.damp(pointerCurrent.x, targetPx, 4.6, dt);
+      pointerCurrent.y = THREE.MathUtils.damp(pointerCurrent.y, targetPy, 4.6, dt);
+      pointerLag.x = THREE.MathUtils.damp(pointerLag.x, targetPx, 2.6, dt);
+      pointerLag.y = THREE.MathUtils.damp(pointerLag.y, targetPy, 2.6, dt);
 
-      // Subtle orbital ring and satellite motion
+      // Update lightweight shader uniforms
+      skyUniforms.uPointer.value.set(pointerLag.x, pointerLag.y);
+      starUniforms.uTime.value = elapsedTime;
+      starUniforms.uTwinkle.value = isReduced ? 0 : 1;
+
+      earthUniforms.uCloudOffset.value = (elapsedTime * 0.0045 + smoothedScroll * 0.04) % 1;
+      earthUniforms.uCursorLightDir.value
+        .set(pointerCurrent.x * 2.2, pointerCurrent.y * 1.6 + 0.4, 2.4)
+        .normalize();
+
+      // Earth glides & tilts naturally with cursor/touch
+      const ampX = isMobileViewport ? 0.22 : 0.44;
+      const ampY = isMobileViewport ? 0.14 : 0.28;
+      earthSystemGroup.position.x = pointerCurrent.x * ampX;
+      earthSystemGroup.position.y = pointerCurrent.y * ampY;
+      earthSystemGroup.rotation.y = pointerCurrent.x * 0.34;
+      earthSystemGroup.rotation.x = -pointerCurrent.y * 0.22;
+      earthSystemGroup.rotation.z = baseTiltZ - pointerCurrent.x * 0.065;
+
+      // Smooth axial rotation + scroll storytelling
+      earthMesh.rotation.y = initialEarthYaw + ambientSpin + smoothedScroll * 1.05;
+
+      // Gentle galaxy dome & starfield parallax
+      skyDome.rotation.y = 1.45 - pointerLag.x * 0.07 + elapsedTime * 0.0025;
+      skyDome.rotation.x = 0.14 + pointerLag.y * 0.05;
       if (!isReduced) {
-        starPoints.rotation.y += dt * 0.008;
-        dustPoints.rotation.y -= dt * 0.014;
+        starPoints.rotation.y = elapsedTime * 0.005 - pointerLag.x * 0.05;
+        starPoints.rotation.x = pointerLag.y * 0.035;
       }
-      const satAngle1 = ambientSpin * 2.8 + smoothedScroll * 2.2;
-      satellite1.position.set(Math.cos(satAngle1) * 2.14, Math.sin(satAngle1) * 2.14, 0);
 
-      const satAngle2 = -ambientSpin * 2.1 + 1.8 + smoothedScroll * 1.7;
-      satellite2.position.set(Math.cos(satAngle2) * 2.44, Math.sin(satAngle2) * 2.44, 0);
+      // Responsive camera zoom on scroll + subtle counter-parallax
+      const targetZ = THREE.MathUtils.lerp(camZRange.base, camZRange.min, smoothedScroll);
+      const targetY = THREE.MathUtils.lerp(0.08, 0.0, smoothedScroll) - pointerCurrent.y * 0.18;
+      const targetX = -pointerCurrent.x * 0.28;
 
-      // Camera gradually approaches Earth as the user scrolls
-      const targetZ = THREE.MathUtils.lerp(baseCameraZ, minCameraZ, smoothedScroll);
-      const targetY = THREE.MathUtils.lerp(0.14, 0.02, smoothedScroll);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetZ, 5, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetY, 5, dt);
-      camera.lookAt(0, 0, 0);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX, 4.8, dt);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetY, 4.8, dt);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetZ, 5.2, dt);
+
+      lookAtTarget.set(pointerCurrent.x * 0.14, pointerCurrent.y * 0.09, 0);
+      camera.lookAt(lookAtTarget);
 
       renderer.render(scene, camera);
     };
@@ -433,6 +667,10 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     };
 
     const afterDraw = () => {
+      if (isDisposed || isContextLost || !isVisible || !isPageActive) {
+        animId = 0;
+        return;
+      }
       animId = requestAnimationFrame(tick);
     };
 
@@ -458,8 +696,18 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       if (!entry) return;
       const w = Math.max(entry.contentRect.width, 1);
       const h = Math.max(entry.contentRect.height, 1);
-      camera.aspect = w / h;
+      const aspect = w / h;
+      const nowMobile = w < 768;
+      const nextDpr = isSoftwareGl
+        ? 1
+        : nowMobile
+          ? Math.min(window.devicePixelRatio || 1, 1.5)
+          : Math.min(window.devicePixelRatio || 1, 2);
+      camZRange = computeResponsiveCameraZ(aspect, nowMobile);
+      camera.aspect = aspect;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(nextDpr);
+      starUniforms.uPixelRatio.value = nextDpr;
       renderer.setSize(w, h);
     });
     resizeObserver.observe(container);
@@ -499,13 +747,16 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('touchmove', handleTouchMove);
+      document.documentElement.removeEventListener('pointerleave', resetPointer);
+      window.removeEventListener('blur', resetPointer);
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
 
       for (const geo of geometries) geo.dispose();
       for (const mat of materials) mat.dispose();
       for (const tex of textures) tex.dispose();
-      envTexture?.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
@@ -518,13 +769,10 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     return (
       <div
         aria-hidden="true"
-        className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#03050c]"
+        className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#010205]"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(79,140,255,0.22),rgba(111,98,245,0.12)_35%,transparent_68%)]" />
-        <div className="relative h-56 w-56 rounded-full border border-indigo-300/20 bg-[radial-gradient(circle_at_35%_32%,#3b82f6_0%,#0f295c_42%,#040814_82%)] shadow-[0_0_80px_rgba(79,140,255,0.35)] sm:h-72 sm:w-72">
-          <div className="absolute -inset-8 rounded-full border border-blue-300/20" />
-          <div className="absolute -inset-14 rotate-12 rounded-full border border-violet-300/15" />
-        </div>
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(99,102,241,0.16),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(56,189,248,0.11),transparent_54%),radial-gradient(circle_at_50%_48%,rgba(59,130,246,0.14),transparent_62%)]" />
+        <div className="relative h-56 w-56 rounded-full border border-indigo-300/20 bg-[radial-gradient(circle_at_35%_32%,#60a5fa_0%,#1e40af_38%,#060f28_74%,#010205_100%)] shadow-[0_0_85px_rgba(99,102,241,0.32)] sm:h-72 sm:w-72" />
       </div>
     );
   }
@@ -533,7 +781,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="h-full w-full select-none bg-[#03050c]"
+      className="h-full w-full select-none bg-[#010205]"
     />
   );
 });

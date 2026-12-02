@@ -11,13 +11,10 @@ function CosmicEarthFallback() {
   return (
     <div
       aria-hidden="true"
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#03050c]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#010205]"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_46%,rgba(79,140,255,0.22),rgba(111,98,245,0.12)_35%,transparent_68%)]" />
-      <div className="relative h-56 w-56 rounded-full border border-indigo-300/20 bg-[radial-gradient(circle_at_35%_32%,#3b82f6_0%,#0f295c_42%,#040814_82%)] shadow-[0_0_80px_rgba(79,140,255,0.35)] sm:h-72 sm:w-72">
-        <div className="absolute -inset-8 rounded-full border border-blue-300/20" />
-        <div className="absolute -inset-14 rotate-12 rounded-full border border-violet-300/15" />
-      </div>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(99,102,241,0.16),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(56,189,248,0.11),transparent_54%),radial-gradient(circle_at_50%_46%,rgba(59,130,246,0.14),rgba(99,102,241,0.06)_35%,transparent_66%)]" />
+      <div className="relative h-56 w-56 rounded-full border border-indigo-300/20 bg-[radial-gradient(circle_at_35%_32%,#60a5fa_0%,#1e40af_40%,#060f28_76%,#010205_100%)] shadow-[0_0_80px_rgba(99,102,241,0.32)] sm:h-72 sm:w-72" />
     </div>
   );
 }
@@ -83,9 +80,9 @@ export function GalaxyHeroSection({
       id="top"
       ref={stageRef}
       aria-label="CONAN AI Cosmic Hero"
-      className="relative h-[165vh] min-h-[1040px] w-full bg-[#03050c]"
+      className="relative h-[125vh] min-h-[680px] w-full bg-[#010205] sm:h-[155vh] sm:min-h-[960px]"
     >
-      <div className="sticky top-0 h-screen min-h-[640px] w-full overflow-hidden">
+      <div className="sticky top-0 h-[100svh] min-h-[580px] w-full overflow-hidden">
         {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth (lazy-loaded so hero paints immediately) */}
         <div className="absolute inset-0 z-0">
           <Stage3DErrorBoundary>
@@ -98,45 +95,38 @@ export function GalaxyHeroSection({
           </Stage3DErrorBoundary>
         </div>
 
-        {/* Subtle atmospheric radial vignette keeping monochrome contrast crisp */}
+        {/* Deep obsidian radial vignette framing the Earth and sharpening hero contrast */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_24%,rgba(3,5,12,0.52)_72%,rgba(3,5,12,0.88)_100%)]"
+          className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_24%,rgba(1,2,5,0.58)_72%,rgba(1,2,5,0.94)_100%)]"
         />
 
-        {/* Minimal, High-Impact Hero Copy & Single Prominent CTA — always visible on first paint */}
+        {/* Minimal, Clean Hero Copy & Single Prominent CTA */}
         <div className="pointer-events-none relative z-30 mx-auto flex h-full max-w-7xl flex-col items-center justify-between px-4 pt-24 pb-10 text-center sm:px-6 lg:px-8 lg:pt-28 lg:pb-12">
           <motion.div
             style={reducedMotion ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
-            className="flex max-w-2xl flex-col items-center"
+            className="flex max-w-xl flex-col items-center"
           >
-            <div className="mb-4 inline-flex items-center gap-2.5 rounded-full border border-white/14 bg-[#070c1b]/75 px-4 py-1.5 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-indigo-300 shadow-[0_0_10px_rgba(165,180,252,0.9)]" />
-              <span className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-slate-200 uppercase">
-                Student Intelligence Universe
-              </span>
-            </div>
-
             <h1 className="font-display text-4xl font-semibold tracking-[0.16em] text-white drop-shadow-[0_6px_30px_rgba(3,5,12,0.9)] sm:text-6xl lg:text-7xl">
               CONAN AI
             </h1>
 
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-200/90 drop-shadow-[0_2px_16px_rgba(3,5,12,0.95)] sm:mt-4 sm:text-base">
-              An intelligent frontier built for students — turning every textbook, theory, and frontier into clear mastery.
+            <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-slate-200/90 [text-wrap:balance] drop-shadow-[0_2px_18px_rgba(3,5,12,0.95)] sm:mt-4 sm:text-lg">
+              Clear, step-by-step AI learning for every subject.
             </p>
           </motion.div>
 
-          {/* Bottom-Center CTA + Scroll Prompt (positioned cleanly without blocking Earth's center) */}
+          {/* Bottom-Center CTA + Minimal Scroll Prompt */}
           <motion.div
             style={reducedMotion ? undefined : { opacity: heroCopyOpacity }}
-            className="pointer-events-auto flex flex-col items-center gap-4 self-end sm:self-center"
+            className="pointer-events-auto flex flex-col items-center gap-4 self-center"
           >
             <button
               type="button"
               onClick={onGoWithConan}
-              className="group relative inline-flex min-h-[52px] items-center gap-3 overflow-hidden rounded-full border border-white/30 bg-white px-7 py-3.5 text-xs font-bold tracking-[0.18em] text-[#03050c] uppercase shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-300 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 sm:text-sm"
+              className="group relative inline-flex min-h-[52px] items-center gap-3 overflow-hidden rounded-full border border-white/30 bg-white px-7 py-3.5 text-xs font-bold tracking-[0.16em] text-[#03050c] uppercase shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-300 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 sm:text-sm whitespace-nowrap"
             >
-              <span>GO WITH CONAN AI</span>
+              <span>Open CONAN AI</span>
               <ChevronRight
                 className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
                 aria-hidden="true"
@@ -145,9 +135,9 @@ export function GalaxyHeroSection({
 
             <motion.div
               style={reducedMotion ? undefined : { opacity: scrollPromptOpacity }}
-              className="hidden items-center gap-2 text-[11px] font-medium tracking-[0.2em] text-slate-300/80 uppercase sm:inline-flex"
+              className="hidden items-center gap-2 text-[11px] font-medium tracking-[0.18em] text-slate-400 uppercase sm:inline-flex"
             >
-              <span>Scroll to approach Earth &amp; explore</span>
+              <span>Scroll to see how it works</span>
               <ArrowDown className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
             </motion.div>
           </motion.div>

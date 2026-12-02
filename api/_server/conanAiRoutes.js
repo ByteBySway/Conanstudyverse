@@ -222,6 +222,13 @@ function mapRouterErrorMessage(err) {
         'CONAN AI is handling high study traffic right now. Please wait a moment and retry your question.',
     };
   }
+  if (/503|UNAVAILABLE|high demand|overloaded/i.test(raw)) {
+    return {
+      status: 503,
+      message:
+        'CONAN AI is experiencing a brief surge in student traffic. Please try sending your question again in a few seconds.',
+    };
+  }
   if (/NOT_FOUND|404/i.test(raw)) {
     return {
       status: 400,

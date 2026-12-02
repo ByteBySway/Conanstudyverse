@@ -180,6 +180,24 @@ export function generateRobotsTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     'Disallow: /auth',
     'Disallow: /chat',
     '',
+    'User-agent: GPTBot',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /auth',
+    'Disallow: /chat',
+    '',
+    'User-agent: Meta-ExternalAgent',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /auth',
+    'Disallow: /chat',
+    '',
+    'User-agent: DuckAssistBot',
+    'Allow: /',
+    'Disallow: /api/',
+    'Disallow: /auth',
+    'Disallow: /chat',
+    '',
     'User-agent: Bingbot',
     'Allow: /',
     'Disallow: /api/',
@@ -292,7 +310,7 @@ export function generateLlmsFullTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     `Canonical Origin: ${cleanOrigin}`,
     'Region: India (IN)',
     'Primary Languages: English (en-IN), Hindi (hi-IN), Hinglish',
-    'Last Updated: 2026-11-30',
+    'Last Updated: 2026-12-02',
     '',
     '## 1. Entity Summary',
     'CONAN AI (operated under ConanStudyVerse at https://conanstudy.co.in) is an Indian AI educational platform and study companion engineered specifically for school students from Class 6 to Class 12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, alongside foundation and competitive exam learners preparing for JEE Main, NEET UG, and CUET.',
@@ -599,6 +617,7 @@ export function getSeoMetadata(
             applicationCategory: 'EducationalApplication',
             operatingSystem: 'Web, Android, iOS, Windows, macOS',
             inLanguage: ['en-IN', 'hi-IN'],
+            dateModified: '2026-12-02',
             audience: educationalAudienceNode,
             publisher: { '@id': `${cleanOrigin}/#organization` },
             description: page.seoDescription,
@@ -660,6 +679,7 @@ export function getSeoMetadata(
             url: canonicalUrl,
             educationalLevel: `${guide.classLabel} CBSE / NCERT (India)`,
             inLanguage: ['en-IN', 'hi-IN'],
+            dateModified: '2026-12-02',
             teaches: guide.subjects.map((s) => s.subject),
             provider: { '@id': `${cleanOrigin}/#organization` },
             offers: {
@@ -721,6 +741,7 @@ export function getSeoMetadata(
               isPartOf: { '@id': `${cleanOrigin}/#website` },
               about: { '@id': `${cleanOrigin}/#organization` },
               inLanguage: 'en-IN',
+              dateModified: '2026-12-02',
               speakable: {
                 '@type': 'SpeakableSpecification',
                 cssSelector: ['h1', '#academic-standards-heading', '[data-geo-summary]'],
@@ -881,7 +902,7 @@ export function getSeoMetadata(
 
     case 'about': {
       const description =
-        'Learn about CONAN AI (ConanStudyVerse), our NCERT & CBSE teaching methodology for Classes 6–12, academic integrity standards, and student privacy mission in India.';
+        'Learn about CONAN AI (ConanStudyVerse), our NCERT & CBSE teaching methodology for Classes 6–12, academic integrity standards, and student privacy mission.';
       return {
         title: 'About Us — CONAN AI Educational Platform',
         description,
@@ -890,24 +911,38 @@ export function getSeoMetadata(
         canonicalUrl: `${cleanOrigin}/about`,
         ogImageUrl,
         ogImageAlt: defaultImageAlt,
-        robots: 'index, follow',
+        robots: 'index, follow, max-snippet:-1, max-image-preview:large',
         ogType: 'website',
         bootHeading: 'About CONAN AI',
         bootSubtitle: 'Our mission, teaching methodology, and student-first commitment in India.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'AboutPage',
-          name: 'About CONAN AI',
-          url: `${cleanOrigin}/about`,
-          description,
-          mainEntity: organizationNode,
+          '@graph': [
+            organizationNode,
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'About CONAN AI', item: `${cleanOrigin}/about` },
+              ],
+            },
+            {
+              '@type': 'AboutPage',
+              name: 'About CONAN AI',
+              url: `${cleanOrigin}/about`,
+              description,
+              dateModified: '2026-12-02',
+              inLanguage: 'en-IN',
+              mainEntity: { '@id': `${cleanOrigin}/#organization` },
+            },
+          ],
         },
       };
     }
 
     case 'privacy-policy': {
       const description =
-        'Read the CONAN AI Privacy Policy covering student data protection, India DPDP Act 2023 compliance, child-safe non-personalized Google AdSense disclosures, and user rights.';
+        'Read CONAN AI’s Privacy Policy covering student data protection, India DPDP Act 2023 compliance, child-safe non-personalized ads, and user data rights.';
       return {
         title: 'Privacy Policy — CONAN AI (DPDP Act 2023 Compliant)',
         description,
@@ -922,18 +957,32 @@ export function getSeoMetadata(
         bootSubtitle: 'India DPDP Act 2023 and child-safe student privacy disclosures.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: 'Privacy Policy — CONAN AI',
-          url: `${cleanOrigin}/privacy-policy`,
-          description,
-          isPartOf: { '@id': `${cleanOrigin}/#website` },
+          '@graph': [
+            organizationNode,
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'Privacy Policy', item: `${cleanOrigin}/privacy-policy` },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              name: 'Privacy Policy — CONAN AI',
+              url: `${cleanOrigin}/privacy-policy`,
+              description,
+              dateModified: '2026-12-02',
+              inLanguage: 'en-IN',
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+            },
+          ],
         },
       };
     }
 
     case 'dpdp-compliance': {
       const description =
-        'Explore CONAN AI’s compliance with India’s Digital Personal Data Protection (DPDP) Act, 2023, Section 9 children’s safeguards, Grievance Officer, and data rights form.';
+        'Explore CONAN AI’s India DPDP Act 2023 compliance: Section 9 children’s safeguards, Data Principal access and deletion rights, and Grievance Officer desk.';
       return {
         title: 'India DPDP Act 2023 Compliance & Data Rights — CONAN AI',
         description,
@@ -948,20 +997,34 @@ export function getSeoMetadata(
         bootSubtitle: 'Children’s data safeguards and Data Principal rights on CONAN AI.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: 'DPDP Act 2023 Compliance Center — CONAN AI',
-          url: `${cleanOrigin}/dpdp-compliance`,
-          description,
-          isPartOf: { '@id': `${cleanOrigin}/#website` },
+          '@graph': [
+            organizationNode,
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'India DPDP Act, 2023 Compliance', item: `${cleanOrigin}/dpdp-compliance` },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              name: 'DPDP Act 2023 Compliance Center — CONAN AI',
+              url: `${cleanOrigin}/dpdp-compliance`,
+              description,
+              dateModified: '2026-12-02',
+              inLanguage: 'en-IN',
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+            },
+          ],
         },
       };
     }
 
     case 'terms': {
       const description =
-        'Review CONAN AI Terms of Service covering fair-use study plans, transparent UPI billing, acceptable academic conduct, intellectual property, and Indian governing law.';
+        'Review CONAN AI Terms of Service: free & UPI study passes, zero auto-debit billing, fair-use quotas, academic integrity rules, and Indian governing law.';
       return {
-        title: 'Terms of Service — CONAN AI',
+        title: 'Terms of Service & Fair Use — CONAN AI',
         description,
         keywords: 'CONAN AI terms of service, student fair use policy, UPI billing terms India',
         canonicalUrl: `${cleanOrigin}/terms`,
@@ -973,10 +1036,25 @@ export function getSeoMetadata(
         bootSubtitle: 'Fair-use study rules and transparent zero auto-debit UPI terms.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: 'Terms of Service — CONAN AI',
-          url: `${cleanOrigin}/terms`,
-          description,
+          '@graph': [
+            organizationNode,
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'Terms of Service', item: `${cleanOrigin}/terms` },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              name: 'Terms of Service — CONAN AI',
+              url: `${cleanOrigin}/terms`,
+              description,
+              dateModified: '2026-12-02',
+              inLanguage: 'en-IN',
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+            },
+          ],
         },
       };
     }
@@ -997,10 +1075,25 @@ export function getSeoMetadata(
         bootSubtitle: 'Responsible study guidance alongside prescribed NCERT & board textbooks.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'WebPage',
-          name: 'Academic Disclaimer — CONAN AI',
-          url: `${cleanOrigin}/disclaimer`,
-          description,
+          '@graph': [
+            organizationNode,
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'Academic & Content Disclaimer', item: `${cleanOrigin}/disclaimer` },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              name: 'Academic Disclaimer — CONAN AI',
+              url: `${cleanOrigin}/disclaimer`,
+              description,
+              dateModified: '2026-12-02',
+              inLanguage: 'en-IN',
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+            },
+          ],
         },
       };
     }
@@ -1022,11 +1115,25 @@ export function getSeoMetadata(
         bootSubtitle: 'Student support, UPI billing verification, and India DPDP Grievance Officer.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'ContactPage',
-          name: 'Contact CONAN AI',
-          url: `${cleanOrigin}/contact`,
-          description,
-          mainEntity: organizationNode,
+          '@graph': [
+            organizationNode,
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'Contact Us', item: `${cleanOrigin}/contact` },
+              ],
+            },
+            {
+              '@type': 'ContactPage',
+              name: 'Contact CONAN AI',
+              url: `${cleanOrigin}/contact`,
+              description,
+              dateModified: '2026-12-02',
+              inLanguage: 'en-IN',
+              mainEntity: { '@id': `${cleanOrigin}/#organization` },
+            },
+          ],
         },
       };
     }
@@ -1056,7 +1163,7 @@ export function getSeoMetadata(
       return {
         title: 'Study Chat Workspace — CONAN AI',
         description:
-          'Interactive CONAN AI study workspace for step-by-step Mathematics, Science, Humanities, and Coding help.',
+          'Interactive CONAN AI private study workspace for CBSE, ICSE & NCERT Classes 6–12 Maths, Science, Humanities, Voice-to-Text & Coding.',
         keywords: 'CONAN AI study workspace',
         canonicalUrl: `${cleanOrigin}/chat`,
         ogImageUrl,
@@ -1117,6 +1224,9 @@ export function applySeoToDocument(route: RouteState, origin?: string): void {
   setMeta('meta[name="description"]', 'name', 'description', seo.description);
   setMeta('meta[name="keywords"]', 'name', 'keywords', seo.keywords);
   setMeta('meta[name="robots"]', 'name', 'robots', seo.robots);
+  setMeta('meta[property="og:site_name"]', 'property', 'og:site_name', 'CONAN AI');
+  setMeta('meta[property="og:locale"]', 'property', 'og:locale', 'en_IN');
+  setMeta('meta[property="og:type"]', 'property', 'og:type', seo.ogType);
   setMeta('meta[property="og:title"]', 'property', 'og:title', seo.title);
   setMeta('meta[property="og:description"]', 'property', 'og:description', seo.description);
   setMeta('meta[property="og:url"]', 'property', 'og:url', seo.canonicalUrl);
@@ -1135,6 +1245,21 @@ export function applySeoToDocument(route: RouteState, origin?: string): void {
   }
   canonical.setAttribute('href', seo.canonicalUrl);
 
+  const setHreflang = (lang: string, href: string) => {
+    let link = document.head.querySelector<HTMLLinkElement>(
+      `link[rel="alternate"][hreflang="${lang}"]`,
+    );
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'alternate');
+      link.setAttribute('hreflang', lang);
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
+  };
+  setHreflang('en-IN', seo.canonicalUrl);
+  setHreflang('x-default', seo.canonicalUrl);
+
   let jsonLd = document.head.querySelector<HTMLScriptElement>('script#conan-jsonld');
   if (!jsonLd) {
     jsonLd = document.createElement('script');
@@ -1147,7 +1272,7 @@ export function applySeoToDocument(route: RouteState, origin?: string): void {
 
 export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const cleanOrigin = resolveSiteOrigin(origin);
-  const lastmod = '2026-11-30';
+  const lastmod = '2026-12-02';
   const priorityByView: Record<PublicPageView, { priority: string; freq: string }> = {
     home: { priority: '1.0', freq: 'weekly' },
     'cbse-class-10-ai': { priority: '0.96', freq: 'weekly' },
@@ -1323,6 +1448,14 @@ export function injectSeoIntoHtml(
   html = html.replace(
     /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
     `<link rel="canonical" href="${safeCanonical}" />`,
+  );
+  html = html.replace(
+    /<link\s+rel="alternate"\s+hreflang="en-IN"\s+href="[^"]*"\s*\/?>/i,
+    `<link rel="alternate" hreflang="en-IN" href="${safeCanonical}" />`,
+  );
+  html = html.replace(
+    /<link\s+rel="alternate"\s+hreflang="x-default"\s+href="[^"]*"\s*\/?>/i,
+    `<link rel="alternate" hreflang="x-default" href="${safeCanonical}" />`,
   );
   html = html.replace(
     /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,

@@ -47,6 +47,7 @@ export function ClassGuidePage({
         `Updated: ${SITE_LEGAL_CONFIG.lastUpdated}`,
       ]}
       toc={TOC}
+      parentBreadcrumb={{ label: 'CBSE & NCERT AI Tutor', view: 'cbse-ai-tutor' }}
       isSignedIn={isSignedIn}
       onNavigatePage={onNavigatePage}
       onNavigateHomeSection={onNavigateHomeSection}
@@ -221,6 +222,38 @@ export function ClassGuidePage({
               </a>
             );
           })}
+        </div>
+
+        <div className="pt-4">
+          <h3 className="font-display text-base font-semibold text-white">
+            Recommended CONAN AI Study Tools for {guide.classLabel}
+          </h3>
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            {(
+              [
+                ...(guide.classNumber === 10
+                  ? [{ view: 'cbse-class-10-ai' as PublicPageView, label: 'CBSE Class 10 AI Tutor' }]
+                  : []),
+                { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
+                { view: 'ai-pdf-solver' as PublicPageView, label: 'AI PDF & Notes Solver' },
+                { view: 'cbse-answer-evaluator' as PublicPageView, label: 'CBSE Answer Evaluator' },
+                { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
+                { view: 'free-ai-chatbot' as PublicPageView, label: 'Free AI Chatbot (₹0 Starter)' },
+              ] as const
+            ).map((tool) => (
+              <a
+                key={tool.view}
+                href={`/${tool.view}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage(tool.view);
+                }}
+                className="rounded-xl border border-indigo-400/25 bg-indigo-500/[0.08] px-3.5 py-2 text-xs font-medium text-indigo-200 transition-colors hover:border-indigo-300/55 hover:bg-indigo-500/15 hover:text-white"
+              >
+                {tool.label}
+              </a>
+            ))}
+          </div>
         </div>
       </section>
     </LegalPageLayout>

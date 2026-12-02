@@ -1,5 +1,11 @@
 import { retrieveCurriculumContext } from './curriculumKnowledgeBase.js';
 import { calculateGeminiRequestCost } from './pricingAndModels.js';
+import {
+  clearModelCooldown,
+  isTransientOverloadError,
+  markModelOverloaded,
+  orderCandidateModels,
+} from './aiRouter.js';
 
 let cachedGenAiModule = undefined;
 
@@ -218,73 +224,107 @@ export async function generateVisualNotesSheet(params) {
   const contents = [{ role: 'user', parts }];
   const sdk = await loadGenAiSdk();
 
+  const candidateModels = orderCandidateModels(VISUAL_NOTES_MODEL_ID);
   let rawText = '';
   let promptTokens = 0;
   let candidatesTokens = 0;
   let thoughtsTokens = 0;
+  let modelUsed = candidateModels[0];
+  let lastError = null;
 
-  if (sdk?.GoogleGenAI) {
-    const ai = new sdk.GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
+  const ai = sdk?.GoogleGenAI
+    ? new sdk.GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
         },
-      },
-    });
+      })
+    : null;
 
-    const response = await ai.models.generateContent({
-      model: VISUAL_NOTES_MODEL_ID,
-      contents,
-      config: {
-        systemInstruction: groundedSystemInstruction,
-        responseMimeType: 'application/json',
-        maxOutputTokens: 2400,
-        thinkingConfig: {
-          thinkingLevel: sdk.ThinkingLevel?.MEDIUM ?? 'MEDIUM',
-        },
-      },
-    });
+  for (const candidateModel of candidateModels) {
+    try {
+      if (ai) {
+        const response = await ai.models.generateContent({
+          model: candidateModel,
+          contents,
+          config: {
+            systemInstruction: groundedSystemInstruction,
+            responseMimeType: 'application/json',
+            maxOutputTokens: 6144,
+            abortSignal: AbortSignal.timeout(35_000),
+            thinkingConfig: {
+              thinkingLevel: sdk.ThinkingLevel?.MEDIUM ?? 'MEDIUM',
+            },
+          },
+        });
 
-    rawText = response.text || '';
-    promptTokens = response.usageMetadata?.promptTokenCount || 0;
-    candidatesTokens = response.usageMetadata?.candidatesTokenCount || 0;
-    thoughtsTokens = response.usageMetadata?.thoughtsTokenCount || 0;
-  } else {
-    const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(VISUAL_NOTES_MODEL_ID)}:generateContent`;
-    const restRes = await fetch(restUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-        'User-Agent': 'aistudio-build',
-      },
-      body: JSON.stringify({
-        contents,
-        systemInstruction: { parts: [{ text: groundedSystemInstruction }] },
-        generationConfig: {
-          responseMimeType: 'application/json',
-          maxOutputTokens: 2400,
-          thinkingConfig: { thinkingLevel: 'MEDIUM' },
-        },
-      }),
-      signal: AbortSignal.timeout(35_000),
-    });
+        rawText = response.text || '';
+        promptTokens = response.usageMetadata?.promptTokenCount || 0;
+        candidatesTokens = response.usageMetadata?.candidatesTokenCount || 0;
+        thoughtsTokens = response.usageMetadata?.thoughtsTokenCount || 0;
+      } else {
+        const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidateModel)}:generateContent`;
+        const restRes = await fetch(restUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+            'User-Agent': 'aistudio-build',
+          },
+          body: JSON.stringify({
+            contents,
+            systemInstruction: { parts: [{ text: groundedSystemInstruction }] },
+            generationConfig: {
+              responseMimeType: 'application/json',
+              maxOutputTokens: 6144,
+              thinkingConfig: { thinkingLevel: 'MEDIUM' },
+            },
+          }),
+          signal: AbortSignal.timeout(35_000),
+        });
 
-    if (!restRes.ok) {
-      const errBody = await restRes.text().catch(() => '');
-      throw new Error(`Visual notes generation failed (HTTP ${restRes.status}): ${errBody.slice(0, 180)}`);
+        if (!restRes.ok) {
+          const errBody = await restRes.text().catch(() => '');
+          throw new Error(
+            `Visual notes generation failed (HTTP ${restRes.status}): ${errBody.slice(0, 180)}`,
+          );
+        }
+
+        const json = await restRes.json();
+        const candidateParts = json.candidates?.[0]?.content?.parts || [];
+        rawText = candidateParts
+          .filter((p) => p && typeof p.text === 'string' && !p.thought)
+          .map((p) => p.text)
+          .join('');
+        promptTokens = json.usageMetadata?.promptTokenCount || 0;
+        candidatesTokens = json.usageMetadata?.candidatesTokenCount || 0;
+        thoughtsTokens = json.usageMetadata?.thoughtsTokenCount || 0;
+      }
+
+      if (!rawText) {
+        throw new Error('Model returned an empty visual notes sheet.');
+      }
+
+      modelUsed = candidateModel;
+      clearModelCooldown(candidateModel);
+      lastError = null;
+      break;
+    } catch (err) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isTransientOverloadError(msg)) {
+        markModelOverloaded(candidateModel);
+      }
+      if (/API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(msg)) {
+        throw err;
+      }
     }
+  }
 
-    const json = await restRes.json();
-    const candidateParts = json.candidates?.[0]?.content?.parts || [];
-    rawText = candidateParts
-      .filter((p) => p && typeof p.text === 'string' && !p.thought)
-      .map((p) => p.text)
-      .join('');
-    promptTokens = json.usageMetadata?.promptTokenCount || 0;
-    candidatesTokens = json.usageMetadata?.candidatesTokenCount || 0;
-    thoughtsTokens = json.usageMetadata?.thoughtsTokenCount || 0;
+  if (lastError) {
+    throw lastError;
   }
 
   const parsed = extractJsonObject(rawText);
@@ -295,7 +335,7 @@ export async function generateVisualNotesSheet(params) {
   });
 
   const usage = calculateGeminiRequestCost({
-    modelId: VISUAL_NOTES_MODEL_ID,
+    modelId: modelUsed,
     promptTokens,
     candidatesTokens,
     thoughtsTokens,
@@ -304,7 +344,7 @@ export async function generateVisualNotesSheet(params) {
 
   return {
     sheet,
-    modelUsed: VISUAL_NOTES_MODEL_ID,
+    modelUsed,
     usage,
   };
 }

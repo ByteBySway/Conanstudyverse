@@ -13,8 +13,6 @@ import {
   Calculator,
   Check,
   Clock,
-  CreditCard,
-  Crown,
   GraduationCap,
   Home,
   ImagePlus,
@@ -25,7 +23,6 @@ import {
   Plus,
   Search,
   Settings,
-  Shield,
   Star,
   Trash2,
   Trophy,
@@ -81,7 +78,6 @@ import {
   upsertWeeklyLeaderboardEntry,
 } from '../lib/studentHubClient';
 import { AccountMenuModal } from './AccountMenuModal';
-import { AdminAnalyticsModal } from './AdminAnalyticsModal';
 import { BillingDashboardModal } from './BillingDashboardModal';
 import { ChatComposer, type ChatComposerHandle } from './ChatComposer';
 import { ChatMessageRow } from './ChatMessageRow';
@@ -147,7 +143,10 @@ export function ConanChatWorkspace({
 
   const [models, setModels] = useState<ConanModelOption[]>(DEFAULT_MODEL_OPTIONS);
   const [selectedModel, setSelectedModel] = useState<ConanModelId>(
-    profile.preferredModel === 'gemini-3.1-flash-lite' ? 'gemini-3.1-flash-lite' : 'conan-auto',
+    profile.preferredModel === 'gemini-3.1-flash-lite' ||
+      profile.preferredModel === 'gemini-4-hydrogen'
+      ? profile.preferredModel
+      : 'conan-auto',
   );
 
   const [isStreaming, setIsStreaming] = useState(false);
@@ -160,7 +159,6 @@ export function ConanChatWorkspace({
   const [confirmDeleteConvId, setConfirmDeleteConvId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
   const [billingModalOpen, setBillingModalOpen] = useState(false);
-  const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [studentHubOpen, setStudentHubOpen] = useState(false);
   const [studentHubInitialTab, setStudentHubInitialTab] = useState<
     'leaderboard' | 'customize' | 'stars'
@@ -1434,49 +1432,6 @@ export function ConanChatWorkspace({
             <button
               type="button"
               onClick={() => {
-                setVisualNotesTopic('');
-                setVisualNotesOpen(true);
-              }}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300/35 bg-amber-400/12 px-2.5 py-1.5 text-[11px] font-semibold text-amber-100 transition-colors hover:border-amber-300/60 hover:bg-amber-400/20"
-              title="Premium HD Visual Notes-on-Image Studio"
-            >
-              <Crown className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              <span className="hidden sm:inline">Notes Image</span>
-            </button>
-
-            {isAdminUser && (
-              <button
-                type="button"
-                onClick={() => setAdminModalOpen(true)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200 transition-colors hover:border-amber-300/50 hover:bg-amber-500/20"
-              >
-                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden md:inline">Admin</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setBillingModalOpen(true)}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-indigo-300/30 bg-indigo-500/12 px-2.5 py-1.5 text-[11px] font-medium text-indigo-100 transition-colors hover:border-indigo-300/55 hover:bg-indigo-500/20"
-            >
-              <CreditCard className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-              <span>{activePlanMeta.shortName}</span>
-              {latestPendingTx ? (
-                <span className="hidden text-amber-200 sm:inline">· UPI Pending</span>
-              ) : activeValidityTrack ? (
-                <span className="hidden font-mono-tabular text-emerald-300 sm:inline">
-                  · {activeValidityTrack.daysLeft}d left
-                </span>
-              ) : null}
-              <span className="hidden font-mono-tabular text-indigo-300 md:inline">
-                · {dailyTurnsRemaining} left
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
                 setStudentHubInitialTab('customize');
                 setStudentHubOpen(true);
               }}
@@ -1775,14 +1730,6 @@ export function ConanChatWorkspace({
         effectivePlanId={effectivePlanId}
         onClose={() => setBillingModalOpen(false)}
       />
-
-      {/* Admin Revenue & AI Cost Analytics Dashboard */}
-      {isAdminUser && (
-        <AdminAnalyticsModal
-          open={adminModalOpen}
-          onClose={() => setAdminModalOpen(false)}
-        />
-      )}
     </div>
   );
 }

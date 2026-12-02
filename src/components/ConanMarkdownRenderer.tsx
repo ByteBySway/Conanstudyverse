@@ -10,7 +10,17 @@ interface ConanMarkdownRendererProps {
 }
 
 const REMARK_PLUGINS = [remarkGfm, remarkMath];
-const REHYPE_PLUGINS = [rehypeKatex];
+const REHYPE_PLUGINS = [
+  [
+    rehypeKatex,
+    {
+      trust: false,
+      strict: false,
+      maxExpand: 500,
+      maxSize: 10,
+    },
+  ],
+] as NonNullable<React.ComponentProps<typeof ReactMarkdown>['rehypePlugins']>;
 
 function CodeBlock({
   className,

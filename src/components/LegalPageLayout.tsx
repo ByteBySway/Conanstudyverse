@@ -15,6 +15,7 @@ interface LegalPageLayoutProps {
   subtitle: string;
   metaItems: string[];
   toc?: LegalSectionTocItem[];
+  parentBreadcrumb?: { label: string; view: PublicPageView };
   isSignedIn: boolean;
   onNavigatePage: (view: PublicPageView) => void;
   onNavigateHomeSection: (sectionId: string) => void;
@@ -28,6 +29,7 @@ export function LegalPageLayout({
   subtitle,
   metaItems,
   toc = [],
+  parentBreadcrumb,
   isSignedIn,
   onNavigatePage,
   onNavigateHomeSection,
@@ -46,8 +48,8 @@ export function LegalPageLayout({
 
       <main className="flex-1 pt-24 pb-20 sm:pt-28 sm:pb-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          {/* Clean Breadcrumb */}
-          <nav aria-label="Breadcrumb" className="mb-8 flex items-center gap-2 text-xs text-slate-400">
+          {/* Clean Breadcrumb matching BreadcrumbList JSON-LD */}
+          <nav aria-label="Breadcrumb" className="mb-8 flex flex-wrap items-center gap-2 text-xs text-slate-400">
             <a
               href="/"
               onClick={(e) => {
@@ -59,6 +61,21 @@ export function LegalPageLayout({
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Home</span>
             </a>
+            {parentBreadcrumb && (
+              <>
+                <span aria-hidden="true">/</span>
+                <a
+                  href={`/${parentBreadcrumb.view}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage(parentBreadcrumb.view);
+                  }}
+                  className="text-slate-300 transition-colors hover:text-white"
+                >
+                  {parentBreadcrumb.label}
+                </a>
+              </>
+            )}
             <span aria-hidden="true">/</span>
             <span className="text-slate-200">{title}</span>
           </nav>

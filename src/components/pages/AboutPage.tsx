@@ -128,13 +128,16 @@ export function AboutPage(props: PageCommonProps) {
         <p>
           If a student, parent, or educator spots a factual inaccuracy, syllabus mismatch, or
           formatting issue anywhere on the platform, it can be reported directly through our{' '}
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('contact')}
+          <a
+            href="/contact"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('contact');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             Contact &amp; Content Review Desk
-          </button>
+          </a>
           .
         </p>
       </section>
@@ -153,27 +156,36 @@ export function AboutPage(props: PageCommonProps) {
           non-personalized advertising standards.
         </p>
         <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm">
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('privacy-policy')}
+          <a
+            href="/privacy-policy"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('privacy-policy');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             Read our Privacy Policy
-          </button>
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('dpdp-compliance')}
+          </a>
+          <a
+            href="/dpdp-compliance"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('dpdp-compliance');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             DPDP Act 2023 Compliance Center
-          </button>
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('disclaimer')}
+          </a>
+          <a
+            href="/disclaimer"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('disclaimer');
+            }}
             className="text-slate-300 underline underline-offset-4 hover:text-white"
           >
             Academic Disclaimer
-          </button>
+          </a>
         </div>
       </section>
     </LegalPageLayout>

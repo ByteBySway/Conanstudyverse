@@ -21,7 +21,6 @@ import type {
   ConanClassLevel,
   ConanConversation,
   ConanMessage,
-  ConanModelId,
   ConanPaymentTransaction,
   ConanProfile,
   ConanProfileStoredModelId,

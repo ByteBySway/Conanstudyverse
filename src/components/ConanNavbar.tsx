@@ -25,14 +25,9 @@ export function ConanNavbar({
     onNavigatePage(view);
   };
 
-  const handleSubjectsClick = () => {
+  const handleConanVerseClick = () => {
     setMobileMenuOpen(false);
-    if (activeView === 'home') {
-      onNavigateToSection('subjects');
-    } else {
-      onNavigatePage('home');
-      window.setTimeout(() => onNavigateToSection('subjects'), 80);
-    }
+    onNavigateToSection('conan-verse');
   };
 
   const navLinkClasses = (isActive: boolean) =>
@@ -41,7 +36,7 @@ export function ConanNavbar({
     }`;
 
   return (
-    <header className="fixed top-0 right-0 left-0 z-40 border-b border-white/8 bg-[#03050c]/80 backdrop-blur-xl">
+    <header className="fixed top-0 right-0 left-0 z-40 border-b border-white/8 bg-[#010205]/88 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
@@ -146,7 +141,7 @@ export function ConanNavbar({
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-t border-white/10 bg-[#050814]/98 px-4 py-3 md:hidden"
+          className="border-t border-white/10 bg-[#010205]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
             <a
@@ -160,14 +155,14 @@ export function ConanNavbar({
               CBSE &amp; NCERT Guides (Class 6–12)
             </a>
             <a
-              href="/#subjects"
+              href="/#conan-verse"
               onClick={(e) => {
                 e.preventDefault();
-                handleSubjectsClick();
+                handleConanVerseClick();
               }}
               className="rounded-lg px-3 py-2.5 text-slate-200 hover:bg-white/[0.06] hover:text-white"
             >
-              Subjects
+              Conan Verse
             </a>
             <a
               href="/about"

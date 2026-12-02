@@ -19,15 +19,24 @@ import { attachApiMiddleware } from './api/_server/createApiApp.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT || 3000);
+const rawPort = Number(process.env.PORT);
+const PORT = Number.isFinite(rawPort) && rawPort > 0 ? rawPort : 3000;
+const distDir = path.resolve(__dirname, 'dist');
+const distIndexPath = path.join(distDir, 'index.html');
+const distIndexExists = fs.existsSync(distIndexPath);
+const isDevCommand = process.env.npm_lifecycle_event === 'dev';
 const isProduction =
-  process.env.NODE_ENV === 'production' ||
-  (process.env.npm_lifecycle_event === 'start' &&
-    fs.existsSync(path.join(__dirname, 'dist', 'index.html')));
+  process.env.NODE_ENV === 'production' || (!isDevCommand && distIndexExists);
 
 async function startServer() {
   const app = express();
   attachApiMiddleware(app);
+
+  // Cloud Run startup / liveness probes
+  app.get(['/health', '/healthz', '/_ah/health'], (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ok: true, service: 'conan-ai', mode: isProduction ? 'production' : 'development' });
+  });
 
   const getHostOrigin = (req: Request): string | undefined => {
     const reqHost = (req.get('host') || '').toLowerCase();
@@ -87,38 +96,57 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    const distIndexPath = path.join(distDir, 'index.html');
     const baseDistHtml = fs.existsSync(distIndexPath)
       ? fs.readFileSync(distIndexPath, 'utf8')
       : null;
 
-    app.use(express.static(distDir, { index: false, redirect: false }));
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir, { index: false, redirect: false }));
+    }
+
     app.get('*', (req: Request, res: Response) => {
       if (!baseDistHtml) {
-        res.status(404).send('App build not found');
+        res.status(503).send('CONAN AI production build is unavailable.');
         return;
       }
-      const route = parseLocationRoute(req.path);
-      const status = route.view === 'not-found' ? 404 : 200;
-      const adsenseClientId =
-        process.env.VITE_ADSENSE_CLIENT_ID ||
-        process.env.ADSENSE_CLIENT_ID ||
-        process.env.ADSENSE_PUBLISHER_ID ||
-        DEFAULT_ADSENSE_CLIENT_ID;
-      const html = injectSeoIntoHtml(
-        baseDistHtml,
-        route,
-        resolveSiteOrigin(getHostOrigin(req)),
-        adsenseClientId,
-      );
-      res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+      try {
+        const route = parseLocationRoute(req.path);
+        const status = route.view === 'not-found' ? 404 : 200;
+        const adsenseClientId =
+          process.env.VITE_ADSENSE_CLIENT_ID ||
+          process.env.ADSENSE_CLIENT_ID ||
+          process.env.ADSENSE_PUBLISHER_ID ||
+          DEFAULT_ADSENSE_CLIENT_ID;
+        const html = injectSeoIntoHtml(
+          baseDistHtml,
+          route,
+          resolveSiteOrigin(getHostOrigin(req)),
+          adsenseClientId,
+        );
+        res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
+      } catch (err) {
+        console.error('[CONAN AI SSR HTML Error]', err);
+        res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8').send(baseDistHtml);
+      }
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CONAN AI server listening on http://0.0.0.0:${PORT}`);
+  const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(
+      `CONAN AI server listening on http://0.0.0.0:${PORT} (${isProduction ? 'production' : 'development'})`,
+    );
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}, shutting down CONAN AI server...`);
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

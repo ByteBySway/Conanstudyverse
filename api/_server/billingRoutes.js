@@ -27,6 +27,41 @@ const ALLOWED_UPI_APPS = new Set(['google_pay_upi', 'phonepe_upi']);
 const submittedUtrs = new Set();
 const recentUpiSubmissions = [];
 
+function createSlidingWindowLimiter({ windowMs, maxRequests, label }) {
+  const buckets = new Map();
+  return function rateLimitMiddleware(req, res, next) {
+    const key = req.authUid ? `uid:${req.authUid}` : `ip:${req.ip || 'unknown'}`;
+    const now = Date.now();
+    const existing = buckets.get(key) || [];
+    const recent = existing.filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxRequests) {
+      res.status(429).json({
+        ok: false,
+        error: `Too many ${label} requests. Please wait a moment and try again.`,
+      });
+      return;
+    }
+    recent.push(now);
+    buckets.set(key, recent);
+    if (buckets.size > 10_000) {
+      buckets.clear();
+    }
+    next();
+  };
+}
+
+const billingReadLimiter = createSlidingWindowLimiter({
+  windowMs: 60_000,
+  maxRequests: 30,
+  label: 'billing',
+});
+
+const billingSensitiveLimiter = createSlidingWindowLimiter({
+  windowMs: 60_000,
+  maxRequests: 8,
+  label: 'payment submission',
+});
+
 async function requireFirebaseAuth(req, res, next) {
   try {
     const authHeader = req.get('authorization') || '';
@@ -88,7 +123,7 @@ export function createBillingRouter() {
     });
   });
 
-  router.post('/billing/status', requireFirebaseAuth, (req, res) => {
+  router.post('/billing/status', requireFirebaseAuth, billingReadLimiter, (req, res) => {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const resolved = resolveActiveEntitlement(body.entitlementToken, uid);
@@ -106,7 +141,7 @@ export function createBillingRouter() {
     });
   });
 
-  router.post('/billing/trial/activate', requireFirebaseAuth, (req, res) => {
+  router.post('/billing/trial/activate', requireFirebaseAuth, billingSensitiveLimiter, (req, res) => {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -153,7 +188,7 @@ export function createBillingRouter() {
     });
   });
 
-  router.post('/billing/upi/submit-utr', requireFirebaseAuth, (req, res) => {
+  router.post('/billing/upi/submit-utr', requireFirebaseAuth, billingSensitiveLimiter, (req, res) => {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -299,7 +334,7 @@ export function createBillingRouter() {
     });
   });
 
-  router.post('/billing/cancel', requireFirebaseAuth, (req, res) => {
+  router.post('/billing/cancel', requireFirebaseAuth, billingSensitiveLimiter, (req, res) => {
     const uid = req.authUid;
     const nowIso = new Date().toISOString();
     const entitlementToken = signEntitlementToken({

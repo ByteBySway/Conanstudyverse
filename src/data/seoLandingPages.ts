@@ -260,7 +260,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'ai-study-assistant',
     navLabel: 'AI Study Assistant',
-    seoTitle: 'AI Study Assistant — Understand Topics & Revise Faster | CONAN AI',
+    seoTitle: 'AI Study Assistant for Students & Exam Revision | CONAN AI',
     seoDescription:
       'Use CONAN AI as your online AI study assistant for structured concept breakdowns, revision notes, formula sheets, and textbook photo analysis.',
     keywords:
@@ -575,7 +575,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'cbse-class-10-ai',
     navLabel: 'CBSE Class 10 AI Tutor',
-    seoTitle: 'CBSE Class 10 AI Tutor — Science, Maths & Board Prep | CONAN AI',
+    seoTitle: 'CBSE Class 10 AI Tutor — Maths, Science & Boards | CONAN AI',
     seoDescription:
       'Prepare for CBSE Class 10 boards with CONAN AI: Class 10 Maths doubt solver, Class 10 Science AI numericals, NCERT revision notes & 1M–5M answer prep.',
     keywords:
@@ -680,7 +680,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'ai-pdf-solver',
     navLabel: 'AI PDF & Notes Solver',
-    seoTitle: 'AI PDF Question Solver, Study Notes & Summarizer | CONAN AI',
+    seoTitle: 'AI PDF Question Solver & Study Notes Maker | CONAN AI',
     seoDescription:
       'Solve NCERT PDF questions, summarize long chapters, and create clean study notes with CONAN AI using PDF page screenshots, text files & Visual Notes.',
     keywords:
@@ -785,7 +785,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'cbse-answer-evaluator',
     navLabel: 'CBSE Answer Evaluator',
-    seoTitle: 'CBSE Answer Evaluation AI & Subjective Answer Checker | CONAN AI',
+    seoTitle: 'CBSE Answer Evaluator & Subjective Checker AI | CONAN AI',
     seoDescription:
       'Check 2-, 3-, 4- & 5-mark practice answers with CONAN AI’s CBSE answer checker. Spot missing NCERT keywords, formula errors & sign mistakes before exams.',
     keywords:

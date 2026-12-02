@@ -138,13 +138,16 @@ export function ContactPage(props: PageCommonProps) {
             </a>
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            <button
-              type="button"
-              onClick={() => props.onNavigatePage('dpdp-compliance')}
+            <a
+              href="/dpdp-compliance"
+              onClick={(e) => {
+                e.preventDefault();
+                props.onNavigatePage('dpdp-compliance');
+              }}
               className="text-slate-300 underline underline-offset-2 hover:text-white"
             >
               Open formal DPDP Data Rights Form
-            </button>
+            </a>
           </p>
         </div>
       </section>

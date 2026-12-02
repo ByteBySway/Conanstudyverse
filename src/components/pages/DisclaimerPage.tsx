@@ -70,13 +70,16 @@ export function DisclaimerPage(props: PageCommonProps) {
           external websites and encourage students and parents to review third-party privacy terms
           independently. To report any inaccurate explanation or inappropriate ad placement, please
           reach out via our{' '}
-          <button
-            type="button"
-            onClick={() => props.onNavigatePage('contact')}
+          <a
+            href="/contact"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('contact');
+            }}
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             Contact Us
-          </button>{' '}
+          </a>{' '}
           page.
         </p>
       </section>

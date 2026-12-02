@@ -193,18 +193,18 @@ export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: Au
             <div className="mb-4 flex justify-center">
               <ConanLogoMark className="h-14 w-14 rounded-2xl shadow-[0_0_30px_rgba(124,107,242,0.26)]" />
             </div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-3xl">
               {mode === 'login'
-                ? 'Welcome back'
+                ? 'Your study desk is waiting.'
                 : mode === 'signup'
-                  ? 'Create your study account'
+                  ? 'Step into a calmer way to study.'
                   : 'Reset your password'}
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-slate-400 sm:text-sm">
               {mode === 'login'
-                ? 'Sign in to continue your private CONAN AI study sessions.'
+                ? 'Pick up right where you left off — private chats, saved derivations, and your weekly momentum.'
                 : mode === 'signup'
-                  ? 'Personalized explanations for Class 6–12 & competitive exams.'
+                  ? 'Free to begin for Classes 6–12. Tailored to your class, your board, and the way you think.'
                   : 'Enter your email and we will send a password reset link.'}
             </p>
           </div>
@@ -412,9 +412,9 @@ export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: Au
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               <span>
                 {mode === 'login'
-                  ? 'Sign In'
+                  ? 'Open My Study Desk'
                   : mode === 'signup'
-                    ? 'Create Account'
+                    ? 'Start Studying Free'
                     : 'Send Reset Link'}
               </span>
             </button>

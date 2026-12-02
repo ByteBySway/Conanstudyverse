@@ -18,6 +18,47 @@ const MERCHANT_UPI_ID = (process.env.CONAN_MERCHANT_UPI_ID || 'mallickhimanshuse
 const MERCHANT_NAME = 'CONAN AI';
 const QR_IMAGE_PATH = '/assets/aistudio/GooglePay_QR_6c925680.png';
 
+function createHubRateLimiter({ windowMs, maxRequests, label }) {
+  const buckets = new Map();
+  return function hubRateLimitMiddleware(req, res, next) {
+    const key = req.authUid ? `uid:${req.authUid}` : `ip:${req.ip || 'unknown'}`;
+    const now = Date.now();
+    const existing = buckets.get(key) || [];
+    const recent = existing.filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxRequests) {
+      res.status(429).json({
+        ok: false,
+        error: `Too many ${label} requests. Please wait a moment and try again.`,
+      });
+      return;
+    }
+    recent.push(now);
+    buckets.set(key, recent);
+    if (buckets.size > 10_000) {
+      buckets.clear();
+    }
+    next();
+  };
+}
+
+const hubSyncLimiter = createHubRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 40,
+  label: 'Student Hub',
+});
+
+const hubStarLimiter = createHubRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 15,
+  label: 'star reward',
+});
+
+const hubPaymentLimiter = createHubRateLimiter({
+  windowMs: 60_000,
+  maxRequests: 8,
+  label: 'profile customization',
+});
+
 async function requireFirebaseAuth(req, res, next) {
   try {
     const authHeader = req.get('authorization') || '';
@@ -86,7 +127,7 @@ export function createStudentHubRouter() {
   });
 
   // Server-authoritative Student Hub sync: badge derivation + IST week reconciliation + customization quote
-  router.post('/hub/sync', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/sync', requireFirebaseAuth, hubSyncLimiter, (req, res) => {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -151,7 +192,7 @@ export function createStudentHubRouter() {
   });
 
   // Public leaderboard verification & PII-stripping projection (Weekly ONLY, Classes 6-12)
-  router.post('/hub/leaderboard/verify', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/leaderboard/verify', requireFirebaseAuth, hubSyncLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const classLevel = typeof body.classLevel === 'string' ? body.classLevel : 'Class 10';
     if (!isLeaderboardClass(classLevel)) {
@@ -179,7 +220,7 @@ export function createStudentHubRouter() {
   });
 
   // Award verified study/quiz/referral stars (updates BOTH lifetimeStars and current IST week stars)
-  router.post('/hub/stars/award', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/stars/award', requireFirebaseAuth, hubStarLimiter, (req, res) => {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -219,7 +260,7 @@ export function createStudentHubRouter() {
   });
 
   // Get transparent ₹0 / ₹5 quote before user confirms a profile change
-  router.post('/hub/profile/quote', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/profile/quote', requireFirebaseAuth, hubSyncLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const quote = globalStudentHubStore.getCustomizationQuote(
       req.authUid,
@@ -239,7 +280,7 @@ export function createStudentHubRouter() {
   });
 
   // Apply 1st free profile name OR 1st free profile picture change
-  router.post('/hub/profile/apply-free', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/profile/apply-free', requireFirebaseAuth, hubPaymentLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const result = globalStudentHubStore.applyFreeFirstChange({
       uid: req.authUid,
@@ -263,7 +304,7 @@ export function createStudentHubRouter() {
   });
 
   // Create idempotent ₹5 order for 2nd+ name or picture change (after user confirms price)
-  router.post('/hub/profile/create-order', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/profile/create-order', requireFirebaseAuth, hubPaymentLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const result = globalStudentHubStore.createPaidCustomizationOrder({
       uid: req.authUid,
@@ -297,7 +338,7 @@ export function createStudentHubRouter() {
   });
 
   // Submit 12-digit UPI UTR for ₹5 customization order (never applies until verified!)
-  router.post('/hub/profile/submit-utr', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/profile/submit-utr', requireFirebaseAuth, hubPaymentLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const result = globalStudentHubStore.submitPaidOrderUtr({
       uid: req.authUid,
@@ -315,7 +356,7 @@ export function createStudentHubRouter() {
   });
 
   // Cryptographic Razorpay signature verification (only when RAZORPAY_KEY_SECRET is configured)
-  router.post('/hub/profile/verify-razorpay', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/profile/verify-razorpay', requireFirebaseAuth, hubPaymentLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const result = globalStudentHubStore.verifyAndApplyPaidOrder({
       orderId: body.orderId,
@@ -336,7 +377,7 @@ export function createStudentHubRouter() {
   });
 
   // Cancel or mark failed without charging or mutating profile
-  router.post('/hub/profile/cancel-order', requireFirebaseAuth, (req, res) => {
+  router.post('/hub/profile/cancel-order', requireFirebaseAuth, hubPaymentLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const result = globalStudentHubStore.cancelOrFailOrder({
       uid: req.authUid,

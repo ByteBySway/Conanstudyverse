@@ -1,3 +1,10 @@
+import {
+  clearModelCooldown,
+  isTransientOverloadError,
+  markModelOverloaded,
+  orderCandidateModels,
+} from './aiRouter.js';
+
 let cachedGenAiModule = undefined;
 
 async function loadGenAiSdk() {
@@ -69,56 +76,82 @@ export async function refineVoiceWording({
     return { refinedText: fallback, correctionsMade: fallback !== raw, usedAi: false };
   }
 
-  try {
-    const ai = new sdk.GoogleGenAI({ apiKey });
-    const schema = {
-      type: sdk.Type?.OBJECT || 'OBJECT',
-      properties: {
-        refinedText: {
-          type: sdk.Type?.STRING || 'STRING',
-          description: 'The cleaned, mistake-free student question with accurate academic wording.',
-        },
-        correctionsMade: {
-          type: sdk.Type?.BOOLEAN || 'BOOLEAN',
-          description: 'Whether spelling, academic terminology, or phrasing mistakes were corrected.',
-        },
+  const ai = new sdk.GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
       },
-      required: ['refinedText', 'correctionsMade'],
-    };
+    },
+  });
 
-    const userPrompt = [
-      `Student Context: ${selectedClass} (${board}) | Speech Locale: ${language}`,
-      `Raw Speech Transcript: "${raw}"`,
-      'Analyze the wordings, fix any speech-recognition or terminology mistakes, and return ONLY the JSON object.',
-    ].join('\n');
-
-    const response = await ai.models.generateContent({
-      model: VOICE_REFINER_MODEL_ID,
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      config: {
-        systemInstruction: VOICE_REFINER_SYSTEM_INSTRUCTION,
-        temperature: 0.1,
-        maxOutputTokens: 320,
-        responseMimeType: 'application/json',
-        responseSchema: schema,
-        ...(sdk.ThinkingLevel ? { thinkingConfig: { thinkingLevel: sdk.ThinkingLevel.LOW } } : {}),
+  const schema = {
+    type: sdk.Type?.OBJECT || 'OBJECT',
+    properties: {
+      refinedText: {
+        type: sdk.Type?.STRING || 'STRING',
+        description: 'The cleaned, mistake-free student question with accurate academic wording.',
       },
-    });
+      correctionsMade: {
+        type: sdk.Type?.BOOLEAN || 'BOOLEAN',
+        description: 'Whether spelling, academic terminology, or phrasing mistakes were corrected.',
+      },
+    },
+    required: ['refinedText', 'correctionsMade'],
+  };
 
-    const responseText = (response?.text || '').trim();
-    if (responseText) {
-      const parsed = JSON.parse(responseText);
-      const refined = typeof parsed?.refinedText === 'string' ? parsed.refinedText.trim() : '';
-      if (refined && refined.length <= 2200) {
-        return {
-          refinedText: refined,
-          correctionsMade: Boolean(parsed.correctionsMade) || refined.toLowerCase() !== raw.toLowerCase(),
-          usedAi: true,
-        };
+  const userPrompt = [
+    `Student Context: ${selectedClass} (${board}) | Speech Locale: ${language}`,
+    `Raw Speech Transcript: "${raw}"`,
+    'Analyze the wordings, fix any speech-recognition or terminology mistakes, and return ONLY the JSON object.',
+  ].join('\n');
+
+  const candidateModels = orderCandidateModels(VOICE_REFINER_MODEL_ID);
+
+  for (const modelId of candidateModels) {
+    try {
+      const thinkingLevel =
+        modelId === 'gemini-3.1-flash-lite'
+          ? (sdk.ThinkingLevel?.MINIMAL ?? 'MINIMAL')
+          : (sdk.ThinkingLevel?.LOW ?? 'LOW');
+
+      const response = await ai.models.generateContent({
+        model: modelId,
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        config: {
+          systemInstruction: VOICE_REFINER_SYSTEM_INSTRUCTION,
+          maxOutputTokens: 1024,
+          abortSignal: AbortSignal.timeout(6500),
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+          ...(sdk.ThinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+        },
+      });
+
+      const responseText = (response?.text || '')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      if (responseText) {
+        const parsed = JSON.parse(responseText);
+        const refined = typeof parsed?.refinedText === 'string' ? parsed.refinedText.trim() : '';
+        if (refined && refined.length <= 2200) {
+          clearModelCooldown(modelId);
+          return {
+            refinedText: refined,
+            correctionsMade:
+              Boolean(parsed.correctionsMade) || refined.toLowerCase() !== raw.toLowerCase(),
+            usedAi: true,
+          };
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (isTransientOverloadError(msg)) {
+        markModelOverloaded(modelId);
       }
     }
-  } catch (err) {
-    console.warn('[CONAN AI Voice Refiner Fallback]', err instanceof Error ? err.message : err);
   }
 
   const fallback = localFallbackCleanup(raw);

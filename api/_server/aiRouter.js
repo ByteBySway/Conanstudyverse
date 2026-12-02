@@ -37,10 +37,52 @@ export const DEFAULT_CONFIG = {
   },
   dailyRequestLimit: 150,
   maxInputChars: 14000,
-  retryAttempts: 2,
+  retryAttempts: 3,
   upstreamTimeoutMs: 45_000,
   chunkIdleTimeoutMs: 22_000,
+  overloadCooldownMs: 120_000,
 };
+
+const modelCooldownUntil = new Map();
+
+export function isTransientOverloadError(message) {
+  return /\b(503|502|504|500)\b|UNAVAILABLE|high demand|overloaded|temporarily unavailable|INTERNAL|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
+    String(message || ''),
+  );
+}
+
+export function markModelOverloaded(modelId, cooldownMs = DEFAULT_CONFIG.overloadCooldownMs) {
+  if (!modelId) return;
+  modelCooldownUntil.set(modelId, Date.now() + cooldownMs);
+}
+
+export function isModelCoolingDown(modelId, nowMs = Date.now()) {
+  const until = modelCooldownUntil.get(modelId);
+  if (!until) return false;
+  if (nowMs >= until) {
+    modelCooldownUntil.delete(modelId);
+    return false;
+  }
+  return true;
+}
+
+export function clearModelCooldown(modelId) {
+  if (modelId) {
+    modelCooldownUntil.delete(modelId);
+  }
+}
+
+export function orderCandidateModels(primaryModel) {
+  const fallbackModel =
+    primaryModel === 'gemini-4-hydrogen' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
+  const primaryCooling = isModelCoolingDown(primaryModel);
+  const fallbackCooling = isModelCoolingDown(fallbackModel);
+
+  if (primaryCooling && !fallbackCooling) {
+    return [fallbackModel, primaryModel];
+  }
+  return Array.from(new Set([primaryModel, fallbackModel]));
+}
 
 const MAX_TELEMETRY_BUFFER = 250;
 const telemetryRingBuffer = [];
@@ -379,162 +421,168 @@ export class GeminiProviderAdapter {
     let thoughtsTokens = 0;
 
     try {
-      if (params.ai) {
-        const stream = await params.ai.models.generateContentStream({
-          model: params.modelId,
-          contents: params.contents,
-          config: {
-            systemInstruction: params.systemInstruction,
-            maxOutputTokens,
-            abortSignal: attemptAbort.signal,
-            ...(!params.disableThinking
-              ? {
-                  thinkingConfig: {
-                    thinkingLevel: toSdkThinkingLevel(compatibleTier, params.sdkThinkingLevel),
-                  },
-                }
-              : {}),
-            ...(params.enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
-          },
-        });
+      try {
+        if (params.ai) {
+          const stream = await params.ai.models.generateContentStream({
+            model: params.modelId,
+            contents: params.contents,
+            config: {
+              systemInstruction: params.systemInstruction,
+              maxOutputTokens,
+              abortSignal: attemptAbort.signal,
+              ...(!params.disableThinking
+                ? {
+                    thinkingConfig: {
+                      thinkingLevel: toSdkThinkingLevel(compatibleTier, params.sdkThinkingLevel),
+                    },
+                  }
+                : {}),
+              ...(params.enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
+            },
+          });
 
-        for await (const chunk of stream) {
-          resetIdleTimer();
-          if (attemptAbort.signal.aborted) break;
+          for await (const chunk of stream) {
+            resetIdleTimer();
+            if (attemptAbort.signal.aborted) break;
 
-          const candidate = chunk.candidates?.[0];
-          if (candidate?.finishReason) {
-            finishReason = String(candidate.finishReason);
-          }
-
-          if (chunk.usageMetadata) {
-            if (typeof chunk.usageMetadata.promptTokenCount === 'number') {
-              promptTokens = chunk.usageMetadata.promptTokenCount;
+            const candidate = chunk.candidates?.[0];
+            if (candidate?.finishReason) {
+              finishReason = String(candidate.finishReason);
             }
-            if (typeof chunk.usageMetadata.cachedContentTokenCount === 'number') {
-              cachedInputTokens = chunk.usageMetadata.cachedContentTokenCount;
-            }
-            if (typeof chunk.usageMetadata.candidatesTokenCount === 'number') {
-              candidatesTokens = chunk.usageMetadata.candidatesTokenCount;
-            }
-            if (typeof chunk.usageMetadata.thoughtsTokenCount === 'number') {
-              thoughtsTokens = chunk.usageMetadata.thoughtsTokenCount;
-            }
-          }
 
-          let delta = '';
-          try {
-            delta = chunk.text || '';
-          } catch {
-            delta = '';
-          }
-          if (delta) {
-            fullText += delta;
-            params.onDelta(delta);
-          }
-        }
-      } else {
-        const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.modelId)}:streamGenerateContent?alt=sse`;
-        const restBody = {
-          contents: params.contents,
-          systemInstruction: {
-            parts: [{ text: params.systemInstruction }],
-          },
-          generationConfig: {
-            maxOutputTokens,
-            ...(!params.disableThinking
-              ? {
-                  thinkingConfig: {
-                    thinkingLevel: compatibleTier,
-                  },
-                }
-              : {}),
-          },
-          ...(params.enableSearch ? { tools: [{ google_search: {} }] } : {}),
-        };
-
-        const restRes = await fetch(restUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': params.apiKey,
-            'User-Agent': 'aistudio-build',
-          },
-          body: JSON.stringify(restBody),
-          signal: attemptAbort.signal,
-        });
-
-        if (!restRes.ok) {
-          const errText = await restRes.text().catch(() => '');
-          throw new Error(`Gemini API HTTP ${restRes.status}: ${errText.slice(0, 240)}`);
-        }
-
-        const reader = restRes.body?.getReader();
-        if (!reader) {
-          throw new Error('Gemini streaming body unavailable.');
-        }
-
-        const decoder = new TextDecoder();
-        let sseBuffer = '';
-
-        const handleSseLine = (rawLine) => {
-          const line = rawLine.trim();
-          if (!line.startsWith('data:')) return;
-          const jsonStr = line.slice(5).trim();
-          if (!jsonStr || jsonStr === '[DONE]') return;
-
-          let parsed;
-          try {
-            parsed = JSON.parse(jsonStr);
-          } catch {
-            return;
-          }
-
-          const candidate = parsed.candidates?.[0];
-          if (candidate?.finishReason) {
-            finishReason = String(candidate.finishReason);
-          }
-
-          if (parsed.usageMetadata) {
-            if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
-              promptTokens = parsed.usageMetadata.promptTokenCount;
-            }
-            if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
-              cachedInputTokens = parsed.usageMetadata.cachedContentTokenCount;
-            }
-            if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
-              candidatesTokens = parsed.usageMetadata.candidatesTokenCount;
-            }
-            if (typeof parsed.usageMetadata.thoughtsTokenCount === 'number') {
-              thoughtsTokens = parsed.usageMetadata.thoughtsTokenCount;
-            }
-          }
-
-          const parts = candidate?.content?.parts;
-          if (Array.isArray(parts)) {
-            for (const part of parts) {
-              if (part && typeof part.text === 'string' && part.text && !part.thought) {
-                fullText += part.text;
-                params.onDelta(part.text);
+            if (chunk.usageMetadata) {
+              if (typeof chunk.usageMetadata.promptTokenCount === 'number') {
+                promptTokens = chunk.usageMetadata.promptTokenCount;
+              }
+              if (typeof chunk.usageMetadata.cachedContentTokenCount === 'number') {
+                cachedInputTokens = chunk.usageMetadata.cachedContentTokenCount;
+              }
+              if (typeof chunk.usageMetadata.candidatesTokenCount === 'number') {
+                candidatesTokens = chunk.usageMetadata.candidatesTokenCount;
+              }
+              if (typeof chunk.usageMetadata.thoughtsTokenCount === 'number') {
+                thoughtsTokens = chunk.usageMetadata.thoughtsTokenCount;
               }
             }
-          }
-        };
 
-        while (true) {
-          const { done, value } = await reader.read();
-          resetIdleTimer();
-          if (done || attemptAbort.signal.aborted) {
-            sseBuffer += decoder.decode();
-            if (sseBuffer.trim()) {
-              for (const l of sseBuffer.split('\n')) handleSseLine(l);
+            let delta = '';
+            try {
+              delta = chunk.text || '';
+            } catch {
+              delta = '';
             }
-            break;
+            if (delta) {
+              fullText += delta;
+              params.onDelta(delta);
+            }
           }
-          sseBuffer += decoder.decode(value, { stream: true });
-          const lines = sseBuffer.split('\n');
-          sseBuffer = lines.pop() || '';
-          for (const l of lines) handleSseLine(l);
+        } else {
+          const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.modelId)}:streamGenerateContent?alt=sse`;
+          const restBody = {
+            contents: params.contents,
+            systemInstruction: {
+              parts: [{ text: params.systemInstruction }],
+            },
+            generationConfig: {
+              maxOutputTokens,
+              ...(!params.disableThinking
+                ? {
+                    thinkingConfig: {
+                      thinkingLevel: compatibleTier,
+                    },
+                  }
+                : {}),
+            },
+            ...(params.enableSearch ? { tools: [{ google_search: {} }] } : {}),
+          };
+
+          const restRes = await fetch(restUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': params.apiKey,
+              'User-Agent': 'aistudio-build',
+            },
+            body: JSON.stringify(restBody),
+            signal: attemptAbort.signal,
+          });
+
+          if (!restRes.ok) {
+            const errText = await restRes.text().catch(() => '');
+            throw new Error(`Gemini API HTTP ${restRes.status}: ${errText.slice(0, 240)}`);
+          }
+
+          const reader = restRes.body?.getReader();
+          if (!reader) {
+            throw new Error('Gemini streaming body unavailable.');
+          }
+
+          const decoder = new TextDecoder();
+          let sseBuffer = '';
+
+          const handleSseLine = (rawLine) => {
+            const line = rawLine.trim();
+            if (!line.startsWith('data:')) return;
+            const jsonStr = line.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') return;
+
+            let parsed;
+            try {
+              parsed = JSON.parse(jsonStr);
+            } catch {
+              return;
+            }
+
+            const candidate = parsed.candidates?.[0];
+            if (candidate?.finishReason) {
+              finishReason = String(candidate.finishReason);
+            }
+
+            if (parsed.usageMetadata) {
+              if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
+                promptTokens = parsed.usageMetadata.promptTokenCount;
+              }
+              if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
+                cachedInputTokens = parsed.usageMetadata.cachedContentTokenCount;
+              }
+              if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
+                candidatesTokens = parsed.usageMetadata.candidatesTokenCount;
+              }
+              if (typeof parsed.usageMetadata.thoughtsTokenCount === 'number') {
+                thoughtsTokens = parsed.usageMetadata.thoughtsTokenCount;
+              }
+            }
+
+            const parts = candidate?.content?.parts;
+            if (Array.isArray(parts)) {
+              for (const part of parts) {
+                if (part && typeof part.text === 'string' && part.text && !part.thought) {
+                  fullText += part.text;
+                  params.onDelta(part.text);
+                }
+              }
+            }
+          };
+
+          while (true) {
+            const { done, value } = await reader.read();
+            resetIdleTimer();
+            if (done || attemptAbort.signal.aborted) {
+              sseBuffer += decoder.decode();
+              if (sseBuffer.trim()) {
+                for (const l of sseBuffer.split('\n')) handleSseLine(l);
+              }
+              break;
+            }
+            sseBuffer += decoder.decode(value, { stream: true });
+            const lines = sseBuffer.split('\n');
+            sseBuffer = lines.pop() || '';
+            for (const l of lines) handleSseLine(l);
+          }
+        }
+      } catch (streamErr) {
+        if (timeoutReason !== 'overall_timeout' && timeoutReason !== 'idle_timeout') {
+          throw streamErr;
         }
       }
 
@@ -606,16 +654,12 @@ export class GeminiProviderAdapter {
         })
       : null;
 
-    const candidateModels = Array.from(
-      new Set([
-        params.model,
-        params.model === 'gemini-4-hydrogen' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen',
-      ]),
-    );
-
+    const candidateModels = orderCandidateModels(params.model);
     let lastError = null;
 
-    for (const candidateModel of candidateModels) {
+    for (let idx = 0; idx < candidateModels.length; idx++) {
+      const candidateModel = candidateModels[idx];
+      const hasNextFallback = idx < candidateModels.length - 1;
       const startMs = Date.now();
       let emittedForAttempt = false;
       const useTools = Boolean(params.enableSearch);
@@ -637,6 +681,7 @@ export class GeminiProviderAdapter {
           },
         });
 
+        clearModelCooldown(candidateModel);
         console.log(
           `[CONAN AI] model=${result.modelUsed} tier=${result.thinkingTierUsed} finish=${result.finishReason} tokens=${result.promptTokens}+${result.candidatesTokens} (${Date.now() - startMs}ms)`,
         );
@@ -646,20 +691,27 @@ export class GeminiProviderAdapter {
         const msg = err instanceof Error ? err.message : String(err);
         const isAuth = /API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(msg);
         const isQuota = /RESOURCE_EXHAUSTED|429/i.test(msg);
+        const isOverloaded = isTransientOverloadError(msg);
         const isClientAbort = Boolean(params.signal?.aborted);
 
-        console.warn(
-          `[CONAN AI WARN] model=${candidateModel} failed (${Date.now() - startMs}ms): ${msg.slice(0, 180)}`,
-        );
+        if (isOverloaded) {
+          markModelOverloaded(candidateModel);
+        }
 
         if (emittedForAttempt || isAuth || isClientAbort) {
+          if (!isClientAbort) {
+            console.warn(
+              `[CONAN AI WARN] model=${candidateModel} aborted/auth failure (${Date.now() - startMs}ms): ${msg.slice(0, 180)}`,
+            );
+          }
           throw err;
         }
 
         const isThinkingErr = /thinking|thinking_config|thinkingLevel/i.test(msg);
         if (
-          (useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|search/i.test(msg))) ||
-          isThinkingErr
+          !isOverloaded &&
+          ((useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|search/i.test(msg))) ||
+            isThinkingErr)
         ) {
           try {
             const withoutToolResult = await this.runSingleAttempt({
@@ -678,10 +730,21 @@ export class GeminiProviderAdapter {
                 params.onDelta(delta);
               },
             });
+            clearModelCooldown(candidateModel);
             return withoutToolResult;
           } catch (toolRetryErr) {
             lastError = toolRetryErr;
           }
+        }
+
+        if (hasNextFallback) {
+          console.log(
+            `[CONAN AI] model=${candidateModel} busy/unavailable (${Date.now() - startMs}ms), failing over to ${candidateModels[idx + 1]}`,
+          );
+        } else {
+          console.warn(
+            `[CONAN AI WARN] all candidate models failed; last=${candidateModel} (${Date.now() - startMs}ms): ${msg.slice(0, 180)}`,
+          );
         }
       }
     }
@@ -809,12 +872,14 @@ export class MultiModelRouter {
         ) {
           break;
         }
-        await new Promise((resolve) => setTimeout(resolve, Math.pow(2, attempts) * 300));
+        const backoffMs = Math.min(2500, Math.pow(2, attempts) * 350 + Math.floor(Math.random() * 200));
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
       }
     }
 
     const rawMessage = lastError instanceof Error ? lastError.message : String(lastError);
     const isQuota = /RESOURCE_EXHAUSTED|429/i.test(rawMessage);
+    const isOverloaded = isTransientOverloadError(rawMessage);
     const isAuth = /API_KEY_INVALID|PERMISSION_DENIED|403|401|not configured/i.test(rawMessage);
 
     recordAiTelemetry({
@@ -834,7 +899,13 @@ export class MultiModelRouter {
       latencyMs: Date.now() - startMs,
       timestampIso: new Date().toISOString(),
       status: isQuota ? 'rate_limited' : 'error',
-      errorCode: isQuota ? '429_QUOTA' : isAuth ? 'AUTH_KEY' : 'UPSTREAM_ERROR',
+      errorCode: isQuota
+        ? '429_QUOTA'
+        : isOverloaded
+          ? '503_OVERLOADED'
+          : isAuth
+            ? 'AUTH_KEY'
+            : 'UPSTREAM_ERROR',
     });
 
     if (isAuth) {
@@ -845,6 +916,11 @@ export class MultiModelRouter {
     if (isQuota) {
       throw new Error(
         'Gemini API quota exceeded for the current key. Please wait a moment and retry.',
+      );
+    }
+    if (isOverloaded) {
+      throw new Error(
+        '503 UNAVAILABLE: CONAN AI models are experiencing temporary high demand. Please retry in a few seconds.',
       );
     }
     throw new Error(rawMessage || 'Unable to get response from CONAN AI.');

@@ -119,6 +119,50 @@ function createOrderReference(planId: ConanPaidPlanId): string {
   return `CONAN${prefix}${suffix}`;
 }
 
+function getPlanPsychologyCopy(plan: ConanPlanOption): {
+  tierIdentity: string;
+  perDayText: string;
+  storyLine: string;
+  anchorCallout: string | null;
+  ctaLabel: string;
+  badgeAwardLabel: string;
+} {
+  const days = Math.max(1, plan.durationDays || 28);
+  const perDay = (plan.priceInr / days).toFixed(2);
+
+  if (plan.id === 'plus_quarterly') {
+    return {
+      tierIdentity: 'Gold Badge · Smartest Value',
+      perDayText: `₹${perDay} / day · ₹25/mo`,
+      storyLine:
+        'Cover an entire school term and pre-boards without ever watching the turn counter.',
+      anchorCallout: 'Just ₹25 more than the 28-day pass — 3× the study days.',
+      ctaLabel: `Claim 3-Month Pass — ₹${plan.priceInr}`,
+      badgeAwardLabel: 'Verified Gold Badge',
+    };
+  }
+  if (plan.id === 'pro_yearly') {
+    return {
+      tierIdentity: 'Platinum Badge · Full Board Year',
+      perDayText: `₹${perDay} / day · 365 Days`,
+      storyLine:
+        'For Class 10, 12 & JEE/NEET learners building a full year of unbroken momentum.',
+      anchorCallout: 'Deepest 14-turn memory + priority Conan Core reasoning all year.',
+      ctaLabel: `Go Platinum for 1 Year — ₹${plan.priceInr}`,
+      badgeAwardLabel: 'Verified Platinum Badge',
+    };
+  }
+  return {
+    tierIdentity: 'Gold Badge · Exam Sprint',
+    perDayText: `₹${perDay} / day`,
+    storyLine:
+      'Built for unit test weeks, rapid chapter revisions, and HD Visual Revision Notes PNGs.',
+    anchorCallout: null,
+    ctaLabel: `Start 28-Day Sprint — ₹${plan.priceInr}`,
+    badgeAwardLabel: 'Verified Gold Badge',
+  };
+}
+
 export function BillingDashboardModal({
   open,
   user,
@@ -522,11 +566,12 @@ export function BillingDashboardModal({
                 id="billing-dashboard-title"
                 className="font-display text-lg font-semibold text-white sm:text-xl"
               >
-                Plans, Direct UPI Payment &amp; Live Tracker
+                Choose Your Study Advantage
               </h2>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Confirm your plan, pay directly via Google Pay or PhonePe UPI, and track your active validity live.
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              Not a recurring subscription trap — a one-time study pass built for calmer exam nights,
+              HD Visual Revision Notes, and verified Gold or Platinum standing.
             </p>
           </div>
           <button
@@ -810,14 +855,17 @@ export function BillingDashboardModal({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
-                  Try Pro Features Free
+                  Feel the Difference Risk-Free
                 </span>
                 <h3 className="font-display text-base font-semibold text-white">
-                  {trialPlan.name} — ₹0 (No Google Pay / PhonePe Needed)
+                  Experience the Full Study Desk — ₹0 for 7 Days
                 </h3>
+                <p className="mt-0.5 text-xs text-slate-300">
+                  No Google Pay, PhonePe, or card required. Reverts safely to Free Starter on Day 8.
+                </p>
               </div>
-              <span className="rounded-lg border border-indigo-300/30 bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-100">
-                {trialPlan.dailyTurnLimit} turns/day · 7 Days
+              <span className="font-mono-tabular text-xs font-medium text-indigo-200">
+                {trialPlan.dailyTurnLimit} turns/day · 7 Days · ₹0
               </span>
             </div>
 
@@ -860,17 +908,17 @@ export function BillingDashboardModal({
             <div>
               <h3 className="font-display text-base font-semibold text-white">
                 {checkoutStep === 'select'
-                  ? 'Step 1: Choose Your Study Pass'
+                  ? 'Step 1: Choose the Pass That Fits Your Exam Goal'
                   : checkoutStep === 'confirm'
-                    ? 'Step 2: Confirm Your Selected Plan'
-                    : 'Step 3: Pay Directly via Google Pay or PhonePe'}
+                    ? 'Step 2: Review & Confirm Before Paying'
+                    : 'Step 3: One-Time Direct UPI Checkout'}
               </h3>
               <p className="text-xs text-slate-400">
                 {checkoutStep === 'select'
-                  ? 'Tap any pass to review full details, confirm, and pay directly via UPI.'
+                  ? 'Every paid pass includes HD Visual Notes-on-Image PNGs, deeper Conan Core steps, and a verified Gold or Platinum badge.'
                   : checkoutStep === 'confirm'
-                    ? 'Verify validity dates, daily limits, and exact INR amount before opening Google Pay or PhonePe.'
-                    : 'Complete payment directly to our UPI account and enter your 12-digit UTR to track activation.'}
+                    ? 'Exact validity dates, daily turn limits, and INR total locked upfront — zero hidden charges or auto-renewals.'
+                    : 'Pay directly via Google Pay or PhonePe UPI and enter your 12-digit UTR to track live activation.'}
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
@@ -914,78 +962,120 @@ export function BillingDashboardModal({
             </div>
           </div>
 
-          {/* STEP 1: PLAN CARDS */}
+          {/* STEP 1: ETHOS / PATHOS / LOGOS FRAMING + PLAN CARDS */}
           {checkoutStep === 'select' && (
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-              {paidPlans.map((plan) => {
-                const isCurrent = effectivePlanId === plan.id;
-                const isBestValue = plan.id === 'plus_quarterly';
+            <>
+              <div className="mt-4 grid grid-cols-1 gap-3 border-y border-white/8 py-3.5 text-xs sm:grid-cols-3">
+                <div>
+                  <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-emerald-300 uppercase">
+                    The Math
+                  </p>
+                  <p className="mt-1 font-medium text-white">₹0.83/day on the 3-Month Pass</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                    3× the duration of the ₹50 pass for just ₹25 more — less than a single pen a week.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-indigo-300 uppercase">
+                    The Experience
+                  </p>
+                  <p className="mt-1 font-medium text-white">Never stall at 11 PM again</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                    Turn tough chapters into HD Visual Revision PNGs, voice doubts, and board-ready steps.
+                  </p>
+                </div>
+                <div>
+                  <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-amber-200 uppercase">
+                    The Guarantee
+                  </p>
+                  <p className="mt-1 font-medium text-white">Zero auto-debit. Verified UPI.</p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                    One-time Google Pay or PhonePe payment — no saved cards, no surprise renewals.
+                  </p>
+                </div>
+              </div>
 
-                return (
-                  <div
-                    key={plan.id}
-                    className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
-                      isBestValue
-                        ? 'border-indigo-400/50 bg-[#121728]'
-                        : 'border-white/10 bg-[#0d111d]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
-                        <span>{plan.badge}</span>
-                        {isCurrent && <span className="text-emerald-300">Active</span>}
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+                {paidPlans.map((plan) => {
+                  const isCurrent = effectivePlanId === plan.id;
+                  const isBestValue = plan.id === 'plus_quarterly';
+                  const copy = getPlanPsychologyCopy(plan);
+
+                  return (
+                    <div
+                      key={plan.id}
+                      className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
+                        isBestValue
+                          ? 'border-indigo-400/55 bg-[#12182d] shadow-[0_14px_40px_rgba(79,70,229,0.18)]'
+                          : 'border-white/10 bg-[#0d111d]'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
+                          <span>{copy.tierIdentity}</span>
+                          {isCurrent && <span className="text-emerald-300">Active</span>}
+                        </div>
+                        <h4 className="mt-1.5 font-display text-base font-semibold text-white">
+                          {plan.name}
+                        </h4>
+                        <div className="mt-2 flex items-baseline gap-2 font-mono-tabular">
+                          <span className="font-display text-2xl font-bold text-white">
+                            ₹{plan.priceInr}
+                          </span>
+                          <span className="text-xs font-medium text-emerald-300">
+                            {copy.perDayText}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-400">
+                          One-time · {formatDurationLabel(plan.durationDays)} · {plan.dailyTurnLimit}{' '}
+                          turns/day
+                        </p>
+
+                        {copy.anchorCallout && (
+                          <p className="mt-2.5 border-t border-indigo-300/20 pt-2 text-[11px] font-medium leading-relaxed text-indigo-200">
+                            {copy.anchorCallout}
+                          </p>
+                        )}
+
+                        <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                          {copy.storyLine}
+                        </p>
+
+                        <ul className="mt-3.5 space-y-2 border-t border-white/8 pt-3.5 text-xs text-slate-300">
+                          {plan.highlights.map((item) => (
+                            <li key={item} className="flex items-start gap-2">
+                              <Check
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300"
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                      <h4 className="mt-1.5 font-display text-base font-semibold text-white">
-                        {plan.name}
-                      </h4>
-                      <div className="mt-2 flex items-baseline gap-1.5 font-mono-tabular">
-                        <span className="font-display text-2xl font-bold text-white">
-                          ₹{plan.priceInr}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          / {formatDurationLabel(plan.durationDays)}
-                        </span>
+
+                      <div className="mt-5">
+                        <button
+                          type="button"
+                          disabled={isCurrent}
+                          onClick={() => handleSelectPlanForConfirm(plan.id as ConanPaidPlanId)}
+                          className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                            isBestValue
+                              ? 'bg-white text-slate-950 hover:bg-indigo-100'
+                              : 'border border-white/18 bg-white/[0.08] text-white hover:bg-white/[0.15]'
+                          }`}
+                        >
+                          <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span className="whitespace-nowrap">
+                            {isCurrent ? 'Currently Active' : copy.ctaLabel}
+                          </span>
+                        </button>
                       </div>
-                      <p className="mt-1 font-mono-tabular text-[11px] text-slate-400">
-                        {plan.dailyTurnLimit} turns/day · {plan.dailyCoreTurnLimit} Core/day
-                      </p>
-
-                      <ul className="mt-4 space-y-2 text-xs text-slate-300">
-                        {plan.highlights.map((item) => (
-                          <li key={item} className="flex items-start gap-2">
-                            <Check
-                              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300"
-                              aria-hidden="true"
-                            />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
                     </div>
-
-                    <div className="mt-5">
-                      <button
-                        type="button"
-                        disabled={isCurrent}
-                        onClick={() => handleSelectPlanForConfirm(plan.id as ConanPaidPlanId)}
-                        className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                          isBestValue
-                            ? 'bg-white text-slate-950 hover:bg-indigo-100'
-                            : 'border border-white/18 bg-white/[0.08] text-white hover:bg-white/[0.15]'
-                        }`}
-                      >
-                        <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="whitespace-nowrap">
-                          {isCurrent
-                            ? 'Currently Active'
-                            : `Choose ₹${plan.priceInr} (${plan.durationDays || 28} Days)`}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </>
           )}
 
           {/* STEP 2: CONFIRM PLAN DETAILS */}
@@ -994,13 +1084,15 @@ export function BillingDashboardModal({
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
                   <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
-                    Confirm Plan Order
+                    Confirm Your Study Pass
                   </span>
                   <h4 className="mt-1 font-display text-xl font-bold text-white">
                     {selectedPlanOption.name}
                   </h4>
-                  <p className="mt-1 text-xs text-slate-400">
-                    One-time payment via Google Pay or PhonePe UPI. No auto-renewal or mandate.
+                  <p className="mt-1 text-xs text-slate-300">
+                    One-time Google Pay or PhonePe UPI payment ·{' '}
+                    {getPlanPsychologyCopy(selectedPlanOption).badgeAwardLabel} included · Zero
+                    auto-renewal or saved mandate.
                   </p>
                 </div>
                 <div className="text-right font-mono-tabular">

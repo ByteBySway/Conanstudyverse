@@ -408,9 +408,10 @@ export class StudentHubStore {
     let existing = this.students.get(uid);
     if (!existing) {
       const weekInfo = getIstWeekInfo(nowMs);
+      const nameCheck = validateDisplayName(seed.displayName);
       existing = {
         uid,
-        displayName: seed.displayName || 'Student',
+        displayName: nameCheck.ok ? nameCheck.value : 'Student',
         photoUrl: validateProfilePhoto(seed.photoUrl).ok ? seed.photoUrl : 'preset:nebula',
         classLevel: isLeaderboardClass(seed.classLevel) ? seed.classLevel : 'Class 10',
         lifetimeStars: Math.max(0, Math.floor(Number(seed.lifetimeStars) || 0)),
@@ -418,9 +419,13 @@ export class StudentHubStore {
         currentWeekKey: seed.currentWeekKey || weekInfo.weekKey,
         nameChangeCount: Math.max(0, Math.floor(Number(seed.nameChangeCount) || 0)),
         avatarChangeCount: Math.max(0, Math.floor(Number(seed.avatarChangeCount) || 0)),
-        quizHistory: Array.isArray(seed.quizHistory) ? [...seed.quizHistory] : [],
-        referralHistory: Array.isArray(seed.referralHistory) ? [...seed.referralHistory] : [],
+        quizHistory: Array.isArray(seed.quizHistory) ? [...seed.quizHistory].slice(0, 25) : [],
+        referralHistory: Array.isArray(seed.referralHistory) ? [...seed.referralHistory].slice(0, 25) : [],
       };
+      if (this.students.size >= 10_000) {
+        const oldestKey = this.students.keys().next().value;
+        if (oldestKey) this.students.delete(oldestKey);
+      }
       this.students.set(uid, existing);
     }
 
@@ -638,6 +643,14 @@ export class StudentHubStore {
       updatedAtIso: nowIso,
     };
 
+    if (this.orders.size >= 10_000) {
+      const oldestOrder = this.orders.keys().next().value;
+      if (oldestOrder) this.orders.delete(oldestOrder);
+    }
+    if (this.idempotencyIndex.size >= 10_000) {
+      const oldestKey = this.idempotencyIndex.keys().next().value;
+      if (oldestKey) this.idempotencyIndex.delete(oldestKey);
+    }
     this.orders.set(orderId, order);
     this.idempotencyIndex.set(scopedKey, orderId);
 

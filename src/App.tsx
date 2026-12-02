@@ -32,9 +32,9 @@ function lazyWithRetry<T extends ComponentType<any>>(
   });
 }
 
-const SubjectFlashcardsSection = lazyWithRetry(() =>
-  import('./components/SubjectFlashcardsSection').then((m) => ({
-    default: m.SubjectFlashcardsSection,
+const ConanVerseSection = lazyWithRetry(() =>
+  import('./components/ConanVerseSection').then((m) => ({
+    default: m.ConanVerseSection,
   })),
 );
 
@@ -89,7 +89,7 @@ const SeoLandingPage = lazyWithRetry(() =>
 type NavigableView = PublicPageView | 'auth' | 'chat';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
-  return <div aria-hidden="true" className={`w-full bg-[#03050c] ${heightClass}`} />;
+  return <div aria-hidden="true" className={`w-full bg-[#010205] ${heightClass}`} />;
 }
 
 export default function App() {
@@ -209,9 +209,14 @@ export default function App() {
   }, [authReady, authUser, profileRetrySeed]);
 
   const scrollToSection = useCallback(
-    (sectionId: string) => {
+    (sectionId: string, attempt = 0) => {
       const target = document.getElementById(sectionId);
-      if (!target) return;
+      if (!target) {
+        if (attempt < 12) {
+          window.setTimeout(() => scrollToSection(sectionId, attempt + 1), 80);
+        }
+        return;
+      }
       target.scrollIntoView({
         behavior: reducedMotion ? 'auto' : 'smooth',
         block: 'start',
@@ -224,9 +229,9 @@ export default function App() {
     (sectionId: string) => {
       if (route.view !== 'home') {
         navigateToView('home');
-        window.setTimeout(() => scrollToSection(sectionId), 120);
+        window.setTimeout(() => scrollToSection(sectionId, 0), 80);
       } else {
-        scrollToSection(sectionId);
+        scrollToSection(sectionId, 0);
       }
     },
     [navigateToView, route.view, scrollToSection],
@@ -293,6 +298,26 @@ export default function App() {
               className="hover:text-white"
             >
               AI for Students
+            </a>
+            <a
+              href="/cbse-class-10-ai"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('cbse-class-10-ai');
+              }}
+              className="hover:text-white"
+            >
+              CBSE Class 10 AI Tutor
+            </a>
+            <a
+              href="/ai-study-assistant"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('ai-study-assistant');
+              }}
+              className="hover:text-white"
+            >
+              AI Study Assistant
             </a>
             <a
               href="/cbse-ai-tutor"
@@ -443,7 +468,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-      <div className="min-h-screen bg-[#03050c] text-[#f5f7ff]">
+      <div className="min-h-screen bg-[#010205] text-[#f5f7ff]">
         <ConanNavbar
           activeView="home"
           onNavigatePage={navigateToPublicPage}
@@ -458,10 +483,10 @@ export default function App() {
             onGoWithConan={handleGoWithConan}
           />
 
-          <Suspense fallback={<SectionSkeleton heightClass="min-h-[720px]" />}>
-            <SubjectFlashcardsSection
+          <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
+            <ConanVerseSection
               reducedMotion={reducedMotion}
-              highlightedBookSubject={null}
+              onExploreConanVerse={handleGoWithConan}
             />
           </Suspense>
 

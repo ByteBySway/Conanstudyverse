@@ -15,6 +15,7 @@ interface PageCommonProps {
 const TOC = [
   { id: 'overview', label: 'Why CBSE Students Use CONAN AI' },
   { id: 'class-guides', label: 'Class 6–12 CBSE & NCERT Guides' },
+  { id: 'specialized-tools', label: 'Specialized CBSE AI Tools' },
   { id: 'subjects-covered', label: 'Subjects & Board Alignment' },
   { id: 'hinglish-support', label: 'English, Hindi & Hinglish' },
   { id: 'faqs', label: 'CBSE AI Tutor FAQs' },
@@ -97,6 +98,75 @@ export function CbseAiTutorPage(props: PageCommonProps) {
                 <span>View {guide.classLabel} chapters &amp; tips</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
               </span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section id="specialized-tools" className="scroll-mt-24 space-y-5 border-t border-white/10 pt-8">
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+            Specialized CBSE &amp; NCERT AI Study Tools
+          </h2>
+          <p className="mt-2 text-sm leading-7 text-slate-400">
+            Jump straight into focused workflows for Class 10 boards, step-by-step homework solving,
+            PDF page analysis, and subjective answer checking.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          {(
+            [
+              {
+                view: 'cbse-class-10-ai' as PublicPageView,
+                title: 'CBSE Class 10 AI Tutor',
+                desc: 'Board exam Maths, Science numericals, Optics sign convention & 1M–5M answers.',
+              },
+              {
+                view: 'cbse-answer-evaluator' as PublicPageView,
+                title: 'CBSE Answer Evaluator',
+                desc: 'Check written or handwritten 2-, 3-, 4- & 5-mark answers for missing NCERT keywords.',
+              },
+              {
+                view: 'ai-pdf-solver' as PublicPageView,
+                title: 'AI PDF & Notes Solver',
+                desc: 'Solve NCERT PDF screenshots, summarize chapters & export Visual Notes.',
+              },
+              {
+                view: 'ai-homework-helper' as PublicPageView,
+                title: 'AI Homework Helper',
+                desc: 'Step-by-step LaTeX derivations, equation balancing & formula verification.',
+              },
+              {
+                view: 'ai-study-assistant' as PublicPageView,
+                title: 'AI Study Assistant',
+                desc: 'Structured 6-step Teaching Engine, Voice-to-Text doubts & revision sheets.',
+              },
+              {
+                view: 'free-ai-chatbot' as PublicPageView,
+                title: 'Free AI Chatbot (₹0 Starter)',
+                desc: '8 daily study turns forever at ₹0 plus optional ₹50 one-time UPI passes.',
+              },
+            ] as const
+          ).map((tool) => (
+            <a
+              key={tool.view}
+              href={`/${tool.view}`}
+              onClick={(e) => {
+                e.preventDefault();
+                props.onNavigatePage(tool.view);
+              }}
+              className="group rounded-2xl border border-white/10 bg-[#070b18] p-4 transition-colors hover:border-indigo-400/45 hover:bg-[#0a1024]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-display text-base font-semibold text-white group-hover:text-indigo-200">
+                  {tool.title}
+                </h3>
+                <ArrowRight
+                  className="h-4 w-4 shrink-0 text-indigo-300 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-1.5 text-xs leading-6 text-slate-400">{tool.desc}</p>
             </a>
           ))}
         </div>

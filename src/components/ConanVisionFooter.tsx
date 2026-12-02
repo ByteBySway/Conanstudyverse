@@ -6,20 +6,18 @@ import { ConanLogoMark } from './ConanLogoMark';
 
 interface ConanSiteFooterProps {
   onNavigatePage: (view: PublicPageView) => void;
-  onNavigateHomeSection: (sectionId: string) => void;
-  onOpenWorkspace: () => void;
+  onNavigateHomeSection?: (sectionId: string) => void;
+  onOpenWorkspace?: () => void;
 }
 
 export function ConanSiteFooter({
   onNavigatePage,
-  onNavigateHomeSection,
-  onOpenWorkspace,
 }: ConanSiteFooterProps) {
   const linkClass =
     'text-sm text-slate-400 transition-colors hover:text-white';
 
   return (
-    <footer className="border-t border-white/10 bg-[#03050c] text-slate-400">
+    <footer className="border-t border-white/10 bg-[#010205] text-slate-400">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}
@@ -173,7 +171,19 @@ export function ConanSiteFooter({
                   }}
                   className={linkClass}
                 >
-                  Class 10 &amp; 12 Syllabus Guides
+                  Class 10 CBSE Guide
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/class-12-cbse"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('class-12-cbse');
+                  }}
+                  className={linkClass}
+                >
+                  Class 12 CBSE Guide
                 </a>
               </li>
             </ul>
@@ -310,11 +320,11 @@ export function ConanVisionFooter({
   onOpenWorkspace,
 }: ConanVisionFooterProps) {
   return (
-    <div id="vision" className="relative overflow-hidden border-t border-white/8 bg-[#03050c]">
+    <div id="vision" className="relative overflow-hidden border-t border-white/8 bg-[#010205]">
       <section aria-labelledby="vision-heading" className="relative py-24 sm:py-32">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_45%,rgba(124,107,242,0.12),rgba(59,130,246,0.06)_42%,transparent_75%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_45%,rgba(99,102,241,0.08),rgba(59,130,246,0.03)_42%,transparent_75%)]"
         />
 
         <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
@@ -324,27 +334,24 @@ export function ConanVisionFooter({
             viewport={{ once: true, amount: 0.35 }}
             transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="mx-auto mb-8 h-px w-20 bg-gradient-to-r from-transparent via-indigo-300/60 to-transparent" />
-
             <h2
               id="vision-heading"
               className="font-display text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-5xl"
             >
-              Learn without limits.
+              Start learning with CONAN AI.
             </h2>
 
-            <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              One dependable companion for every subject, from daily homework doubts to board exam
-              revision.
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">
+              Ask your first question by text, voice, or photo.
             </p>
 
-            <div className="mt-10 flex flex-wrap justify-center gap-3">
+            <div className="mt-9 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={onOpenWorkspace}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-white px-6 py-2.5 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
               >
-                Open Study Workspace
+                Open CONAN AI
               </button>
               <button
                 type="button"

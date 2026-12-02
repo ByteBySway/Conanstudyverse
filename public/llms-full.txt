@@ -3,7 +3,7 @@
 Canonical Origin: https://conanstudy.co.in
 Region: India (IN)
 Primary Languages: English (en-IN), Hindi (hi-IN), Hinglish
-Last Updated: 2026-11-30
+Last Updated: 2026-12-02
 
 ## 1. Entity Summary
 CONAN AI (operated under ConanStudyVerse at https://conanstudy.co.in) is an Indian AI educational platform and study companion engineered specifically for school students from Class 6 to Class 12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, alongside foundation and competitive exam learners preparing for JEE Main, NEET UG, and CUET.
