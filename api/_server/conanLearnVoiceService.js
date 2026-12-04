@@ -1,0 +1,402 @@
+import { getSharedGenAiClient } from './aiRouter.js';
+
+const PREBUILT_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+const VOICE_ANALYSIS_MODEL = 'gemini-4-hydrogen';
+const TTS_STYLE_MODEL = 'gemini-3.8-flash-tts';
+const TTS_FAST_MODEL = 'gemini-3.8-flash-lite-tts';
+const VOICE_ANALYSIS_TIMEOUT_MS = 28_000;
+const TTS_TIMEOUT_MS = 30_000;
+const ELEVENLABS_TIMEOUT_MS = 25_000;
+
+let cachedTtsClient = null;
+let cachedTtsApiKey = '';
+
+async function getTtsGenAiClient(apiKey) {
+  const normalizedKey = String(apiKey || '').trim();
+  if (!normalizedKey) {
+    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  }
+  if (cachedTtsClient && cachedTtsApiKey === normalizedKey) {
+    return cachedTtsClient;
+  }
+  const mod = await import('@google/genai');
+  const GoogleGenAI = mod.GoogleGenAI || mod.default?.GoogleGenAI;
+  if (!GoogleGenAI) {
+    throw new Error('GoogleGenAI SDK export unavailable.');
+  }
+  cachedTtsClient = new GoogleGenAI({
+    apiKey: normalizedKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+  cachedTtsApiKey = normalizedKey;
+  return cachedTtsClient;
+}
+
+function getGeminiApiKey() {
+  return String(process.env.GEMINI_API_KEY || '').trim();
+}
+
+function getElevenLabsConfig() {
+  const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  const voiceId = String(process.env.ELEVENLABS_VOICE_ID || '').trim();
+  const ownerVoiceName =
+    String(process.env.CONAN_OWNER_VOICE_NAME || 'My Voice')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40) || 'My Voice';
+  const voiceIdValid = /^[A-Za-z0-9_-]{8,64}$/.test(voiceId);
+  return {
+    configured: Boolean(apiKey && voiceIdValid),
+    apiKey,
+    voiceId,
+    ownerVoiceName,
+  };
+}
+
+export function getLearnVoiceCapabilities() {
+  const eleven = getElevenLabsConfig();
+  const geminiReady = Boolean(getGeminiApiKey());
+  return {
+    cloneConfigured: eleven.configured,
+    neuralTtsAvailable: geminiReady || eleven.configured,
+    ownerVoiceName: eleven.ownerVoiceName,
+  };
+}
+
+function cleanSpeechText(raw) {
+  return String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\$\$([\s\S]*?)\$\$/g, ' $1 ')
+    .replace(/\$([^$]+)\$/g, ' $1 ')
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '$1 over $2')
+    .replace(/\\sqrt\{([^}]+)\}/g, 'square root of $1')
+    .replace(/\\times|\\cdot/g, ' times ')
+    .replace(/\\pi/g, ' pi ')
+    .replace(/\\theta/g, ' theta ')
+    .replace(/\\Delta/g, ' delta ')
+    .replace(/\\rightarrow/g, ' gives ')
+    .replace(/\\le/g, ' less than or equal to ')
+    .replace(/\\ge/g, ' greater than or equal to ')
+    .replace(/[_*^#`~]/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 1600);
+}
+
+function extractJsonObject(raw) {
+  const text = String(raw || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(text);
+  } catch {
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(text.slice(start, end + 1));
+    }
+    throw new Error('Could not parse voice analysis JSON.');
+  }
+}
+
+export async function analyzeUserVoiceSample({ audioBase64, audioMimeType, label }) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  }
+
+  const cleanLabel =
+    String(label || 'My Voice')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 36) || 'My Voice';
+
+  const promptText = [
+    'Listen carefully to this short voice sample of a teacher/student speaking.',
+    'Choose the closest matching prebuilt voice from this exact list:',
+    '- "Puck": upbeat, friendly, youthful male voice',
+    '- "Charon": calm, deeper, steady male voice',
+    '- "Fenrir": energetic, expressive, clear male voice',
+    '- "Kore": firm, clear, articulate female voice',
+    '- "Zephyr": bright, warm, approachable female voice',
+    '',
+    'Return ONLY a strict JSON object with these exact keys:',
+    '{',
+    '  "voiceName": "Puck" | "Charon" | "Kore" | "Fenrir" | "Zephyr",',
+    '  "stylePrompt": "Concise 10-24 word vocal delivery direction describing pace, warmth, tone, accent (e.g. Indian English / Hinglish), and energy so a TTS narrator sounds as close as possible to this speaker.",',
+    '  "summary": "Short 6-14 word friendly summary of the detected vocal tone (e.g. Warm, natural Indian conversational tone at a steady pace)."',
+    '}',
+    'Do not include markdown fences or extra text.',
+  ].join('\n');
+
+  const clientWrap = await getSharedGenAiClient(apiKey);
+  let rawText = '';
+
+  const parts = [
+    {
+      inlineData: {
+        mimeType: audioMimeType,
+        data: audioBase64,
+      },
+    },
+    { text: promptText },
+  ];
+
+  if (clientWrap?.ai?.models?.generateContent) {
+    const response = await Promise.race([
+      clientWrap.ai.models.generateContent({
+        model: VOICE_ANALYSIS_MODEL,
+        contents: [{ role: 'user', parts }],
+        config: {
+          responseMimeType: 'application/json',
+          thinkingConfig: { thinkingLevel: 'LOW' },
+        },
+      }),
+      new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error('Voice analysis took too long to respond.')),
+          VOICE_ANALYSIS_TIMEOUT_MS,
+        ),
+      ),
+    ]);
+    rawText =
+      response?.text ||
+      response?.candidates?.[0]?.content?.parts
+        ?.filter((p) => typeof p?.text === 'string' && !p?.thought)
+        .map((p) => p.text)
+        .join('') ||
+      '';
+  } else {
+    const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      VOICE_ANALYSIS_MODEL,
+    )}:generateContent`;
+    const restRes = await fetch(restUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+        'User-Agent': 'aistudio-build',
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          thinkingConfig: { thinkingLevel: 'LOW' },
+        },
+      }),
+      signal: AbortSignal.timeout(VOICE_ANALYSIS_TIMEOUT_MS),
+    });
+    if (!restRes.ok) {
+      const errText = await restRes.text().catch(() => '');
+      throw new Error(`Voice analysis REST ${restRes.status}: ${errText.slice(0, 180)}`);
+    }
+    const restJson = await restRes.json();
+    rawText =
+      restJson?.candidates?.[0]?.content?.parts
+        ?.filter((p) => typeof p?.text === 'string' && !p?.thought)
+        .map((p) => p.text)
+        .join('') || '';
+  }
+
+  let parsed = null;
+  try {
+    parsed = extractJsonObject(rawText);
+  } catch {
+    parsed = null;
+  }
+
+  const voiceName = PREBUILT_VOICES.has(parsed?.voiceName) ? parsed.voiceName : 'Puck';
+  const stylePrompt =
+    typeof parsed?.stylePrompt === 'string' && parsed.stylePrompt.trim()
+      ? parsed.stylePrompt.replace(/\s+/g, ' ').trim().slice(0, 220)
+      : 'Warm, natural Indian conversational tutor tone at a clear, relaxed speaking pace.';
+  const summary =
+    typeof parsed?.summary === 'string' && parsed.summary.trim()
+      ? parsed.summary.replace(/\s+/g, ' ').trim().slice(0, 140)
+      : 'Matched your natural tone, clarity, and pacing.';
+
+  return {
+    ok: true,
+    profile: {
+      label: cleanLabel,
+      voiceName,
+      stylePrompt,
+      summary,
+    },
+  };
+}
+
+async function synthesizeWithElevenLabs({ text, apiKey, voiceId }) {
+  const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'audio/mpeg',
+      'xi-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      text,
+      model_id: 'eleven_multilingual_v2',
+      voice_settings: {
+        stability: 0.48,
+        similarity_boost: 0.82,
+        style: 0.25,
+        use_speaker_boost: true,
+      },
+    }),
+    signal: AbortSignal.timeout(ELEVENLABS_TIMEOUT_MS),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`ElevenLabs ${res.status}: ${errText.slice(0, 180)}`);
+  }
+
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length) {
+    throw new Error('ElevenLabs returned empty audio.');
+  }
+  return {
+    ok: true,
+    audioBase64: buf.toString('base64'),
+    mimeType: 'audio/mpeg',
+    engine: 'owner_clone',
+  };
+}
+
+function buildDefaultTutorStyle(language) {
+  if (language === 'hindi') {
+    return 'Friendly, clear Indian teacher speaking natural Hindi with a warm, patient, easy-to-follow pace.';
+  }
+  if (language === 'english') {
+    return 'Friendly, articulate Indian tutor speaking clear English with warm, calm emphasis on key concepts.';
+  }
+  return 'Friendly, natural Indian tutor speaking conversational Hinglish with a warm, patient, encouraging pace.';
+}
+
+async function callGeminiTtsOnce({ ttsAi, model, text, voiceName, stylePrompt }) {
+  const config = {
+    responseModalities: ['AUDIO'],
+    speechConfig: {
+      voiceConfig: {
+        prebuiltVoiceConfig: {
+          voiceName,
+        },
+      },
+    },
+  };
+
+  if (model === TTS_STYLE_MODEL && stylePrompt) {
+    config.speechMetadata = {
+      style: stylePrompt,
+    };
+  }
+
+  const response = await Promise.race([
+    ttsAi.models.generateContent({
+      model,
+      contents: text,
+      config,
+    }),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Neural TTS took too long to respond.')), TTS_TIMEOUT_MS),
+    ),
+  ]);
+
+  const parts = response?.candidates?.[0]?.content?.parts || [];
+  const audioPart = parts.find((p) => p?.inlineData?.data);
+  const audioBase64 = audioPart?.inlineData?.data || '';
+  const mimeType = audioPart?.inlineData?.mimeType || 'audio/wav';
+
+  if (!audioBase64) {
+    throw new Error(`Gemini TTS (${model}) returned empty audio.`);
+  }
+
+  return {
+    ok: true,
+    audioBase64,
+    mimeType,
+    engine: 'gemini_neural',
+    voiceUsed: voiceName,
+    modelUsed: model,
+  };
+}
+
+export async function synthesizeLearnSpeech({
+  text,
+  language = 'hinglish',
+  voiceSource = 'studio_ai',
+  voiceName,
+  stylePrompt,
+}) {
+  const cleanedText = cleanSpeechText(text);
+  if (!cleanedText) {
+    throw new Error('No speakable text provided.');
+  }
+
+  const eleven = getElevenLabsConfig();
+
+  // 1. Exact server-side cloned voice (ElevenLabs) when requested & configured
+  if (voiceSource === 'owner_clone' && eleven.configured) {
+    try {
+      return await synthesizeWithElevenLabs({
+        text: cleanedText,
+        apiKey: eleven.apiKey,
+        voiceId: eleven.voiceId,
+      });
+    } catch (err) {
+      const safeMsg = String(err?.message || err || '').slice(0, 160);
+      console.warn('[CONAN LEARN TTS] Owner clone failed, falling back to Gemini neural TTS:', safeMsg);
+    }
+  }
+
+  // 2. Gemini 3.8 Neural TTS (free-tier, returns complete 24kHz WAV directly)
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is not configured on the server.');
+  }
+
+  const ttsAi = await getTtsGenAiClient(apiKey);
+  const safeVoice = PREBUILT_VOICES.has(voiceName) ? voiceName : 'Puck';
+  const cleanStyle =
+    typeof stylePrompt === 'string' && stylePrompt.trim()
+      ? stylePrompt.replace(/\s+/g, ' ').trim().slice(0, 220)
+      : buildDefaultTutorStyle(language);
+
+  const attemptOrder =
+    voiceSource === 'my_match'
+      ? [
+          { model: TTS_STYLE_MODEL, style: cleanStyle },
+          { model: TTS_FAST_MODEL, style: '' },
+        ]
+      : [
+          { model: TTS_FAST_MODEL, style: '' },
+          { model: TTS_STYLE_MODEL, style: cleanStyle },
+        ];
+
+  let lastErr = null;
+  for (const attempt of attemptOrder) {
+    try {
+      return await callGeminiTtsOnce({
+        ttsAi,
+        model: attempt.model,
+        text: cleanedText,
+        voiceName: safeVoice,
+        stylePrompt: attempt.style,
+      });
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr || new Error('Neural voice synthesis failed.');
+}

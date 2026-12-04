@@ -8,13 +8,22 @@ import {
   LayoutGrid,
   Loader2,
   MessageSquare,
+  Mic,
+  Play,
   RotateCcw,
+  Square,
+  Trash2,
   Volume2,
   XCircle,
 } from 'lucide-react';
 import { useLearnSpeech } from '../../hooks/useLearnSpeech';
 import { useVoiceToText } from '../../hooks/useVoiceToText';
 import { requestConanLearnTeach } from '../../lib/conanLearnClient';
+import {
+  deleteLessonVoiceBlob,
+  getLessonVoiceBlob,
+  saveLessonVoiceBlob,
+} from '../../lib/customVoiceStore';
 import type { ConanBoard, ConanClassLevel } from '../../types/conan';
 import type {
   CapturedDocumentSelection,
@@ -30,6 +39,7 @@ import { ConanMarkdownRenderer } from '../ConanMarkdownRenderer';
 import { LearnDocumentViewer } from './LearnDocumentViewer';
 import { LearnTeachingBoard } from './LearnTeachingBoard';
 import { LearnVoiceControls } from './LearnVoiceControls';
+import { MyVoiceModal } from './MyVoiceModal';
 
 const TEACHING_MODES: ReadonlyArray<{
   id: LearnTeachingMode;
@@ -156,13 +166,129 @@ export function ConanLearnWorkspace({
     studentDisplayLabel: string;
   } | null>(null);
 
+  const [isMyVoiceOpen, setIsMyVoiceOpen] = useState(false);
+  const [recordingTurnId, setRecordingTurnId] = useState<string | null>(null);
+  const [customRecordedTurns, setCustomRecordedTurns] = useState<Record<string, boolean>>({});
+
   const abortRef = useRef<AbortController | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement>(null);
   const turnsRef = useRef(turns);
   turnsRef.current = turns;
 
+  const turnRecorderRef = useRef<MediaRecorder | null>(null);
+  const turnStreamRef = useRef<MediaStream | null>(null);
+  const turnChunksRef = useRef<Blob[]>([]);
+
   const speech = useLearnSpeech(language);
   const voiceInput = useVoiceToText();
+
+  const stopTurnVoiceRecorder = useCallback(() => {
+    if (turnRecorderRef.current && turnRecorderRef.current.state !== 'inactive') {
+      try {
+        turnRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    if (turnStreamRef.current) {
+      for (const track of turnStreamRef.current.getTracks()) {
+        track.stop();
+      }
+      turnStreamRef.current = null;
+    }
+    setRecordingTurnId(null);
+  }, []);
+
+  const handleToggleTurnVoiceRecord = useCallback(
+    async (turnId: string) => {
+      if (recordingTurnId === turnId) {
+        stopTurnVoiceRecorder();
+        return;
+      }
+      stopTurnVoiceRecorder();
+      speech.stop();
+      setLearnError('');
+
+      if (
+        typeof navigator === 'undefined' ||
+        !navigator.mediaDevices?.getUserMedia ||
+        typeof MediaRecorder === 'undefined'
+      ) {
+        setLearnError('Microphone recording is not supported in this browser.');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+        });
+        turnStreamRef.current = stream;
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : '';
+        const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        turnRecorderRef.current = recorder;
+        turnChunksRef.current = [];
+
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            turnChunksRef.current.push(ev.data);
+          }
+        };
+        recorder.onstop = () => {
+          const blob = new Blob(turnChunksRef.current, {
+            type: recorder.mimeType || mime || 'audio/webm',
+          });
+          turnChunksRef.current = [];
+          if (turnStreamRef.current) {
+            for (const track of turnStreamRef.current.getTracks()) {
+              track.stop();
+            }
+            turnStreamRef.current = null;
+          }
+          setRecordingTurnId(null);
+          if (blob.size > 0) {
+            void saveLessonVoiceBlob(turnId, blob).then(() => {
+              setCustomRecordedTurns((prev) => ({ ...prev, [turnId]: true }));
+            });
+          }
+        };
+
+        recorder.start(250);
+        setRecordingTurnId(turnId);
+      } catch {
+        setLearnError('Microphone permission denied. Please allow mic access to record your voice.');
+      }
+    },
+    [recordingTurnId, speech, stopTurnVoiceRecorder],
+  );
+
+  const handlePlayTurnCustomVoice = useCallback(
+    async (turnId: string) => {
+      const blob = await getLessonVoiceBlob(turnId);
+      if (blob) {
+        speech.speakAudioBlob(blob, 'My recorded explanation');
+      } else {
+        setCustomRecordedTurns((prev) => {
+          const next = { ...prev };
+          delete next[turnId];
+          return next;
+        });
+      }
+    },
+    [speech],
+  );
+
+  const handleDeleteTurnCustomVoice = useCallback(async (turnId: string) => {
+    await deleteLessonVoiceBlob(turnId);
+    setCustomRecordedTurns((prev) => {
+      const next = { ...prev };
+      delete next[turnId];
+      return next;
+    });
+  }, []);
 
   // Keep speech-to-text recognition language aligned with selected learning language
   useEffect(() => {
@@ -177,13 +303,14 @@ export function ConanLearnWorkspace({
     }
   }, [turns.length, isTeaching]);
 
-  // Abort active requests & stop voice on unmount
+  // Abort active requests & stop voice/recorder on unmount
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
       speech.stop();
+      stopTurnVoiceRecorder();
     };
-  }, [speech.stop]);
+  }, [speech.stop, stopTurnVoiceRecorder]);
 
   const executeTeachRequest = useCallback(
     async (params: {
@@ -350,7 +477,9 @@ export function ConanLearnWorkspace({
   const handleResetSession = () => {
     abortRef.current?.abort();
     speech.stop();
+    stopTurnVoiceRecorder();
     setTurns([]);
+    setCustomRecordedTurns({});
     setActiveVisual({ kind: 'none' });
     setActiveTopic('');
     setLearnError('');
@@ -648,16 +777,62 @@ export function ConanLearnWorkspace({
                             </>
                           )}
                         </div>
-                        {turn.spokenScript && speech.isSupported && (
-                          <button
-                            type="button"
-                            onClick={() => speech.speak(turn.spokenScript!, language)}
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-blue-300 hover:bg-blue-500/12"
-                          >
-                            <Volume2 className="h-3 w-3" aria-hidden="true" />
-                            <span>Listen</span>
-                          </button>
-                        )}
+                        <div className="flex items-center gap-1">
+                          {customRecordedTurns[turn.id] ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void handlePlayTurnCustomVoice(turn.id)}
+                                className="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                              >
+                                <Play className="h-3 w-3" aria-hidden="true" />
+                                <span>Play My Voice</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteTurnCustomVoice(turn.id)}
+                                aria-label="Remove my voice recording for this explanation"
+                                title="Remove my voice recording"
+                                className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.06] hover:text-rose-300"
+                              >
+                                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleTurnVoiceRecord(turn.id)}
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
+                                recordingTurnId === turn.id
+                                  ? 'bg-rose-500/20 font-medium text-rose-200'
+                                  : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                              }`}
+                            >
+                              {recordingTurnId === turn.id ? (
+                                <>
+                                  <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                                  <span>Stop Rec</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Mic className="h-3 w-3" aria-hidden="true" />
+                                  <span>My Voice</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          {turn.spokenScript && speech.isSupported && (
+                            <button
+                              type="button"
+                              onClick={() => speech.speak(turn.spokenScript!, language)}
+                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-blue-300 hover:bg-blue-500/12"
+                            >
+                              <Volume2 className="h-3 w-3" aria-hidden="true" />
+                              <span>Listen</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="text-sm leading-relaxed text-slate-100">
@@ -736,6 +911,7 @@ export function ConanLearnWorkspace({
               isTeaching={isTeaching}
               onStopAndAskVoice={() => void handleStopAndAskVoice()}
               onStartVoiceQuestion={handleStartVoiceQuestion}
+              onOpenMyVoice={() => setIsMyVoiceOpen(true)}
             />
 
             {/* Conversational Follow-up Text Input */}
@@ -764,6 +940,13 @@ export function ConanLearnWorkspace({
           </div>
         </div>
       </main>
+
+      <MyVoiceModal
+        open={isMyVoiceOpen}
+        language={language}
+        speech={speech}
+        onClose={() => setIsMyVoiceOpen(false)}
+      />
     </div>
   );
 }

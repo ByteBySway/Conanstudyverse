@@ -50,6 +50,7 @@ interface ChatComposerProps {
   board?: string;
   surfaceClass: string;
   isStreaming: boolean;
+  isGuest?: boolean;
   onSend: (text: string, attachment: ConanAttachment | null) => Promise<void> | void;
   onStop: () => void;
   onPreviewImage: (src: string, name: string) => void;
@@ -57,7 +58,16 @@ interface ChatComposerProps {
 
 export const ChatComposer = memo(
   forwardRef<ChatComposerHandle, ChatComposerProps>(function ChatComposer(
-    { selectedClass, board = 'CBSE', surfaceClass, isStreaming, onSend, onStop, onPreviewImage },
+    {
+      selectedClass,
+      board = 'CBSE',
+      surfaceClass,
+      isStreaming,
+      isGuest = false,
+      onSend,
+      onStop,
+      onPreviewImage,
+    },
     ref,
   ) {
     const [inputText, setInputText] = useState('');
@@ -114,21 +124,30 @@ export const ChatComposer = memo(
       }
     }, [isStreaming, isListening, cancelListening]);
 
-    const handleAttachFile = useCallback(async (file: File) => {
-      setAttachmentError('');
-      setIsProcessingFile(true);
-      try {
-        const processed = await processStudyAttachmentFile(file);
-        setAttachment(processed);
-        textareaRef.current?.focus();
-      } catch (err) {
-        setAttachmentError(
-          err instanceof Error ? err.message : 'Unable to attach that file. Please try again.',
-        );
-      } finally {
-        setIsProcessingFile(false);
-      }
-    }, []);
+    const handleAttachFile = useCallback(
+      async (file: File) => {
+        if (isGuest) {
+          setAttachmentError(
+            'Uploading textbook photos and study files is disabled in Guest Mode. Sign in free to unlock.',
+          );
+          return;
+        }
+        setAttachmentError('');
+        setIsProcessingFile(true);
+        try {
+          const processed = await processStudyAttachmentFile(file);
+          setAttachment(processed);
+          textareaRef.current?.focus();
+        } catch (err) {
+          setAttachmentError(
+            err instanceof Error ? err.message : 'Unable to attach that file. Please try again.',
+          );
+        } finally {
+          setIsProcessingFile(false);
+        }
+      },
+      [isGuest],
+    );
 
     useImperativeHandle(
       ref,
@@ -398,22 +417,54 @@ export const ChatComposer = memo(
 
             <button
               type="button"
-              onClick={() => photoInputRef.current?.click()}
+              onClick={() => {
+                if (isGuest) {
+                  setAttachmentError(
+                    'Uploading textbook photos is disabled in Guest Mode. Sign in free to unlock.',
+                  );
+                  return;
+                }
+                photoInputRef.current?.click();
+              }}
               disabled={isStreaming || isProcessingFile || showVoiceBubble}
               aria-label="Upload photo of question or notes"
-              title="Upload photo (camera, gallery, or paste screenshot)"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-indigo-300 transition-colors hover:bg-indigo-500/15 hover:text-indigo-200 disabled:opacity-40"
+              title={
+                isGuest
+                  ? 'Sign in free to upload textbook photos'
+                  : 'Upload photo (camera, gallery, or paste screenshot)'
+              }
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
+                isGuest
+                  ? 'text-slate-600 hover:bg-white/5 hover:text-slate-400'
+                  : 'text-indigo-300 hover:bg-indigo-500/15 hover:text-indigo-200'
+              }`}
             >
               <ImagePlus className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => {
+                if (isGuest) {
+                  setAttachmentError(
+                    'Study file uploads are disabled in Guest Mode. Sign in free to unlock.',
+                  );
+                  return;
+                }
+                fileInputRef.current?.click();
+              }}
               disabled={isStreaming || isProcessingFile || showVoiceBubble}
               aria-label="Attach study file"
-              title="Attach study notes (TXT, MD, CSV, JSON)"
-              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/8 hover:text-white disabled:opacity-40 sm:flex"
+              title={
+                isGuest
+                  ? 'Sign in free to attach study files'
+                  : 'Attach study notes (TXT, MD, CSV, JSON)'
+              }
+              className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 sm:flex ${
+                isGuest
+                  ? 'text-slate-600 hover:bg-white/5 hover:text-slate-400'
+                  : 'text-slate-400 hover:bg-white/8 hover:text-white'
+              }`}
             >
               <Paperclip className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -421,14 +472,17 @@ export const ChatComposer = memo(
             <textarea
               ref={textareaRef}
               rows={1}
+              maxLength={isGuest ? 1500 : undefined}
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               placeholder={
-                attachment?.kind === 'image'
-                  ? 'Add a question about this photo (or press Send to solve)...'
-                  : 'Ask CONAN AI, tap mic to speak, or upload a photo...'
+                isGuest
+                  ? 'Try CONAN AI as a guest (limited to 5 turns, no chat history saved)...'
+                  : attachment?.kind === 'image'
+                    ? 'Add a question about this photo (or press Send to solve)...'
+                    : 'Ask CONAN AI, tap mic to speak, or upload a photo...'
               }
               aria-label="Ask CONAN AI anything"
               className="max-h-44 flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:outline-none sm:text-[15px]"
@@ -476,7 +530,9 @@ export const ChatComposer = memo(
           </div>
 
           <p className="mt-2 text-center text-[11px] text-slate-500">
-            CONAN AI explains concepts for {selectedClass}. Tip: Tap the mic to speak naturally, or upload, drag &amp; drop, or paste textbook photos.
+            {isGuest
+              ? 'Guest Trial: Limited to 5 chat turns & 3 image generations. Chat history is not saved.'
+              : `CONAN AI explains concepts for ${selectedClass}. Tip: Tap the mic to speak naturally, or upload, drag & drop, or paste textbook photos.`}
           </p>
         </div>
       </div>

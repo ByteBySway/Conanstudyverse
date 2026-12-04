@@ -14,6 +14,9 @@ export interface GenerateVisualNotesResponse {
   sheet: VisualNotesSheet;
   dailyTurnsUsed?: number;
   dailyTurnLimit?: number;
+  guestImagesUsed?: number;
+  guestImageLimit?: number;
+  guestImagesRemaining?: number;
   usage?: {
     promptTokens: number;
     cachedInputTokens: number;
@@ -44,28 +47,33 @@ export async function generateVisualNotesFromServer(params: {
   style: VisualNotesStyle;
   entitlementToken?: string;
   attachment?: ConanAttachment | null;
+  isGuest?: boolean;
 }): Promise<GenerateVisualNotesResponse> {
   const user = auth.currentUser;
-  if (!user) {
-    throw new VisualNotesApiError('Please sign in to generate visual study notes.', 401);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (!params.isGuest) {
+    if (!user) {
+      throw new VisualNotesApiError('Please sign in to generate visual study notes.', 401);
+    }
+    const idToken = await user.getIdToken();
+    headers.Authorization = `Bearer ${idToken}`;
   }
 
-  const idToken = await user.getIdToken();
   const res = await fetch('/api/conan/visual-notes', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
+    headers,
     body: JSON.stringify({
       topic: params.topic,
       selectedClass: params.selectedClass,
       board: params.board,
       language: params.language,
       style: params.style,
-      entitlementToken: params.entitlementToken || undefined,
+      entitlementToken: params.isGuest ? undefined : params.entitlementToken || undefined,
       attachment:
-        params.attachment && params.attachment.kind === 'image'
+        !params.isGuest && params.attachment && params.attachment.kind === 'image'
           ? {
               kind: 'image',
               name: params.attachment.name,

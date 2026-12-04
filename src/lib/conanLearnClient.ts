@@ -82,3 +82,140 @@ export async function requestConanLearnTeach(
   }
   return data;
 }
+
+export interface LearnVoiceStatus {
+  cloneConfigured: boolean;
+  neuralTtsAvailable: boolean;
+  ownerVoiceName: string;
+}
+
+export interface AnalyzedVoiceProfileResult {
+  label: string;
+  voiceName: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+  stylePrompt: string;
+  summary: string;
+}
+
+export interface LearnTtsAudioResult {
+  audioBase64: string;
+  mimeType: string;
+  engine: 'owner_clone' | 'gemini_neural';
+  voiceUsed?: string;
+}
+
+async function getOptionalAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      const idToken = await user.getIdToken();
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+    } catch {
+      // Guest fallback
+    }
+  }
+  return headers;
+}
+
+export async function fetchLearnVoiceStatus(): Promise<LearnVoiceStatus> {
+  const res = await fetch('/api/conan/learn/voice-status', {
+    method: 'GET',
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    return {
+      cloneConfigured: false,
+      neuralTtsAvailable: false,
+      ownerVoiceName: 'My Voice',
+    };
+  }
+  const data = (await res.json()) as Partial<LearnVoiceStatus> & { ok?: boolean };
+  return {
+    cloneConfigured: Boolean(data.cloneConfigured),
+    neuralTtsAvailable: Boolean(data.neuralTtsAvailable),
+    ownerVoiceName:
+      typeof data.ownerVoiceName === 'string' && data.ownerVoiceName.trim()
+        ? data.ownerVoiceName.trim()
+        : 'My Voice',
+  };
+}
+
+export async function analyzeLearnVoiceSample(params: {
+  audioBase64: string;
+  mimeType: string;
+  label?: string;
+}): Promise<AnalyzedVoiceProfileResult> {
+  const headers = await getOptionalAuthHeaders();
+  const res = await fetch('/api/conan/learn/voice-profile', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      audioBase64: params.audioBase64,
+      mimeType: params.mimeType,
+      label: params.label || 'My Voice',
+    }),
+  });
+  if (!res.ok) {
+    let message = `Voice sample analysis failed (HTTP ${res.status}).`;
+    try {
+      const errData = (await res.json()) as { error?: string };
+      if (errData?.error) message = errData.error;
+    } catch {
+      // keep default
+    }
+    throw new Error(message);
+  }
+  const data = (await res.json()) as { ok?: boolean; profile?: AnalyzedVoiceProfileResult };
+  if (!data?.ok || !data.profile) {
+    throw new Error('Could not build a voice profile from this sample. Please try again.');
+  }
+  return data.profile;
+}
+
+export async function requestLearnTts(params: {
+  text: string;
+  language: LearnLanguage;
+  voiceSource: 'owner_clone' | 'my_match' | 'studio_ai';
+  voiceName?: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+  stylePrompt?: string;
+  signal?: AbortSignal;
+}): Promise<LearnTtsAudioResult> {
+  const headers = await getOptionalAuthHeaders();
+  const res = await fetch('/api/conan/learn/tts', {
+    method: 'POST',
+    headers,
+    signal: params.signal,
+    body: JSON.stringify({
+      text: params.text,
+      language: params.language,
+      voiceSource: params.voiceSource,
+      voiceName: params.voiceName,
+      stylePrompt: params.stylePrompt,
+    }),
+  });
+  if (!res.ok) {
+    let message = `Voice synthesis failed (HTTP ${res.status}).`;
+    try {
+      const errData = (await res.json()) as { error?: string };
+      if (errData?.error) message = errData.error;
+    } catch {
+      // keep default
+    }
+    throw new Error(message);
+  }
+  const data = (await res.json()) as Partial<LearnTtsAudioResult> & { ok?: boolean };
+  if (!data?.ok || !data.audioBase64) {
+    throw new Error('Voice engine returned empty audio.');
+  }
+  return {
+    audioBase64: data.audioBase64,
+    mimeType: data.mimeType || 'audio/wav',
+    engine: data.engine === 'owner_clone' ? 'owner_clone' : 'gemini_neural',
+    voiceUsed: data.voiceUsed,
+  };
+}
+

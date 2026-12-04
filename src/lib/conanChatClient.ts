@@ -68,6 +68,47 @@ export interface ChatStreamDoneResult {
   estimatedCostInr?: number;
 }
 
+export interface GuestQuotaStatus {
+  chatTurnsUsed: number;
+  chatTurnLimit: number;
+  chatTurnsRemaining: number;
+  imageGensUsed: number;
+  imageGenLimit: number;
+  imageGensRemaining: number;
+}
+
+export async function fetchGuestQuotaStatus(): Promise<GuestQuotaStatus> {
+  try {
+    const res = await fetch('/api/conan/guest-status', {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      const data = (await res.json()) as Partial<GuestQuotaStatus> & { ok?: boolean };
+      if (data.ok) {
+        return {
+          chatTurnsUsed: Number(data.chatTurnsUsed ?? 0),
+          chatTurnLimit: Number(data.chatTurnLimit ?? 5),
+          chatTurnsRemaining: Number(data.chatTurnsRemaining ?? 5),
+          imageGensUsed: Number(data.imageGensUsed ?? 0),
+          imageGenLimit: Number(data.imageGenLimit ?? 3),
+          imageGensRemaining: Number(data.imageGensRemaining ?? 3),
+        };
+      }
+    }
+  } catch {
+    // Keep safe defaults
+  }
+  return {
+    chatTurnsUsed: 0,
+    chatTurnLimit: 5,
+    chatTurnsRemaining: 5,
+    imageGensUsed: 0,
+    imageGenLimit: 3,
+    imageGensRemaining: 3,
+  };
+}
+
 export async function streamConanChatReply(params: {
   messages: Array<{ role: 'user' | 'assistant'; content: string }>;
   selectedClass: string;
@@ -76,37 +117,43 @@ export async function streamConanChatReply(params: {
   entitlementToken?: string;
   attachment?: ConanAttachment | null;
   regenerate?: boolean;
+  isGuest?: boolean;
   signal?: AbortSignal;
   onDelta: (deltaText: string, accumulated: string) => void;
 }): Promise<ChatStreamDoneResult> {
   const user = auth.currentUser;
-  if (!user) {
-    throw new Error('Please sign in to chat with CONAN AI.');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+
+  if (!params.isGuest) {
+    if (!user) {
+      throw new Error('Please sign in to chat with CONAN AI.');
+    }
+    const idToken = await user.getIdToken();
+    headers.Authorization = `Bearer ${idToken}`;
   }
 
-  const idToken = await user.getIdToken();
   const response = await fetch('/api/conan/chat', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
+    headers,
     signal: params.signal,
     body: JSON.stringify({
       messages: params.messages,
       selectedClass: params.selectedClass,
       board: params.board,
-      model: params.model,
-      entitlementToken: params.entitlementToken || undefined,
+      model: params.isGuest ? 'gemini-3.1-flash-lite' : params.model,
+      entitlementToken: params.isGuest ? undefined : params.entitlementToken || undefined,
       regenerate: params.regenerate ? true : undefined,
-      attachment: params.attachment
-        ? {
-            kind: params.attachment.kind,
-            name: params.attachment.name,
-            mimeType: params.attachment.mimeType,
-            data: params.attachment.data,
-          }
-        : undefined,
+      attachment:
+        !params.isGuest && params.attachment
+          ? {
+              kind: params.attachment.kind,
+              name: params.attachment.name,
+              mimeType: params.attachment.mimeType,
+              data: params.attachment.data,
+            }
+          : undefined,
     }),
   });
 

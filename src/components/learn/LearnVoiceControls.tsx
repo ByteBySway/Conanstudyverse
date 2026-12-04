@@ -1,9 +1,11 @@
 import {
+  Loader2,
   Mic,
   Pause,
   Play,
   RotateCcw,
   Square,
+  UserRound,
   Volume2,
   VolumeX,
   X,
@@ -21,6 +23,7 @@ interface LearnVoiceControlsProps {
   isTeaching: boolean;
   onStopAndAskVoice: () => void;
   onStartVoiceQuestion: () => void;
+  onOpenMyVoice: () => void;
 }
 
 export function LearnVoiceControls({
@@ -29,6 +32,7 @@ export function LearnVoiceControls({
   isTeaching,
   onStopAndAskVoice,
   onStartVoiceQuestion,
+  onOpenMyVoice,
 }: LearnVoiceControlsProps) {
   const nextSpeed = () => {
     const idx = SPEECH_SPEED_OPTIONS.indexOf(speech.rate);
@@ -84,8 +88,8 @@ export function LearnVoiceControls({
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#0b0d13] px-3 py-1.5">
-      {/* TTS Playback Controls */}
-      <div className="flex items-center gap-1">
+      {/* TTS Playback & Custom Voice Controls */}
+      <div className="flex flex-wrap items-center gap-1">
         {speech.isSupported ? (
           <>
             <button
@@ -106,6 +110,32 @@ export function LearnVoiceControls({
               )}
               <span className="hidden sm:inline">{speech.autoSpeak ? 'Voice On' : 'Muted'}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onOpenMyVoice}
+              title="Use your own voice or switch voice style"
+              className={`inline-flex h-8 max-w-[140px] items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                speech.activeVoiceMode === 'my_match' || speech.activeVoiceMode === 'owner_clone'
+                  ? 'border-blue-400/45 bg-blue-500/15 text-blue-100'
+                  : 'border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/25 hover:text-white'
+              }`}
+            >
+              <UserRound className="h-3.5 w-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+              <span className="truncate">{speech.activeVoiceLabel}</span>
+            </button>
+
+            {speech.isSynthesizing && (
+              <button
+                type="button"
+                onClick={speech.stop}
+                title="Cancel voice loading"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-blue-400/30 bg-blue-500/10 px-2 text-[11px] text-blue-200"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span className="hidden sm:inline">Preparing…</span>
+              </button>
+            )}
 
             {speech.isSpeaking && (
               <>
@@ -133,7 +163,7 @@ export function LearnVoiceControls({
               </>
             )}
 
-            {speech.activeText && (
+            {speech.activeText && !speech.isSynthesizing && (
               <button
                 type="button"
                 onClick={speech.replay}

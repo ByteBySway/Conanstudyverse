@@ -7,7 +7,12 @@ import {
   resolveRoutingPlan,
 } from './aiRouter.js';
 import {
+  checkAndConsumeGuestChatQuota,
+  checkAndConsumeGuestImageQuota,
   checkAndConsumePlanQuota,
+  getGuestQuotaSnapshot,
+  refundGuestChatQuota,
+  refundGuestImageQuota,
   refundPlanQuota,
   resolveActiveEntitlement,
 } from './entitlementService.js';
@@ -164,6 +169,24 @@ async function requireFirebaseAuth(req, res, next) {
       });
     }
   }
+}
+
+async function optionalFirebaseAuth(req, res, next) {
+  const authHeader = req.get('authorization') || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    req.authUid = null;
+    req.authEmail = '';
+    req.authEmailVerified = false;
+    req.isGuest = true;
+    next();
+    return;
+  }
+  req.isGuest = false;
+  await requireFirebaseAuth(req, res, next);
+}
+
+function getGuestClientKey(req) {
+  return (req.ip || req.socket?.remoteAddress || 'anon').slice(0, 64);
 }
 
 function buildStudentSystemInstruction(
@@ -336,7 +359,16 @@ export function createConanAiRouter() {
     });
   });
 
-  router.post('/conan/chat', requireFirebaseAuth, chatRateLimiter, async (req, res) => {
+  router.get('/conan/guest-status', (req, res) => {
+    const snapshot = getGuestQuotaSnapshot(getGuestClientKey(req));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...snapshot,
+    });
+  });
+
+  router.post('/conan/chat', optionalFirebaseAuth, chatRateLimiter, async (req, res) => {
     try {
       if (!globalRouter.isConfigured()) {
         res.status(503).json({
@@ -368,7 +400,11 @@ export function createConanAiRouter() {
         return;
       }
 
-      const trimmedHistory = body.messages.slice(-30);
+      const isGuest = Boolean(req.isGuest);
+      const guestKey = getGuestClientKey(req);
+      const maxCharsForCaller = isGuest ? 1500 : DEFAULT_CONFIG.maxInputChars;
+
+      const trimmedHistory = body.messages.slice(isGuest ? -6 : -30);
       const validMessages = [];
       for (const item of trimmedHistory) {
         if (!item || typeof item !== 'object') {
@@ -382,11 +418,13 @@ export function createConanAiRouter() {
         if (
           typeof item.content !== 'string' ||
           !item.content.trim() ||
-          item.content.length > DEFAULT_CONFIG.maxInputChars
+          item.content.length > maxCharsForCaller
         ) {
           res.status(400).json({
             ok: false,
-            error: `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
+            error: isGuest
+              ? `Guest messages are limited to ${maxCharsForCaller} characters. Sign in free for full-length prompts.`
+              : `Each message must be between 1 and ${DEFAULT_CONFIG.maxInputChars} characters.`,
           });
           return;
         }
@@ -403,6 +441,15 @@ export function createConanAiRouter() {
 
       let validatedAttachment = null;
       if (body.attachment && typeof body.attachment === 'object') {
+        if (isGuest) {
+          res.status(403).json({
+            ok: false,
+            code: 'GUEST_ATTACHMENT_LOCKED',
+            error:
+              'Photo and study document uploads are disabled in Guest Mode. Sign in free to upload textbook photos & files.',
+          });
+          return;
+        }
         const att = body.attachment;
         if (
           (att.kind === 'image' || att.kind === 'text') &&
@@ -443,7 +490,7 @@ export function createConanAiRouter() {
         }
       }
 
-      const userId = req.authUid || 'anonymous';
+      const userId = isGuest ? `guest:${guestKey}` : req.authUid || 'anonymous';
       const latestPrompt = validMessages[validMessages.length - 1].content;
       const hasAttachment = Boolean(validatedAttachment);
       const isRegenerate = body.regenerate === true;
@@ -466,52 +513,94 @@ export function createConanAiRouter() {
       let completedCleanly = false;
 
       try {
-        const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+        let entitlement;
+        let quotaStatus;
+        let effectiveRequestedModel;
+        let routingPlan;
+        let maxContextTurns;
+        let maxHistoryTokenBudget;
 
-        const initialRoutingPlan = resolveRoutingPlan({
-          prompt: latestPrompt,
-          requestedModel: chosenModel,
-          hasAttachment,
-          turnsCount: validMessages.length,
-          preferEconomy: entitlement.planId === 'free',
-        });
-
-        const quotaStatus = checkAndConsumePlanQuota({
-          userId,
-          entitlement,
-          desiredModel: initialRoutingPlan.targetModel,
-          hasAttachment,
-        });
-
-        if (!quotaStatus.allowed) {
-          res.status(429).json({
-            ok: false,
-            code: 'PLAN_QUOTA_REACHED',
-            planId: quotaStatus.planId,
-            dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
-            dailyTurnLimit: quotaStatus.dailyTurnLimit,
-            error: quotaStatus.error || 'Daily AI study limit reached.',
+        if (isGuest) {
+          const guestQuota = checkAndConsumeGuestChatQuota(guestKey);
+          if (!guestQuota.allowed) {
+            res.status(429).json({
+              ok: false,
+              code: 'GUEST_CHAT_LIMIT_REACHED',
+              planId: 'guest',
+              dailyTurnsUsed: guestQuota.dailyTurnsUsed,
+              dailyTurnLimit: guestQuota.dailyTurnLimit,
+              dailyTurnsRemaining: 0,
+              error: guestQuota.error,
+            });
+            return;
+          }
+          entitlement = { planId: 'guest' };
+          quotaStatus = {
+            ...guestQuota,
+            effectiveTargetModel: 'gemini-3.1-flash-lite',
+            downgradedToSwift: true,
+          };
+          effectiveRequestedModel = 'gemini-3.1-flash-lite';
+          routingPlan = resolveRoutingPlan({
+            prompt: latestPrompt,
+            requestedModel: 'gemini-3.1-flash-lite',
+            hasAttachment: false,
+            turnsCount: validMessages.length,
+            preferEconomy: true,
           });
-          return;
+          maxContextTurns = 4;
+          maxHistoryTokenBudget = 1200;
+        } else {
+          entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+
+          const initialRoutingPlan = resolveRoutingPlan({
+            prompt: latestPrompt,
+            requestedModel: chosenModel,
+            hasAttachment,
+            turnsCount: validMessages.length,
+            preferEconomy: entitlement.planId === 'free',
+          });
+
+          quotaStatus = checkAndConsumePlanQuota({
+            userId,
+            entitlement,
+            desiredModel: initialRoutingPlan.targetModel,
+            hasAttachment,
+          });
+
+          if (!quotaStatus.allowed) {
+            res.status(429).json({
+              ok: false,
+              code: 'PLAN_QUOTA_REACHED',
+              planId: quotaStatus.planId,
+              dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
+              dailyTurnLimit: quotaStatus.dailyTurnLimit,
+              error: quotaStatus.error || 'Daily AI study limit reached.',
+            });
+            return;
+          }
+
+          effectiveRequestedModel = quotaStatus.downgradedToSwift
+            ? 'gemini-3.1-flash-lite'
+            : chosenModel;
+
+          routingPlan = quotaStatus.downgradedToSwift
+            ? resolveRoutingPlan({
+                prompt: latestPrompt,
+                requestedModel: effectiveRequestedModel,
+                hasAttachment,
+                turnsCount: validMessages.length,
+                preferEconomy: entitlement.planId === 'free',
+              })
+            : initialRoutingPlan;
+
+          maxContextTurns = entitlement.plan.maxContextTurns;
+          maxHistoryTokenBudget = entitlement.plan.maxHistoryTokenBudget;
         }
 
-        const effectiveRequestedModel = quotaStatus.downgradedToSwift
-          ? 'gemini-3.1-flash-lite'
-          : chosenModel;
-
-        const routingPlan = quotaStatus.downgradedToSwift
-          ? resolveRoutingPlan({
-              prompt: latestPrompt,
-              requestedModel: effectiveRequestedModel,
-              hasAttachment,
-              turnsCount: validMessages.length,
-              preferEconomy: entitlement.planId === 'free',
-            })
-          : initialRoutingPlan;
-
         const optimizedContext = optimizeConversationContext(validMessages, {
-          maxContextTurns: entitlement.plan.maxContextTurns,
-          maxHistoryTokenBudget: entitlement.plan.maxHistoryTokenBudget,
+          maxContextTurns,
+          maxHistoryTokenBudget,
           hasAttachment,
         });
 
@@ -684,11 +773,12 @@ export function createConanAiRouter() {
         let emittedAnyDelta = false;
         try {
           const useFastPrompt =
-            routingPlan.complexity === 'low' &&
-            !hasAttachment &&
-            (routingPlan.taskCategory === 'SIMPLE_QUESTION' ||
-              routingPlan.taskCategory === 'GENERAL_CONVERSATION' ||
-              routingPlan.taskCategory === 'WRITING_AND_LANGUAGE');
+            isGuest ||
+            (routingPlan.complexity === 'low' &&
+              !hasAttachment &&
+              (routingPlan.taskCategory === 'SIMPLE_QUESTION' ||
+                routingPlan.taskCategory === 'GENERAL_CONVERSATION' ||
+                routingPlan.taskCategory === 'WRITING_AND_LANGUAGE'));
 
           const routingResult = await globalRouter.routeAndGenerate({
             requestId,
@@ -700,7 +790,7 @@ export function createConanAiRouter() {
             precomputedPlan: routingPlan,
             hasAttachment,
             turnsCount: validMessages.length,
-            preferEconomy: entitlement.planId === 'free',
+            preferEconomy: isGuest || entitlement.planId === 'free',
             skipUsageIncrement: true,
             contents,
             systemInstruction: buildStudentSystemInstruction(
@@ -752,17 +842,25 @@ export function createConanAiRouter() {
             safeEnd();
             completedCleanly = true;
           } else if (!emittedAnyDelta) {
-            refundPlanQuota({
-              userId,
-              usedCore: quotaStatus.effectiveTargetModel === 'gemini-4-hydrogen',
-            });
+            if (isGuest) {
+              refundGuestChatQuota(guestKey);
+            } else {
+              refundPlanQuota({
+                userId,
+                usedCore: quotaStatus.effectiveTargetModel === 'gemini-4-hydrogen',
+              });
+            }
           }
         } catch (err) {
           if (!emittedAnyDelta) {
-            refundPlanQuota({
-              userId,
-              usedCore: quotaStatus.effectiveTargetModel === 'gemini-4-hydrogen',
-            });
+            if (isGuest) {
+              refundGuestChatQuota(guestKey);
+            } else {
+              refundPlanQuota({
+                userId,
+                usedCore: quotaStatus.effectiveTargetModel === 'gemini-4-hydrogen',
+              });
+            }
           }
           const mapped = mapRouterErrorMessage(err);
           if (!clientClosed && !res.writableEnded) {
@@ -795,7 +893,7 @@ export function createConanAiRouter() {
     }
   });
 
-  router.post('/conan/visual-notes', requireFirebaseAuth, chatRateLimiter, async (req, res) => {
+  router.post('/conan/visual-notes', optionalFirebaseAuth, chatRateLimiter, async (req, res) => {
     try {
       if (!globalRouter.isConfigured()) {
         res.status(503).json({
@@ -806,21 +904,27 @@ export function createConanAiRouter() {
       }
 
       const body = req.body && typeof req.body === 'object' ? req.body : {};
-      const userId = req.authUid || 'anonymous';
+      const isGuest = Boolean(req.isGuest);
+      const guestKey = getGuestClientKey(req);
+      const userId = isGuest ? `guest:${guestKey}` : req.authUid || 'anonymous';
       const isVerifiedAdmin =
+        !isGuest &&
         Boolean(req.authEmailVerified) &&
         String(req.authEmail || '').toLowerCase() === ADMIN_OWNER_EMAIL;
 
-      const entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
-      if (!entitlement.plan.visualNotesImageAllowed && !isVerifiedAdmin) {
-        res.status(403).json({
-          ok: false,
-          code: 'PREMIUM_REQUIRED',
-          planId: entitlement.planId,
-          error:
-            'HD Visual Notes-on-Image is a Premium feature. Upgrade to Conan Plus (₹49 / 28 Days) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
-        });
-        return;
+      let entitlement = null;
+      if (!isGuest) {
+        entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+        if (!entitlement.plan.visualNotesImageAllowed && !isVerifiedAdmin) {
+          res.status(403).json({
+            ok: false,
+            code: 'PREMIUM_REQUIRED',
+            planId: entitlement.planId,
+            error:
+              'HD Visual Notes-on-Image is a Premium feature. Upgrade to Conan Plus (₹49 / 28 Days) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
+          });
+          return;
+        }
       }
 
       const selectedClass =
@@ -843,6 +947,15 @@ export function createConanAiRouter() {
 
       let validatedAttachment = null;
       if (body.attachment && typeof body.attachment === 'object') {
+        if (isGuest) {
+          res.status(403).json({
+            ok: false,
+            code: 'GUEST_ATTACHMENT_LOCKED',
+            error:
+              'Converting textbook photos is disabled in Guest Mode. Enter a text topic (up to 3 guest image generations) or sign in free.',
+          });
+          return;
+        }
         const att = body.attachment;
         const allowedImageMimes = new Set(['image/png', 'image/jpeg', 'image/webp']);
         if (
@@ -864,7 +977,7 @@ export function createConanAiRouter() {
 
       const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
       const topic =
-        rawTopic.slice(0, 3500) ||
+        rawTopic.slice(0, isGuest ? 800 : 3500) ||
         (validatedAttachment
           ? 'Turn this uploaded textbook/notebook photo into clean, exam-ready structured visual study notes.'
           : '');
@@ -872,13 +985,31 @@ export function createConanAiRouter() {
       if (!topic) {
         res.status(400).json({
           ok: false,
-          error: 'Please enter a chapter/topic or upload a textbook photo to generate visual notes.',
+          error: isGuest
+            ? 'Please enter a chapter or topic to generate a visual study note image.'
+            : 'Please enter a chapter/topic or upload a textbook photo to generate visual notes.',
         });
         return;
       }
 
       let quotaStatus = null;
-      if (!isVerifiedAdmin) {
+      let guestImageQuota = null;
+
+      if (isGuest) {
+        guestImageQuota = checkAndConsumeGuestImageQuota(guestKey);
+        if (!guestImageQuota.allowed) {
+          res.status(429).json({
+            ok: false,
+            code: 'GUEST_IMAGE_LIMIT_REACHED',
+            planId: 'guest',
+            guestImagesUsed: guestImageQuota.imageGensUsed,
+            guestImageLimit: guestImageQuota.imageGenLimit,
+            guestImagesRemaining: 0,
+            error: guestImageQuota.error,
+          });
+          return;
+        }
+      } else if (!isVerifiedAdmin) {
         quotaStatus = checkAndConsumePlanQuota({
           userId,
           entitlement,
@@ -911,7 +1042,7 @@ export function createConanAiRouter() {
         recordAiTelemetry({
           requestId,
           userId,
-          requestedMode: 'visual-notes',
+          requestedMode: isGuest ? 'guest-visual-notes' : 'visual-notes',
           modelUsed: generated.modelUsed,
           taskCategory: 'EXAM_PREPARATION',
           complexity: 'medium',
@@ -927,10 +1058,17 @@ export function createConanAiRouter() {
           ok: true,
           requestId,
           model: generated.modelUsed,
-          planId: isVerifiedAdmin && !entitlement.plan.isPaidPlan ? 'pro_yearly' : entitlement.planId,
+          planId: isGuest
+            ? 'guest'
+            : isVerifiedAdmin && !entitlement.plan.isPaidPlan
+              ? 'pro_yearly'
+              : entitlement.planId,
           sheet: generated.sheet,
           dailyTurnsUsed: quotaStatus?.dailyTurnsUsed,
           dailyTurnLimit: quotaStatus?.dailyTurnLimit,
+          guestImagesUsed: guestImageQuota?.imageGensUsed,
+          guestImageLimit: guestImageQuota?.imageGenLimit,
+          guestImagesRemaining: guestImageQuota?.imageGensRemaining,
           usage: {
             promptTokens: generated.usage.promptTokens,
             cachedInputTokens: generated.usage.cachedInputTokens,
@@ -942,7 +1080,9 @@ export function createConanAiRouter() {
           estimatedCostInr: generated.usage.estimatedCostInr,
         });
       } catch (err) {
-        if (quotaStatus) {
+        if (isGuest) {
+          refundGuestImageQuota(guestKey);
+        } else if (quotaStatus) {
           refundPlanQuota({ userId, usedCore: true });
         }
         console.error('[CONAN AI Visual Notes Error]', err);

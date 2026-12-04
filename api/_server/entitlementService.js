@@ -214,3 +214,123 @@ export function refundPlanQuota(params) {
     rec.coreTurnsUsed = Math.max(0, rec.coreTurnsUsed - 1);
   }
 }
+
+// ---------------------------------------------------------------------------
+// SERVER-ENFORCED GUEST RESOURCE LIMITS (Very limited trial, max 3 images)
+// ---------------------------------------------------------------------------
+export const GUEST_DAILY_CHAT_LIMIT = 5;
+export const GUEST_MAX_IMAGE_GENERATIONS = 3;
+
+const guestChatQuotaMap = new Map();
+const guestImageQuotaMap = new Map();
+
+function normalizeGuestKey(rawKey) {
+  const clean = String(rawKey || 'anon').trim().slice(0, 80) || 'anon';
+  return `guest:${clean}`;
+}
+
+export function getGuestQuotaSnapshot(rawKey) {
+  const key = normalizeGuestKey(rawKey);
+  const today = new Date().toISOString().slice(0, 10);
+  const chatRec = guestChatQuotaMap.get(key);
+  const chatTurnsUsed = chatRec && chatRec.resetDate === today ? chatRec.turnsUsed : 0;
+  const imgRec = guestImageQuotaMap.get(key);
+  const imageGensUsed = imgRec ? imgRec.count : 0;
+
+  return {
+    chatTurnsUsed,
+    chatTurnLimit: GUEST_DAILY_CHAT_LIMIT,
+    chatTurnsRemaining: Math.max(0, GUEST_DAILY_CHAT_LIMIT - chatTurnsUsed),
+    imageGensUsed,
+    imageGenLimit: GUEST_MAX_IMAGE_GENERATIONS,
+    imageGensRemaining: Math.max(0, GUEST_MAX_IMAGE_GENERATIONS - imageGensUsed),
+  };
+}
+
+export function checkAndConsumeGuestChatQuota(rawKey) {
+  const key = normalizeGuestKey(rawKey);
+  const today = new Date().toISOString().slice(0, 10);
+
+  if (guestChatQuotaMap.size > 5000) {
+    for (const [k, v] of guestChatQuotaMap.entries()) {
+      if (v.resetDate !== today) {
+        guestChatQuotaMap.delete(k);
+      }
+    }
+  }
+
+  let rec = guestChatQuotaMap.get(key);
+  if (!rec || rec.resetDate !== today) {
+    rec = { resetDate: today, turnsUsed: 0 };
+    guestChatQuotaMap.set(key, rec);
+  }
+
+  if (rec.turnsUsed >= GUEST_DAILY_CHAT_LIMIT) {
+    return {
+      allowed: false,
+      planId: 'guest',
+      dailyTurnsUsed: rec.turnsUsed,
+      dailyTurnLimit: GUEST_DAILY_CHAT_LIMIT,
+      dailyTurnsRemaining: 0,
+      error: `You have reached the Guest limit (${GUEST_DAILY_CHAT_LIMIT} chat turns). Sign in free to continue with higher limits and saved chat history.`,
+    };
+  }
+
+  rec.turnsUsed += 1;
+  return {
+    allowed: true,
+    planId: 'guest',
+    dailyTurnsUsed: rec.turnsUsed,
+    dailyTurnLimit: GUEST_DAILY_CHAT_LIMIT,
+    dailyTurnsRemaining: Math.max(0, GUEST_DAILY_CHAT_LIMIT - rec.turnsUsed),
+  };
+}
+
+export function refundGuestChatQuota(rawKey) {
+  const key = normalizeGuestKey(rawKey);
+  const today = new Date().toISOString().slice(0, 10);
+  const rec = guestChatQuotaMap.get(key);
+  if (!rec || rec.resetDate !== today) return;
+  rec.turnsUsed = Math.max(0, rec.turnsUsed - 1);
+}
+
+export function checkAndConsumeGuestImageQuota(rawKey) {
+  const key = normalizeGuestKey(rawKey);
+
+  if (guestImageQuotaMap.size > 5000) {
+    const oldestKey = guestImageQuotaMap.keys().next().value;
+    if (oldestKey) guestImageQuotaMap.delete(oldestKey);
+  }
+
+  let rec = guestImageQuotaMap.get(key);
+  if (!rec) {
+    rec = { count: 0 };
+    guestImageQuotaMap.set(key, rec);
+  }
+
+  if (rec.count >= GUEST_MAX_IMAGE_GENERATIONS) {
+    return {
+      allowed: false,
+      imageGensUsed: rec.count,
+      imageGenLimit: GUEST_MAX_IMAGE_GENERATIONS,
+      imageGensRemaining: 0,
+      error: `Guest accounts are limited to ${GUEST_MAX_IMAGE_GENERATIONS} image generations. Sign in free to unlock more features.`,
+    };
+  }
+
+  rec.count += 1;
+  return {
+    allowed: true,
+    imageGensUsed: rec.count,
+    imageGenLimit: GUEST_MAX_IMAGE_GENERATIONS,
+    imageGensRemaining: Math.max(0, GUEST_MAX_IMAGE_GENERATIONS - rec.count),
+  };
+}
+
+export function refundGuestImageQuota(rawKey) {
+  const key = normalizeGuestKey(rawKey);
+  const rec = guestImageQuotaMap.get(key);
+  if (!rec) return;
+  rec.count = Math.max(0, rec.count - 1);
+}
+

@@ -2,9 +2,31 @@ import express from 'express';
 import { DuplicateRequestGuard } from './contextOptimizer.js';
 import { getAdminAuth } from './firebaseAdmin.js';
 import { generateConanLearnLesson } from './conanLearnService.js';
+import {
+  analyzeUserVoiceSample,
+  getLearnVoiceCapabilities,
+  synthesizeLearnSpeech,
+} from './conanLearnVoiceService.js';
 
 const ALLOWED_MODES = new Set(['friend', 'topper', 'deep']);
 const ALLOWED_LANGUAGES = new Set(['hinglish', 'english', 'hindi']);
+const ALLOWED_VOICE_SOURCES = new Set(['owner_clone', 'my_match', 'studio_ai']);
+const ALLOWED_PREBUILT_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/aac',
+]);
+const MAX_AUDIO_BASE64_CHARS = 5_500_000; // ~4 MB decoded
+const VOICE_RATE_MAX_PER_MIN = 24;
+const voiceRateHits = new Map();
 const ALLOWED_ACTIONS = new Set([
   'teach_selection',
   'follow_up',
@@ -30,7 +52,7 @@ const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
 const MAX_IMAGE_BASE64_CHARS = 4_800_000; // ~3.5 MB decoded
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_PER_MIN = 18;
-const DAILY_GUEST_MAX = 60;
+const DAILY_GUEST_MAX = 5;
 const DAILY_SIGNED_IN_MAX = 140;
 
 const learnRateHits = new Map();
@@ -310,6 +332,150 @@ export function createConanLearnRouter() {
       });
     } finally {
       learnDupGuard.release(guardResult.lockKey, succeeded);
+    }
+  });
+
+  function voiceRateLimiter(req, res, next) {
+    const key = getClientKey(req);
+    const now = Date.now();
+    const recent = (voiceRateHits.get(key) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
+    if (recent.length >= VOICE_RATE_MAX_PER_MIN) {
+      res.setHeader('Retry-After', '60');
+      res.status(429).json({
+        ok: false,
+        error: 'Too many voice requests right now. Please wait a minute and try again.',
+      });
+      return;
+    }
+    recent.push(now);
+    voiceRateHits.set(key, recent);
+    if (voiceRateHits.size > 1200) {
+      for (const [k, list] of voiceRateHits.entries()) {
+        if (list.every((ts) => now - ts >= RATE_WINDOW_MS)) {
+          voiceRateHits.delete(k);
+        }
+      }
+    }
+    next();
+  }
+
+  router.get('/conan/learn/voice-status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      ...getLearnVoiceCapabilities(),
+    });
+  });
+
+  router.post('/conan/learn/voice-profile', optionalFirebaseAuth, voiceRateLimiter, async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rawMime = String(body.mimeType || '')
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
+    const rawData = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+    const label = typeof body.label === 'string' ? body.label.trim().slice(0, 36) : 'My Voice';
+
+    if (!rawData) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please record or upload a short voice sample first.',
+      });
+      return;
+    }
+    if (!ALLOWED_AUDIO_MIMES.has(rawMime)) {
+      res.status(400).json({
+        ok: false,
+        error: 'Unsupported audio format. Please record via mic or upload MP3, WAV, M4A, OGG, or WebM.',
+      });
+      return;
+    }
+    if (rawData.length > MAX_AUDIO_BASE64_CHARS) {
+      res.status(413).json({
+        ok: false,
+        error: 'Voice sample is too large. Please keep your sample under 25 seconds (max 4 MB).',
+      });
+      return;
+    }
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(rawData.slice(0, 256))) {
+      res.status(400).json({
+        ok: false,
+        error: 'Invalid audio sample payload. Please record or upload again.',
+      });
+      return;
+    }
+
+    const normalizedMime =
+      rawMime === 'audio/mp3'
+        ? 'audio/mpeg'
+        : rawMime === 'audio/x-wav'
+          ? 'audio/wav'
+          : rawMime === 'audio/m4a' || rawMime === 'audio/x-m4a'
+            ? 'audio/mp4'
+            : rawMime;
+
+    try {
+      const result = await analyzeUserVoiceSample({
+        audioBase64: rawData.replace(/\s+/g, ''),
+        audioMimeType: normalizedMime,
+        label,
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(result);
+    } catch (err) {
+      const safeHint = String(err?.message || err || '')
+        .replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]')
+        .slice(0, 200);
+      console.error('[CONAN LEARN VOICE PROFILE ERROR]', safeHint);
+      const mapped = classifyLearnError(err);
+      res.status(mapped.status).json({
+        ok: false,
+        error: mapped.error,
+        code: mapped.reasonCode,
+      });
+    }
+  });
+
+  router.post('/conan/learn/tts', optionalFirebaseAuth, voiceRateLimiter, async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const text = typeof body.text === 'string' ? body.text.trim().slice(0, 1800) : '';
+    const language = ALLOWED_LANGUAGES.has(body.language) ? body.language : 'hinglish';
+    const voiceSource = ALLOWED_VOICE_SOURCES.has(body.voiceSource)
+      ? body.voiceSource
+      : 'studio_ai';
+    const voiceName = ALLOWED_PREBUILT_VOICES.has(body.voiceName) ? body.voiceName : 'Puck';
+    const stylePrompt =
+      typeof body.stylePrompt === 'string' ? body.stylePrompt.trim().slice(0, 220) : '';
+
+    if (!text) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please provide text to speak.',
+      });
+      return;
+    }
+
+    try {
+      const audio = await synthesizeLearnSpeech({
+        text,
+        language,
+        voiceSource,
+        voiceName,
+        stylePrompt,
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(audio);
+    } catch (err) {
+      const safeHint = String(err?.message || err || '')
+        .replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]')
+        .slice(0, 200);
+      console.error('[CONAN LEARN TTS ERROR]', safeHint);
+      const mapped = classifyLearnError(err);
+      res.status(mapped.status).json({
+        ok: false,
+        error: mapped.error,
+        code: mapped.reasonCode,
+      });
     }
   });
 

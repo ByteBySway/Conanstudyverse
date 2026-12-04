@@ -17,12 +17,15 @@ import {
   Home,
   ImagePlus,
   Lightbulb,
+  LogIn,
   Menu,
   MessageSquare,
   Pencil,
   Plus,
   Search,
   Settings,
+  ShieldAlert,
+  Sparkles,
   Star,
   Trash2,
   Trophy,
@@ -35,7 +38,9 @@ import {
 import {
   DEFAULT_MODEL_OPTIONS,
   fetchAvailableModels,
+  fetchGuestQuotaStatus,
   streamConanChatReply,
+  type GuestQuotaStatus,
 } from '../lib/conanChatClient';
 import {
   appendMessageToConversation,
@@ -122,8 +127,10 @@ function makePreviewKey(convId: string, attachmentName: string, content: string)
 }
 
 interface ConanChatWorkspaceProps {
-  user: User;
+  user: User | null;
   profile: ConanProfile;
+  isGuest?: boolean;
+  onRequireAuth?: () => void;
   initialBillingPlanId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly' | null;
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
@@ -134,6 +141,8 @@ interface ConanChatWorkspaceProps {
 export function ConanChatWorkspace({
   user,
   profile,
+  isGuest = false,
+  onRequireAuth,
   initialBillingPlanId = null,
   onInitialBillingPlanConsumed,
   onGoHome,
@@ -148,12 +157,23 @@ export function ConanChatWorkspace({
   const [messages, setMessages] = useState<ConanMessage[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [guestQuota, setGuestQuota] = useState<GuestQuotaStatus>({
+    chatTurnsUsed: 0,
+    chatTurnLimit: 5,
+    chatTurnsRemaining: 5,
+    imageGensUsed: 0,
+    imageGenLimit: 3,
+    imageGensRemaining: 3,
+  });
+
   const [models, setModels] = useState<ConanModelOption[]>(DEFAULT_MODEL_OPTIONS);
   const [selectedModel, setSelectedModel] = useState<ConanModelId>(
-    profile.preferredModel === 'gemini-3.1-flash-lite' ||
-      profile.preferredModel === 'gemini-4-hydrogen'
-      ? profile.preferredModel
-      : 'conan-auto',
+    isGuest
+      ? 'gemini-3.1-flash-lite'
+      : profile.preferredModel === 'gemini-3.1-flash-lite' ||
+          profile.preferredModel === 'gemini-4-hydrogen'
+        ? profile.preferredModel
+        : 'conan-auto',
   );
 
   const [isStreaming, setIsStreaming] = useState(false);
@@ -165,10 +185,12 @@ export function ConanChatWorkspace({
   const [editingTitle, setEditingTitle] = useState('');
   const [confirmDeleteConvId, setConfirmDeleteConvId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [billingModalOpen, setBillingModalOpen] = useState(Boolean(initialBillingPlanId));
+  const [billingModalOpen, setBillingModalOpen] = useState(
+    !isGuest && Boolean(initialBillingPlanId),
+  );
   const [billingModalPlanId, setBillingModalPlanId] = useState<
     'plus_monthly' | 'plus_quarterly' | 'pro_yearly' | null
-  >(initialBillingPlanId);
+  >(isGuest ? null : initialBillingPlanId);
   const [studentHubOpen, setStudentHubOpen] = useState(false);
   const [studentHubInitialTab, setStudentHubInitialTab] = useState<
     'leaderboard' | 'customize' | 'stars'
@@ -221,8 +243,9 @@ export function ConanChatWorkspace({
   selectedModelRef.current = selectedModel;
 
   const isAdminUser =
-    Boolean(user.emailVerified) &&
-    (user.email || '').toLowerCase() === 'mallickhimanshusekhar1@gmail.com';
+    !isGuest &&
+    Boolean(user?.emailVerified) &&
+    (user?.email || '').toLowerCase() === 'mallickhimanshusekhar1@gmail.com';
 
   const cancelScheduledStreamFlush = useCallback(() => {
     if (streamFlushTimerRef.current !== null) {
@@ -279,8 +302,19 @@ export function ConanChatWorkspace({
   }, [lightboxImage]);
 
   useEffect(() => {
-    setSelectedModel(profile.preferredModel || 'conan-auto');
-  }, [profile.preferredModel]);
+    setSelectedModel(isGuest ? 'gemini-3.1-flash-lite' : profile.preferredModel || 'conan-auto');
+  }, [isGuest, profile.preferredModel]);
+
+  useEffect(() => {
+    if (!isGuest) return;
+    let active = true;
+    void fetchGuestQuotaStatus().then((status) => {
+      if (active) setGuestQuota(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isGuest]);
 
   useEffect(() => {
     void fetchAvailableModels().then((res) => {
@@ -289,6 +323,7 @@ export function ConanChatWorkspace({
   }, []);
 
   useEffect(() => {
+    if (isGuest || !user) return;
     let active = true;
     void ensureConanBillingAccount(user.uid).catch(() => undefined);
     const unsub = subscribeConanBillingAccount(
@@ -336,10 +371,11 @@ export function ConanChatWorkspace({
       active = false;
       unsub();
     };
-  }, [user.uid]);
+  }, [isGuest, user]);
 
   // Subscribe to Student Hub account (stars, customization counts, quiz/referral history)
   useEffect(() => {
+    if (isGuest || !user) return;
     let active = true;
     void ensureStudentHubAccount({
       uid: user.uid,
@@ -361,11 +397,11 @@ export function ConanChatWorkspace({
       active = false;
       unsub();
     };
-  }, [user.uid, profile.photoUrl]);
+  }, [isGuest, user, profile.photoUrl]);
 
   // Server-authoritative badge, IST weekly rollover, and leaderboard sync
   useEffect(() => {
-    if (!studentHub) return;
+    if (isGuest || !user || !studentHub) return;
     let active = true;
     const token = billingAccount?.entitlementToken || '';
     const photoUrl = studentHub.photoUrl || profile.photoUrl || 'preset:nebula';
@@ -423,7 +459,8 @@ export function ConanChatWorkspace({
       active = false;
     };
   }, [
-    user.uid,
+    isGuest,
+    user,
     profile.displayName,
     profile.selectedClass,
     profile.photoUrl,
@@ -435,6 +472,7 @@ export function ConanChatWorkspace({
   ]);
 
   useEffect(() => {
+    if (isGuest || !user) return;
     const unsub = subscribeUserTransactions(
       user.uid,
       (txList) => {
@@ -446,10 +484,14 @@ export function ConanChatWorkspace({
       () => undefined,
     );
     return () => unsub();
-  }, [user.uid]);
+  }, [isGuest, user]);
 
-  // Subscribe to user's private conversations
+  // Subscribe to user's private conversations (disabled completely in Guest Mode)
   useEffect(() => {
+    if (isGuest || !user) {
+      setConversations([]);
+      return;
+    }
     const unsub = subscribeUserConversations(
       user.uid,
       (list) => {
@@ -460,7 +502,7 @@ export function ConanChatWorkspace({
       },
     );
     return () => unsub();
-  }, [user.uid]);
+  }, [isGuest, user]);
 
   const mergeMessagesWithPending = useCallback(
     (convId: string, remoteList: ConanMessage[]): ConanMessage[] => {
@@ -511,10 +553,13 @@ export function ConanChatWorkspace({
     [],
   );
 
-  // Subscribe to active conversation messages
+  // Subscribe to active conversation messages (guests keep messages strictly in-memory)
   useEffect(() => {
     if (!activeConversationId) {
       setMessages([]);
+      return;
+    }
+    if (isGuest || !user) {
       return;
     }
     const pendingForConv = pendingLocalMessagesRef.current.get(activeConversationId);
@@ -535,7 +580,7 @@ export function ConanChatWorkspace({
       },
     );
     return () => unsub();
-  }, [user.uid, activeConversationId, mergeMessagesWithPending]);
+  }, [isGuest, user, activeConversationId, mergeMessagesWithPending]);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const el = scrollContainerRef.current;
@@ -625,6 +670,9 @@ export function ConanChatWorkspace({
       setIsStreaming(false);
       setStreamingContent('');
     }
+    if (isGuest) {
+      pendingLocalMessagesRef.current.clear();
+    }
     setActiveConversationId(null);
     setMessages([]);
     setChatError('');
@@ -633,7 +681,7 @@ export function ConanChatWorkspace({
     composerRef.current?.clear();
     if (window.innerWidth < 1024) setSidebarOpen(false);
     composerRef.current?.focus();
-  }, [cancelScheduledStreamFlush]);
+  }, [cancelScheduledStreamFlush, isGuest]);
 
   const handleSelectConversation = useCallback(
     (convId: string) => {
@@ -687,10 +735,11 @@ export function ConanChatWorkspace({
           messages: params.historyForAi,
           selectedClass: profile.selectedClass,
           board: profile.board,
-          model: selectedModelRef.current,
-          entitlementToken: currentBilling?.entitlementToken,
-          attachment: params.currentAttachment,
+          model: isGuest ? 'gemini-3.1-flash-lite' : selectedModelRef.current,
+          entitlementToken: isGuest ? undefined : currentBilling?.entitlementToken,
+          attachment: isGuest ? null : params.currentAttachment,
           regenerate: Boolean(params.replaceMessageId),
+          isGuest,
           signal: controller.signal,
           onDelta: (_delta, accumulated) => {
             scheduleStreamFlush(accumulated);
@@ -700,13 +749,15 @@ export function ConanChatWorkspace({
         cancelScheduledStreamFlush();
         lastFailedAttachmentRef.current = null;
 
+        const actorUid = isGuest || !user ? 'guest' : user.uid;
+
         // Commit the completed answer locally immediately so the UI unlocks with zero cloud-write delay
         const assistantMsgId = createOptimisticId('msg');
         const assistantCreatedAtIso = new Date().toISOString();
         const optimisticAssistantMsg: ConanMessage = {
           id: assistantMsgId,
           conversationId: params.conversationId,
-          userId: user.uid,
+          userId: actorUid,
           role: 'assistant',
           content: result.text,
           model: result.model,
@@ -714,6 +765,22 @@ export function ConanChatWorkspace({
           createdAtIso: assistantCreatedAtIso,
         };
         upsertLocalMessage(params.conversationId, optimisticAssistantMsg, params.replaceMessageId);
+
+        // Guest Mode: update server-authoritative quota counters and skip ALL Firestore/history persistence
+        if (isGuest || !user) {
+          setGuestQuota((prev) => ({
+            ...prev,
+            chatTurnsUsed:
+              typeof result.dailyTurnsUsed === 'number'
+                ? result.dailyTurnsUsed
+                : Math.min(prev.chatTurnLimit, prev.chatTurnsUsed + 1),
+            chatTurnsRemaining:
+              typeof result.dailyTurnsRemaining === 'number'
+                ? result.dailyTurnsRemaining
+                : Math.max(0, prev.chatTurnsRemaining - 1),
+          }));
+          return;
+        }
 
         // Persist assistant message in the background once the user-turn write settles
         void (async () => {
@@ -831,6 +898,19 @@ export function ConanChatWorkspace({
         if ((err as Error).name === 'AbortError') {
           const partialText = pendingStreamTextRef.current.trim();
           if (partialText && !params.replaceMessageId) {
+            if (isGuest || !user) {
+              upsertLocalMessage(params.conversationId, {
+                id: `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+                conversationId: params.conversationId,
+                userId: 'guest',
+                role: 'assistant',
+                content: partialText,
+                model: 'gemini-3.1-flash-lite',
+                attachmentName: '',
+                createdAtIso: new Date().toISOString(),
+              });
+              return;
+            }
             try {
               const savedPartial = await appendMessageToConversation({
                 uid: user.uid,
@@ -857,7 +937,10 @@ export function ConanChatWorkspace({
           }
           return;
         }
-        lastFailedAttachmentRef.current = params.currentAttachment ?? null;
+        lastFailedAttachmentRef.current = isGuest ? null : params.currentAttachment ?? null;
+        if (isGuest) {
+          void fetchGuestQuotaStatus().then((status) => setGuestQuota(status));
+        }
         setChatError(
           formatFirestoreErrorForUi(err, 'Unable to complete response. Please retry.'),
         );
@@ -871,11 +954,14 @@ export function ConanChatWorkspace({
     },
     [
       cancelScheduledStreamFlush,
+      isGuest,
       profile.board,
+      profile.displayName,
+      profile.photoUrl,
       profile.selectedClass,
       scheduleStreamFlush,
       upsertLocalMessage,
-      user.uid,
+      user,
     ],
   );
 
@@ -884,6 +970,21 @@ export function ConanChatWorkspace({
       if (isStreamingRef.current) return;
       const raw = rawInput.trim();
       if (!raw && !activeAtt) return;
+
+      if (isGuest) {
+        if (activeAtt) {
+          setChatError(
+            'Photo & file uploads require a free CONAN AI account. Sign in to unlock uploads.',
+          );
+          return;
+        }
+        if (guestQuota.chatTurnsRemaining <= 0) {
+          setChatError(
+            `Guest chat trial limit reached (${guestQuota.chatTurnLimit} turns). Sign in free for higher limits and saved study history.`,
+          );
+          return;
+        }
+      }
 
       const promptToSend =
         raw ||
@@ -900,6 +1001,7 @@ export function ConanChatWorkspace({
       const convId = existingConvId || createOptimisticId('conv');
       const userMsgId = createOptimisticId('msg');
       const userCreatedAtIso = new Date().toISOString();
+      const actorUid = isGuest || !user ? 'guest' : user.uid;
 
       const currentMessages = messagesRef.current;
       const priorHistory: Array<{ role: 'user' | 'assistant'; content: string }> = isNewConversation
@@ -916,11 +1018,11 @@ export function ConanChatWorkspace({
       const optimisticUserMessage: ConanMessage = {
         id: userMsgId,
         conversationId: convId,
-        userId: user.uid,
+        userId: actorUid,
         role: 'user',
         content: promptToSend,
         model: '',
-        attachmentName: (activeAtt?.name || '').slice(0, 160),
+        attachmentName: isGuest ? '' : (activeAtt?.name || '').slice(0, 160),
         createdAtIso: userCreatedAtIso,
       };
 
@@ -931,12 +1033,23 @@ export function ConanChatWorkspace({
       }
       upsertLocalMessage(convId, optimisticUserMessage);
 
-      if (activeAtt?.kind === 'image' && activeAtt.previewUrl) {
+      if (!isGuest && activeAtt?.kind === 'image' && activeAtt.previewUrl) {
         const previewKey = makePreviewKey(convId, activeAtt.name, promptToSend);
         setSentImagePreviews((prev) => ({ ...prev, [previewKey]: activeAtt.previewUrl! }));
       }
 
       requestAnimationFrame(() => scrollToBottom('auto'));
+
+      // Guest Mode: never write chat messages to Firestore or browser storage
+      if (isGuest || !user) {
+        await runAssistantTurn({
+          conversationId: convId,
+          historyForAi: priorHistory,
+          nextCount: nextUserCount + 1,
+          currentAttachment: null,
+        });
+        return;
+      }
 
       // Persist the user turn in parallel with the AI request (eliminates 300-800ms pre-stream wait)
       const userPersistPromise = (isNewConversation
@@ -979,7 +1092,16 @@ export function ConanChatWorkspace({
         waitForUserPersist: userPersistPromise,
       });
     },
-    [profile.selectedClass, runAssistantTurn, scrollToBottom, upsertLocalMessage, user.uid],
+    [
+      guestQuota.chatTurnLimit,
+      guestQuota.chatTurnsRemaining,
+      isGuest,
+      profile.selectedClass,
+      runAssistantTurn,
+      scrollToBottom,
+      upsertLocalMessage,
+      user,
+    ],
   );
 
   const handleRegenerate = useCallback(
@@ -1007,6 +1129,7 @@ export function ConanChatWorkspace({
   );
 
   const handleSaveRename = async (convId: string) => {
+    if (isGuest || !user) return;
     const clean = editingTitle.trim();
     setEditingConvId(null);
     if (!clean) return;
@@ -1018,6 +1141,7 @@ export function ConanChatWorkspace({
   };
 
   const handleConfirmDeleteConversation = async (convId: string) => {
+    if (isGuest || !user) return;
     try {
       await deleteConversation(user.uid, convId);
       pendingLocalMessagesRef.current.delete(convId);
@@ -1032,6 +1156,10 @@ export function ConanChatWorkspace({
   };
 
   const handleModelSwitch = async (nextModel: ConanModelId) => {
+    if (isGuest || !user) {
+      setSelectedModel('gemini-3.1-flash-lite');
+      return;
+    }
     setSelectedModel(nextModel);
     try {
       await updateConanProfile(user.uid, { preferredModel: nextModel });
@@ -1041,20 +1169,20 @@ export function ConanChatWorkspace({
   };
 
   const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (isGuest || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepthRef.current += 1;
     setIsDraggingFile(true);
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (isGuest || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
   };
 
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
+    if (isGuest || !e.dataTransfer?.types?.includes('Files')) return;
     e.preventDefault();
     dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
     if (dragDepthRef.current === 0) {
@@ -1066,6 +1194,7 @@ export function ConanChatWorkspace({
     e.preventDefault();
     dragDepthRef.current = 0;
     setIsDraggingFile(false);
+    if (isGuest) return;
     const droppedFile = e.dataTransfer?.files?.[0];
     if (droppedFile && !isStreamingRef.current) {
       composerRef.current?.attachFile(droppedFile);
@@ -1159,9 +1288,11 @@ export function ConanChatWorkspace({
           >
             <span className="flex items-center gap-2">
               <Plus className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-              <span>New Chat</span>
+              <span>{isGuest ? 'Clear Session' : 'New Chat'}</span>
             </span>
-            <span className="font-mono-tabular text-[10px] text-slate-400">Study</span>
+            <span className="font-mono-tabular text-[10px] text-slate-400">
+              {isGuest ? 'Guest' : 'Study'}
+            </span>
           </button>
 
           {onOpenLearn && (
@@ -1174,242 +1305,352 @@ export function ConanChatWorkspace({
                 <BookOpen className="h-4 w-4 text-blue-300" aria-hidden="true" />
                 <span>CONAN Learn</span>
               </span>
-              <span className="text-[10px] font-medium text-blue-200">Free</span>
+              <span className="text-[10px] font-medium text-blue-200">
+                {isGuest ? 'Limited' : 'Free'}
+              </span>
             </button>
           )}
 
-          {/* Search chat history */}
-          <div className="relative mt-2.5">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search chat history..."
-              aria-label="Search chat history"
-              className="w-full rounded-xl border border-white/10 bg-black/25 py-2 pr-3 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Recent Conversations */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-1">
-          <p className="px-2 pb-2 text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
-            Recent Conversations
-          </p>
-
-          {filteredConversations.length === 0 ? (
-            <p className="px-2 py-4 text-xs text-slate-500">
-              {searchQuery ? 'No matching chats found.' : 'Your study chats will appear here.'}
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {filteredConversations.map((conv) => {
-                const isActive = conv.id === activeConversationId;
-                const isEditing = editingConvId === conv.id;
-                const isConfirmDelete = confirmDeleteConvId === conv.id;
-
-                return (
-                  <li key={conv.id} className="group relative">
-                    {isEditing ? (
-                      <div className="flex items-center gap-1 rounded-xl border border-indigo-400/50 bg-white/[0.06] px-2 py-1.5">
-                        <input
-                          type="text"
-                          autoFocus
-                          maxLength={120}
-                          value={editingTitle}
-                          onChange={(e) => setEditingTitle(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') void handleSaveRename(conv.id);
-                            if (e.key === 'Escape') setEditingConvId(null);
-                          }}
-                          className="w-full bg-transparent text-xs text-white focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveRename(conv.id)}
-                          aria-label="Save conversation name"
-                          className="rounded p-1 text-indigo-300 hover:bg-white/10"
-                        >
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    ) : isConfirmDelete ? (
-                      <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-2 text-[11px] text-rose-100">
-                        <p className="truncate">Delete "{conv.title}"?</p>
-                        <div className="mt-1.5 flex gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => void handleConfirmDeleteConversation(conv.id)}
-                            className="rounded bg-rose-400 px-2 py-1 font-semibold text-black hover:bg-rose-300"
-                          >
-                            Delete
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteConvId(null)}
-                            className="rounded border border-white/15 px-2 py-1 text-slate-200 hover:bg-white/10"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div
-                        className={`flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${
-                          isActive
-                            ? 'bg-white/10 text-white'
-                            : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleSelectConversation(conv.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
-                        >
-                          <MessageSquare
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              isActive ? 'text-indigo-300' : 'text-slate-500'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate text-xs font-medium">{conv.title}</span>
-                        </button>
-
-                        <div className="ml-1 flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingConvId(conv.id);
-                              setEditingTitle(conv.title);
-                            }}
-                            aria-label={`Rename ${conv.title}`}
-                            className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
-                          >
-                            <Pencil className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteConvId(conv.id)}
-                            aria-label={`Delete ${conv.title}`}
-                            className="rounded p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
-                          >
-                            <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+          {/* Search chat history (Signed-in users only) */}
+          {!isGuest && (
+            <div className="relative mt-2.5">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search chat history..."
+                aria-label="Search chat history"
+                className="w-full rounded-xl border border-white/10 bg-black/25 py-2 pr-3 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none"
+              />
+            </div>
           )}
         </div>
 
-        {/* Student Hub Quick Entry + Live Plan Card */}
-        <div className="space-y-2 border-t border-white/8 px-3 pt-3">
-          <button
-            type="button"
-            onClick={() => {
-              setStudentHubInitialTab('leaderboard');
-              setStudentHubOpen(true);
-            }}
-            className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2.5 text-left transition-colors hover:border-amber-300/45 hover:bg-amber-400/[0.13]"
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <Trophy className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-              <span className="truncate text-xs font-semibold text-white">Student Hub</span>
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1 font-mono-tabular text-[11px] font-semibold text-amber-200">
-              <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
-              {currentWeeklyStars}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setBillingModalOpen(true)}
-            className="w-full rounded-xl border border-indigo-400/25 bg-indigo-500/[0.08] p-3 text-left transition-colors hover:border-indigo-300/45 hover:bg-indigo-500/[0.14]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-semibold text-white">
-                {activePlanMeta.shortName}
-              </span>
-              {latestPendingTx ? (
-                <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                  <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                  UPI Pending
-                </span>
-              ) : activeValidityTrack ? (
-                <span className="font-mono-tabular text-[11px] font-semibold text-emerald-300">
-                  {activeValidityTrack.daysLeft}d left
-                </span>
-              ) : (
-                <span className="text-[10px] font-semibold text-indigo-300">₹49 / 28d</span>
-              )}
-            </div>
-
-            {latestPendingTx ? (
-              <p className="mt-1.5 truncate font-mono-tabular text-[10px] text-amber-100/90">
-                ₹{latestPendingTx.amountInr} · UTR {latestPendingTx.upiReferenceId}
+        {/* Recent Conversations (Signed-in) OR Guest Resource Limits Panel (Guest Mode) */}
+        {isGuest ? (
+          <div className="flex-1 overflow-y-auto px-3 py-2">
+            <div className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.06] p-3.5">
+              <div className="flex items-center gap-2 text-amber-200">
+                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <p className="text-xs font-semibold tracking-wide uppercase">
+                  Guest Account · No History
+                </p>
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
+                Chat history is not saved for Guest Accounts. Closing or refreshing this page clears
+                your messages immediately.
               </p>
-            ) : activeValidityTrack ? (
-              <div className="mt-2">
+
+              <div className="mt-3.5 space-y-2 border-t border-white/10 pt-3">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-slate-400">Quick Chat Turns</span>
+                  <span className="font-mono-tabular font-semibold text-white">
+                    {guestQuota.chatTurnsRemaining} / {guestQuota.chatTurnLimit} left
+                  </span>
+                </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                   <div
-                    className="h-full rounded-full bg-emerald-400"
-                    style={{ width: `${activeValidityTrack.pct}%` }}
+                    className="h-full rounded-full bg-indigo-400 transition-all"
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          Math.round(
+                            (guestQuota.chatTurnsRemaining / Math.max(1, guestQuota.chatTurnLimit)) *
+                              100,
+                          ),
+                        ),
+                      )}%`,
+                    }}
                   />
                 </div>
-                <p className="mt-1.5 font-mono-tabular text-[10px] text-slate-400">
-                  {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns today · Track plan
-                </p>
-              </div>
-            ) : (
-              <p className="mt-1 font-mono-tabular text-[10px] text-slate-400">
-                {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns left today · View plans
-              </p>
-            )}
-          </button>
-        </div>
 
-        {/* Account Section at Bottom */}
-        <div className="border-t border-white/10 p-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setAccountModalOpen(true)}
-              className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-left transition-colors hover:border-white/10 hover:bg-white/[0.05]"
-            >
-              <StudentAvatar
-                photoUrl={activePhotoUrl}
-                displayName={profile.displayName}
-                size="sm"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p className="truncate text-xs font-semibold text-white">{profile.displayName}</p>
-                  <SubscriptionBadge tier={badgeTier} size="xs" showLabel={false} />
+                <div className="flex items-center justify-between pt-1 text-[11px]">
+                  <span className="text-slate-400">Image Generations</span>
+                  <span className="font-mono-tabular font-semibold text-white">
+                    {guestQuota.imageGensRemaining} / {guestQuota.imageGenLimit} left
+                  </span>
                 </div>
-                <p className="truncate text-[11px] text-slate-400">
-                  {profile.selectedClass} · {profile.board}
-                </p>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-emerald-400 transition-all"
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          Math.round(
+                            (guestQuota.imageGensRemaining / Math.max(1, guestQuota.imageGenLimit)) *
+                              100,
+                          ),
+                        ),
+                      )}%`,
+                    }}
+                  />
+                </div>
               </div>
-            </button>
 
+              <button
+                type="button"
+                onClick={() => {
+                  setVisualNotesTopic('');
+                  setVisualNotesOpen(true);
+                }}
+                className="mt-3.5 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-2 text-[11px] font-semibold text-indigo-100 transition-colors hover:border-indigo-300/60 hover:bg-indigo-500/25 hover:text-white"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                <span>
+                  Notes Image Studio ({guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit})
+                </span>
+              </button>
+
+              <ul className="mt-3 space-y-1 text-[10px] text-slate-400">
+                <li>• Conan Swift fast model only</li>
+                <li>• Photo & file uploads locked</li>
+                <li>• Zero saved chat history</li>
+              </ul>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto px-2.5 py-1">
+            <p className="px-2 pb-2 text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+              Recent Conversations
+            </p>
+
+            {filteredConversations.length === 0 ? (
+              <p className="px-2 py-4 text-xs text-slate-500">
+                {searchQuery ? 'No matching chats found.' : 'Your study chats will appear here.'}
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {filteredConversations.map((conv) => {
+                  const isActive = conv.id === activeConversationId;
+                  const isEditing = editingConvId === conv.id;
+                  const isConfirmDelete = confirmDeleteConvId === conv.id;
+
+                  return (
+                    <li key={conv.id} className="group relative">
+                      {isEditing ? (
+                        <div className="flex items-center gap-1 rounded-xl border border-indigo-400/50 bg-white/[0.06] px-2 py-1.5">
+                          <input
+                            type="text"
+                            autoFocus
+                            maxLength={120}
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') void handleSaveRename(conv.id);
+                              if (e.key === 'Escape') setEditingConvId(null);
+                            }}
+                            className="w-full bg-transparent text-xs text-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveRename(conv.id)}
+                            aria-label="Save conversation name"
+                            className="rounded p-1 text-indigo-300 hover:bg-white/10"
+                          >
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : isConfirmDelete ? (
+                        <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-2 text-[11px] text-rose-100">
+                          <p className="truncate">Delete "{conv.title}"?</p>
+                          <div className="mt-1.5 flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleConfirmDeleteConversation(conv.id)}
+                              className="rounded bg-rose-400 px-2 py-1 font-semibold text-black hover:bg-rose-300"
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteConvId(null)}
+                              className="rounded border border-white/15 px-2 py-1 text-slate-200 hover:bg-white/10"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={`flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${
+                            isActive
+                              ? 'bg-white/10 text-white'
+                              : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSelectConversation(conv.id)}
+                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          >
+                            <MessageSquare
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                isActive ? 'text-indigo-300' : 'text-slate-500'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate text-xs font-medium">{conv.title}</span>
+                          </button>
+
+                          <div className="ml-1 flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingConvId(conv.id);
+                                setEditingTitle(conv.title);
+                              }}
+                              aria-label={`Rename ${conv.title}`}
+                              className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                            >
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteConvId(conv.id)}
+                              aria-label={`Delete ${conv.title}`}
+                              className="rounded p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
+                            >
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {/* Bottom Sidebar Area: Sign-In CTA for Guests OR Student Hub + Plan + Account for Signed-In Users */}
+        {isGuest ? (
+          <div className="border-t border-white/10 p-3">
+            <p className="mb-2 text-[11px] leading-relaxed text-slate-400">
+              Sign in free to unlock saved chat history, photo uploads, full models & Student Hub.
+            </p>
             <button
               type="button"
-              onClick={() => setAccountModalOpen(true)}
-              aria-label="Open settings"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
+              onClick={() => onRequireAuth?.()}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
             >
-              <Settings className="h-4 w-4" aria-hidden="true" />
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>Sign In / Sign Up Free</span>
             </button>
           </div>
-        </div>
+        ) : (
+          <>
+            {/* Student Hub Quick Entry + Live Plan Card */}
+            <div className="space-y-2 border-t border-white/8 px-3 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setStudentHubInitialTab('leaderboard');
+                  setStudentHubOpen(true);
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2.5 text-left transition-colors hover:border-amber-300/45 hover:bg-amber-400/[0.13]"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Trophy className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+                  <span className="truncate text-xs font-semibold text-white">Student Hub</span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono-tabular text-[11px] font-semibold text-amber-200">
+                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
+                  {currentWeeklyStars}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBillingModalOpen(true)}
+                className="w-full rounded-xl border border-indigo-400/25 bg-indigo-500/[0.08] p-3 text-left transition-colors hover:border-indigo-300/45 hover:bg-indigo-500/[0.14]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold text-white">
+                    {activePlanMeta.shortName}
+                  </span>
+                  {latestPendingTx ? (
+                    <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                      <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+                      UPI Pending
+                    </span>
+                  ) : activeValidityTrack ? (
+                    <span className="font-mono-tabular text-[11px] font-semibold text-emerald-300">
+                      {activeValidityTrack.daysLeft}d left
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-indigo-300">₹49 / 28d</span>
+                  )}
+                </div>
+
+                {latestPendingTx ? (
+                  <p className="mt-1.5 truncate font-mono-tabular text-[10px] text-amber-100/90">
+                    ₹{latestPendingTx.amountInr} · UTR {latestPendingTx.upiReferenceId}
+                  </p>
+                ) : activeValidityTrack ? (
+                  <div className="mt-2">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-emerald-400"
+                        style={{ width: `${activeValidityTrack.pct}%` }}
+                      />
+                    </div>
+                    <p className="mt-1.5 font-mono-tabular text-[10px] text-slate-400">
+                      {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns today · Track plan
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-1 font-mono-tabular text-[10px] text-slate-400">
+                    {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns left today · View plans
+                  </p>
+                )}
+              </button>
+            </div>
+
+            {/* Account Section at Bottom */}
+            <div className="border-t border-white/10 p-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(true)}
+                  className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-left transition-colors hover:border-white/10 hover:bg-white/[0.05]"
+                >
+                  <StudentAvatar
+                    photoUrl={activePhotoUrl}
+                    displayName={profile.displayName}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-xs font-semibold text-white">{profile.displayName}</p>
+                      <SubscriptionBadge tier={badgeTier} size="xs" showLabel={false} />
+                    </div>
+                    <p className="truncate text-[11px] text-slate-400">
+                      {profile.selectedClass} · {profile.board}
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setAccountModalOpen(true)}
+                  aria-label="Open settings"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
+                >
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </aside>
 
       {/* MAIN CHAT PANEL (supports drag-and-drop photo upload anywhere) */}
@@ -1453,21 +1694,45 @@ export function ConanChatWorkspace({
               </span>
             </div>
 
-            <select
-              aria-label="Select AI Model"
-              value={selectedModel}
-              onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
-              className="ml-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-indigo-400/60 focus:outline-none"
-            >
-              {models.map((m) => (
-                <option key={m.id} value={m.id} className="bg-[#0b0e17] text-white">
-                  {m.label}
-                </option>
-              ))}
-            </select>
+            {isGuest ? (
+              <span className="ml-1 inline-flex items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-200">
+                <span>Conan Swift · Guest</span>
+              </span>
+            ) : (
+              <select
+                aria-label="Select AI Model"
+                value={selectedModel}
+                onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
+                className="ml-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-200 focus:border-indigo-400/60 focus:outline-none"
+              >
+                {models.map((m) => (
+                  <option key={m.id} value={m.id} className="bg-[#0b0e17] text-white">
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setVisualNotesTopic('');
+                setVisualNotesOpen(true);
+              }}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/12 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-100 transition-colors hover:border-indigo-300/60 hover:bg-indigo-500/20 hover:text-white whitespace-nowrap"
+              title="Generate HD Study Notes Image"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+              <span className="hidden sm:inline">Notes Image</span>
+              {isGuest && (
+                <span className="font-mono-tabular text-[10px] text-indigo-200">
+                  {guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit}
+                </span>
+              )}
+            </button>
+
             {onOpenLearn && (
               <button
                 type="button"
@@ -1480,34 +1745,47 @@ export function ConanChatWorkspace({
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setStudentHubInitialTab('leaderboard');
-                setStudentHubOpen(true);
-              }}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-amber-300/45 hover:bg-amber-400/10"
-              title="Weekly Leaderboard & Profile Customization"
-            >
-              <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              <span className="hidden sm:inline">Student Hub</span>
-              <span className="inline-flex items-center gap-0.5 font-mono-tabular text-amber-200">
-                <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
-                {currentWeeklyStars}
-              </span>
-            </button>
+            {isGuest ? (
+              <button
+                type="button"
+                onClick={() => onRequireAuth?.()}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-950 transition-colors hover:bg-indigo-100 whitespace-nowrap"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign In</span>
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentHubInitialTab('leaderboard');
+                    setStudentHubOpen(true);
+                  }}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-amber-300/45 hover:bg-amber-400/10"
+                  title="Weekly Leaderboard & Profile Customization"
+                >
+                  <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <span className="hidden sm:inline">Student Hub</span>
+                  <span className="inline-flex items-center gap-0.5 font-mono-tabular text-amber-200">
+                    <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
+                    {currentWeeklyStars}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setStudentHubInitialTab('customize');
-                setStudentHubOpen(true);
-              }}
-              className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 md:inline-flex"
-            >
-              <span className="max-w-[100px] truncate">{profile.displayName}</span>
-              <SubscriptionBadge tier={badgeTier} size="xs" />
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentHubInitialTab('customize');
+                    setStudentHubOpen(true);
+                  }}
+                  className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 md:inline-flex"
+                >
+                  <span className="max-w-[100px] truncate">{profile.displayName}</span>
+                  <SubscriptionBadge tier={badgeTier} size="xs" />
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -1566,7 +1844,9 @@ export function ConanChatWorkspace({
                   What are we learning today?
                 </h1>
                 <p className="mt-2.5 text-sm text-slate-400 sm:text-base">
-                  Type a doubt or upload a photo of your textbook or notebook.
+                  {isGuest
+                    ? `Guest Trial · ${guestQuota.chatTurnsRemaining} quick chats & ${guestQuota.imageGensRemaining} image generations left · Chat history is not saved.`
+                    : 'Type a doubt or upload a photo of your textbook or notebook.'}
                 </p>
 
                 <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2">
@@ -1696,6 +1976,7 @@ export function ConanChatWorkspace({
           board={profile.board}
           surfaceClass={themeClasses.surface}
           isStreaming={isStreaming}
+          isGuest={isGuest}
           onSend={handleSend}
           onStop={handleStopStreaming}
           onPreviewImage={handlePreviewImage}
@@ -1741,71 +2022,93 @@ export function ConanChatWorkspace({
         profile={profile}
         effectivePlanId={effectivePlanId}
         isAdminUser={isAdminUser}
-        entitlementToken={billingAccount?.entitlementToken}
+        isGuest={isGuest}
+        guestImagesRemaining={guestQuota.imageGensRemaining}
+        guestImageLimit={guestQuota.imageGenLimit}
+        onRequireAuth={onRequireAuth}
+        onGuestQuotaUpdate={(used, remaining) =>
+          setGuestQuota((prev) => ({
+            ...prev,
+            imageGensUsed: used,
+            imageGensRemaining: remaining,
+          }))
+        }
+        entitlementToken={isGuest ? undefined : billingAccount?.entitlementToken}
         initialTopic={visualNotesTopic}
         onClose={() => setVisualNotesOpen(false)}
-        onOpenBilling={() => setBillingModalOpen(true)}
+        onOpenBilling={() => {
+          if (isGuest) {
+            onRequireAuth?.();
+          } else {
+            setBillingModalOpen(true);
+          }
+        }}
         onPreviewImage={handlePreviewImage}
       />
 
-      {/* Account & Settings Modal */}
-      <AccountMenuModal
-        open={accountModalOpen}
-        user={user}
-        profile={profile}
-        photoUrl={activePhotoUrl}
-        badgeTier={badgeTier}
-        models={models}
-        activePlanLabel={activePlanMeta.name}
-        onOpenBilling={() => setBillingModalOpen(true)}
-        onOpenCustomizeProfile={() => {
-          setStudentHubInitialTab('customize');
-          setStudentHubOpen(true);
-        }}
-        onClose={() => setAccountModalOpen(false)}
-        onSignedOut={() => {
-          setAccountModalOpen(false);
-          onSignedOut();
-        }}
-        onClearedConversations={() => {
-          pendingLocalMessagesRef.current.clear();
-          setActiveConversationId(null);
-          setMessages([]);
-        }}
-      />
+      {/* Signed-in Account, Student Hub & Billing Modals */}
+      {!isGuest && user && (
+        <>
+          {/* Account & Settings Modal */}
+          <AccountMenuModal
+            open={accountModalOpen}
+            user={user}
+            profile={profile}
+            photoUrl={activePhotoUrl}
+            badgeTier={badgeTier}
+            models={models}
+            activePlanLabel={activePlanMeta.name}
+            onOpenBilling={() => setBillingModalOpen(true)}
+            onOpenCustomizeProfile={() => {
+              setStudentHubInitialTab('customize');
+              setStudentHubOpen(true);
+            }}
+            onClose={() => setAccountModalOpen(false)}
+            onSignedOut={() => {
+              setAccountModalOpen(false);
+              onSignedOut();
+            }}
+            onClearedConversations={() => {
+              pendingLocalMessagesRef.current.clear();
+              setActiveConversationId(null);
+              setMessages([]);
+            }}
+          />
 
-      {/* CONAN Student Hub: Weekly Leaderboard, Profile Customization & Stars */}
-      <StudentHubModal
-        open={studentHubOpen}
-        initialTab={studentHubInitialTab}
-        user={user}
-        profile={profile}
-        billingAccount={billingAccount}
-        effectivePlanId={effectivePlanId}
-        studentHub={studentHub}
-        badgeTier={badgeTier}
-        badgeSignature={badgeSignature}
-        weekInfo={weekInfo}
-        onOpenBilling={() => setBillingModalOpen(true)}
-        onClose={() => setStudentHubOpen(false)}
-      />
+          {/* CONAN Student Hub: Weekly Leaderboard, Profile Customization & Stars */}
+          <StudentHubModal
+            open={studentHubOpen}
+            initialTab={studentHubInitialTab}
+            user={user}
+            profile={profile}
+            billingAccount={billingAccount}
+            effectivePlanId={effectivePlanId}
+            studentHub={studentHub}
+            badgeTier={badgeTier}
+            badgeSignature={badgeSignature}
+            weekInfo={weekInfo}
+            onOpenBilling={() => setBillingModalOpen(true)}
+            onClose={() => setStudentHubOpen(false)}
+          />
 
-      {/* User Plans & Google Pay Billing Dashboard */}
-      <BillingDashboardModal
-        open={billingModalOpen}
-        user={user}
-        billingAccount={billingAccount}
-        effectivePlanId={effectivePlanId}
-        initialSelectedPlanId={billingModalPlanId}
-        startOnPayment={Boolean(billingModalPlanId)}
-        onClose={() => {
-          setBillingModalOpen(false);
-          if (billingModalPlanId) {
-            setBillingModalPlanId(null);
-            onInitialBillingPlanConsumed?.();
-          }
-        }}
-      />
+          {/* User Plans & Google Pay Billing Dashboard */}
+          <BillingDashboardModal
+            open={billingModalOpen}
+            user={user}
+            billingAccount={billingAccount}
+            effectivePlanId={effectivePlanId}
+            initialSelectedPlanId={billingModalPlanId}
+            startOnPayment={Boolean(billingModalPlanId)}
+            onClose={() => {
+              setBillingModalOpen(false);
+              if (billingModalPlanId) {
+                setBillingModalPlanId(null);
+                onInitialBillingPlanConsumed?.();
+              }
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

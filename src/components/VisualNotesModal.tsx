@@ -33,10 +33,15 @@ interface VisualNotesModalProps {
   profile: ConanProfile;
   effectivePlanId: PlanTierId;
   isAdminUser: boolean;
+  isGuest?: boolean;
+  guestImagesRemaining?: number;
+  guestImageLimit?: number;
   entitlementToken?: string;
   initialTopic?: string;
   onClose: () => void;
   onOpenBilling: () => void;
+  onRequireAuth?: () => void;
+  onGuestQuotaUpdate?: (used: number, remaining: number) => void;
   onPreviewImage: (src: string, name: string) => void;
 }
 
@@ -62,17 +67,25 @@ export function VisualNotesModal({
   profile,
   effectivePlanId,
   isAdminUser,
+  isGuest = false,
+  guestImagesRemaining = 3,
+  guestImageLimit = 3,
   entitlementToken,
   initialTopic = '',
   onClose,
   onOpenBilling,
+  onRequireAuth,
+  onGuestQuotaUpdate,
   onPreviewImage,
 }: VisualNotesModalProps) {
   const hasPremiumAccess =
-    effectivePlanId === 'plus_monthly' ||
-    effectivePlanId === 'plus_quarterly' ||
-    effectivePlanId === 'pro_yearly' ||
-    isAdminUser;
+    !isGuest &&
+    (effectivePlanId === 'plus_monthly' ||
+      effectivePlanId === 'plus_quarterly' ||
+      effectivePlanId === 'pro_yearly' ||
+      isAdminUser);
+  const canGuestGenerate = isGuest && guestImagesRemaining > 0;
+  const canGenerateNow = hasPremiumAccess || canGuestGenerate;
 
   const [topic, setTopic] = useState(initialTopic);
   const [style, setStyle] = useState<VisualNotesStyle>('notebook');
@@ -134,13 +147,23 @@ export function VisualNotesModal({
   };
 
   const handleGenerate = async () => {
-    if (!hasPremiumAccess) {
-      setNeedsUpgrade(true);
+    if (!canGenerateNow) {
+      if (isGuest) {
+        setErrorMsg(
+          `Guest accounts are limited to ${guestImageLimit} image generations. Sign in free to continue.`,
+        );
+      } else {
+        setNeedsUpgrade(true);
+      }
       return;
     }
     const cleanTopic = topic.trim();
-    if (!cleanTopic && !photoAttachment) {
-      setErrorMsg('Enter a chapter/topic or upload a textbook photo first.');
+    if (!cleanTopic && (!photoAttachment || isGuest)) {
+      setErrorMsg(
+        isGuest
+          ? 'Enter a chapter or topic to generate a visual study note image.'
+          : 'Enter a chapter/topic or upload a textbook photo first.',
+      );
       return;
     }
 
@@ -155,13 +178,25 @@ export function VisualNotesModal({
         language,
         style,
         entitlementToken,
-        attachment: photoAttachment,
+        attachment: isGuest ? null : photoAttachment,
+        isGuest,
       });
       setActiveSheet(res.sheet);
       setIsSampleSheet(false);
+      if (
+        isGuest &&
+        typeof res.guestImagesUsed === 'number' &&
+        typeof res.guestImagesRemaining === 'number'
+      ) {
+        onGuestQuotaUpdate?.(res.guestImagesUsed, res.guestImagesRemaining);
+      }
     } catch (err) {
-      if (err instanceof VisualNotesApiError && err.code === 'PREMIUM_REQUIRED') {
-        setNeedsUpgrade(true);
+      if (err instanceof VisualNotesApiError) {
+        if (err.code === 'PREMIUM_REQUIRED') {
+          setNeedsUpgrade(true);
+        } else if (err.code === 'GUEST_IMAGE_LIMIT_REACHED') {
+          onGuestQuotaUpdate?.(guestImageLimit, 0);
+        }
       }
       setErrorMsg(
         err instanceof Error
@@ -215,7 +250,32 @@ export function VisualNotesModal({
         <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 lg:grid-cols-12">
           {/* LEFT CONTROLS */}
           <div className="flex flex-col gap-4 lg:col-span-6">
-            {!hasPremiumAccess && (
+            {isGuest ? (
+              <div className="rounded-2xl border border-indigo-400/30 bg-indigo-500/10 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-indigo-100">
+                    Guest Image Trial · {guestImagesRemaining} of {guestImageLimit} left
+                  </p>
+                  {onRequireAuth && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onRequireAuth();
+                      }}
+                      className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#05060b] hover:bg-indigo-100"
+                    >
+                      Sign In Free
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                  {guestImagesRemaining > 0
+                    ? `Guests can generate up to ${guestImageLimit} HD study note images from text topics. Sign in to unlock photo-to-notes and saved history.`
+                    : `You have used all ${guestImageLimit} guest image generations. Sign in to continue using CONAN AI.`}
+                </p>
+              </div>
+            ) : !hasPremiumAccess ? (
               <div className="rounded-2xl border border-amber-400/35 bg-amber-500/10 p-4">
                 <div className="flex items-start gap-3">
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
@@ -242,7 +302,7 @@ export function VisualNotesModal({
                   </div>
                 </div>
               </div>
-            )}
+            ) : null}
 
             <div>
               <label
@@ -254,10 +314,11 @@ export function VisualNotesModal({
               <textarea
                 id="conan-vnotes-topic"
                 rows={4}
+                maxLength={isGuest ? 800 : 3500}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g. Class 10 Science — Chemical Reactions & Equations (Types, Balancing, Corrosion & Rancidity)"
-                disabled={!hasPremiumAccess || isGenerating}
+                disabled={!canGenerateNow || isGenerating}
                 className="w-full resize-none rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none disabled:opacity-60"
               />
             </div>
@@ -363,7 +424,7 @@ export function VisualNotesModal({
                   <button
                     key={lang.id}
                     type="button"
-                    disabled={!hasPremiumAccess || isGenerating}
+                    disabled={!canGenerateNow || isGenerating}
                     onClick={() => setLanguage(lang.id)}
                     className={`rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors ${
                       language === lang.id
@@ -399,7 +460,7 @@ export function VisualNotesModal({
             )}
 
             <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-2">
-              {hasPremiumAccess ? (
+              {canGenerateNow ? (
                 <button
                   type="button"
                   onClick={() => void handleGenerate()}
@@ -414,9 +475,25 @@ export function VisualNotesModal({
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
-                      <span>Generate HD Notes Image</span>
+                      <span>
+                        {isGuest
+                          ? `Generate HD Notes Image (${guestImagesRemaining} left)`
+                          : 'Generate HD Notes Image'}
+                      </span>
                     </>
                   )}
+                </button>
+              ) : isGuest ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onRequireAuth?.();
+                  }}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100"
+                >
+                  <Lock className="h-4 w-4" aria-hidden="true" />
+                  <span>Guest Limit Reached ({guestImageLimit}/{guestImageLimit}) · Sign In Free</span>
                 </button>
               ) : (
                 <button
@@ -451,7 +528,7 @@ export function VisualNotesModal({
                     <span>Zoom</span>
                   </button>
                 )}
-                {renderedPngUrl && hasPremiumAccess && (
+                {renderedPngUrl && (hasPremiumAccess || (isGuest && !isSampleSheet)) && (
                   <button
                     type="button"
                     onClick={() => downloadVisualNotesPng(renderedPngUrl, activeSheet.title)}

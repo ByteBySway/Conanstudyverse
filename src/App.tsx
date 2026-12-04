@@ -128,6 +128,7 @@ export default function App() {
   });
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [guestMode, setGuestMode] = useState(false);
   const [profile, setProfile] = useState<ConanProfile | null>(null);
   const [profileError, setProfileError] = useState('');
   const [profileRetrySeed, setProfileRetrySeed] = useState(0);
@@ -218,7 +219,9 @@ export default function App() {
     const unsub = onAuthStateChanged(auth, (user) => {
       setAuthUser(user);
       setAuthReady(true);
-      if (!user) {
+      if (user) {
+        setGuestMode(false);
+      } else {
         setProfile(null);
         setProfileError('');
       }
@@ -228,12 +231,12 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
-    if (route.view === 'chat' && !authUser) {
+    if (route.view === 'chat' && !authUser && !guestMode) {
       navigateToView('auth', { replace: true });
     } else if (route.view === 'auth' && authUser) {
       navigateToView('chat', { replace: true });
     }
-  }, [authReady, authUser, navigateToView, route.view]);
+  }, [authReady, authUser, guestMode, navigateToView, route.view]);
 
   // Subscribe to owner-only CONAN AI profile once authenticated
   useEffect(() => {
@@ -321,13 +324,25 @@ export default function App() {
   );
 
   const handleGoWithConan = useCallback(() => {
-    if (authUser) {
+    if (authUser || guestMode) {
       navigateToView('chat');
     } else {
       navigateToView('auth');
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [authUser, navigateToView]);
+  }, [authUser, guestMode, navigateToView]);
+
+  const handleContinueAsGuest = useCallback(() => {
+    setGuestMode(true);
+    navigateToView('chat');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [navigateToView]);
+
+  const handleRequireAuthFromGuest = useCallback(() => {
+    setGuestMode(false);
+    navigateToView('auth');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [navigateToView]);
 
   const handleOpenLearn = useCallback(() => {
     navigateToView('learn');
@@ -502,6 +517,7 @@ export default function App() {
           <AuthScreen
             onBackToHome={() => navigateToPublicPage('home')}
             onAuthenticated={() => navigateToView('chat')}
+            onContinueAsGuest={handleContinueAsGuest}
             onNavigatePage={navigateToPublicPage}
           />
         </Suspense>
@@ -563,6 +579,46 @@ export default function App() {
             initialBoard={profile?.board || 'CBSE'}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenChat={handleGoWithConan}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
+  if (route.view === 'chat' && !authUser && guestMode) {
+    const guestProfile: ConanProfile = {
+      uid: 'guest',
+      displayName: 'Guest Student',
+      email: '',
+      photoUrl: '',
+      selectedClass: 'Class 10',
+      board: 'CBSE',
+      preferredModel: 'gemini-3.1-flash-lite',
+      themePreference: 'midnight',
+    };
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
+              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
+                Opening Guest Mode...
+              </p>
+            </div>
+          }
+        >
+          <ConanChatWorkspace
+            isGuest={true}
+            user={null}
+            profile={guestProfile}
+            onGoHome={() => navigateToPublicPage('home')}
+            onOpenLearn={handleOpenLearn}
+            onRequireAuth={handleRequireAuthFromGuest}
+            onSignedOut={() => {
+              setGuestMode(false);
+              navigateToView('home', { replace: true });
+            }}
           />
         </Suspense>
       </MotionConfig>

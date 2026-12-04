@@ -61,10 +61,16 @@ function formatFirebaseAuthError(err: unknown): string {
 interface AuthScreenProps {
   onBackToHome: () => void;
   onAuthenticated: () => void;
+  onContinueAsGuest?: () => void;
   onNavigatePage?: (view: PublicPageView) => void;
 }
 
-export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: AuthScreenProps) {
+export function AuthScreen({
+  onBackToHome,
+  onAuthenticated,
+  onContinueAsGuest,
+  onNavigatePage,
+}: AuthScreenProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>('Class 10');
@@ -429,6 +435,22 @@ export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: Au
               </button>
             )}
           </form>
+
+          {mode !== 'forgot' && onContinueAsGuest && (
+            <div className="mt-5 border-t border-white/10 pt-5">
+              <button
+                type="button"
+                onClick={onContinueAsGuest}
+                disabled={isSubmitting || isGoogleLoading}
+                className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-indigo-400/45 hover:bg-indigo-500/10 hover:text-white disabled:opacity-50"
+              >
+                Continue as Guest (Limited Trial)
+              </button>
+              <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500">
+                Includes 5 quick chat turns &amp; max 3 image generations · No saved chat history
+              </p>
+            </div>
+          )}
         </motion.div>
       </main>
 
