@@ -221,16 +221,16 @@ export function VisualNotesModal({
         className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-white/14 bg-[#0a0e1a] text-slate-100 shadow-2xl"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-400/12 text-amber-300">
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3.5 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-300/35 bg-amber-400/12 text-amber-300">
               <Crown className="h-4 w-4" aria-hidden="true" />
             </span>
-            <div>
-              <h2 className="font-display text-base font-semibold text-white sm:text-lg">
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-base font-semibold text-white sm:text-lg">
                 CONAN AI Visual Notes-on-Image
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="truncate text-xs text-slate-400">
                 HD 1200×1600 study note PNGs trained for {profile.selectedClass} ({profile.board})
               </p>
             </div>
@@ -240,7 +240,7 @@ export function VisualNotesModal({
             type="button"
             onClick={onClose}
             aria-label="Close visual notes studio"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

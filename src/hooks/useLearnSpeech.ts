@@ -465,7 +465,7 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
             ? 'my_match'
             : 'studio_ai';
 
-      const voiceName = voiceSource === 'my_match' && profile ? profile.voiceName : 'Puck';
+      const voiceName = voiceSource === 'my_match' && profile ? profile.voiceName : 'Charon';
       const stylePrompt = voiceSource === 'my_match' && profile ? profile.stylePrompt : undefined;
       const cacheKey = `${voiceSource}|${voiceName}|${stylePrompt || ''}|${effectiveLang}|${cleaned.slice(0, 600)}`;
 
@@ -633,7 +633,7 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
       : activeVoiceMode === 'my_match' && voiceProfile
         ? voiceProfile.label
         : activeVoiceMode === 'studio_ai'
-          ? 'Studio Voice'
+          ? 'CONAN Voice'
           : 'Offline Voice';
 
   return {

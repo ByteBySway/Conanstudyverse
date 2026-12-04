@@ -288,8 +288,8 @@ export function MyVoiceModal({ open, language, speech, onClose }: MyVoiceModalPr
     },
     {
       id: 'studio_ai',
-      title: 'Studio Neural Voice (Free)',
-      subtitle: 'Natural Gemini neural narrator with Hinglish, English & Hindi clarity.',
+      title: 'CONAN Signature Voice (Reference Matched)',
+      subtitle: 'Calm, warm conversational male voice tuned to your uploaded reference clip.',
     },
     {
       id: 'browser_tts',
@@ -363,6 +363,20 @@ export function MyVoiceModal({ open, language, speech, onClose }: MyVoiceModalPr
                   </button>
                 );
               })}
+            </div>
+
+            {/* Uploaded Reference Voice Preview */}
+            <div className="mt-3 rounded-xl border border-white/10 bg-[#0d111c] p-3">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-medium text-slate-200">Uploaded AI Voice Reference</span>
+                <span className="text-slate-400">Active baseline</span>
+              </div>
+              <audio
+                controls
+                preload="none"
+                src="/assets/aistudio/voice-preview_1__3926790e.mp3"
+                className="mt-2 h-8 w-full"
+              />
             </div>
           </div>
 

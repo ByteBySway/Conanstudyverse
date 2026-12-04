@@ -18,7 +18,11 @@ import {
 } from 'lucide-react';
 import { useLearnSpeech } from '../../hooks/useLearnSpeech';
 import { useVoiceToText } from '../../hooks/useVoiceToText';
-import { requestConanLearnTeach } from '../../lib/conanLearnClient';
+import {
+  ConanLearnApiError,
+  fetchLearnQuota,
+  requestConanLearnTeach,
+} from '../../lib/conanLearnClient';
 import {
   deleteLessonVoiceBlob,
   getLessonVoiceBlob,
@@ -31,6 +35,7 @@ import type {
   LearnConversationTurn,
   LearnLanguage,
   LearnQuickQuiz,
+  LearnQuotaInfo,
   LearnTeachingMode,
   LearnUnderstandingAction,
 } from '../../types/learn';
@@ -75,7 +80,7 @@ const UNDERSTANDING_ACTIONS: ReadonlyArray<{
   { id: 'explain_again', label: 'Explain again' },
   { id: 'make_simpler', label: 'Make it simpler' },
   { id: 'give_example', label: 'Give an example' },
-  { id: 'show_diagram', label: 'Show a diagram' },
+  { id: 'show_diagram', label: 'Mind Map / Flowchart' },
   { id: 'ask_question', label: 'Ask me a question' },
 ];
 
@@ -134,15 +139,19 @@ function QuickQuizCard({ quiz }: { quiz: LearnQuickQuiz }) {
 interface ConanLearnWorkspaceProps {
   initialClass?: ConanClassLevel;
   initialBoard?: ConanBoard;
+  isGuest?: boolean;
   onGoHome: () => void;
   onOpenChat: () => void;
+  onRequireAuth?: () => void;
 }
 
 export function ConanLearnWorkspace({
   initialClass = 'Class 10',
   initialBoard = 'CBSE',
+  isGuest = false,
   onGoHome,
   onOpenChat,
+  onRequireAuth,
 }: ConanLearnWorkspaceProps) {
   const [mode, setMode] = useState<LearnTeachingMode>('friend');
   const [language, setLanguage] = useState<LearnLanguage>('hinglish');
@@ -159,6 +168,8 @@ export function ConanLearnWorkspace({
   const [followUpText, setFollowUpText] = useState('');
   const [isTeaching, setIsTeaching] = useState(false);
   const [learnError, setLearnError] = useState('');
+  const [learnLimitReached, setLearnLimitReached] = useState(false);
+  const [learnQuota, setLearnQuota] = useState<LearnQuotaInfo | null>(null);
   const [lastFailedRequest, setLastFailedRequest] = useState<{
     capture?: CapturedDocumentSelection | null;
     action: LearnUnderstandingAction;
@@ -169,6 +180,16 @@ export function ConanLearnWorkspace({
   const [isMyVoiceOpen, setIsMyVoiceOpen] = useState(false);
   const [recordingTurnId, setRecordingTurnId] = useState<string | null>(null);
   const [customRecordedTurns, setCustomRecordedTurns] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let active = true;
+    void fetchLearnQuota().then((q) => {
+      if (active && q) setLearnQuota(q);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isGuest]);
 
   const abortRef = useRef<AbortController | null>(null);
   const tutorScrollRef = useRef<HTMLDivElement>(null);
@@ -322,6 +343,7 @@ export function ConanLearnWorkspace({
       if (isTeaching) return;
       speech.stop();
       setLearnError('');
+      setLearnLimitReached(false);
       setLastFailedRequest(null);
 
       const activeCapture = params.capture !== undefined ? params.capture : lastCapture;
@@ -368,6 +390,10 @@ export function ConanLearnWorkspace({
           signal: controller.signal,
         });
 
+        if (res.quota) {
+          setLearnQuota(res.quota);
+        }
+
         const conanTurn: LearnConversationTurn = {
           id: `conan_${Date.now().toString(36)}`,
           role: 'conan',
@@ -388,8 +414,11 @@ export function ConanLearnWorkspace({
 
         if (res.boardVisual && res.boardVisual.kind !== 'none') {
           setActiveVisual(res.boardVisual);
-          if (params.action === 'show_diagram' && typeof window !== 'undefined' && window.innerWidth < 1024) {
-            setMobileTab('board');
+          if (params.action === 'show_diagram') {
+            setRightPaneLayout((prev) => (prev === 'tutor' ? 'split' : prev));
+            if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setMobileTab('board');
+            }
           }
         } else if (params.action === 'teach_selection') {
           setActiveVisual({ kind: 'none' });
@@ -402,7 +431,16 @@ export function ConanLearnWorkspace({
         if ((err as Error).name !== 'AbortError') {
           // Remove orphaned student bubble so retrying doesn't duplicate it
           setTurns((prev) => prev.filter((t) => t.id !== studentTurn.id));
-          setLastFailedRequest(params);
+          if (err instanceof ConanLearnApiError) {
+            if (err.quota) setLearnQuota(err.quota);
+            if (err.code === 'GUEST_LEARN_LIMIT' || err.code === 'LEARN_DAILY_LIMIT') {
+              setLearnLimitReached(true);
+            } else {
+              setLastFailedRequest(params);
+            }
+          } else {
+            setLastFailedRequest(params);
+          }
           setLearnError(
             err instanceof Error
               ? err.message
@@ -498,32 +536,47 @@ export function ConanLearnWorkspace({
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#06070b] text-[#f5f7ff]">
       {/* Compact Top Workspace Header */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#090b10] px-3 py-2 sm:px-5">
-        <div className="flex items-center gap-2.5">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#090b10] px-2.5 py-2 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onGoHome}
             aria-label="Return to CONAN AI home"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/12 text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/12 text-slate-300 transition-colors hover:border-white/25 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center gap-2">
-            <ConanLogoMark className="h-7 w-7" />
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-sm font-semibold tracking-[0.14em] text-white whitespace-nowrap">
+          <div className="flex min-w-0 items-center gap-2">
+            <ConanLogoMark className="h-7 w-7 shrink-0" />
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span className="truncate font-display text-sm font-semibold tracking-[0.14em] text-white whitespace-nowrap">
                 CONAN LEARN
               </span>
-              <span className="hidden text-xs text-slate-400 md:inline whitespace-nowrap">
-                Free Preview
-              </span>
+              {learnQuota ? (
+                <span
+                  className={`hidden rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums sm:inline whitespace-nowrap ${
+                    learnQuota.dailyRemaining === 0
+                      ? 'border-rose-400/35 bg-rose-500/12 text-rose-200'
+                      : learnQuota.isGuest
+                        ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                        : 'border-white/12 bg-white/[0.04] text-slate-300'
+                  }`}
+                >
+                  {learnQuota.isGuest ? 'Guest · ' : ''}
+                  {learnQuota.dailyRemaining}/{learnQuota.dailyLimit} left
+                </span>
+              ) : (
+                <span className="hidden text-xs text-slate-400 md:inline whitespace-nowrap">
+                  {isGuest ? 'Guest Mode · 5/day' : 'Interactive Tutor'}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Mode, Language, Class & Chat Switch */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {/* Teaching Personality Segmented Control */}
           <div
             role="group"
@@ -536,7 +589,7 @@ export function ConanLearnWorkspace({
                 type="button"
                 title={m.desc}
                 onClick={() => setMode(m.id)}
-                className={`min-h-[32px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`min-h-[30px] rounded-md px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap sm:min-h-[32px] sm:px-2.5 sm:text-xs ${
                   mode === m.id
                     ? 'bg-blue-500 text-white'
                     : 'text-slate-400 hover:text-white'
@@ -552,7 +605,7 @@ export function ConanLearnWorkspace({
             aria-label="Teaching language"
             value={language}
             onChange={(e) => setLanguage(e.target.value as LearnLanguage)}
-            className="h-[34px] rounded-lg border border-white/12 bg-[#0d1017] px-2.5 text-xs font-medium text-slate-200 focus:border-blue-400 focus:outline-none"
+            className="h-[34px] rounded-lg border border-white/12 bg-[#0d1017] px-2 text-xs font-medium text-slate-200 focus:border-blue-400 focus:outline-none sm:px-2.5"
           >
             {LANGUAGE_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id} className="bg-[#0b0e17] text-white">
@@ -579,10 +632,11 @@ export function ConanLearnWorkspace({
           <button
             type="button"
             onClick={onOpenChat}
-            className="hidden min-h-[34px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white md:inline-flex whitespace-nowrap"
+            aria-label="Open CONAN Chat"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white sm:px-3 whitespace-nowrap"
           >
             <MessageSquare className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-            <span>CONAN Chat</span>
+            <span className="hidden md:inline">CONAN Chat</span>
           </button>
         </div>
       </header>
@@ -703,16 +757,22 @@ export function ConanLearnWorkspace({
                 : rightPaneLayout === 'tutor'
                   ? 'lg:hidden'
                   : hasBoardVisual
-                    ? 'lg:h-[46%] lg:border-b'
+                    ? activeVisual.kind === 'mindmap' || activeVisual.kind === 'flowchart'
+                      ? 'lg:h-[52%] lg:border-b'
+                      : 'lg:h-[46%] lg:border-b'
                     : 'lg:h-[26%] lg:border-b'
             }`}
           >
             <LearnTeachingBoard
               visual={activeVisual}
               topic={activeTopic}
+              language={language}
               hasLesson={Boolean(lastConanTurn)}
               isTeaching={isTeaching}
-              onRequestDiagram={() => handleUnderstandingAction('show_diagram', 'Show a diagram')}
+              onRequestDiagram={() =>
+                handleUnderstandingAction('show_diagram', 'Show a mind map or flowchart on the board')
+              }
+              onSpeakBoardText={(text) => speech.speak(text, language)}
             />
           </div>
 
@@ -891,15 +951,26 @@ export function ConanLearnWorkspace({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200"
                 >
                   <span>{learnError || voiceInput.voiceError}</span>
-                  {learnError && lastFailedRequest && !isTeaching && (
-                    <button
-                      type="button"
-                      onClick={() => void executeTeachRequest(lastFailedRequest)}
-                      className="shrink-0 rounded-lg border border-rose-300/40 bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-rose-500/35"
-                    >
-                      Retry
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {learnLimitReached && isGuest && onRequireAuth && (
+                      <button
+                        type="button"
+                        onClick={onRequireAuth}
+                        className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
+                      >
+                        Sign In Free
+                      </button>
+                    )}
+                    {learnError && lastFailedRequest && !isTeaching && (
+                      <button
+                        type="button"
+                        onClick={() => void executeTeachRequest(lastFailedRequest)}
+                        className="shrink-0 rounded-lg border border-rose-300/40 bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-rose-500/35"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

@@ -1105,22 +1105,24 @@ export function LearnDocumentViewer({
       />
 
       {/* Document & Annotation Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0b0d13] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-[#0b0d13] px-2.5 py-2 sm:gap-2 sm:px-3">
         {/* Upload Controls */}
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => pdfInputRef.current?.click()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-blue-400/50 hover:bg-white/[0.08] whitespace-nowrap"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-blue-400/50 hover:bg-white/[0.08] whitespace-nowrap sm:min-h-[38px]"
           >
             <FileUp className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-            <span>Upload PDF</span>
+            <span className="sm:hidden">PDF</span>
+            <span className="hidden sm:inline">Upload PDF</span>
           </button>
 
           <button
             type="button"
             onClick={() => imageInputRef.current?.click()}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-blue-400/50 hover:bg-white/[0.08] whitespace-nowrap"
+            aria-label="Upload textbook image"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-blue-400/50 hover:bg-white/[0.08] whitespace-nowrap sm:min-h-[38px]"
           >
             <ImageIcon className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
             <span className="hidden sm:inline">Image</span>
@@ -1131,7 +1133,7 @@ export function LearnDocumentViewer({
             onClick={() => cameraInputRef.current?.click()}
             title="Capture page photo with device camera"
             aria-label="Capture textbook page with camera"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-blue-400/50 hover:bg-white/[0.08] whitespace-nowrap"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 transition-colors hover:border-blue-400/50 hover:bg-white/[0.08] whitespace-nowrap sm:min-h-[38px]"
           >
             <Camera className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
             <span className="hidden xl:inline">Camera</span>

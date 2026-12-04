@@ -1,7 +1,8 @@
 import { getSharedGenAiClient } from './aiRouter.js';
 
 const PREBUILT_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
-const VOICE_ANALYSIS_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_CONAN_VOICE = 'Charon';
+const VOICE_ANALYSIS_MODEL = 'gemini-3.1-flash-lite';
 const TTS_STYLE_MODEL = 'gemini-3.8-flash-tts';
 const TTS_FAST_MODEL = 'gemini-3.8-flash-lite-tts';
 const VOICE_ANALYSIS_TIMEOUT_MS = 28_000;
@@ -157,7 +158,6 @@ export async function analyzeUserVoiceSample({ audioBase64, audioMimeType, label
         contents: [{ role: 'user', parts }],
         config: {
           responseMimeType: 'application/json',
-          thinkingConfig: { thinkingLevel: 'LOW' },
         },
       }),
       new Promise((_, reject) =>
@@ -189,7 +189,6 @@ export async function analyzeUserVoiceSample({ audioBase64, audioMimeType, label
         contents: [{ role: 'user', parts }],
         generationConfig: {
           responseMimeType: 'application/json',
-          thinkingConfig: { thinkingLevel: 'LOW' },
         },
       }),
       signal: AbortSignal.timeout(VOICE_ANALYSIS_TIMEOUT_MS),
@@ -213,11 +212,13 @@ export async function analyzeUserVoiceSample({ audioBase64, audioMimeType, label
     parsed = null;
   }
 
-  const voiceName = PREBUILT_VOICES.has(parsed?.voiceName) ? parsed.voiceName : 'Puck';
+  const voiceName = PREBUILT_VOICES.has(parsed?.voiceName)
+    ? parsed.voiceName
+    : DEFAULT_CONAN_VOICE;
   const stylePrompt =
     typeof parsed?.stylePrompt === 'string' && parsed.stylePrompt.trim()
       ? parsed.stylePrompt.replace(/\s+/g, ' ').trim().slice(0, 220)
-      : 'Warm, natural Indian conversational tutor tone at a clear, relaxed speaking pace.';
+      : 'Warm, calm, slightly deep young adult male voice, relaxed close-mic conversational pace, friendly clear clarity.';
   const summary =
     typeof parsed?.summary === 'string' && parsed.summary.trim()
       ? parsed.summary.replace(/\s+/g, ' ').trim().slice(0, 140)
@@ -275,15 +276,24 @@ async function synthesizeWithElevenLabs({ text, apiKey, voiceId }) {
 
 function buildDefaultTutorStyle(language) {
   if (language === 'hindi') {
-    return 'Friendly, clear Indian teacher speaking natural Hindi with a warm, patient, easy-to-follow pace.';
+    return 'Warm, calm, slightly deep young adult male voice speaking natural Hindi like a close friend sitting beside you explaining from a notebook, relaxed conversational cadence, gentle natural pauses, never formal or robotic.';
   }
   if (language === 'english') {
-    return 'Friendly, articulate Indian tutor speaking clear English with warm, calm emphasis on key concepts.';
+    return 'Warm, calm, slightly deep young adult male voice speaking relaxed close-mic English like a smart friend sitting right beside you teaching from a mind map, friendly reassuring cadence, natural pauses, never stiff or robotic.';
   }
-  return 'Friendly, natural Indian tutor speaking conversational Hinglish with a warm, patient, encouraging pace.';
+  return 'Warm, calm, slightly deep young adult male voice speaking natural Hinglish like a smart best friend sitting right beside you pointing at a mind map, relaxed encouraging cadence, gentle natural pauses, never robotic.';
 }
 
 async function callGeminiTtsOnce({ ttsAi, model, text, voiceName, stylePrompt }) {
+  const part = stylePrompt
+    ? {
+        text,
+        speechMetadata: {
+          style: stylePrompt,
+        },
+      }
+    : { text };
+
   const config = {
     responseModalities: ['AUDIO'],
     speechConfig: {
@@ -295,16 +305,15 @@ async function callGeminiTtsOnce({ ttsAi, model, text, voiceName, stylePrompt })
     },
   };
 
-  if (model === TTS_STYLE_MODEL && stylePrompt) {
-    config.speechMetadata = {
-      style: stylePrompt,
-    };
-  }
-
   const response = await Promise.race([
     ttsAi.models.generateContent({
       model,
-      contents: text,
+      contents: [
+        {
+          role: 'user',
+          parts: [part],
+        },
+      ],
       config,
     }),
     new Promise((_, reject) =>
@@ -366,22 +375,18 @@ export async function synthesizeLearnSpeech({
   }
 
   const ttsAi = await getTtsGenAiClient(apiKey);
-  const safeVoice = PREBUILT_VOICES.has(voiceName) ? voiceName : 'Puck';
+  const safeVoice = PREBUILT_VOICES.has(voiceName) ? voiceName : DEFAULT_CONAN_VOICE;
   const cleanStyle =
     typeof stylePrompt === 'string' && stylePrompt.trim()
       ? stylePrompt.replace(/\s+/g, ' ').trim().slice(0, 220)
       : buildDefaultTutorStyle(language);
 
-  const attemptOrder =
-    voiceSource === 'my_match'
-      ? [
-          { model: TTS_STYLE_MODEL, style: cleanStyle },
-          { model: TTS_FAST_MODEL, style: '' },
-        ]
-      : [
-          { model: TTS_FAST_MODEL, style: '' },
-          { model: TTS_STYLE_MODEL, style: cleanStyle },
-        ];
+  // Use flagship Voice Design model first for signature/matched style fidelity, falling back to fast lite TTS
+  const attemptOrder = [
+    { model: TTS_STYLE_MODEL, style: cleanStyle },
+    { model: TTS_FAST_MODEL, style: cleanStyle },
+    { model: TTS_FAST_MODEL, style: '' },
+  ];
 
   let lastErr = null;
   for (const attempt of attemptOrder) {

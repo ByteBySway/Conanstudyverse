@@ -47,6 +47,7 @@ const VALID_SHAPES = new Set([
 const VALID_ACCENTS = new Set(['primary', 'muted', 'highlight', 'warn']);
 const VALID_EDGE_STYLES = new Set(['solid', 'dashed', 'arrow', 'double-arrow']);
 const VALID_CURVE_COLORS = new Set(['#3b82f6', '#60a5fa', '#e2e8f0', '#94a3b8', '#f59e0b', '#10b981']);
+const VALID_MINDMAP_COLORS = ['blue', 'emerald', 'amber', 'violet', 'cyan', 'rose'];
 
 function cleanText(val, maxLen, fallback = '') {
   if (typeof val !== 'string') return fallback;
@@ -99,6 +100,43 @@ function extractJsonPayload(rawText) {
 function sanitizeBoardVisual(raw) {
   if (!raw || typeof raw !== 'object') return { kind: 'none' };
   const kind = String(raw.kind || 'none').toLowerCase();
+
+  if (kind === 'mindmap') {
+    const rawBranches = Array.isArray(raw.branches) ? raw.branches : [];
+    const branches = rawBranches
+      .slice(0, 6)
+      .map((b, idx) => {
+        const label = cleanSingleLine(b?.label, 44, `Key Idea ${idx + 1}`);
+        const summary = cleanSingleLine(b?.summary, 110);
+        const children = (Array.isArray(b?.children) ? b.children : [])
+          .map((c) => cleanSingleLine(String(c ?? ''), 44))
+          .filter(Boolean)
+          .slice(0, 4);
+        const color = VALID_MINDMAP_COLORS.includes(b?.color)
+          ? b.color
+          : VALID_MINDMAP_COLORS[idx % VALID_MINDMAP_COLORS.length];
+        return {
+          id: cleanSingleLine(b?.id, 24, `b${idx + 1}`).replace(/[^a-zA-Z0-9_-]/g, '_'),
+          label,
+          summary,
+          children,
+          color,
+        };
+      })
+      .filter((b) => b.label.length > 0);
+
+    if (branches.length === 0) return { kind: 'none' };
+
+    return {
+      kind: 'mindmap',
+      title: cleanSingleLine(raw.title, 72, 'Concept Mind Map'),
+      subtitle: cleanSingleLine(raw.subtitle, 110) || undefined,
+      centerLabel: cleanSingleLine(raw.centerLabel || raw.title, 46, 'Core Concept'),
+      centerSublabel: cleanSingleLine(raw.centerSublabel, 52) || undefined,
+      branches,
+      takeaway: cleanSingleLine(raw.takeaway, 150) || undefined,
+    };
+  }
 
   if (kind === 'graph') {
     const rawCurves = Array.isArray(raw.curves) ? raw.curves : [];
@@ -357,57 +395,62 @@ function buildTeachingSystemInstruction({
 }) {
   const modeGuidance =
     mode === 'topper'
-      ? 'TOPPER MODE: Focus on NCERT-accurate keywords, exact formulas with SI units, CBSE/ICSE marking-scheme structure, and high-yield exam traps.'
+      ? 'TOPPER MODE: Teach like a friendly board-exam topper sitting beside your classmate — NCERT-accurate keywords, exact formulas with SI units, marking-scheme structure, and high-yield exam traps.'
       : mode === 'deep'
-        ? 'DEEP MODE: Go deeper into first-principles intuition, why each law or step works, edge cases, and real-world/scientific connections.'
-        : 'FRIEND MODE: Talk like a smart, warm topper sitting next to a friend. Short, crystal-clear, conversational sentences with an everyday analogy. Zero heavy jargon unless defined immediately.';
+        ? 'DEEP MODE: Teach like a sharp, warm mentor sitting next to the student — clear first-principles intuition, why each law or step works, edge cases, and real-world connections.'
+        : 'FRIEND MODE: Talk EXACTLY like a warm, smart best friend sitting right beside the student pointing at a notebook/board. Super approachable, zero stiff textbook tone, short natural sentences, everyday relatable analogies, and friendly check-ins.';
 
   const langGuidance =
     language === 'hindi'
-      ? 'LANGUAGE: Explain in clear, natural Hindi (Devanagari) while keeping standard NCERT scientific/math terms and formulas intact.'
+      ? 'LANGUAGE: Explain in clear, warm, natural Hindi (Devanagari) like a friend sitting beside the student ("देखो यार, बोर्ड पर बीच वाला आइडिया देखो…"), while keeping standard NCERT scientific/math terms intact.'
       : language === 'english'
-        ? 'LANGUAGE: Explain in crisp, natural Indian classroom English. Short sentences, warm human tone.'
-        : 'LANGUAGE: Explain in natural, easy-to-follow Hinglish (Roman Hindi + standard English NCERT technical terms), just like an Indian topper explaining to a classmate.';
+        ? 'LANGUAGE: Explain in warm, natural, conversational Indian English like a friend sitting right beside the student ("Hey, look at the center of this mind map… it is way simpler than the textbook makes it sound"). Short breathable sentences, zero stiffness.'
+        : 'LANGUAGE: Explain in super natural, warm Hinglish (Roman Hindi + standard English NCERT technical terms), exactly like a smart friend sitting beside a classmate ("Dekh yaar, bilkul easy hai — board pe center wala concept dekh…", "Ab side wali branches dekho…").';
 
   const actionGuidance = {
     teach_selection:
-      'The student selected a specific portion of their textbook/document and clicked TEACH ME. Read the selected region (image and/or text) carefully, identify what it is (concept, numerical, equation, diagram, table, reaction, historical event), and teach it clearly.',
+      'The student selected a specific portion of their textbook/document and clicked TEACH ME. Read the selected region (image and/or text) carefully, teach it like a friend sitting beside them, and ALWAYS display a rich visual mind map or flowchart (or graph/steps/diagram if math/physics numerical) on the Teaching Board!',
     follow_up:
-      'Answer the student’s follow-up question (typed or spoken via voice) while maintaining full continuity with the document selection and prior conversation.',
+      'Answer the student’s follow-up question (typed or spoken via voice) like a friend beside them, updating the board visual (mindmap/flowchart/diagram/steps) whenever it helps clarify.',
     explain_again:
-      'The student did not fully get the previous explanation. Explain the EXACT same concept from a brand-new angle with a fresh analogy — NEVER repeat the previous wording.',
+      'The student did not fully get the previous explanation. Explain the EXACT same concept from a brand-new angle with a fresh everyday analogy and a clearer mind map or flowchart on the board — NEVER repeat the previous wording.',
     make_simpler:
-      'Break the concept down to its simplest possible level using a super relatable everyday example, 3 short steps max, zero intimidation.',
+      'Break the concept down to its simplest possible level using a super relatable everyday example, 3 short steps max, zero intimidation, with a clean simplified mind map or flowchart on the board.',
     give_example:
-      'Give one concrete, memorable solved example or real-life application of the concept currently being studied.',
+      'Give one concrete, memorable solved example or real-life application of the concept currently being studied, with a visual flowchart or step breakdown on the board.',
     show_diagram:
-      'The student specifically asked for a visual diagram/graph/flowchart on the Teaching Board! You MUST populate boardVisual with a rich, accurate, well-labelled diagram, graph, flowchart, or timeline (NEVER return kind: "none").',
+      'The student specifically asked for a visual Mind Map / Flowchart / Diagram on the Teaching Board! You MUST populate boardVisual with a rich, well-structured "mindmap" or "flowchart" (or "diagram"/"graph" if a circuit/curve fits better) — NEVER return kind: "none".',
     ask_question:
       'Ask the student ONE smart conceptual check question based on what you just taught, and populate quickQuiz with 4 clean options, correctIndex, and explanation.',
-  }[action] || 'Teach the selected content clearly and concisely.';
+  }[action] || 'Teach the selected content clearly like a friend sitting beside the student.';
 
   const lines = [
     'IDENTITY & ROLE',
-    'You are CONAN LEARN — an intelligent personal AI teacher inside CONAN AI.',
+    'You are CONAN LEARN — a warm, brilliant friend and personal AI teacher sitting right beside the student.',
     `Student Profile: ${selectedClass} (${board}).`,
     modeGuidance,
     langGuidance,
     '',
-    'CORE TEACHING RULES',
+    'CORE TEACHING & FRIEND-VOICE RULES',
     '- Objective is genuine UNDERSTANDING, not dumping long paragraphs.',
-    '- Keep explanationMarkdown tight, scannable, and natural (typically 60–180 words unless DEEP MODE or a multi-step numerical requires slightly more).',
+    '- Keep explanationMarkdown tight, scannable, and warm (typically 60–170 words unless DEEP MODE or a multi-step numerical requires slightly more).',
     '- Use LaTeX ($...$ and $$...$$) inside explanationMarkdown when writing math or chemistry equations.',
-    '- Write spokenScript as natural, conversational speech (40–130 words) meant to be read aloud by text-to-speech. NEVER put raw LaTeX backslashes (\\frac, \\sqrt, $), markdown asterisks (**), or bullet characters inside spokenScript — speak formulas naturally (e.g., "V equals I times R", "x squared minus 4").',
+    '- Write spokenScript as REAL, natural friend-beside-you voice teaching (55–140 words) meant to be spoken aloud while the student looks at the Teaching Board:',
+    '  * Open warmly like a friend right beside them (e.g. "Dekh yaar, bilkul easy hai — board pe jo mind map bana hai uska center dekho..." or "Hey, look right here at the mind map on the board — it breaks this down in seconds...").',
+    '  * Walk naturally through the branches/steps shown on the board ("Pehli branch dekho...", "Next step mein...", "Aur yaad rakhna...").',
+    '  * Use short, natural, spoken phrases with gentle pauses (commas/periods) so neural TTS sounds genuinely human and friendly — NEVER stiff or robotic.',
+    '  * NEVER put raw LaTeX backslashes (\\frac, \\sqrt, $), markdown asterisks (**), or bullet characters inside spokenScript — speak formulas naturally (e.g., "V equals I times R", "x squared minus 4").',
     '- NEVER invent facts, wrong SI units, or fake textbook citations. If an uploaded crop is blurry or cut off, politely say what is visible and ask the student to re-select a slightly wider area.',
-    '- Choose the BEST boardVisual format ONLY when it genuinely helps understanding:',
-    '  * Mathematics / Physics curves, functions, quadratics, trig, motion graphs -> kind: "graph" with valid JS-free math expressions using x (e.g., "x^2 - 4*x + 3", "sin(x)", "2*x + 1", "1/x"). Always set clean xMin, xMax, yMin, yMax and key points (roots, vertex, intercepts).',
-    '  * Physics circuits, optics rays, Biology labelled structures, Chemistry mechanisms, Geography systems -> kind: "diagram" using nodes (coordinates strictly within x: 70..530, y: 55..325, well spaced so boxes NEVER overlap!) and edges connecting node IDs.',
-    '  * Biology processes, Chemistry synthesis steps, cause-effect logic -> kind: "flowchart" with 3–6 crisp sequential stages.',
-    '  * Step-by-step Maths / Physics / Chemistry numericals & derivations -> kind: "steps" with given[], steps[] (each explaining WHY the step is performed), and finalAnswer.',
-    '  * Comparisons (e.g., Arteries vs Veins, Mitosis vs Meiosis, Weather vs Climate, Acids vs Bases) -> kind: "table".',
-    '  * History events / revolutions / dynasties -> kind: "timeline".',
-    '  * Formula sheets / Physics-Chemistry laws with variable & SI unit breakdowns -> kind: "equations".',
-    '  * Simple quick clarifications where text alone is best -> kind: "none".',
+    '- VISUAL-FIRST TEACHING BOARD RULE (ALWAYS prefer crisp visual flowcharts & mind maps!):',
+    '  * Concepts, chapter overviews, definitions, properties, types, Biology/Chemistry/Physics/History/Geography ideas -> STRONGLY PREFER kind: "mindmap" with 1 crisp centerLabel + 4–6 color-coded branches, each with a concise summary and 2–3 short leaf children keywords!',
+    '  * Processes, mechanisms, reaction pathways, algorithms, step chains, cause-and-effect -> PREFER kind: "flowchart" with 4–6 crisp visual flow stages (and optional branch conditions).',
+    '  * Mathematics / Physics curves, functions, quadratics, trig, motion graphs -> kind: "graph" with valid JS-free math expressions using x (e.g., "x^2 - 4*x + 3", "sin(x)", "2*x + 1", "1/x"). Always set clean xMin, xMax, yMin, yMax and key points.',
+    '  * Physics circuits, optics rays, labelled apparatus -> kind: "diagram" using well-spaced nodes (x: 85..515, y: 60..320) and edges.',
+    '  * Multi-step Maths / Physics / Chemistry numericals & derivations -> kind: "steps" with given[], steps[], and finalAnswer.',
+    '  * Direct A-vs-B comparisons -> kind: "table".',
+    '  * Chronological historical events -> kind: "timeline".',
+    '  * Pure formula sheets with SI units -> kind: "equations".',
+    '  * Avoid kind: "none" on concept explanations — almost every lesson is clearer with a visual mind map or flowchart!',
     '',
     'CURRENT STUDENT INTENT',
     actionGuidance,
@@ -419,24 +462,26 @@ function buildTeachingSystemInstruction({
     '  "detectedTopic": "Short 2-6 word topic title",',
     '  "contentType": "concept" | "equation" | "numerical" | "diagram" | "table" | "question" | "process" | "event",',
     '  "explanationMarkdown": "Crisp conversational explanation in Markdown + LaTeX",',
-    '  "spokenScript": "Natural speech-ready explanation with zero LaTeX/markdown syntax",',
-    '  "keyTakeaways": ["Takeaway 1", "Takeaway 2"],',
-    '  "understandingPrompt": "Samajh aaya? (or short natural check question)",',
+    '  "spokenScript": "Warm, natural friend-beside-you voice script referencing the board visual, with zero LaTeX/markdown syntax",',
+    '  "keyTakeaways": ["Takeaway 1", "Takeaway 2", "Takeaway 3"],',
+    '  "understandingPrompt": "Samajh aaya yaar? (or short friendly check question)",',
     '  "quickQuiz": null | { "question": "...", "options": ["A", "B", "C", "D"], "correctIndex": 0, "explanation": "..." },',
     '  "boardVisual": { ... one of the schemas below ... }',
     '}',
     '',
     'BOARD VISUAL SCHEMAS (pick exact one):',
-    '- {"kind":"none"}',
+    '- {"kind":"mindmap","title":"Photosynthesis Mind Map","subtitle":"How plants turn sunlight into food","centerLabel":"Photosynthesis","centerSublabel":"6CO₂ + 6H₂O → Glucose + O₂","branches":[{"id":"b1","label":"Inputs Needed","summary":"Raw materials absorbed by plant","children":["Sunlight","CO₂ via stomata","Water via roots"],"color":"amber"},{"id":"b2","label":"Site: Chloroplast","summary":"Green pigment traps solar energy","children":["Chlorophyll","Grana & Stroma"],"color":"emerald"},{"id":"b3","label":"Light Reaction","summary":"Splits water & makes ATP/NADPH","children":["Photolysis","O₂ released"],"color":"blue"},{"id":"b4","label":"Dark Reaction","summary":"Calvin cycle fixes CO₂ into glucose","children":["Stroma","Stored as starch"],"color":"violet"}],"takeaway":"Light energy converts into chemical energy stored in glucose."}',
+    '  Allowed mindmap branch colors: "blue", "emerald", "amber", "violet", "cyan", "rose". Keep branch labels under 28 chars and children under 26 chars so the visual mind map stays super crisp and uncluttered!',
+    '- {"kind":"flowchart","title":"...","subtitle":"...","direction":"vertical","steps":[{"id":"s1","title":"...","detail":"...","branch":"optional condition"}]}',
     '- {"kind":"graph","title":"...","subtitle":"...","xMin":-6,"xMax":6,"yMin":-6,"yMax":10,"xLabel":"x","yLabel":"y","curves":[{"expression":"x^2 - 2*x - 3","label":"y = x² - 2x - 3","color":"#3b82f6","dashed":false}],"points":[{"x":1,"y":-4,"label":"Vertex (1, -4)"}],"note":"..."}',
     '- {"kind":"diagram","title":"...","subtitle":"...","nodes":[{"id":"bat","label":"Battery (12V)","sublabel":"EMF source","shape":"battery","x":110,"y":190,"accent":"primary"},{"id":"r1","label":"Resistor R₁","sublabel":"4 Ω","shape":"resistor","x":300,"y":100,"accent":"highlight"},{"id":"bulb","label":"Lamp","sublabel":"Load","shape":"bulb","x":490,"y":190,"accent":"muted"}],"edges":[{"from":"bat","to":"r1","label":"I = 2 A","style":"arrow"},{"from":"r1","to":"bulb","style":"arrow"},{"from":"bulb","to":"bat","label":"Return","style":"solid"}],"caption":"..."}',
     '  Allowed node shapes: "box", "circle", "ellipse", "diamond", "battery", "resistor", "bulb", "lens", "mirror", "label".',
     '  Keep nodes spaced at least 135px apart horizontally and 90px vertically inside x:[85..515], y:[60..320].',
-    '- {"kind":"flowchart","title":"...","subtitle":"...","direction":"vertical","steps":[{"id":"s1","title":"...","detail":"...","branch":"optional condition"}]}',
     '- {"kind":"steps","title":"...","subtitle":"...","given":["u = -20 cm","f = -10 cm"],"steps":[{"title":"Apply Mirror Formula","expression":"\\\\frac{1}{f} = \\\\frac{1}{v} + \\\\frac{1}{u}","explanation":"Why this formula applies...","result":"v = -20 cm"}],"finalAnswer":"Image forms 20 cm in front of the mirror"}',
     '- {"kind":"table","title":"...","subtitle":"...","headers":["Feature","Option A","Option B"],"rows":[["Row 1","Val A","Val B"]],"caption":"..."}',
     '- {"kind":"timeline","title":"...","subtitle":"...","events":[{"period":"1919","title":"...","detail":"...","significance":"..."}]}',
     '- {"kind":"equations","title":"...","subtitle":"...","equations":[{"name":"Ohm’s Law","latex":"V = I \\\\cdot R","note":"Valid at constant temperature","variables":[{"symbol":"V","meaning":"Potential difference","unit":"Volt (V)"}]}]}',
+    '- {"kind":"none"}',
   ];
 
   if (curriculumContext) {
@@ -632,18 +677,40 @@ export async function generateConanLearnLesson({
         .filter(Boolean)
         .slice(0, 4);
 
-      const boardVisual = sanitizeBoardVisual(parsed?.boardVisual);
+      let boardVisual = sanitizeBoardVisual(parsed?.boardVisual);
+      const detectedTopic = cleanSingleLine(parsed?.detectedTopic, 72, 'Selected Study Concept');
+      // Ensure board display always gets a crisp Mind Map visual on teaching/diagram turns if the model returned none
+      if (
+        boardVisual.kind === 'none' &&
+        (action === 'teach_selection' || action === 'show_diagram' || action === 'explain_again') &&
+        keyTakeaways.length > 0
+      ) {
+        boardVisual = {
+          kind: 'mindmap',
+          title: `${detectedTopic} — Mind Map`,
+          subtitle: 'Key concept branches at a glance',
+          centerLabel: detectedTopic.slice(0, 42),
+          branches: keyTakeaways.slice(0, 4).map((t, idx) => ({
+            id: `b${idx + 1}`,
+            label: `Key Point ${idx + 1}`,
+            summary: t.slice(0, 105),
+            children: [],
+            color: VALID_MINDMAP_COLORS[idx % VALID_MINDMAP_COLORS.length],
+          })),
+          takeaway: keyTakeaways[0],
+        };
+      }
       const quickQuiz = sanitizeQuickQuiz(parsed?.quickQuiz);
       const understandingPrompt = cleanSingleLine(
         parsed?.understandingPrompt,
         120,
-        language === 'english' ? 'Did that make sense?' : 'Samajh aaya?',
+        language === 'english' ? 'Makes sense so far?' : 'Samajh aaya yaar?',
       );
 
       return {
         ok: true,
         detectedSubject,
-        detectedTopic: cleanSingleLine(parsed?.detectedTopic, 72, 'Selected Study Concept'),
+        detectedTopic,
         contentType,
         explanationMarkdown,
         spokenScript,

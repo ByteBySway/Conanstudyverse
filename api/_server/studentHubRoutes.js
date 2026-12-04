@@ -170,6 +170,7 @@ export function createStudentHubRouter() {
         weeklyStars: student.weeklyStars,
         lifetimeStars: student.lifetimeStars,
         currentWeekKey: student.currentWeekKey,
+        dailyLimits: globalStudentHubStore.getDailyStarLimitsSnapshot(uid),
       },
       customization: {
         nameChangeCount: student.nameChangeCount,
@@ -238,7 +239,12 @@ export function createStudentHubRouter() {
     });
 
     if (!result.ok) {
-      res.status(result.statusCode || 400).json({ ok: false, error: result.error });
+      res.status(result.statusCode || 400).json({
+        ok: false,
+        code: result.code,
+        error: result.error,
+        dailyLimits: result.dailyLimits,
+      });
       return;
     }
 
@@ -250,6 +256,7 @@ export function createStudentHubRouter() {
       weeklyStars: result.weeklyStars,
       lifetimeStars: result.lifetimeStars,
       currentWeekKey: result.currentWeekKey,
+      dailyLimits: result.dailyLimits,
       badge: {
         tier: badge.badgeTier,
         label: badge.badgeLabel,

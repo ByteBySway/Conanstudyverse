@@ -28,6 +28,7 @@ import {
   cancelPaidProfileOrderOnServer,
   compressProfilePictureToDataUrl,
   createPaidProfileOrderOnServer,
+  ensureStudentHubAccount,
   fetchRawWeeklyLeaderboardEntries,
   getClientIstWeekInfo,
   isLeaderboardClassLevel,
@@ -40,10 +41,12 @@ import {
   submitPaidProfileOrderUtrOnServer,
   subscribeUserProfileChangeLogs,
   subscribeUserProfileOrders,
+  syncStudentHubWithServer,
   updateProfileOrderInFirestore,
   updateStudentHubAccount,
   upsertWeeklyLeaderboardEntry,
   verifyPublicLeaderboardOnServer,
+  type DailyStarLimitsSnapshot,
 } from '../lib/studentHubClient';
 import { updateConanProfile } from '../lib/conanFirestore';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
@@ -240,6 +243,18 @@ function formatIstResetCountdown(nextResetUtcIso: string): string {
   return `${hours}h ${mins}m`;
 }
 
+function getStarRankInfo(lifetimeStars: number): {
+  title: string;
+  starLevel: number;
+  nextMilestone: number | null;
+} {
+  if (lifetimeStars >= 1000) return { title: 'Galaxy Legend', starLevel: 5, nextMilestone: null };
+  if (lifetimeStars >= 400) return { title: 'Board Topper', starLevel: 4, nextMilestone: 1000 };
+  if (lifetimeStars >= 150) return { title: 'Merit Scholar', starLevel: 3, nextMilestone: 400 };
+  if (lifetimeStars >= 40) return { title: 'Active Learner', starLevel: 2, nextMilestone: 150 };
+  return { title: 'Rising Star', starLevel: 1, nextMilestone: 40 };
+}
+
 export function StudentHubModal({
   open,
   initialTab = 'leaderboard',
@@ -307,6 +322,7 @@ export function StudentHubModal({
   } | null>(null);
   const [referralInput, setReferralInput] = useState('');
   const [copiedRefCode, setCopiedRefCode] = useState(false);
+  const [dailyLimits, setDailyLimits] = useState<DailyStarLimitsSnapshot | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -322,6 +338,48 @@ export function StudentHubModal({
       setSelectedClass(profile.selectedClass);
     }
   }, [open, initialTab, profile.displayName, profile.photoUrl, profile.selectedClass, studentHub?.photoUrl]);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void syncStudentHubWithServer({
+      entitlementToken: billingAccount?.entitlementToken || '',
+      displayName: profile.displayName,
+      photoUrl: studentHub?.photoUrl || profile.photoUrl || 'preset:nebula',
+      classLevel: profile.selectedClass,
+      lifetimeStars: studentHub?.lifetimeStars ?? 0,
+      weeklyStars: studentHub?.weeklyStars ?? 0,
+      currentWeekKey: studentHub?.currentWeekKey || weekInfo.weekKey,
+      nameChangeCount: studentHub?.nameChangeCount ?? 0,
+      avatarChangeCount: studentHub?.avatarChangeCount ?? 0,
+      customizationStateToken: studentHub?.customizationStateToken || '',
+    })
+      .then((res) => {
+        if (active && res.stars.dailyLimits) {
+          setDailyLimits(res.stars.dailyLimits);
+        }
+      })
+      .catch(() => {
+        // Non-blocking sync
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    open,
+    billingAccount?.entitlementToken,
+    profile.displayName,
+    profile.photoUrl,
+    profile.selectedClass,
+    studentHub?.photoUrl,
+    studentHub?.lifetimeStars,
+    studentHub?.weeklyStars,
+    studentHub?.currentWeekKey,
+    studentHub?.nameChangeCount,
+    studentHub?.avatarChangeCount,
+    studentHub?.customizationStateToken,
+    weekInfo.weekKey,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -604,11 +662,19 @@ export function StudentHubModal({
   };
 
   const handleSubmitQuickQuiz = async () => {
-    if (!studentHub) return;
     setBannerError('');
     setBannerSuccess('');
     setBusyAction('quiz');
     try {
+      const activeHub =
+        studentHub ||
+        (await ensureStudentHubAccount({
+          uid: user.uid,
+          initialPhotoUrl: currentPhoto,
+          initialBadgeTier: badgeTier,
+          initialBadgeSignature: badgeSignature,
+          initialWeekKey: weekInfo.weekKey,
+        }));
       let score = 0;
       quizQuestions.forEach((item, idx) => {
         if (quizAnswers[idx] === item.answerIndex) score += 1;
@@ -619,19 +685,23 @@ export function StudentHubModal({
         photoUrl: currentPhoto,
         classLevel: profile.selectedClass,
         entitlementToken: billingAccount?.entitlementToken || '',
-        hub: studentHub,
+        hub: activeHub,
         subject: `${defaultClass} Mixed Revision`,
         score,
         totalQuestions: quizQuestions.length,
       });
+      if (res.dailyLimits) setDailyLimits(res.dailyLimits);
       setQuizSubmittedResult({
         score,
         total: quizQuestions.length,
         starsEarned: res.starsEarned,
       });
       setBannerSuccess(
-        `Quiz saved to your permanent history! You earned +${res.starsEarned} weekly & lifetime stars.`,
+        isLeaderboardClassLevel(profile.selectedClass)
+          ? `Quiz saved to your permanent history! You earned +${res.starsEarned} weekly & lifetime stars.`
+          : `Quiz saved permanently (+${res.starsEarned} stars)! Note: Weekly class leaderboards are open to Classes 6–12.`,
       );
+      void loadLeaderboard();
     } catch (err) {
       setBannerError(formatFirestoreErrorForUi(err, 'Unable to submit quiz stars.'));
     } finally {
@@ -641,7 +711,6 @@ export function StudentHubModal({
 
   const handleClaimReferral = async (e: FormEvent) => {
     e.preventDefault();
-    if (!studentHub) return;
     const cleaned = referralInput.trim();
     if (cleaned.length < 2) {
       setBannerError('Enter your invited classmate’s first name or school handle.');
@@ -651,19 +720,30 @@ export function StudentHubModal({
     setBannerSuccess('');
     setBusyAction('referral');
     try {
+      const activeHub =
+        studentHub ||
+        (await ensureStudentHubAccount({
+          uid: user.uid,
+          initialPhotoUrl: currentPhoto,
+          initialBadgeTier: badgeTier,
+          initialBadgeSignature: badgeSignature,
+          initialWeekKey: weekInfo.weekKey,
+        }));
       const res = await recordReferralStarsAndSync({
         uid: user.uid,
         displayName: profile.displayName,
         photoUrl: currentPhoto,
         classLevel: profile.selectedClass,
         entitlementToken: billingAccount?.entitlementToken || '',
-        hub: studentHub,
+        hub: activeHub,
         referredLabel: cleaned,
       });
+      if (res.dailyLimits) setDailyLimits(res.dailyLimits);
       setReferralInput('');
       setBannerSuccess(
         `Referral recorded permanently (+${res.starsEarned} weekly & lifetime stars)!`,
       );
+      void loadLeaderboard();
     } catch (err) {
       setBannerError(formatFirestoreErrorForUi(err, 'Could not record referral.'));
     } finally {
@@ -856,11 +936,13 @@ export function StudentHubModal({
                       <SubscriptionBadge tier={badgeTier} size="xs" />
                     </div>
                     <p className="mt-0.5 text-xs text-slate-400">
-                      {profile.selectedClass === selectedClass
-                        ? myLeaderboardRow
-                          ? `Ranked #${myLeaderboardRow.rank} in ${selectedClass} this week`
-                          : `Complete an AI study turn or quick quiz to enter ${selectedClass} rankings`
-                        : `Viewing ${selectedClass} · Your profile class is ${profile.selectedClass}`}
+                      {!isLeaderboardClassLevel(profile.selectedClass)
+                        ? `Your track is ${profile.selectedClass} · Weekly rankings are for Classes 6–12 (your stars are still saved permanently)`
+                        : profile.selectedClass === selectedClass
+                          ? myLeaderboardRow
+                            ? `Ranked #${myLeaderboardRow.rank} in ${selectedClass} this week`
+                            : `Complete an AI study turn or quick quiz to enter ${selectedClass} rankings`
+                          : `Viewing ${selectedClass} · Your profile class is ${profile.selectedClass}`}
                     </p>
                   </div>
                 </div>
@@ -1414,7 +1496,15 @@ export function StudentHubModal({
           )}
 
           {/* TAB 3: STARS, QUICK QUIZ & REFERRAL HISTORY (NEVER DELETED ON WEEKLY RESET) */}
-          {activeTab === 'stars' && (
+          {activeTab === 'stars' && (() => {
+            const lifetimeStarsCount = studentHub?.lifetimeStars ?? 0;
+            const starRank = getStarRankInfo(lifetimeStarsCount);
+            const quizzesRemaining = dailyLimits?.quizzesRemainingToday ?? 3;
+            const quizzesLimit = dailyLimits?.quizzesDailyLimit ?? 3;
+            const referralsRemaining = dailyLimits?.referralsRemainingToday ?? 3;
+            const referralsLimit = dailyLimits?.referralsDailyLimit ?? 3;
+
+            return (
             <div className="space-y-5">
               {/* KPI Summary */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1430,13 +1520,31 @@ export function StudentHubModal({
                 </div>
 
                 <div className="rounded-2xl border border-white/10 bg-[#0d1221] p-4">
-                  <p className="text-[11px] font-medium text-slate-400">Lifetime Stars</p>
+                  <p className="text-[11px] font-medium text-slate-400">Lifetime Stars &amp; Rating</p>
                   <p className="mt-1.5 flex items-center gap-1.5 font-display text-2xl font-bold text-white">
                     <Award className="h-5 w-5 text-indigo-300" aria-hidden="true" />
-                    {studentHub?.lifetimeStars ?? 0}
+                    {lifetimeStarsCount}
                   </p>
-                  <p className="mt-1 text-[11px] text-emerald-300/90">
-                    Never deleted on weekly resets
+                  <div className="mt-1.5 flex items-center gap-1">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-3 w-3 ${
+                          i < starRank.starLevel
+                            ? 'fill-amber-300 text-amber-300'
+                            : 'text-slate-600'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    ))}
+                    <span className="ml-1 text-[11px] font-medium text-indigo-200">
+                      {starRank.title}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    {starRank.nextMilestone
+                      ? `${Math.max(0, starRank.nextMilestone - lifetimeStarsCount)} ★ to next star rating`
+                      : 'Max 5-star Scholar Rating unlocked!'}
                   </p>
                 </div>
 
@@ -1466,9 +1574,18 @@ export function StudentHubModal({
                       Earn Weekly Stars (+10 ★ per correct answer)
                     </h3>
                   </div>
-                  <span className="text-xs text-slate-400">
-                    Quizzes completed: {studentHub?.quizHistoryCount ?? 0}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                    <span
+                      className={`rounded-md border px-2 py-0.5 font-mono-tabular text-[11px] ${
+                        quizzesRemaining === 0
+                          ? 'border-amber-400/35 bg-amber-500/10 text-amber-200'
+                          : 'border-white/10 bg-white/[0.03] text-slate-300'
+                      }`}
+                    >
+                      {quizzesRemaining}/{quizzesLimit} left today
+                    </span>
+                    <span>Total: {studentHub?.quizHistoryCount ?? 0}</span>
+                  </div>
                 </div>
 
                 {quizSubmittedResult ? (
@@ -1481,18 +1598,26 @@ export function StudentHubModal({
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-slate-300">
-                      Your score has been saved to permanent Quiz History and added to this week&apos;s {defaultClass} leaderboard.
+                      {isLeaderboardClassLevel(profile.selectedClass)
+                        ? `Your score has been saved to permanent Quiz History and added to this week’s ${profile.selectedClass} leaderboard.`
+                        : 'Your score has been saved to permanent Quiz History and added to your weekly & lifetime stars.'}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuizAnswers({});
-                        setQuizSubmittedResult(null);
-                      }}
-                      className="mt-3 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/[0.12]"
-                    >
-                      Play Again
-                    </button>
+                    {quizzesRemaining > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuizAnswers({});
+                          setQuizSubmittedResult(null);
+                        }}
+                        className="mt-3 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-white/[0.12]"
+                      >
+                        Play Again ({quizzesRemaining} left today)
+                      </button>
+                    ) : (
+                      <p className="mt-3 text-[11px] font-medium text-amber-200">
+                        Daily fair-play cap reached ({quizzesLimit}/{quizzesLimit} quizzes today). Resets after midnight IST.
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="mt-4 space-y-4">
@@ -1512,10 +1637,11 @@ export function StudentHubModal({
                               <button
                                 key={opt}
                                 type="button"
+                                disabled={quizzesRemaining === 0}
                                 onClick={() =>
                                   setQuizAnswers((prev) => ({ ...prev, [qIdx]: optIdx }))
                                 }
-                                className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                                className={`rounded-lg border px-3 py-2 text-left text-xs transition-colors disabled:opacity-50 ${
                                   picked
                                     ? 'border-indigo-400 bg-indigo-500/20 text-white'
                                     : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-white/25'
@@ -1533,6 +1659,7 @@ export function StudentHubModal({
                       type="button"
                       disabled={
                         busyAction === 'quiz' ||
+                        quizzesRemaining === 0 ||
                         Object.keys(quizAnswers).length < quizQuestions.length
                       }
                       onClick={() => void handleSubmitQuickQuiz()}
@@ -1540,7 +1667,11 @@ export function StudentHubModal({
                     >
                       {busyAction === 'quiz' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Submit Quiz &amp; Claim Weekly Stars</span>
+                      <span>
+                        {quizzesRemaining === 0
+                          ? `Daily Limit Reached (${quizzesLimit}/${quizzesLimit})`
+                          : 'Submit Quiz & Claim Weekly Stars'}
+                      </span>
                     </button>
                   </div>
                 )}
@@ -1556,8 +1687,8 @@ export function StudentHubModal({
                         Invite Classmates (+25 ★)
                       </h3>
                     </div>
-                    <span className="text-[11px] text-slate-400">
-                      Total: {studentHub?.referralHistoryCount ?? 0}
+                    <span className="font-mono-tabular text-[11px] text-slate-400">
+                      {referralsRemaining}/{referralsLimit} today · Total: {studentHub?.referralHistoryCount ?? 0}
                     </span>
                   </div>
 
@@ -1588,14 +1719,19 @@ export function StudentHubModal({
                     <input
                       type="text"
                       maxLength={48}
+                      disabled={referralsRemaining === 0 || busyAction === 'referral'}
                       value={referralInput}
                       onChange={(e) => setReferralInput(e.target.value)}
-                      placeholder="Classmate name you invited"
-                      className="min-w-0 flex-1 rounded-xl border border-white/12 bg-[#06080f] px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none"
+                      placeholder={
+                        referralsRemaining === 0
+                          ? 'Daily referral limit reached'
+                          : 'Classmate name you invited'
+                      }
+                      className="min-w-0 flex-1 rounded-xl border border-white/12 bg-[#06080f] px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none disabled:opacity-50"
                     />
                     <button
                       type="submit"
-                      disabled={busyAction === 'referral'}
+                      disabled={busyAction === 'referral' || referralsRemaining === 0}
                       className="shrink-0 rounded-xl border border-indigo-400/40 bg-indigo-500/20 px-3 py-2 text-xs font-semibold text-indigo-100 hover:bg-indigo-500/30 disabled:opacity-50"
                     >
                       Log +25 ★
@@ -1649,7 +1785,8 @@ export function StudentHubModal({
                 </div>
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
       </div>
     </div>

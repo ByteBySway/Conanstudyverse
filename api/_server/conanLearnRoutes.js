@@ -92,6 +92,30 @@ async function optionalFirebaseAuth(req, _res, next) {
   next();
 }
 
+function refundLearnDailyTurn(req) {
+  const quota = req?.learnQuotaState;
+  if (!quota || quota.refunded) return;
+  quota.refunded = true;
+  const rec = learnDailyCounts.get(quota.key);
+  if (rec && rec.date === quota.today && rec.count > 0) {
+    learnDailyCounts.set(quota.key, { date: quota.today, count: rec.count - 1 });
+  }
+}
+
+function readLearnQuotaSnapshot(req) {
+  const key = getClientKey(req);
+  const today = getTodayUtcKey();
+  const dailyRec = learnDailyCounts.get(key);
+  const usedToday = dailyRec && dailyRec.date === today ? dailyRec.count : 0;
+  const maxDaily = req.authUid ? DAILY_SIGNED_IN_MAX : DAILY_GUEST_MAX;
+  return {
+    isGuest: !req.authUid,
+    dailyUsed: usedToday,
+    dailyLimit: maxDaily,
+    dailyRemaining: Math.max(0, maxDaily - usedToday),
+  };
+}
+
 function learnRateLimiter(req, res, next) {
   const key = getClientKey(req);
   const now = Date.now();
@@ -101,6 +125,7 @@ function learnRateLimiter(req, res, next) {
     res.setHeader('Retry-After', '60');
     res.status(429).json({
       ok: false,
+      code: 'RATE_LIMIT',
       error: 'You are sending CONAN LEARN requests too quickly. Please wait a minute and try again.',
     });
     return;
@@ -115,13 +140,21 @@ function learnRateLimiter(req, res, next) {
   if (usedToday >= maxDaily) {
     res.status(429).json({
       ok: false,
+      code: req.authUid ? 'LEARN_DAILY_LIMIT' : 'GUEST_LEARN_LIMIT',
+      quota: {
+        isGuest: !req.authUid,
+        dailyUsed: usedToday,
+        dailyLimit: maxDaily,
+        dailyRemaining: 0,
+      },
       error: req.authUid
-        ? 'You reached today’s CONAN LEARN fair-use limit. Please resume tomorrow.'
-        : 'You reached today’s free guest CONAN LEARN limit. Sign in free for a higher daily allowance.',
+        ? `You reached today’s CONAN LEARN fair-use limit (${maxDaily} lessons/day). Please resume tomorrow.`
+        : `Guest mode includes ${DAILY_GUEST_MAX} CONAN LEARN lessons per day. Sign in free to unlock ${DAILY_SIGNED_IN_MAX} daily lessons.`,
     });
     return;
   }
   learnDailyCounts.set(key, { date: today, count: usedToday + 1 });
+  req.learnQuotaState = { key, today, maxDaily, refunded: false };
 
   if (learnRateHits.size > 1200) {
     for (const [k, list] of learnRateHits.entries()) {
@@ -202,6 +235,14 @@ function classifyLearnError(err) {
 export function createConanLearnRouter() {
   const router = express.Router();
 
+  router.get('/conan/learn/quota', optionalFirebaseAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      quota: readLearnQuotaSnapshot(req),
+    });
+  });
+
   router.post('/conan/learn/teach', optionalFirebaseAuth, learnRateLimiter, async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -232,6 +273,7 @@ export function createConanLearnRouter() {
         typeof body.selectionImage.data === 'string' ? body.selectionImage.data.trim() : '';
       if (rawData) {
         if (!ALLOWED_IMAGE_MIMES.has(mime)) {
+          refundLearnDailyTurn(req);
           res.status(400).json({
             ok: false,
             error: 'Unsupported image format. Please use JPG, PNG, or WebP.',
@@ -239,6 +281,7 @@ export function createConanLearnRouter() {
           return;
         }
         if (rawData.length > MAX_IMAGE_BASE64_CHARS) {
+          refundLearnDailyTurn(req);
           res.status(413).json({
             ok: false,
             error: 'Selected image region is too large. Please crop a tighter region or zoom out slightly.',
@@ -246,6 +289,7 @@ export function createConanLearnRouter() {
           return;
         }
         if (!/^[A-Za-z0-9+/=\s]+$/.test(rawData.slice(0, 256))) {
+          refundLearnDailyTurn(req);
           res.status(400).json({
             ok: false,
             error: 'Invalid image payload. Please re-select the region and try again.',
@@ -268,6 +312,7 @@ export function createConanLearnRouter() {
       : [];
 
     if (!imageBase64 && !extractedText && !studentQuestion && history.length === 0) {
+      refundLearnDailyTurn(req);
       res.status(400).json({
         ok: false,
         error: 'Please upload a document, select a region, or ask a question first.',
@@ -292,6 +337,7 @@ export function createConanLearnRouter() {
       action !== 'teach_selection',
     );
     if (!guardResult.allowed) {
+      refundLearnDailyTurn(req);
       res.status(409).json({
         ok: false,
         error: guardResult.message || 'CONAN LEARN is already explaining this selection. Please wait a second.',
@@ -319,8 +365,12 @@ export function createConanLearnRouter() {
       });
       succeeded = true;
       res.setHeader('Cache-Control', 'no-store');
-      res.status(200).json(lesson);
+      res.status(200).json({
+        ...lesson,
+        quota: readLearnQuotaSnapshot(req),
+      });
     } catch (err) {
+      refundLearnDailyTurn(req);
       const rawMsg = String(err?.message || err || '');
       const safeHint = rawMsg.replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]').slice(0, 200);
       console.error('[CONAN LEARN ERROR]', safeHint);
@@ -329,6 +379,7 @@ export function createConanLearnRouter() {
         ok: false,
         error: mapped.error,
         code: mapped.reasonCode,
+        quota: readLearnQuotaSnapshot(req),
       });
     } finally {
       learnDupGuard.release(guardResult.lockKey, succeeded);
@@ -443,7 +494,7 @@ export function createConanLearnRouter() {
     const voiceSource = ALLOWED_VOICE_SOURCES.has(body.voiceSource)
       ? body.voiceSource
       : 'studio_ai';
-    const voiceName = ALLOWED_PREBUILT_VOICES.has(body.voiceName) ? body.voiceName : 'Puck';
+    const voiceName = ALLOWED_PREBUILT_VOICES.has(body.voiceName) ? body.voiceName : 'Charon';
     const stylePrompt =
       typeof body.stylePrompt === 'string' ? body.stylePrompt.trim().slice(0, 220) : '';
 

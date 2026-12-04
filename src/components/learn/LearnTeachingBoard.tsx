@@ -1,13 +1,16 @@
-import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
   ChevronRight,
+  Download,
   Eye,
   Maximize2,
   Minimize2,
   RotateCcw,
+  Volume2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { downloadBoardSvgAsPng } from '../../lib/learnBoardImageExport';
 import { compileMathExpression } from '../../lib/safeMathEval';
 import type {
   LearnBoardVisual,
@@ -16,11 +19,469 @@ import type {
   LearnEquationsVisual,
   LearnFlowchartVisual,
   LearnGraphVisual,
+  LearnLanguage,
+  LearnMindMapBranch,
+  LearnMindMapVisual,
   LearnStepsVisual,
   LearnTableVisual,
   LearnTimelineVisual,
 } from '../../types/learn';
 import { ConanMarkdownRenderer } from '../ConanMarkdownRenderer';
+
+const MINDMAP_PALETTE: Record<
+  NonNullable<LearnMindMapBranch['color']>,
+  { stroke: string; fill: string; text: string; glow: string }
+> = {
+  blue: {
+    stroke: '#60a5fa',
+    fill: 'rgba(59,130,246,0.14)',
+    text: '#dbeafe',
+    glow: 'rgba(59,130,246,0.32)',
+  },
+  emerald: {
+    stroke: '#34d399',
+    fill: 'rgba(16,185,129,0.14)',
+    text: '#d1fae5',
+    glow: 'rgba(16,185,129,0.3)',
+  },
+  amber: {
+    stroke: '#fbbf24',
+    fill: 'rgba(245,158,11,0.14)',
+    text: '#fef3c7',
+    glow: 'rgba(245,158,11,0.3)',
+  },
+  violet: {
+    stroke: '#a78bfa',
+    fill: 'rgba(139,92,246,0.15)',
+    text: '#ede9fe',
+    glow: 'rgba(139,92,246,0.3)',
+  },
+  cyan: {
+    stroke: '#22d3ee',
+    fill: 'rgba(6,182,212,0.14)',
+    text: '#cffafe',
+    glow: 'rgba(6,182,212,0.3)',
+  },
+  rose: {
+    stroke: '#fb7185',
+    fill: 'rgba(244,63,94,0.14)',
+    text: '#ffe4e6',
+    glow: 'rgba(244,63,94,0.3)',
+  },
+};
+
+function wrapSvgLines(text: string, maxChars: number, maxLines: number): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      if (current) {
+        lines.push(current);
+        if (lines.length >= maxLines) return lines;
+      }
+      current = word.length > maxChars ? `${word.slice(0, maxChars - 1)}…` : word;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length + 2) {
+    const last = lines[maxLines - 1];
+    lines[maxLines - 1] = last.length >= maxChars ? `${last.slice(0, maxChars - 1)}…` : `${last}…`;
+  }
+  return lines;
+}
+
+function buildBranchSpokenLine(
+  branch: LearnMindMapBranch,
+  language: LearnLanguage,
+): string {
+  const childrenPart =
+    branch.children.length > 0 ? branch.children.join(', ') : '';
+  if (language === 'hindi') {
+    return `${branch.label} dekho: ${branch.summary || branch.label}.${childrenPart ? ` Ismein main points hain: ${childrenPart}.` : ''}`;
+  }
+  if (language === 'english') {
+    return `Look at ${branch.label}. ${branch.summary || ''}${childrenPart ? ` Key things to remember here are ${childrenPart}.` : ''}`;
+  }
+  return `Dekh yaar, ${branch.label} ka main idea yeh hai: ${branch.summary || branch.label}.${childrenPart ? ` Bas yeh points yaad rakhna: ${childrenPart}.` : ''}`;
+}
+
+function MindMapBoard({
+  visual,
+  language,
+  onSpeakText,
+}: {
+  visual: LearnMindMapVisual;
+  language: LearnLanguage;
+  onSpeakText?: (text: string) => void;
+}) {
+  const uid = useId();
+  const gridId = `mm-grid-${uid}`;
+  const glowId = `mm-glow-${uid}`;
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveBranchId(null);
+  }, [visual]);
+
+  const branches = visual.branches.slice(0, 6);
+  const leftBranches = branches.filter((_, idx) => idx % 2 === 0);
+  const rightBranches = branches.filter((_, idx) => idx % 2 === 1);
+
+  const W = 860;
+  const maxSideCount = Math.max(leftBranches.length, rightBranches.length, 1);
+  const rowGap = maxSideCount >= 3 ? 156 : 185;
+  const H = Math.max(460, maxSideCount * rowGap + 90);
+  const cx = W / 2;
+  const cy = H / 2;
+
+  const centerW = 196;
+  const centerH = visual.centerSublabel ? 86 : 68;
+  const cardW = 248;
+  const leftCardX = 28;
+  const rightCardX = W - cardW - 28;
+
+  const computeYPositions = (count: number) => {
+    if (count === 1) return [cy];
+    const span = (count - 1) * rowGap;
+    const startY = cy - span / 2;
+    return Array.from({ length: count }, (_, i) => startY + i * rowGap);
+  };
+
+  const leftYs = computeYPositions(leftBranches.length);
+  const rightYs = computeYPositions(rightBranches.length);
+
+  const placedBranches = [
+    ...leftBranches.map((branch, idx) => ({
+      branch,
+      side: 'left' as const,
+      x: leftCardX,
+      y: leftYs[idx],
+      index: idx * 2 + 1,
+    })),
+    ...rightBranches.map((branch, idx) => ({
+      branch,
+      side: 'right' as const,
+      x: rightCardX,
+      y: rightYs[idx],
+      index: idx * 2 + 2,
+    })),
+  ];
+
+  const activeBranch = placedBranches.find((b) => b.branch.id === activeBranchId)?.branch || null;
+  const centerLines = wrapSvgLines(visual.centerLabel, 18, 2);
+  const centerSubLines = visual.centerSublabel ? wrapSvgLines(visual.centerSublabel, 24, 2) : [];
+
+  const handleSelectBranch = (branch: LearnMindMapBranch) => {
+    setActiveBranchId(branch.id);
+    onSpeakText?.(buildBranchSpokenLine(branch, language));
+  };
+
+  const handleSpeakFullMap = () => {
+    const intro =
+      language === 'english'
+        ? `Hey, look at this ${visual.centerLabel} mind map on the board. `
+        : `Dekh yaar, board pe ${visual.centerLabel} ka mind map dekho. `;
+    const summary = branches
+      .map((b, i) => `${i + 1}, ${b.label}: ${b.summary || b.children.join(', ')}.`)
+      .join(' ');
+    const outro = visual.takeaway ? ` Main takeaway: ${visual.takeaway}` : '';
+    onSpeakText?.(`${intro}${summary}${outro}`);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
+          {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSpeakText && (
+            <button
+              type="button"
+              onClick={handleSpeakFullMap}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-blue-400/35 bg-blue-500/12 px-2.5 text-[11px] font-medium text-blue-100 transition-colors hover:bg-blue-500/20"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
+              <span>Explain Map</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void downloadBoardSvgAsPng(svgRef.current, visual.title)}
+            aria-label="Download mind map PNG"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Save PNG</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-[#06080d] p-2">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          className="h-auto w-full select-none"
+          role="img"
+          aria-label={visual.title}
+        >
+          <defs>
+            <pattern id={gridId} width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="1.2" cy="1.2" r="0.85" fill="rgba(255,255,255,0.08)" />
+            </pattern>
+            <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(59,130,246,0.28)" />
+              <stop offset="100%" stopColor="rgba(59,130,246,0)" />
+            </radialGradient>
+          </defs>
+
+          <rect width={W} height={H} fill={`url(#${gridId})`} />
+          <circle cx={cx} cy={cy} r={165} fill={`url(#${glowId})`} />
+
+          {/* Curved Mind-Map Connector Splines */}
+          {placedBranches.map(({ branch, side, x, y }) => {
+            const palette = MINDMAP_PALETTE[branch.color || 'blue'] || MINDMAP_PALETTE.blue;
+            const isSelected = activeBranchId === branch.id;
+            const startX = side === 'left' ? cx - centerW / 2 : cx + centerW / 2;
+            const startY = cy;
+            const endX = side === 'left' ? x + cardW : x;
+            const endY = y;
+            const midX = (startX + endX) / 2;
+
+            return (
+              <g key={`conn-${branch.id}`}>
+                <path
+                  d={`M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`}
+                  fill="none"
+                  stroke={palette.stroke}
+                  strokeOpacity={isSelected ? 1 : 0.65}
+                  strokeWidth={isSelected ? 3 : 2.1}
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx={endX}
+                  cy={endY}
+                  r={isSelected ? 4.5 : 3.5}
+                  fill={palette.stroke}
+                />
+              </g>
+            );
+          })}
+
+          {/* Branch Cards with Sub-Nodes */}
+          {placedBranches.map(({ branch, x, y, index }) => {
+            const palette = MINDMAP_PALETTE[branch.color || 'blue'] || MINDMAP_PALETTE.blue;
+            const isSelected = activeBranchId === branch.id;
+            const titleLines = wrapSvgLines(branch.label, 25, 1);
+            const summaryLines = wrapSvgLines(branch.summary, 33, 2);
+            const hasChildren = branch.children.length > 0;
+            const cardH = hasChildren ? 118 : 88;
+            const topY = y - cardH / 2;
+
+            return (
+              <g
+                key={branch.id}
+                onClick={() => handleSelectBranch(branch)}
+                className="cursor-pointer"
+              >
+                <rect
+                  x={x}
+                  y={topY}
+                  width={cardW}
+                  height={cardH}
+                  rx={12}
+                  fill={isSelected ? palette.fill : '#0b0f19'}
+                  stroke={palette.stroke}
+                  strokeOpacity={isSelected ? 1 : 0.55}
+                  strokeWidth={isSelected ? 2.2 : 1.4}
+                />
+
+                {/* Step number + Branch title */}
+                <text
+                  x={x + 14}
+                  y={topY + 24}
+                  fill={palette.stroke}
+                  fontSize="11"
+                  fontWeight="700"
+                  fontFamily="ui-monospace, monospace"
+                >
+                  {String(index).padStart(2, '0')}
+                </text>
+                <text
+                  x={x + 36}
+                  y={topY + 24}
+                  fill="#f8fafc"
+                  fontSize="12.5"
+                  fontWeight="700"
+                  fontFamily="system-ui, -apple-system, sans-serif"
+                >
+                  {titleLines[0] || branch.label}
+                </text>
+
+                {/* Branch summary */}
+                {summaryLines.map((line, lIdx) => (
+                  <text
+                    key={lIdx}
+                    x={x + 14}
+                    y={topY + 44 + lIdx * 15}
+                    fill="#cbd5e1"
+                    fontSize="10.8"
+                    fontFamily="system-ui, -apple-system, sans-serif"
+                  >
+                    {line}
+                  </text>
+                ))}
+
+                {/* Leaf child nodes inside card */}
+                {hasChildren && (
+                  <g>
+                    <line
+                      x1={x + 14}
+                      y1={topY + 78}
+                      x2={x + cardW - 14}
+                      y2={topY + 78}
+                      stroke="rgba(255,255,255,0.08)"
+                      strokeWidth={1}
+                    />
+                    {branch.children.slice(0, 3).map((child, cIdx) => {
+                      const colW = (cardW - 28) / Math.min(branch.children.length, 3);
+                      const cxLeaf = x + 14 + cIdx * colW;
+                      const labelShort =
+                        child.length > 15 ? `${child.slice(0, 14)}…` : child;
+                      return (
+                        <g key={cIdx}>
+                          <rect
+                            x={cxLeaf}
+                            y={topY + 86}
+                            width={Math.max(46, colW - 6)}
+                            height={22}
+                            rx={6}
+                            fill={palette.fill}
+                            stroke={palette.stroke}
+                            strokeOpacity={0.35}
+                            strokeWidth={1}
+                          />
+                          <text
+                            x={cxLeaf + Math.max(46, colW - 6) / 2}
+                            y={topY + 100.5}
+                            textAnchor="middle"
+                            fill={palette.text}
+                            fontSize="9.2"
+                            fontWeight="600"
+                            fontFamily="system-ui, -apple-system, sans-serif"
+                          >
+                            {labelShort}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </g>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Central Core Concept Hub */}
+          <g
+            onClick={handleSpeakFullMap}
+            className="cursor-pointer"
+          >
+            <rect
+              x={cx - centerW / 2}
+              y={cy - centerH / 2}
+              width={centerW}
+              height={centerH}
+              rx={16}
+              fill="#0f172a"
+              stroke="#60a5fa"
+              strokeWidth={2.4}
+            />
+            {centerLines.map((line, idx) => (
+              <text
+                key={idx}
+                x={cx}
+                y={
+                  cy -
+                  (centerSubLines.length > 0 ? 12 : 0) -
+                  ((centerLines.length - 1) * 9) +
+                  idx * 18 +
+                  4
+                }
+                textAnchor="middle"
+                fill="#ffffff"
+                fontSize="14"
+                fontWeight="700"
+                fontFamily="system-ui, -apple-system, sans-serif"
+              >
+                {line}
+              </text>
+            ))}
+            {centerSubLines.map((line, idx) => (
+              <text
+                key={idx}
+                x={cx}
+                y={cy + 16 + idx * 13}
+                textAnchor="middle"
+                fill="#93c5fd"
+                fontSize="10.2"
+                fontWeight="500"
+                fontFamily="ui-monospace, monospace"
+              >
+                {line}
+              </text>
+            ))}
+          </g>
+        </svg>
+      </div>
+
+      {/* Interactive Branch Inspection + Takeaway */}
+      {activeBranch ? (
+        <div className="rounded-xl border border-blue-400/30 bg-blue-500/10 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold text-white">{activeBranch.label}</p>
+            {onSpeakText && (
+              <button
+                type="button"
+                onClick={() => onSpeakText(buildBranchSpokenLine(activeBranch, language))}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-200 hover:text-white"
+              >
+                <Volume2 className="h-3 w-3" aria-hidden="true" />
+                <span>Speak again</span>
+              </button>
+            )}
+          </div>
+          {activeBranch.summary && (
+            <p className="mt-1 leading-relaxed text-slate-200">{activeBranch.summary}</p>
+          )}
+          {activeBranch.children.length > 0 && (
+            <p className="mt-1 text-[11px] text-blue-200/90">
+              Key links: {activeBranch.children.join(' · ')}
+            </p>
+          )}
+        </div>
+      ) : visual.takeaway ? (
+        <p className="text-xs leading-relaxed text-slate-300">
+          <span className="font-semibold text-blue-300">Remember: </span>
+          {visual.takeaway}
+        </p>
+      ) : (
+        <p className="text-xs text-slate-500">
+          Tap any branch on the mind map to hear your friend explain that exact point aloud.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function InteractiveGraphBoard({ visual }: { visual: LearnGraphVisual }) {
   const clipId = useId();
@@ -674,37 +1135,260 @@ function StepsBoard({ visual }: { visual: LearnStepsVisual }) {
   );
 }
 
-function FlowchartBoard({ visual }: { visual: LearnFlowchartVisual }) {
+function FlowchartBoard({
+  visual,
+  language,
+  onSpeakText,
+}: {
+  visual: LearnFlowchartVisual;
+  language: LearnLanguage;
+  onSpeakText?: (text: string) => void;
+}) {
+  const uid = useId();
+  const arrowId = `fc-arrow-${uid}`;
+  const gridId = `fc-grid-${uid}`;
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    setActiveIdx(null);
+  }, [visual]);
+
+  const steps = visual.steps.slice(0, 8);
+  const W = 680;
+  const nodeW = 420;
+  const nodeH = 74;
+  const gapY = 38;
+  const startTop = 28;
+  const H = startTop * 2 + steps.length * nodeH + Math.max(0, steps.length - 1) * gapY;
+  const nodeX = (W - nodeW) / 2;
+
+  const paletteCycle: Array<NonNullable<LearnMindMapBranch['color']>> = [
+    'blue',
+    'cyan',
+    'emerald',
+    'amber',
+    'violet',
+    'rose',
+  ];
+
+  const speakStep = (idx: number) => {
+    const s = steps[idx];
+    if (!s || !onSpeakText) return;
+    const prefix =
+      language === 'english'
+        ? `Step ${idx + 1}, ${s.title}. `
+        : `Step ${idx + 1} dekho, ${s.title}. `;
+    const branchText = s.branch ? ` (${s.branch})` : '';
+    onSpeakText(`${prefix}${s.detail}${branchText}`);
+  };
+
+  const speakAllSteps = () => {
+    if (!onSpeakText) return;
+    const intro =
+      language === 'english'
+        ? `Hey, follow this flowchart for ${visual.title} from top to bottom. `
+        : `Dekh yaar, ${visual.title} ka flowchart upar se neeche follow karo. `;
+    const body = steps
+      .map((s, idx) => `Step ${idx + 1}, ${s.title}: ${s.detail}.`)
+      .join(' ');
+    onSpeakText(`${intro}${body}`);
+  };
+
   return (
     <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
-        {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
+          {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {onSpeakText && (
+            <button
+              type="button"
+              onClick={speakAllSteps}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-blue-400/35 bg-blue-500/12 px-2.5 text-[11px] font-medium text-blue-100 transition-colors hover:bg-blue-500/20"
+            >
+              <Volume2 className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
+              <span>Explain Flow</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void downloadBoardSvgAsPng(svgRef.current, visual.title)}
+            aria-label="Download flowchart PNG"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Save PNG</span>
+          </button>
+        </div>
       </div>
-      <div className="space-y-2">
-        {visual.steps.map((step, idx) => (
-          <div key={step.id || idx} className="flex flex-col items-center">
-            <div className="w-full rounded-xl border border-white/12 bg-[#0b0e16] px-4 py-3">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-xs font-semibold text-white">
-                  <span className="mr-2 font-mono text-blue-400 tabular-nums">
-                    {String(idx + 1).padStart(2, '0')}.
-                  </span>
-                  {step.title}
-                </p>
-                {step.branch && <span className="text-[11px] text-slate-400">{step.branch}</span>}
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">{step.detail}</p>
-            </div>
-            {idx < visual.steps.length - 1 && (
-              <div className="flex h-6 flex-col items-center justify-center" aria-hidden="true">
-                <div className="h-3.5 w-px bg-blue-400/60" />
-                <div className="h-0 w-0 border-x-4 border-t-[5px] border-x-transparent border-t-blue-400/80" />
-              </div>
-            )}
-          </div>
-        ))}
+
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-[#06080d] p-2">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          className="h-auto w-full select-none"
+          role="img"
+          aria-label={visual.title}
+        >
+          <defs>
+            <pattern id={gridId} width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="1.2" cy="1.2" r="0.85" fill="rgba(255,255,255,0.08)" />
+            </pattern>
+            <marker
+              id={arrowId}
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6.5"
+              markerHeight="6.5"
+              orient="auto"
+            >
+              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#60a5fa" />
+            </marker>
+          </defs>
+
+          <rect width={W} height={H} fill={`url(#${gridId})`} />
+
+          {steps.map((step, idx) => {
+            const topY = startTop + idx * (nodeH + gapY);
+            const palette = MINDMAP_PALETTE[paletteCycle[idx % paletteCycle.length]];
+            const isSelected = activeIdx === idx;
+            const isFirst = idx === 0;
+            const isLast = idx === steps.length - 1;
+            const titleLine = wrapSvgLines(step.title, 40, 1)[0] || step.title;
+            const detailLines = wrapSvgLines(step.detail, 56, 2);
+
+            return (
+              <g key={step.id || idx}>
+                {/* Flow Connector Arrow to Next Stage */}
+                {idx < steps.length - 1 && (
+                  <g>
+                    <line
+                      x1={W / 2}
+                      y1={topY + nodeH}
+                      x2={W / 2}
+                      y2={topY + nodeH + gapY - 3}
+                      stroke="#60a5fa"
+                      strokeOpacity={0.8}
+                      strokeWidth={2.2}
+                      markerEnd={`url(#${arrowId})`}
+                    />
+                  </g>
+                )}
+
+                {/* Optional Branch / Condition Callout on Right */}
+                {step.branch && (
+                  <g>
+                    <line
+                      x1={nodeX + nodeW}
+                      y1={topY + nodeH / 2}
+                      x2={nodeX + nodeW + 18}
+                      y2={topY + nodeH / 2}
+                      stroke={palette.stroke}
+                      strokeDasharray="3 3"
+                      strokeWidth={1.4}
+                    />
+                    <rect
+                      x={nodeX + nodeW + 18}
+                      y={topY + nodeH / 2 - 14}
+                      width={104}
+                      height={28}
+                      rx={8}
+                      fill={palette.fill}
+                      stroke={palette.stroke}
+                      strokeOpacity={0.5}
+                      strokeWidth={1.2}
+                    />
+                    <text
+                      x={nodeX + nodeW + 70}
+                      y={topY + nodeH / 2 + 3.5}
+                      textAnchor="middle"
+                      fill={palette.text}
+                      fontSize="9.5"
+                      fontWeight="600"
+                      fontFamily="system-ui, -apple-system, sans-serif"
+                    >
+                      {step.branch.length > 15 ? `${step.branch.slice(0, 14)}…` : step.branch}
+                    </text>
+                  </g>
+                )}
+
+                {/* Stage Box */}
+                <g
+                  onClick={() => {
+                    setActiveIdx(idx);
+                    speakStep(idx);
+                  }}
+                  className="cursor-pointer"
+                >
+                  <rect
+                    x={nodeX}
+                    y={topY}
+                    width={nodeW}
+                    height={nodeH}
+                    rx={isFirst || isLast ? 22 : 12}
+                    fill={isSelected ? palette.fill : '#0b0f19'}
+                    stroke={palette.stroke}
+                    strokeOpacity={isSelected ? 1 : 0.65}
+                    strokeWidth={isSelected ? 2.4 : 1.5}
+                  />
+
+                  <circle
+                    cx={nodeX + 24}
+                    cy={topY + 24}
+                    r={11}
+                    fill={palette.fill}
+                    stroke={palette.stroke}
+                    strokeWidth={1.3}
+                  />
+                  <text
+                    x={nodeX + 24}
+                    y={topY + 27.5}
+                    textAnchor="middle"
+                    fill={palette.text}
+                    fontSize="10"
+                    fontWeight="700"
+                    fontFamily="ui-monospace, monospace"
+                  >
+                    {idx + 1}
+                  </text>
+
+                  <text
+                    x={nodeX + 44}
+                    y={topY + 28}
+                    fill="#f8fafc"
+                    fontSize="12.5"
+                    fontWeight="700"
+                    fontFamily="system-ui, -apple-system, sans-serif"
+                  >
+                    {titleLine}
+                  </text>
+
+                  {detailLines.map((line, lIdx) => (
+                    <text
+                      key={lIdx}
+                      x={nodeX + 44}
+                      y={topY + 46 + lIdx * 14}
+                      fill="#cbd5e1"
+                      fontSize="10.8"
+                      fontFamily="system-ui, -apple-system, sans-serif"
+                    >
+                      {line}
+                    </text>
+                  ))}
+                </g>
+              </g>
+            );
+          })}
+        </svg>
       </div>
+
+      <p className="text-xs text-slate-500">
+        Tap any flowchart step to hear that step explained aloud.
+      </p>
     </div>
   );
 }
@@ -812,17 +1496,21 @@ function EquationsBoard({ visual }: { visual: LearnEquationsVisual }) {
 interface LearnTeachingBoardProps {
   visual: LearnBoardVisual;
   topic?: string;
+  language?: LearnLanguage;
   hasLesson: boolean;
   isTeaching: boolean;
   onRequestDiagram: () => void;
+  onSpeakBoardText?: (text: string) => void;
 }
 
 export function LearnTeachingBoard({
   visual,
   topic,
+  language = 'hinglish',
   hasLesson,
   isTeaching,
   onRequestDiagram,
+  onSpeakBoardText,
 }: LearnTeachingBoardProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -841,8 +1529,23 @@ export function LearnTeachingBoard({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [expanded]);
 
+  const kindDisplayLabel =
+    visual.kind === 'mindmap'
+      ? 'Mind Map'
+      : visual.kind === 'flowchart'
+        ? 'Flowchart'
+        : visual.kind.charAt(0).toUpperCase() + visual.kind.slice(1);
+
   const renderContent = () => {
     switch (visual.kind) {
+      case 'mindmap':
+        return (
+          <MindMapBoard
+            visual={visual}
+            language={language}
+            onSpeakText={onSpeakBoardText}
+          />
+        );
       case 'graph':
         return <InteractiveGraphBoard visual={visual} />;
       case 'diagram':
@@ -850,7 +1553,13 @@ export function LearnTeachingBoard({
       case 'steps':
         return <StepsBoard visual={visual} />;
       case 'flowchart':
-        return <FlowchartBoard visual={visual} />;
+        return (
+          <FlowchartBoard
+            visual={visual}
+            language={language}
+            onSpeakText={onSpeakBoardText}
+          />
+        );
       case 'table':
         return <TableBoard visual={visual} />;
       case 'timeline':
@@ -861,12 +1570,12 @@ export function LearnTeachingBoard({
         return (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-4 py-8 text-center">
             <p className="text-sm font-medium text-slate-200">
-              {hasLesson ? 'No extra visual needed for this reply' : 'Interactive Teaching Board'}
+              {hasLesson ? 'Ready for a visual mind map' : 'Visual Mind-Map & Flowchart Board'}
             </p>
             <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-400">
               {hasLesson
-                ? `Text explanation was clearest for ${topic || 'this step'}. Want a visual diagram or graph anyway?`
-                : 'Diagrams, live coordinate graphs, step-by-step derivations, flowcharts, and tables appear here automatically when they help you understand.'}
+                ? `Want a mind map or flowchart image for ${topic || 'this topic'} right on the board?`
+                : 'Mind maps, visual flowcharts, coordinate graphs, and step-by-step diagrams appear here automatically while CONAN teaches beside you by voice.'}
             </p>
             {hasLesson && (
               <button
@@ -875,7 +1584,7 @@ export function LearnTeachingBoard({
                 onClick={onRequestDiagram}
                 className="mt-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-blue-400/40 bg-blue-500/12 px-3.5 py-1.5 text-xs font-medium text-blue-200 transition-colors hover:bg-blue-500/20 disabled:opacity-50"
               >
-                <span>Show a visual diagram</span>
+                <span>Generate Mind Map</span>
               </button>
             )}
           </div>
@@ -889,7 +1598,7 @@ export function LearnTeachingBoard({
         {visual.kind !== 'none' && (
           <div className="flex items-center justify-between border-b border-white/8 px-4 py-2">
             <span className="text-xs font-medium text-slate-400">
-              Teaching Board · {visual.kind.charAt(0).toUpperCase() + visual.kind.slice(1)}
+              Teaching Board · {kindDisplayLabel}
             </span>
             <button
               type="button"

@@ -577,8 +577,10 @@ export default function App() {
           <ConanLearnWorkspace
             initialClass={profile?.selectedClass || 'Class 10'}
             initialBoard={profile?.board || 'CBSE'}
+            isGuest={!authUser}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenChat={handleGoWithConan}
+            onRequireAuth={() => navigateToView('auth')}
           />
         </Suspense>
       </MotionConfig>

@@ -176,12 +176,31 @@ export interface LearnEquationsVisual {
   equations: LearnEquationItem[];
 }
 
+export interface LearnMindMapBranch {
+  id: string;
+  label: string;
+  summary: string;
+  children: string[];
+  color?: 'blue' | 'emerald' | 'amber' | 'violet' | 'cyan' | 'rose';
+}
+
+export interface LearnMindMapVisual {
+  kind: 'mindmap';
+  title: string;
+  subtitle?: string;
+  centerLabel: string;
+  centerSublabel?: string;
+  branches: LearnMindMapBranch[];
+  takeaway?: string;
+}
+
 export interface LearnNoneVisual {
   kind: 'none';
 }
 
 export type LearnBoardVisual =
   | LearnNoneVisual
+  | LearnMindMapVisual
   | LearnGraphVisual
   | LearnDiagramVisual
   | LearnFlowchartVisual
@@ -197,6 +216,13 @@ export interface LearnQuickQuiz {
   explanation: string;
 }
 
+export interface LearnQuotaInfo {
+  isGuest: boolean;
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+}
+
 export interface LearnTeachResponse {
   ok: true;
   detectedSubject: LearnSubject;
@@ -209,6 +235,7 @@ export interface LearnTeachResponse {
   understandingPrompt: string;
   quickQuiz?: LearnQuickQuiz | null;
   modelUsed: string;
+  quota?: LearnQuotaInfo;
 }
 
 export interface LearnConversationTurn {

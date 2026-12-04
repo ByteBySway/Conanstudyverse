@@ -2,10 +2,25 @@ import { auth } from './firebaseClient';
 import type {
   CapturedDocumentSelection,
   LearnLanguage,
+  LearnQuotaInfo,
   LearnTeachResponse,
   LearnTeachingMode,
   LearnUnderstandingAction,
 } from '../types/learn';
+
+export class ConanLearnApiError extends Error {
+  status: number;
+  code?: string;
+  quota?: LearnQuotaInfo;
+
+  constructor(message: string, status: number, code?: string, quota?: LearnQuotaInfo) {
+    super(message);
+    this.name = 'ConanLearnApiError';
+    this.status = status;
+    this.code = code;
+    this.quota = quota;
+  }
+}
 
 export interface RequestConanLearnParams {
   selection?: CapturedDocumentSelection | null;
@@ -17,6 +32,31 @@ export interface RequestConanLearnParams {
   action: LearnUnderstandingAction;
   history: Array<{ role: 'student' | 'conan'; text: string }>;
   signal?: AbortSignal;
+}
+
+export async function fetchLearnQuota(): Promise<LearnQuotaInfo | null> {
+  try {
+    const headers: Record<string, string> = {};
+    const user = auth.currentUser;
+    if (user) {
+      try {
+        const idToken = await user.getIdToken();
+        if (idToken) headers.Authorization = `Bearer ${idToken}`;
+      } catch {
+        // guest fallback
+      }
+    }
+    const res = await fetch('/api/conan/learn/quota', {
+      method: 'GET',
+      headers,
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { ok?: boolean; quota?: LearnQuotaInfo };
+    return data?.ok && data.quota ? data.quota : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function requestConanLearnTeach(
@@ -67,13 +107,21 @@ export async function requestConanLearnTeach(
 
   if (!response.ok) {
     let message = `CONAN LEARN request failed (HTTP ${response.status}).`;
+    let code: string | undefined;
+    let quota: LearnQuotaInfo | undefined;
     try {
-      const errData = (await response.json()) as { error?: string };
+      const errData = (await response.json()) as {
+        error?: string;
+        code?: string;
+        quota?: LearnQuotaInfo;
+      };
       if (errData?.error) message = errData.error;
+      if (errData?.code) code = errData.code;
+      if (errData?.quota) quota = errData.quota;
     } catch {
       // Keep default status message
     }
-    throw new Error(message);
+    throw new ConanLearnApiError(message, response.status, code, quota);
   }
 
   const data = (await response.json()) as LearnTeachResponse;

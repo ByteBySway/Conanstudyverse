@@ -225,6 +225,18 @@ export async function compressProfilePictureToDataUrl(file: File): Promise<strin
 
 /* ---------------- SERVER-AUTHORITATIVE API CALLS ---------------- */
 
+export interface DailyStarLimitsSnapshot {
+  dateKey: string;
+  quizzesUsedToday: number;
+  quizzesDailyLimit: number;
+  quizzesRemainingToday: number;
+  referralsUsedToday: number;
+  referralsDailyLimit: number;
+  referralsRemainingToday: number;
+  studyTurnsUsedToday: number;
+  studyTurnsDailyLimit: number;
+}
+
 export interface HubSyncResponse {
   weekInfo: IstWeekInfo;
   badge: {
@@ -239,6 +251,7 @@ export interface HubSyncResponse {
     weeklyStars: number;
     lifetimeStars: number;
     currentWeekKey: string;
+    dailyLimits?: DailyStarLimitsSnapshot;
   };
   customization: {
     nameChangeCount: number;
@@ -331,6 +344,7 @@ export async function awardStarsOnServer(params: {
   weeklyStars: number;
   lifetimeStars: number;
   currentWeekKey: string;
+  dailyLimits?: DailyStarLimitsSnapshot;
   badge: {
     tier: SubscriptionBadgeTier;
     label: string;
@@ -811,13 +825,16 @@ export async function fetchRawWeeklyLeaderboardEntries(
   weekKey: string,
 ): Promise<ConanWeeklyLeaderboardEntry[]> {
   try {
+    // Query on single indexed field `classLevel` (matches firestore.rules list guard)
+    // and filter `weekKey` client-side + server-side to prevent missing composite-index errors.
     const q = query(
       collection(db, WEEKLY_LEADERBOARD_COLLECTION),
       where('classLevel', '==', classLevel),
-      where('weekKey', '==', weekKey),
     );
     const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as ConanWeeklyLeaderboardEntry);
+    return snap.docs
+      .map((d) => d.data() as ConanWeeklyLeaderboardEntry)
+      .filter((entry) => entry && entry.weekKey === weekKey);
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, WEEKLY_LEADERBOARD_COLLECTION);
   }
@@ -929,7 +946,12 @@ export async function recordQuizStarsAndSync(params: {
   subject: string;
   score: number;
   totalQuestions: number;
-}): Promise<{ starsEarned: number; weeklyStars: number; lifetimeStars: number }> {
+}): Promise<{
+  starsEarned: number;
+  weeklyStars: number;
+  lifetimeStars: number;
+  dailyLimits?: DailyStarLimitsSnapshot;
+}> {
   const stars = Math.max(5, params.score * 10);
   const actionId = `quiz_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const serverRes = await awardStarsOnServer({
@@ -977,6 +999,7 @@ export async function recordQuizStarsAndSync(params: {
     starsEarned: serverRes.starsAwarded,
     weeklyStars: serverRes.weeklyStars,
     lifetimeStars: serverRes.lifetimeStars,
+    dailyLimits: serverRes.dailyLimits,
   };
 }
 
@@ -988,7 +1011,12 @@ export async function recordReferralStarsAndSync(params: {
   entitlementToken: string;
   hub: ConanStudentHubAccount;
   referredLabel: string;
-}): Promise<{ starsEarned: number; weeklyStars: number; lifetimeStars: number }> {
+}): Promise<{
+  starsEarned: number;
+  weeklyStars: number;
+  lifetimeStars: number;
+  dailyLimits?: DailyStarLimitsSnapshot;
+}> {
   const actionId = `ref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const serverRes = await awardStarsOnServer({
     source: 'referral_bonus',
@@ -1033,5 +1061,6 @@ export async function recordReferralStarsAndSync(params: {
     starsEarned: serverRes.starsAwarded,
     weeklyStars: serverRes.weeklyStars,
     lifetimeStars: serverRes.lifetimeStars,
+    dailyLimits: serverRes.dailyLimits,
   };
 }

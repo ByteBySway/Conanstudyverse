@@ -388,6 +388,21 @@ export function reconcileStudentWeeklyReset(studentState, nowMs = Date.now()) {
   };
 }
 
+export const DAILY_STAR_LIMITS = {
+  quiz_completion: 3,
+  referral_bonus: 3,
+  ai_study_turn: 45,
+};
+
+function getIstDateKey(nowMs = Date.now()) {
+  const istMs = nowMs + IST_OFFSET_MS;
+  const d = new Date(istMs);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 /**
  * Stateful manager for student stars, customization counts, and ₹5 paid orders.
  * Designed as an instantiable class so both production Express routes and automated
@@ -401,13 +416,34 @@ export class StudentHubStore {
     this.usedUtrs = new Set(); // 12-digit UTR anti-replay
     this.usedRazorpayPaymentIds = new Set(); // Razorpay payment ID anti-replay
     this.processedStarActions = new Set(); // `${uid}:${actionId}` anti-duplicate stars
+    this.dailyStarUsage = new Map(); // `${uid}:${dateKey}` -> { quiz_completion, referral_bonus, ai_study_turn }
     this.changeLogs = new Map(); // uid -> array of immutable change logs
   }
 
+  getDailyStarLimitsSnapshot(uid, nowMs = Date.now()) {
+    const dateKey = getIstDateKey(nowMs);
+    const usage = this.dailyStarUsage.get(`${uid}:${dateKey}`) || {
+      quiz_completion: 0,
+      referral_bonus: 0,
+      ai_study_turn: 0,
+    };
+    return {
+      dateKey,
+      quizzesUsedToday: usage.quiz_completion,
+      quizzesDailyLimit: DAILY_STAR_LIMITS.quiz_completion,
+      quizzesRemainingToday: Math.max(0, DAILY_STAR_LIMITS.quiz_completion - usage.quiz_completion),
+      referralsUsedToday: usage.referral_bonus,
+      referralsDailyLimit: DAILY_STAR_LIMITS.referral_bonus,
+      referralsRemainingToday: Math.max(0, DAILY_STAR_LIMITS.referral_bonus - usage.referral_bonus),
+      studyTurnsUsedToday: usage.ai_study_turn,
+      studyTurnsDailyLimit: DAILY_STAR_LIMITS.ai_study_turn,
+    };
+  }
+
   getOrCreateStudent(uid, seed = {}, nowMs = Date.now()) {
+    const weekInfo = getIstWeekInfo(nowMs);
     let existing = this.students.get(uid);
     if (!existing) {
-      const weekInfo = getIstWeekInfo(nowMs);
       const nameCheck = validateDisplayName(seed.displayName);
       existing = {
         uid,
@@ -427,6 +463,24 @@ export class StudentHubStore {
         if (oldestKey) this.students.delete(oldestKey);
       }
       this.students.set(uid, existing);
+    } else {
+      // Reconcile persisted Firestore star totals without ever regressing downward
+      const seedLifetime = Math.max(0, Math.min(10_000_000, Math.floor(Number(seed.lifetimeStars) || 0)));
+      if (seedLifetime > existing.lifetimeStars) {
+        existing.lifetimeStars = seedLifetime;
+      }
+      if (seed.currentWeekKey === weekInfo.weekKey) {
+        const seedWeekly = Math.max(0, Math.min(1_000_000, Math.floor(Number(seed.weeklyStars) || 0)));
+        if (existing.currentWeekKey === weekInfo.weekKey) {
+          existing.weeklyStars = Math.max(existing.weeklyStars, seedWeekly);
+        } else {
+          existing.currentWeekKey = weekInfo.weekKey;
+          existing.weeklyStars = seedWeekly;
+        }
+      }
+      if (isLeaderboardClass(seed.classLevel)) {
+        existing.classLevel = seed.classLevel;
+      }
     }
 
     // Reconcile server-signed customization state token if supplied (survives restarts!)
@@ -982,6 +1036,32 @@ export class StudentHubStore {
         currentWeekKey: student.currentWeekKey,
         quizHistory: student.quizHistory,
         referralHistory: student.referralHistory,
+        dailyLimits: this.getDailyStarLimitsSnapshot(uid, nowMs),
+      };
+    }
+
+    // Fair daily IST cap per activity source to prevent leaderboard star farming
+    const dateKey = getIstDateKey(nowMs);
+    const usageKey = `${uid}:${dateKey}`;
+    const usage = this.dailyStarUsage.get(usageKey) || {
+      quiz_completion: 0,
+      referral_bonus: 0,
+      ai_study_turn: 0,
+    };
+    const dailyMax = DAILY_STAR_LIMITS[source] || 3;
+    if ((usage[source] || 0) >= dailyMax) {
+      const capError =
+        source === 'quiz_completion'
+          ? `Daily Quick Quiz star limit reached (${dailyMax}/${dailyMax} quizzes today). Come back tomorrow after midnight IST!`
+          : source === 'referral_bonus'
+            ? `Daily classmate invite star limit reached (${dailyMax}/${dailyMax} referrals today). Come back tomorrow!`
+            : `Daily AI study star cap reached (${dailyMax}/${dailyMax} turns today).`;
+      return {
+        ok: false,
+        statusCode: 429,
+        code: 'DAILY_STAR_CAP',
+        error: capError,
+        dailyLimits: this.getDailyStarLimitsSnapshot(uid, nowMs),
       };
     }
 
@@ -993,6 +1073,12 @@ export class StudentHubStore {
     };
     const requested = Math.max(1, Math.floor(Number(stars) || 0));
     const awarded = Math.min(requested, maxBySource[source]);
+
+    usage[source] = (usage[source] || 0) + 1;
+    this.dailyStarUsage.set(usageKey, usage);
+    if (this.dailyStarUsage.size > 15_000) {
+      this.dailyStarUsage.clear();
+    }
 
     this.processedStarActions.add(dedupeKey);
     if (this.processedStarActions.size > 25_000) {
@@ -1032,6 +1118,7 @@ export class StudentHubStore {
       currentWeekKey: student.currentWeekKey,
       quizHistory: student.quizHistory,
       referralHistory: student.referralHistory,
+      dailyLimits: this.getDailyStarLimitsSnapshot(uid, nowMs),
     };
   }
 }
