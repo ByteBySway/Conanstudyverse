@@ -201,46 +201,19 @@ export function AuthScreen({
             </div>
             <h1 className="font-display text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-3xl">
               {mode === 'login'
-                ? 'Your study desk is waiting.'
+                ? 'Welcome to CONAN AI'
                 : mode === 'signup'
-                  ? 'Step into a calmer way to study.'
+                  ? 'Create your free account'
                   : 'Reset your password'}
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400 sm:text-sm">
+            <p className="mt-2 text-sm leading-relaxed text-slate-300">
               {mode === 'login'
-                ? 'Pick up right where you left off — private chats, saved derivations, and your weekly momentum.'
+                ? 'Sign in to save your chats and upload photos — or try free as a guest below.'
                 : mode === 'signup'
-                  ? 'Free to begin for Classes 6–12. Tailored to your class, your board, and the way you think.'
-                  : 'Enter your email and we will send a password reset link.'}
+                  ? 'Takes less than 30 seconds. Free forever for everyday questions and study help.'
+                  : 'Enter your email and we will send you a link to pick a new password.'}
             </p>
           </div>
-
-          {mode !== 'forgot' && (
-            <div className="mt-6 grid grid-cols-2 rounded-xl border border-white/10 bg-[#06080f] p-1">
-              <button
-                type="button"
-                onClick={() => handleModeSwitch('login')}
-                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
-                  mode === 'login'
-                    ? 'bg-white text-[#05060b]'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Login
-              </button>
-              <button
-                type="button"
-                onClick={() => handleModeSwitch('signup')}
-                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-colors ${
-                  mode === 'signup'
-                    ? 'bg-white text-[#05060b]'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Sign Up
-              </button>
-            </div>
-          )}
 
           {mode !== 'forgot' && (
             <>
@@ -248,7 +221,7 @@ export function AuthScreen({
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={isGoogleLoading || isSubmitting}
-                className="mt-5 flex min-h-[46px] w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.08] disabled:opacity-50"
+                className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 disabled:opacity-50"
               >
                 {isGoogleLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -260,15 +233,54 @@ export function AuthScreen({
                     />
                   </svg>
                 )}
-                <span>Continue with Google</span>
+                <span>Continue with Google (Easiest)</span>
               </button>
+
+              {onContinueAsGuest && (
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    onClick={onContinueAsGuest}
+                    disabled={isSubmitting || isGoogleLoading}
+                    className="flex min-h-[46px] w-full items-center justify-center rounded-xl border border-indigo-400/35 bg-indigo-500/10 px-4 py-2.5 text-sm font-semibold text-indigo-100 transition-colors hover:border-indigo-300/60 hover:bg-indigo-500/20 hover:text-white disabled:opacity-50"
+                  >
+                    Try Free Without Signing In (Guest)
+                  </button>
+                  <p className="mt-1.5 text-center text-xs text-slate-400">
+                    5 free chats &amp; 3 study images · Chats are not saved
+                  </p>
+                </div>
+              )}
 
               <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/10" />
-                <span className="text-[11px] font-medium tracking-wider text-slate-500 uppercase">
-                  or email
-                </span>
+                <span className="text-xs font-medium text-slate-400">or use email</span>
                 <div className="h-px flex-1 bg-white/10" />
+              </div>
+
+              <div className="mb-4 grid grid-cols-2 rounded-xl border border-white/10 bg-[#06080f] p-1">
+                <button
+                  type="button"
+                  onClick={() => handleModeSwitch('login')}
+                  className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${
+                    mode === 'login'
+                      ? 'bg-white/14 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleModeSwitch('signup')}
+                  className={`min-h-[40px] rounded-lg text-sm font-semibold transition-colors ${
+                    mode === 'signup'
+                      ? 'bg-white/14 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Create Account
+                </button>
               </div>
             </>
           )}
@@ -291,23 +303,23 @@ export function AuthScreen({
                     maxLength={80}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="e.g. Aarav Sharma"
-                    className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/70 focus:outline-none"
+                    placeholder="Your name"
+                    className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] px-3.5 py-2.5 text-base text-white placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="conan-auth-class"
-                    className="mb-1.5 block text-xs font-medium text-slate-300"
+                    className="mb-1.5 block text-xs font-medium text-slate-200"
                   >
-                    Class / Exam Track
+                    Class / Learning Level
                   </label>
                   <select
                     id="conan-auth-class"
                     value={selectedClass}
                     onChange={(e) => setSelectedClass(e.target.value as ConanClassLevel)}
-                    className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
+                    className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] px-3.5 py-2.5 text-base text-white focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   >
                     {CLASS_OPTIONS.map((cls) => (
                       <option key={cls} value={cls} className="bg-[#0b0e17] text-white">
@@ -322,13 +334,13 @@ export function AuthScreen({
             <div>
               <label
                 htmlFor="conan-auth-email"
-                className="mb-1.5 block text-xs font-medium text-slate-300"
+                className="mb-1.5 block text-xs font-medium text-slate-200"
               >
                 Email Address
               </label>
               <div className="relative">
                 <Mail
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-500"
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
                 />
                 <input
@@ -338,8 +350,8 @@ export function AuthScreen({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="student@example.com"
-                  className="w-full rounded-xl border border-white/12 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/70 focus:outline-none"
+                  placeholder="name@example.com"
+                  className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-base text-white placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                 />
               </div>
             </div>
@@ -349,7 +361,7 @@ export function AuthScreen({
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="conan-auth-password"
-                    className="block text-xs font-medium text-slate-300"
+                    className="block text-xs font-medium text-slate-200"
                   >
                     Password
                   </label>
@@ -373,13 +385,13 @@ export function AuthScreen({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    className="w-full rounded-xl border border-white/12 bg-[#06080f] py-2.5 pr-10 pl-3.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/70 focus:outline-none"
+                    className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-11 pl-3.5 text-base text-white placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                    className="absolute top-1/2 right-2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-300 hover:text-white"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -413,14 +425,14 @@ export function AuthScreen({
             <button
               type="submit"
               disabled={isSubmitting || isGoogleLoading}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#05060b] transition-all hover:bg-indigo-100 disabled:opacity-50"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/12 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/20 disabled:opacity-50"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               <span>
                 {mode === 'login'
-                  ? 'Open My Study Desk'
+                  ? 'Sign In with Email'
                   : mode === 'signup'
-                    ? 'Start Studying Free'
+                    ? 'Create Free Account'
                     : 'Send Reset Link'}
               </span>
             </button>
@@ -429,28 +441,12 @@ export function AuthScreen({
               <button
                 type="button"
                 onClick={() => handleModeSwitch('login')}
-                className="w-full py-2 text-center text-xs font-medium text-slate-400 hover:text-white"
+                className="w-full py-2 text-center text-sm font-medium text-slate-300 hover:text-white"
               >
                 Back to Sign In
               </button>
             )}
           </form>
-
-          {mode !== 'forgot' && onContinueAsGuest && (
-            <div className="mt-5 border-t border-white/10 pt-5">
-              <button
-                type="button"
-                onClick={onContinueAsGuest}
-                disabled={isSubmitting || isGoogleLoading}
-                className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-indigo-400/45 hover:bg-indigo-500/10 hover:text-white disabled:opacity-50"
-              >
-                Continue as Guest (Limited Trial)
-              </button>
-              <p className="mt-2 text-center text-[11px] leading-relaxed text-slate-500">
-                Includes 5 quick chat turns &amp; max 3 image generations · No saved chat history
-              </p>
-            </div>
-          )}
         </motion.div>
       </main>
 

@@ -271,9 +271,13 @@ export function ConanLearnWorkspace({
           }
           setRecordingTurnId(null);
           if (blob.size > 0) {
-            void saveLessonVoiceBlob(turnId, blob).then(() => {
-              setCustomRecordedTurns((prev) => ({ ...prev, [turnId]: true }));
-            });
+            void saveLessonVoiceBlob(turnId, blob)
+              .then(() => {
+                setCustomRecordedTurns((prev) => ({ ...prev, [turnId]: true }));
+              })
+              .catch(() => {
+                setLearnError('Could not save your voice recording in this browser.');
+              });
           }
         };
 
@@ -550,8 +554,8 @@ export function ConanLearnWorkspace({
           <div className="flex min-w-0 items-center gap-2">
             <ConanLogoMark className="h-7 w-7 shrink-0" />
             <div className="flex min-w-0 items-baseline gap-2">
-              <span className="truncate font-display text-sm font-semibold tracking-[0.14em] text-white whitespace-nowrap">
-                CONAN LEARN
+              <span className="truncate font-display text-sm font-semibold tracking-tight text-white whitespace-nowrap">
+                Tutor Display Mode
               </span>
               {learnQuota ? (
                 <span
@@ -789,13 +793,13 @@ export function ConanLearnWorkspace({
             >
               {turns.length === 0 && !isTeaching ? (
                 <div className="flex h-full flex-col items-center justify-center py-6 text-center">
-                  <p className="text-sm font-semibold text-white">
-                    Upload → Select → Teach Me → Understand
+                  <p className="text-base font-semibold text-white">
+                    I&apos;m ready whenever you are
                   </p>
-                  <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
-                    Select any diagram, formula, or paragraph on the left and tap{' '}
-                    <span className="font-medium text-blue-300">TEACH ME</span> — or ask any doubt
-                    directly below by typing or speaking.
+                  <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-300">
+                    Open a page on the left and tap{' '}
+                    <span className="font-semibold text-blue-300">Teach Me</span> — or just type or
+                    speak any question below.
                   </p>
                 </div>
               ) : (
@@ -988,23 +992,24 @@ export function ConanLearnWorkspace({
             {/* Conversational Follow-up Text Input */}
             <form
               onSubmit={handleFollowUpSubmit}
-              className="flex items-center gap-2 border-t border-white/10 bg-[#090b10] px-3 py-2.5"
+              className="flex items-center gap-2 border-t border-white/10 bg-[#090b10] px-3 py-3"
             >
               <input
                 type="text"
                 value={followUpText}
                 onChange={(e) => setFollowUpText(e.target.value)}
                 disabled={isTeaching}
-                placeholder="Ask a follow-up question or say what confused you…"
+                placeholder="Ask any question..."
                 aria-label="Ask CONAN LEARN a follow-up question"
-                className="min-h-[42px] flex-1 rounded-xl border border-white/12 bg-[#06070b] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-blue-400/60 focus:outline-none"
+                className="min-h-[46px] flex-1 rounded-xl border border-white/14 bg-[#06070b] px-4 text-base text-white placeholder:text-slate-400 focus:border-blue-400/60 focus:outline-none sm:text-sm"
               />
               <button
                 type="submit"
                 disabled={isTeaching || !followUpText.trim()}
-                aria-label="Send follow-up question"
-                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl bg-blue-500 text-white transition-colors hover:bg-blue-400 disabled:bg-white/10 disabled:text-slate-500"
+                aria-label="Send question"
+                className="inline-flex min-h-[46px] shrink-0 items-center gap-1.5 rounded-xl bg-blue-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-400 disabled:bg-white/10 disabled:text-slate-500"
               >
+                <span>Send</span>
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
               </button>
             </form>

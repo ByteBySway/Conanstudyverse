@@ -113,23 +113,23 @@ export function GalaxyHeroSection({
               CONAN AI
             </h1>
 
-            <p className="mt-3 max-w-md text-sm font-medium leading-relaxed text-slate-200/90 [text-wrap:balance] drop-shadow-[0_2px_18px_rgba(3,5,12,0.95)] sm:mt-4 sm:text-lg">
-              Clear, step-by-step AI learning for every subject.
+            <p className="mt-3 max-w-lg text-base font-medium leading-relaxed text-slate-100/95 [text-wrap:balance] drop-shadow-[0_2px_18px_rgba(3,5,12,0.95)] sm:mt-4 sm:text-xl">
+              Ask anything. Learn step by step — by typing, speaking, or sharing a photo.
             </p>
           </motion.div>
 
           {/* Bottom-Center CTA + Minimal Scroll Prompt */}
           <motion.div
             style={reducedMotion ? undefined : { opacity: heroCopyOpacity }}
-            className="pointer-events-auto flex flex-col items-center gap-4 self-center"
+            className="pointer-events-auto flex flex-col items-center gap-3.5 self-center"
           >
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={onGoWithConan}
-                className="group relative inline-flex min-h-[52px] items-center gap-3 overflow-hidden rounded-full border border-white/30 bg-white px-7 py-3.5 text-xs font-bold tracking-[0.16em] text-[#03050c] uppercase shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-150 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 sm:text-sm whitespace-nowrap"
+                className="group relative inline-flex min-h-[54px] items-center gap-2.5 overflow-hidden rounded-full border border-white/30 bg-white px-8 py-3.5 text-base font-semibold text-[#03050c] shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-150 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 whitespace-nowrap"
               >
-                <span>Open CONAN AI</span>
+                <span>Start Chatting Free</span>
                 <ChevronRight
                   className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
                   aria-hidden="true"
@@ -140,16 +140,16 @@ export function GalaxyHeroSection({
                 <button
                   type="button"
                   onClick={onOpenLearn}
-                  className="inline-flex min-h-[52px] items-center gap-2 rounded-full border border-blue-400/40 bg-[#070b14]/80 px-6 py-3.5 text-xs font-semibold tracking-[0.14em] text-blue-100 uppercase backdrop-blur-md transition-colors hover:border-blue-300 hover:bg-blue-500/20 hover:text-white sm:text-sm whitespace-nowrap"
+                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-blue-300/45 bg-[#070b14]/85 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:border-blue-300 hover:bg-blue-500/20 sm:text-base whitespace-nowrap"
                 >
-                  <span>Try CONAN Learn</span>
+                  <span>Tutor Display Mode</span>
                 </button>
               )}
             </div>
 
             <motion.div
               style={reducedMotion ? undefined : { opacity: scrollPromptOpacity }}
-              className="hidden items-center gap-2 text-[11px] font-medium tracking-[0.18em] text-slate-400 uppercase sm:inline-flex"
+              className="hidden items-center gap-2 text-xs font-medium text-slate-400 sm:inline-flex"
             >
               <span>Scroll to see how it works</span>
               <ArrowDown className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />

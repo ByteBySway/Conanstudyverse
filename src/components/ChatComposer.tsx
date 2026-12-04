@@ -231,6 +231,18 @@ export const ChatComposer = memo(
         return;
       }
 
+      if (isGuest) {
+        const combinedMessage = joinTranscriptText(inputText.trim(), rawSpoken.trim());
+        setInputText('');
+        setAttachment(null);
+        setAttachmentError('');
+        clearVoiceError();
+        if (combinedMessage) {
+          void onSend(combinedMessage, null);
+        }
+        return;
+      }
+
       setIsAnalyzingVoice(true);
       try {
         const { refinedText } = await refineVoiceTranscript({
@@ -264,6 +276,7 @@ export const ChatComposer = memo(
         }
       }
     }, [
+      isGuest,
       isAnalyzingVoice,
       finishAndGetTranscript,
       selectedClass,
@@ -396,7 +409,7 @@ export const ChatComposer = memo(
           )}
 
           <div
-            className={`flex items-end gap-1.5 rounded-3xl border border-white/14 px-2.5 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.38)] transition-colors focus-within:border-indigo-400/55 sm:gap-2 sm:px-3 sm:py-2.5 ${surfaceClass}`}
+            className={`rounded-3xl border border-white/15 px-3.5 pt-3 pb-2.5 shadow-[0_10px_32px_rgba(0,0,0,0.4)] transition-colors focus-within:border-indigo-400/60 sm:px-4 ${surfaceClass}`}
           >
             {/* Dedicated Photo / Camera picker */}
             <input
@@ -415,60 +428,6 @@ export const ChatComposer = memo(
               className="hidden"
             />
 
-            <button
-              type="button"
-              onClick={() => {
-                if (isGuest) {
-                  setAttachmentError(
-                    'Uploading textbook photos is disabled in Guest Mode. Sign in free to unlock.',
-                  );
-                  return;
-                }
-                photoInputRef.current?.click();
-              }}
-              disabled={isStreaming || isProcessingFile || showVoiceBubble}
-              aria-label="Upload photo of question or notes"
-              title={
-                isGuest
-                  ? 'Sign in free to upload textbook photos'
-                  : 'Upload photo (camera, gallery, or paste screenshot)'
-              }
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${
-                isGuest
-                  ? 'text-slate-600 hover:bg-white/5 hover:text-slate-400'
-                  : 'text-indigo-300 hover:bg-indigo-500/15 hover:text-indigo-200'
-              }`}
-            >
-              <ImagePlus className="h-4 w-4" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (isGuest) {
-                  setAttachmentError(
-                    'Study file uploads are disabled in Guest Mode. Sign in free to unlock.',
-                  );
-                  return;
-                }
-                fileInputRef.current?.click();
-              }}
-              disabled={isStreaming || isProcessingFile || showVoiceBubble}
-              aria-label="Attach study file"
-              title={
-                isGuest
-                  ? 'Sign in free to attach study files'
-                  : 'Attach study notes (TXT, MD, CSV, JSON)'
-              }
-              className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors disabled:opacity-40 sm:flex ${
-                isGuest
-                  ? 'text-slate-600 hover:bg-white/5 hover:text-slate-400'
-                  : 'text-slate-400 hover:bg-white/8 hover:text-white'
-              }`}
-            >
-              <Paperclip className="h-4 w-4" aria-hidden="true" />
-            </button>
-
             <textarea
               ref={textareaRef}
               rows={1}
@@ -478,61 +437,116 @@ export const ChatComposer = memo(
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               placeholder={
-                isGuest
-                  ? 'Try CONAN AI as a guest (limited to 5 turns, no chat history saved)...'
-                  : attachment?.kind === 'image'
-                    ? 'Add a question about this photo (or press Send to solve)...'
-                    : 'Ask CONAN AI, tap mic to speak, or upload a photo...'
+                attachment?.kind === 'image'
+                  ? 'Ask about this photo, or tap Send to solve...'
+                  : 'Ask anything...'
               }
               aria-label="Ask CONAN AI anything"
-              className="max-h-44 flex-1 resize-none bg-transparent py-2 text-sm leading-relaxed text-white placeholder:text-slate-500 focus:outline-none sm:text-[15px]"
+              className="max-h-44 min-h-[40px] w-full resize-none bg-transparent px-1 py-1 text-base leading-relaxed text-white placeholder:text-slate-400 focus:outline-none sm:text-[15px]"
             />
 
-            <button
-              type="button"
-              onClick={handleOpenVoiceBubble}
-              disabled={isStreaming || isProcessingFile || showVoiceBubble}
-              aria-label="Open CONAN Voice assistant"
-              title={
-                !isVoiceSupported
-                  ? 'Voice input is not supported in this browser (try Chrome, Edge, or Safari)'
-                  : 'Tap to speak — smart voice bubble with automatic wording correction'
-              }
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-all disabled:opacity-40 ${
-                isVoiceSupported
-                  ? 'text-indigo-300 hover:bg-indigo-500/15 hover:text-white'
-                  : 'text-slate-500 opacity-60 hover:bg-white/5 hover:text-slate-300'
-              }`}
-            >
-              <Mic className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/8 pt-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isGuest) {
+                      setAttachmentError(
+                        'Photo uploads need a free account. Sign in free to upload photos.',
+                      );
+                      return;
+                    }
+                    photoInputRef.current?.click();
+                  }}
+                  disabled={isStreaming || isProcessingFile || showVoiceBubble}
+                  aria-label="Add photo"
+                  title={isGuest ? 'Sign in free to add photos' : 'Add a photo from camera or gallery'}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:text-[13px] ${
+                    isGuest
+                      ? 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <ImagePlus className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                  <span>Photo</span>
+                </button>
 
-            {isStreaming ? (
-              <button
-                type="button"
-                onClick={onStop}
-                aria-label="Stop generating"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#05060b] transition-colors hover:bg-slate-200"
-              >
-                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={triggerSend}
-                disabled={!canSend}
-                aria-label="Send message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#05060b] transition-colors hover:bg-indigo-100 disabled:bg-white/15 disabled:text-slate-500"
-              >
-                <ArrowUp className="h-4 w-4" aria-hidden="true" />
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isGuest) {
+                      setAttachmentError(
+                        'File uploads need a free account. Sign in free to attach files.',
+                      );
+                      return;
+                    }
+                    fileInputRef.current?.click();
+                  }}
+                  disabled={isStreaming || isProcessingFile || showVoiceBubble}
+                  aria-label="Add file"
+                  title={isGuest ? 'Sign in free to attach files' : 'Attach notes file (TXT, MD, CSV)'}
+                  className={`hidden min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:inline-flex sm:text-[13px] ${
+                    isGuest
+                      ? 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <Paperclip className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  <span>File</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleOpenVoiceBubble}
+                  disabled={isStreaming || isProcessingFile || showVoiceBubble}
+                  aria-label="Speak your question"
+                  title={
+                    !isVoiceSupported
+                      ? 'Voice typing works in Chrome, Edge, or Safari'
+                      : 'Tap and speak your question out loud'
+                  }
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:text-[13px] ${
+                    isVoiceSupported
+                      ? 'border-white/12 bg-white/[0.04] text-slate-100 hover:border-indigo-400/45 hover:bg-indigo-500/15 hover:text-white'
+                      : 'border-white/8 text-slate-500 opacity-60 hover:bg-white/5'
+                  }`}
+                >
+                  <Mic className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                  <span>Speak</span>
+                </button>
+
+                {isStreaming ? (
+                  <button
+                    type="button"
+                    onClick={onStop}
+                    aria-label="Stop reply"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-slate-200 sm:text-[13px]"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                    <span>Stop</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={triggerSend}
+                    disabled={!canSend}
+                    aria-label="Send message"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-4 py-1.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 disabled:bg-white/15 disabled:text-slate-500 sm:text-[13px]"
+                  >
+                    <span>Send</span>
+                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
-          <p className="mt-2 text-center text-[11px] text-slate-500">
+          <p className="mt-2 text-center text-xs text-slate-400">
             {isGuest
-              ? 'Guest Trial: Limited to 5 chat turns & 3 image generations. Chat history is not saved.'
-              : `CONAN AI explains concepts for ${selectedClass}. Tip: Tap the mic to speak naturally, or upload, drag & drop, or paste textbook photos.`}
+              ? 'Guest Trial: 5 free chats & 3 study images · Sign in free to save your chats.'
+              : 'Press Enter to send, or tap Speak to talk naturally.'}
           </p>
         </div>
       </div>

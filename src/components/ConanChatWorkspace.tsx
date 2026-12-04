@@ -95,27 +95,31 @@ import { VisualNotesModal } from './VisualNotesModal';
 
 const WELCOME_SUGGESTIONS = [
   {
-    title: 'Explain a difficult concept.',
+    title: 'Explain something simply',
+    subtitle: 'Easy words & everyday examples',
     prompt:
-      'Explain a difficult concept in simple words with a real-life example and key takeaways: ',
+      'Explain this topic in very simple, easy-to-understand words with a real-life example: ',
     icon: Lightbulb,
   },
   {
-    title: 'Solve a Maths problem.',
+    title: 'Solve a question step by step',
+    subtitle: 'Maths, science, or homework help',
     prompt:
-      'Solve this Maths problem step by step and explain why each step works: ',
+      'Solve this question step by step and explain each step clearly: ',
     icon: Calculator,
   },
   {
-    title: 'Create revision notes.',
+    title: 'Make quick study notes',
+    subtitle: 'Key points & formulas in seconds',
     prompt:
-      'Create crisp, exam-ready revision notes with key formulas and common mistakes for: ',
+      'Make short, easy-to-read study notes with the most important points for: ',
     icon: BookOpen,
   },
   {
-    title: 'Prepare me for an exam.',
+    title: 'Quiz me with 5 questions',
+    subtitle: 'Quick practice with simple answers',
     prompt:
-      'Help me prepare for an upcoming exam with high-yield questions and a study plan for: ',
+      'Give me 5 easy-to-medium practice questions with answers to test my understanding of: ',
     icon: GraduationCap,
   },
 ];
@@ -1280,52 +1284,63 @@ export function ConanChatWorkspace({
           </button>
         </div>
 
-        <div className="p-3">
+        <div className="space-y-2 p-3">
           <button
             type="button"
             onClick={handleNewChat}
-            className="flex min-h-[42px] w-full items-center justify-between rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-indigo-300/40 hover:bg-white/[0.08]"
+            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
           >
-            <span className="flex items-center gap-2">
-              <Plus className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-              <span>{isGuest ? 'Clear Session' : 'New Chat'}</span>
-            </span>
-            <span className="font-mono-tabular text-[10px] text-slate-400">
-              {isGuest ? 'Guest' : 'Study'}
-            </span>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{isGuest ? 'Start New Chat' : 'New Chat'}</span>
           </button>
 
           {onOpenLearn && (
             <button
               type="button"
               onClick={onOpenLearn}
-              className="mt-2 flex min-h-[40px] w-full items-center justify-between rounded-xl border border-blue-400/35 bg-blue-500/12 px-3.5 py-2 text-xs font-semibold text-blue-100 transition-colors hover:border-blue-300/60 hover:bg-blue-500/20 hover:text-white"
+              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-blue-400/45 hover:bg-blue-500/12 hover:text-white"
             >
-              <span className="flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-blue-300" aria-hidden="true" />
-                <span>CONAN Learn</span>
-              </span>
-              <span className="text-[10px] font-medium text-blue-200">
-                {isGuest ? 'Limited' : 'Free'}
-              </span>
+              <BookOpen className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+              <span className="truncate">Tutor Display Mode</span>
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => {
+              setVisualNotesTopic('');
+              setVisualNotesOpen(true);
+            }}
+            className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-indigo-400/45 hover:bg-indigo-500/12 hover:text-white"
+          >
+            <span className="flex items-center gap-2.5">
+              <Sparkles className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
+              <span>Notes Image</span>
+            </span>
+            {isGuest && (
+              <span className="font-mono-tabular text-xs text-indigo-200">
+                {guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit}
+              </span>
+            )}
+          </button>
+
           {/* Search chat history (Signed-in users only) */}
           {!isGuest && (
-            <div className="relative mt-2.5">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search chat history..."
-                aria-label="Search chat history"
-                className="w-full rounded-xl border border-white/10 bg-black/25 py-2 pr-3 pl-8 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none"
-              />
+            <div className="pt-1">
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search past chats..."
+                  aria-label="Search past chats"
+                  className="min-h-[42px] w-full rounded-xl border border-white/10 bg-black/25 py-2 pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-400 focus:border-indigo-400/60 focus:outline-none"
+                />
+              </div>
             </div>
           )}
         </div>
@@ -1336,18 +1351,16 @@ export function ConanChatWorkspace({
             <div className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.06] p-3.5">
               <div className="flex items-center gap-2 text-amber-200">
                 <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <p className="text-xs font-semibold tracking-wide uppercase">
-                  Guest Account · No History
-                </p>
+                <p className="text-xs font-semibold">Guest Mode · Free Trial</p>
               </div>
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-300">
-                Chat history is not saved for Guest Accounts. Closing or refreshing this page clears
-                your messages immediately.
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                Your chats are not saved in Guest Mode. Sign in free anytime to keep your history
+                and upload photos.
               </p>
 
               <div className="mt-3.5 space-y-2 border-t border-white/10 pt-3">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-400">Quick Chat Turns</span>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-300">Free Chats</span>
                   <span className="font-mono-tabular font-semibold text-white">
                     {guestQuota.chatTurnsRemaining} / {guestQuota.chatTurnLimit} left
                   </span>
@@ -1395,23 +1408,9 @@ export function ConanChatWorkspace({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setVisualNotesTopic('');
-                  setVisualNotesOpen(true);
-                }}
-                className="mt-3.5 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-2 text-[11px] font-semibold text-indigo-100 transition-colors hover:border-indigo-300/60 hover:bg-indigo-500/25 hover:text-white"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-                <span>
-                  Notes Image Studio ({guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit})
-                </span>
-              </button>
-
-              <ul className="mt-3 space-y-1 text-[10px] text-slate-400">
+              <ul className="mt-3 space-y-1 text-[11px] text-slate-400">
                 <li>• Conan Swift fast model only</li>
-                <li>• Photo & file uploads locked</li>
+                <li>• Photo &amp; file uploads locked</li>
                 <li>• Zero saved chat history</li>
               </ul>
             </div>
@@ -1492,12 +1491,12 @@ export function ConanChatWorkspace({
                             className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                           >
                             <MessageSquare
-                              className={`h-3.5 w-3.5 shrink-0 ${
-                                isActive ? 'text-indigo-300' : 'text-slate-500'
+                              className={`h-4 w-4 shrink-0 ${
+                                isActive ? 'text-indigo-300' : 'text-slate-400'
                               }`}
                               aria-hidden="true"
                             />
-                            <span className="truncate text-xs font-medium">{conv.title}</span>
+                            <span className="truncate text-[13px] font-medium">{conv.title}</span>
                           </button>
 
                           <div className="ml-1 flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
@@ -1510,7 +1509,7 @@ export function ConanChatWorkspace({
                               aria-label={`Rename ${conv.title}`}
                               className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
                             >
-                              <Pencil className="h-3 w-3" aria-hidden="true" />
+                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -1518,7 +1517,7 @@ export function ConanChatWorkspace({
                               aria-label={`Delete ${conv.title}`}
                               className="rounded p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
                             >
-                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
@@ -1533,17 +1532,22 @@ export function ConanChatWorkspace({
 
         {/* Bottom Sidebar Area: Sign-In CTA for Guests OR Student Hub + Plan + Account for Signed-In Users */}
         {isGuest ? (
-          <div className="border-t border-white/10 p-3">
-            <p className="mb-2 text-[11px] leading-relaxed text-slate-400">
-              Sign in free to unlock saved chat history, photo uploads, full models & Student Hub.
-            </p>
+          <div className="space-y-2 border-t border-white/10 p-3">
             <button
               type="button"
               onClick={() => onRequireAuth?.()}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Sign In / Sign Up Free</span>
+              <span>Sign In Free</span>
+            </button>
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+            >
+              <Home className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back to Home</span>
             </button>
           </div>
         ) : (
@@ -1643,11 +1647,20 @@ export function ConanChatWorkspace({
                   type="button"
                   onClick={() => setAccountModalOpen(true)}
                   aria-label="Open settings"
+                  title="Account & Settings"
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
                 >
                   <Settings className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={onGoHome}
+                className="mt-2 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-white/8 text-xs font-medium text-slate-400 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+              >
+                <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Back to Home</span>
+              </button>
             </div>
           </>
         )}
@@ -1675,36 +1688,36 @@ export function ConanChatWorkspace({
           </div>
         )}
 
-        {/* Top Bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-1.5 border-b border-white/8 px-2.5 sm:gap-2.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        {/* Clean, Uncluttered Top Bar (ChatGPT / Gemini Style) */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/8 px-3 sm:h-16 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen((prev) => !prev)}
-              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white sm:h-10 sm:w-10"
+              aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
+              title={sidebarOpen ? 'Close menu' : 'Open menu'}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-200 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <ConanLogoMark className="h-6 w-6 lg:hidden" />
-              <span className="hidden font-display text-sm font-semibold tracking-[0.18em] text-white sm:inline">
+            <div className="flex shrink-0 items-center gap-2">
+              <ConanLogoMark className="h-7 w-7 lg:hidden" />
+              <span className="font-display text-sm font-semibold tracking-[0.14em] text-white sm:text-base">
                 CONAN AI
               </span>
             </div>
 
             {isGuest ? (
-              <span className="inline-flex min-w-0 items-center gap-1 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-200 sm:ml-1 sm:px-2.5 sm:text-[11px]">
-                <span className="truncate">Guest</span>
-                <span className="hidden sm:inline">· Conan Swift</span>
+              <span className="hidden text-xs font-medium text-amber-200/90 sm:inline">
+                · Guest Trial
               </span>
             ) : (
               <select
-                aria-label="Select AI Model"
+                aria-label="Choose AI speed or depth"
                 value={selectedModel}
                 onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
-                className="min-w-0 max-w-[116px] truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-[11px] font-medium text-slate-200 focus:border-indigo-400/60 focus:outline-none sm:ml-1 sm:max-w-none sm:px-2.5 sm:text-xs"
+                className="min-h-[38px] min-w-0 max-w-[132px] truncate rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-indigo-400/60 focus:outline-none sm:max-w-none sm:px-3"
               >
                 {models.map((m) => (
                   <option key={m.id} value={m.id} className="bg-[#0b0e17] text-white">
@@ -1715,35 +1728,16 @@ export function ConanChatWorkspace({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setVisualNotesTopic('');
-                setVisualNotesOpen(true);
-              }}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-indigo-400/35 bg-indigo-500/12 px-2 py-1.5 text-[11px] font-semibold text-indigo-100 transition-colors hover:border-indigo-300/60 hover:bg-indigo-500/20 hover:text-white whitespace-nowrap sm:gap-1.5 sm:px-2.5"
-              title="Generate HD Study Notes Image"
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
-              <span className="hidden sm:inline">Notes Image</span>
-              {isGuest && (
-                <span className="font-mono-tabular text-[10px] text-indigo-200">
-                  {guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit}
-                </span>
-              )}
-            </button>
-
+          <div className="flex shrink-0 items-center gap-2">
             {onOpenLearn && (
               <button
                 type="button"
                 onClick={onOpenLearn}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-blue-400/35 bg-blue-500/12 px-2 py-1.5 text-[11px] font-semibold text-blue-100 transition-colors hover:border-blue-300/60 hover:bg-blue-500/20 hover:text-white whitespace-nowrap sm:gap-1.5 sm:px-2.5"
-                title="Open CONAN LEARN Interactive AI Teacher & PDF Whiteboard"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-400/35 bg-blue-500/12 px-3 py-1.5 text-xs font-semibold text-blue-100 transition-colors hover:border-blue-300/60 hover:bg-blue-500/20 hover:text-white whitespace-nowrap sm:px-3.5"
+                title="Open Tutor Display Mode"
               >
-                <BookOpen className="h-3.5 w-3.5 shrink-0 text-blue-300" aria-hidden="true" />
-                <span className="sm:hidden">Learn</span>
-                <span className="hidden sm:inline">CONAN Learn</span>
+                <BookOpen className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
+                <span>Tutor Display Mode</span>
               </button>
             )}
 
@@ -1751,53 +1745,21 @@ export function ConanChatWorkspace({
               <button
                 type="button"
                 onClick={() => onRequireAuth?.()}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-950 transition-colors hover:bg-indigo-100 whitespace-nowrap sm:gap-1.5 sm:px-3"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100 whitespace-nowrap sm:px-4"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Sign In</span>
               </button>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudentHubInitialTab('leaderboard');
-                    setStudentHubOpen(true);
-                  }}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-white/15 bg-white/[0.04] px-2 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors hover:border-amber-300/45 hover:bg-amber-400/10 sm:gap-1.5 sm:px-2.5"
-                  title="Weekly Leaderboard & Profile Customization"
-                >
-                  <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span className="hidden sm:inline">Student Hub</span>
-                  <span className="inline-flex items-center gap-0.5 font-mono-tabular text-amber-200">
-                    <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
-                    {currentWeeklyStars}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStudentHubInitialTab('customize');
-                    setStudentHubOpen(true);
-                  }}
-                  className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-white/25 md:inline-flex"
-                >
-                  <span className="max-w-[100px] truncate">{profile.displayName}</span>
-                  <SubscriptionBadge tier={badgeTier} size="xs" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={handleNewChat}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/[0.1] whitespace-nowrap sm:px-3.5"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">New Chat</span>
+              </button>
             )}
-
-            <button
-              type="button"
-              onClick={onGoHome}
-              aria-label="Return to Galaxy Home"
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white sm:min-h-[38px] sm:px-3"
-            >
-              <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Galaxy Home</span>
-            </button>
           </div>
         </header>
 
@@ -1840,16 +1802,16 @@ export function ConanChatWorkspace({
         >
           <div className="mx-auto flex w-full max-w-3xl flex-col">
             {messages.length === 0 && !isStreaming ? (
-              <div className="my-auto flex flex-col items-center py-10 text-center sm:py-16">
-                <ConanLogoMark className="mb-5 h-16 w-16 rounded-2xl shadow-[0_0_32px_rgba(124,107,242,0.28)]" />
+              <div className="my-auto flex flex-col items-center py-8 text-center sm:py-14">
+                <ConanLogoMark className="mb-5 h-14 w-14 rounded-2xl shadow-[0_0_28px_rgba(124,107,242,0.25)]" />
 
                 <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-4xl">
-                  What are we learning today?
+                  How can I help you today?
                 </h1>
-                <p className="mt-2.5 text-sm text-slate-400 sm:text-base">
+                <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">
                   {isGuest
-                    ? `Guest Trial · ${guestQuota.chatTurnsRemaining} quick chats & ${guestQuota.imageGensRemaining} image generations left · Chat history is not saved.`
-                    : 'Type a doubt or upload a photo of your textbook or notebook.'}
+                    ? `Free Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images left.`
+                    : 'Type any question below, tap Speak to talk, or add a photo.'}
                 </p>
 
                 <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2">
@@ -1860,16 +1822,14 @@ export function ConanChatWorkspace({
                         key={item.title}
                         type="button"
                         onClick={() => composerRef.current?.setTextAndFocus(item.prompt)}
-                        className={`flex min-h-[72px] items-start gap-3.5 rounded-2xl border border-white/10 p-4 text-left transition-colors hover:border-indigo-300/35 hover:bg-white/[0.06] ${themeClasses.surface}`}
+                        className={`flex min-h-[76px] items-center gap-3.5 rounded-2xl border border-white/10 p-4 text-left transition-colors hover:border-indigo-300/40 hover:bg-white/[0.06] ${themeClasses.surface}`}
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-indigo-300">
-                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-indigo-300">
+                          <Icon className="h-5 w-5" aria-hidden="true" />
                         </span>
-                        <div>
-                          <p className="text-sm font-medium text-white">{item.title}</p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            Tailored for {profile.selectedClass} ({profile.board})
-                          </p>
+                        <div className="min-w-0">
+                          <p className="text-[15px] font-medium text-white">{item.title}</p>
+                          <p className="mt-0.5 text-xs text-slate-400">{item.subtitle}</p>
                         </div>
                       </button>
                     );

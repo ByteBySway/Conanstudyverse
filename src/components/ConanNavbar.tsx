@@ -77,7 +77,7 @@ export function ConanNavbar({
             }}
             className="min-h-[44px] inline-flex items-center text-sm font-medium text-blue-300 transition-colors hover:text-white whitespace-nowrap shrink-0"
           >
-            CONAN Learn
+            Tutor Display Mode
           </a>
           <a
             href="/cbse-ai-tutor"
@@ -133,10 +133,10 @@ export function ConanNavbar({
               setMobileMenuOpen(false);
               if (onOpenWorkspace) onOpenWorkspace();
             }}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#03050c] transition-colors hover:bg-indigo-100 whitespace-nowrap shrink-0 sm:px-5"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#03050c] transition-colors hover:bg-indigo-100 whitespace-nowrap shrink-0 sm:px-5"
           >
-            <span>{isSignedIn ? 'Open Chat' : 'Sign In'}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isSignedIn ? 'Open Chat' : 'Start Free'}</span>
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>
 
           <button
@@ -176,7 +176,7 @@ export function ConanNavbar({
               }}
               className="rounded-lg px-3 py-2.5 font-medium text-blue-300 hover:bg-white/[0.06] hover:text-white"
             >
-              CONAN Learn (Interactive AI Teacher)
+              Tutor Display Mode
             </a>
             <a
               href="/cbse-ai-tutor"

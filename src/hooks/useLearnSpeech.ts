@@ -145,9 +145,7 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
   const [voiceStatus, setVoiceStatus] = useState<LearnVoiceStatus | null>(null);
   const [activeVoiceMode, setActiveVoiceModeState] = useState<LearnVoiceMode>(() => {
     const saved = loadSavedVoiceMode();
-    if (saved) return saved;
-    const profile = loadCustomVoiceProfile();
-    if (profile) return profile.mode || 'my_match';
+    if (saved === 'browser_tts' || saved === 'studio_ai') return saved;
     return 'studio_ai';
   });
 
@@ -181,14 +179,12 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
     try {
       const status = await fetchLearnVoiceStatus();
       setVoiceStatus(status);
-      // If user hasn't picked a mode yet and server exact clone is configured, prefer it automatically
-      if (!loadSavedVoiceMode() && !loadCustomVoiceProfile() && status.cloneConfigured) {
-        setActiveVoiceModeState('owner_clone');
-      } else if (
-        activeVoiceModeRef.current === 'owner_clone' &&
-        !status.cloneConfigured
+      if (
+        activeVoiceModeRef.current !== 'studio_ai' &&
+        activeVoiceModeRef.current !== 'browser_tts'
       ) {
-        setActiveVoiceModeState(voiceProfileRef.current ? 'my_match' : 'studio_ai');
+        setActiveVoiceModeState('studio_ai');
+        saveVoiceMode('studio_ai');
       }
     } catch {
       // Keep fallback

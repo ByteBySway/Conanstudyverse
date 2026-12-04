@@ -569,7 +569,7 @@ export default function App() {
             <div className="flex min-h-screen flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-blue-400" />
               <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
-                Opening CONAN LEARN...
+                Opening Tutor Display Mode...
               </p>
             </div>
           }

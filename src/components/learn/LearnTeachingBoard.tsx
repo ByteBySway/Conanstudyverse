@@ -1628,7 +1628,7 @@ export function LearnTeachingBoard({
             className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#080a0f]"
           >
             <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
-              <span className="text-xs font-semibold text-white">CONAN LEARN · Teaching Board</span>
+              <span className="text-xs font-semibold text-white">Tutor Display Mode · Teaching Board</span>
               <button
                 type="button"
                 onClick={() => setExpanded(false)}

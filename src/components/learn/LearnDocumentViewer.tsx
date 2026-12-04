@@ -1273,29 +1273,29 @@ export function LearnDocumentViewer({
         </div>
       )}
 
-      {/* Subtle Step Guidance Strip when Document is Open */}
+      {/* Clear Plain-Language Step Guide when Document is Open */}
       {docKind !== 'none' && (
-        <div className="flex items-center justify-between gap-2 border-b border-white/8 bg-[#090b11] px-3 py-1.5 text-[11px]">
-          <span className="text-slate-400">
+        <div className="flex items-center justify-between gap-2 border-b border-white/8 bg-[#090b11] px-3 py-2 text-xs">
+          <span className="text-slate-200">
             {isScrollMode ? (
               <>
-                <span className="font-semibold text-white">Scroll mode</span> — scroll through your
-                document freely, then tap{' '}
+                <span className="font-semibold text-white">Reading mode</span> — Scroll to find your
+                question, then tap{' '}
                 <button
                   type="button"
                   onClick={() => selectToolMode(lastSelectionTool)}
-                  className="font-semibold text-blue-400 underline underline-offset-2 hover:text-blue-300"
+                  className="font-semibold text-blue-300 underline underline-offset-2 hover:text-blue-200"
                 >
-                  Select
-                </button>{' '}
-                to mark a topic.
+                  Select Area
+                </button>
+                .
               </>
             ) : (
               <>
-                <span className="font-semibold text-blue-400">Select mode ({viewerMode})</span> —{' '}
+                <span className="font-semibold text-blue-300">Select mode</span> —{' '}
                 {viewerMode === 'text'
-                  ? 'tap lines to select text,'
-                  : 'drag around any diagram, formula, or question,'}{' '}
+                  ? 'Tap lines to pick text,'
+                  : 'Draw a box around the part you want explained,'}{' '}
                 then tap <span className="font-semibold text-white">Teach Me</span>.
               </>
             )}
@@ -1303,13 +1303,13 @@ export function LearnDocumentViewer({
           <button
             type="button"
             onClick={() => selectToolMode(isScrollMode ? lastSelectionTool : 'scroll')}
-            className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+            className={`shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
               isScrollMode
-                ? 'bg-blue-500/20 text-blue-300 hover:bg-blue-500/30'
-                : 'bg-white/10 text-slate-200 hover:bg-white/15'
+                ? 'bg-blue-500 text-white hover:bg-blue-400'
+                : 'bg-white/12 text-white hover:bg-white/20'
             }`}
           >
-            {isScrollMode ? 'Switch to Select' : 'Back to Scroll'}
+            {isScrollMode ? 'Select Area' : 'Done Selecting'}
           </button>
         </div>
       )}
@@ -1330,57 +1330,73 @@ export function LearnDocumentViewer({
         }`}
       >
         {docKind === 'none' ? (
-          <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center py-8 text-center">
-            <h2 className="font-display text-2xl font-semibold tracking-tight text-white [text-wrap:balance]">
-              Upload a textbook page, PDF, or photo.
+          <div className="mx-auto flex h-full max-w-lg flex-col items-center justify-center py-6 text-center">
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-3xl">
+              Open a page, and CONAN will teach it to you.
             </h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
-              Scroll to the exact page or question you need, select any diagram, equation, or
-              paragraph, then tap <span className="font-semibold text-white">Teach Me</span>. Your
-              PDF stays in your browser — only the selected portion is analyzed.
-            </p>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            <ol className="mt-5 grid w-full grid-cols-1 gap-2 text-left sm:grid-cols-3">
+              <li className="rounded-xl border border-white/10 bg-[#0c0f16] p-3">
+                <p className="text-xs font-semibold text-blue-300">Step 1</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  Choose a PDF or take a photo of any page.
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/10 bg-[#0c0f16] p-3">
+                <p className="text-xs font-semibold text-blue-300">Step 2</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  Draw a box around the part you want help with.
+                </p>
+              </li>
+              <li className="rounded-xl border border-white/10 bg-[#0c0f16] p-3">
+                <p className="text-xs font-semibold text-blue-300">Step 3</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                  Tap <span className="font-semibold text-white">Teach Me</span> and listen.
+                </p>
+              </li>
+            </ol>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => pdfInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-500 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-400 whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-blue-500 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-400 whitespace-nowrap"
               >
                 <FileUp className="h-4 w-4" aria-hidden="true" />
-                <span>Upload PDF</span>
+                <span>Choose PDF</span>
               </button>
               <button
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/30 hover:bg-white/[0.08] whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-5 py-3 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.1] whitespace-nowrap"
               >
-                <ImageIcon className="h-4 w-4 text-blue-400" aria-hidden="true" />
-                <span>Upload Photo</span>
+                <ImageIcon className="h-4 w-4 text-blue-300" aria-hidden="true" />
+                <span>Choose Photo</span>
               </button>
               <button
                 type="button"
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-slate-100 transition-colors hover:border-white/30 hover:bg-white/[0.08] whitespace-nowrap"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-5 py-3 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/[0.1] whitespace-nowrap"
               >
-                <Camera className="h-4 w-4 text-blue-400" aria-hidden="true" />
-                <span>Use Camera</span>
+                <Camera className="h-4 w-4 text-blue-300" aria-hidden="true" />
+                <span>Take Photo</span>
               </button>
             </div>
 
-            <div className="mt-8 w-full border-t border-white/10 pt-6">
-              <p className="text-xs font-medium text-slate-400">
-                Or open an interactive practice textbook page to try immediately
+            <div className="mt-8 w-full border-t border-white/10 pt-5">
+              <p className="text-xs font-medium text-slate-300">
+                Or try a ready-made example right now:
               </p>
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {SAMPLE_STUDY_SHEETS.map((sample) => (
                   <button
                     key={sample.id}
                     type="button"
                     onClick={() => handleOpenSample(sample)}
-                    className="rounded-xl border border-white/10 bg-[#0d1017] px-3 py-2.5 text-left transition-colors hover:border-blue-400/50 hover:bg-[#111622]"
+                    className="min-h-[56px] rounded-xl border border-white/10 bg-[#0d1017] px-3.5 py-3 text-left transition-colors hover:border-blue-400/50 hover:bg-[#111622]"
                   >
-                    <p className="text-xs font-semibold text-white">{sample.label}</p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-400">{sample.subject}</p>
+                    <p className="text-sm font-semibold text-white">{sample.label}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-400">{sample.subject}</p>
                   </button>
                 ))}
               </div>
