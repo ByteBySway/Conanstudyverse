@@ -114,7 +114,7 @@ export function LearnVoiceControls({
             <button
               type="button"
               onClick={onOpenMyVoice}
-              title="Use your own voice or switch voice style"
+              title="Switch CONAN voice settings"
               className={`inline-flex h-8 max-w-[140px] items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition-colors whitespace-nowrap ${
                 speech.activeVoiceMode === 'my_match' || speech.activeVoiceMode === 'owner_clone'
                   ? 'border-blue-400/45 bg-blue-500/15 text-blue-100'
