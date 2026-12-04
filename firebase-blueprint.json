@@ -1036,6 +1036,170 @@
         "id", "userId", "targetField", "previousValue", "newValue", "amountInr",
         "paymentStatus", "orderId", "receiptNumber", "upiReferenceId", "createdAtIso", "createdAt"
       ]
+    },
+    "ConanPlayProfile": {
+      "title": "ConanPlayProfile",
+      "description": "Authenticated CONAN PLAY warrior profile holding CONAN ID, Firepower (FP), Player Title, unlocked skins, and server-verified combat statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "conanId": { "type": "string", "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$", "maxLength": 16 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "firepower": { "type": "number" },
+        "matchesPlayed": { "type": "number" },
+        "wins": { "type": "number" },
+        "kills": { "type": "number" },
+        "deaths": { "type": "number" },
+        "assists": { "type": "number" },
+        "headshots": { "type": "number" },
+        "equippedCharacter": { "type": "string", "enum": ["arjun", "agni", "vajra", "kalinga"] },
+        "equippedSkins": { "type": "object" },
+        "unlockedSkins": { "type": "array", "items": { "type": "string" } },
+        "verificationSignature": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "conanId", "displayName", "title", "firepower", "matchesPlayed",
+        "wins", "kills", "deaths", "assists", "headshots", "equippedCharacter",
+        "equippedSkins", "unlockedSkins", "verificationSignature", "createdAt", "updatedAt"
+      ]
+    },
+    "ConanPlayMatch": {
+      "title": "ConanPlayMatch",
+      "description": "Immutable server-verified KALINGA arena match history record with HMAC verification signature.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "matchId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "conanId": { "type": "string", "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$", "maxLength": 16 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "mapId": { "type": "string", "enum": ["temple_courtyard", "royal_fortress", "celestial_city", "coastal_kingdom"] },
+        "mode": { "type": "string", "enum": ["quick", "solo", "custom"] },
+        "characterId": { "type": "string", "enum": ["arjun", "agni", "vajra", "kalinga"] },
+        "team": { "type": "string", "enum": ["surya", "chandra"] },
+        "outcome": { "type": "string", "enum": ["victory", "defeat", "draw"] },
+        "isMvp": { "type": "boolean" },
+        "kills": { "type": "number" },
+        "deaths": { "type": "number" },
+        "assists": { "type": "number" },
+        "headshots": { "type": "number" },
+        "damageDealt": { "type": "number" },
+        "teamScore": { "type": "number" },
+        "enemyScore": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "fpEarned": { "type": "number" },
+        "verificationSignature": { "type": "string", "minLength": 20, "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "matchId", "userId", "conanId", "displayName", "mapId", "mode",
+        "characterId", "team", "outcome", "isMvp", "kills", "deaths", "assists",
+        "headshots", "damageDealt", "teamScore", "enemyScore", "durationSec",
+        "fpEarned", "verificationSignature", "createdAt"
+      ]
+    },
+    "ConanPlayLeaderboardEntry": {
+      "title": "ConanPlayLeaderboardEntry",
+      "description": "Public non-PII CONAN PLAY global leaderboard entry synchronized with verified Firepower.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "conanId": { "type": "string", "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$", "maxLength": 16 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "firepower": { "type": "number" },
+        "matchesPlayed": { "type": "number" },
+        "wins": { "type": "number" },
+        "kills": { "type": "number" },
+        "deaths": { "type": "number" },
+        "equippedCharacter": { "type": "string", "enum": ["arjun", "agni", "vajra", "kalinga"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "conanId", "displayName", "title", "firepower", "matchesPlayed",
+        "wins", "kills", "deaths", "equippedCharacter", "updatedAt"
+      ]
+    },
+    "KalingaRpgCharacter": {
+      "title": "KalingaRpgCharacter",
+      "description": "KALINGA 3D Action RPG protagonist profile with separate unique playerId, CONAN-derived display name, appearance customization, and Phase 01 starter attributes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "playerId": { "type": "string", "pattern": "^KLG-P-[A-Z0-9]{8}$", "maxLength": 16 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "customization": { "type": "object" },
+        "attributes": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "playerId", "displayName", "customization", "attributes", "createdAt", "updatedAt"
+      ]
+    },
+    "Kalinga2DProfile": {
+      "title": "Kalinga2DProfile",
+      "description": "Owner-only KALINGA 2D Fighting RPG save profile with progression, currencies, equipment, appearance, and campaign clears.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "playerId": { "type": "string", "pattern": "^KLG-[A-Z0-9]{4,12}$", "maxLength": 32 },
+        "warriorName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "school": { "type": "string", "enum": ["surya", "vayu", "agni"] },
+        "level": { "type": "number" },
+        "xp": { "type": "number" },
+        "mudra": { "type": "number" },
+        "shaktiShards": { "type": "number" },
+        "arenaRating": { "type": "number" },
+        "wins": { "type": "number" },
+        "losses": { "type": "number" },
+        "winStreak": { "type": "number" },
+        "bestCombo": { "type": "number" },
+        "totalParries": { "type": "number" },
+        "highestChapterCleared": { "type": "number" },
+        "clearedNodeIds": { "type": "array" },
+        "equipped": { "type": "object" },
+        "ownedGear": { "type": "array" },
+        "appearance": { "type": "object" },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "playerId", "warriorName", "title", "school", "level", "xp",
+        "mudra", "shaktiShards", "arenaRating", "wins", "losses", "winStreak",
+        "bestCombo", "totalParries", "highestChapterCleared", "clearedNodeIds",
+        "equipped", "ownedGear", "appearance", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "Kalinga2DLeaderboardEntry": {
+      "title": "Kalinga2DLeaderboardEntry",
+      "description": "Public non-PII KALINGA 2D Fighting RPG global Arena leaderboard record with server verification signature.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "playerId": { "type": "string", "pattern": "^KLG-[A-Z0-9]{4,12}$", "maxLength": 32 },
+        "warriorName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "school": { "type": "string", "enum": ["surya", "vayu", "agni"] },
+        "arenaRating": { "type": "number" },
+        "combatPower": { "type": "number" },
+        "highestChapter": { "type": "number" },
+        "wins": { "type": "number" },
+        "winStreak": { "type": "number" },
+        "verificationSignature": { "type": "string", "minLength": 10, "maxLength": 128 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid", "playerId", "warriorName", "title", "school", "arenaRating",
+        "combatPower", "highestChapter", "wins", "winStreak", "verificationSignature",
+        "updatedAtIso", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1174,6 +1338,30 @@
     "/conan_profile_change_logs/{logId}": {
       "schema": { "$ref": "#/entities/ConanProfileChangeLog" },
       "description": "Immutable append-only audit log of student profile name and picture changes."
+    },
+    "/conan_play_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/ConanPlayProfile" },
+      "description": "CONAN PLAY KALINGA warrior profiles with CONAN ID, Firepower (FP), titles, and unlocked skins."
+    },
+    "/conan_play_matches/{matchRecordId}": {
+      "schema": { "$ref": "#/entities/ConanPlayMatch" },
+      "description": "Immutable server-verified KALINGA match history records."
+    },
+    "/conan_play_leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/ConanPlayLeaderboardEntry" },
+      "description": "Public non-PII CONAN PLAY global Firepower leaderboard."
+    },
+    "/kalinga_rpg_characters/{userId}": {
+      "schema": { "$ref": "#/entities/KalingaRpgCharacter" },
+      "description": "Owner-only KALINGA Action RPG protagonist customization, unique playerId, and starter attributes."
+    },
+    "/kalinga_2d_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Kalinga2DProfile" },
+      "description": "Owner-only KALINGA 2D Fighting RPG progression, equipment, appearance, and campaign save data."
+    },
+    "/kalinga_2d_leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/Kalinga2DLeaderboardEntry" },
+      "description": "Public non-PII KALINGA 2D Fighting RPG global Arena leaderboard with verification attestation."
     }
   }
 }

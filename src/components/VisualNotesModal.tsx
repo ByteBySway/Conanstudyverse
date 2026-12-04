@@ -226,7 +226,7 @@ export function VisualNotesModal({
                     <p className="mt-1 text-xs leading-relaxed text-amber-100/85">
                       Generate custom HD Handwritten Notebook, Midnight Poster, Exam Cheat-Sheet,
                       and Mind-Map PNG images from any topic or textbook photo. Preview the styles
-                      on the right, and unlock instantly with Conan Plus (₹50 / 28 Days).
+                      on the right, and unlock instantly with Conan Plus (₹49 / 28 Days).
                     </p>
                     <button
                       type="button"
@@ -237,7 +237,7 @@ export function VisualNotesModal({
                       className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-200"
                     >
                       <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Unlock with Conan Plus (₹50 / 28 Days)</span>
+                      <span>Unlock with Conan Plus (₹49 / 28 Days)</span>
                     </button>
                   </div>
                 </div>
@@ -281,6 +281,8 @@ export function VisualNotesModal({
                       <img
                         src={photoAttachment.previewUrl}
                         alt={photoAttachment.name}
+                        loading="lazy"
+                        decoding="async"
                         className="h-11 w-11 shrink-0 rounded-lg object-cover"
                       />
                     )}
@@ -481,6 +483,8 @@ export function VisualNotesModal({
                   <img
                     src={renderedPngUrl}
                     alt={`${activeSheet.title} visual study notes`}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-[540px] w-auto rounded-lg object-contain shadow-xl"
                   />
                 </button>

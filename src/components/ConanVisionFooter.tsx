@@ -30,7 +30,7 @@ export function ConanSiteFooter({
               }}
               className="group inline-flex items-center gap-2.5 font-display text-base font-semibold tracking-[0.2em] text-white"
             >
-              <ConanLogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-105" />
+              <ConanLogoMark className="h-8 w-8 transition-transform duration-150 group-hover:scale-105" />
               <span>CONAN AI</span>
             </a>
             <p className="mt-3 max-w-sm text-sm leading-6 text-slate-400">
@@ -152,6 +152,30 @@ export function ConanSiteFooter({
               </li>
               <li>
                 <a
+                  href="/ncert-study-assistant"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ncert-study-assistant');
+                  }}
+                  className={linkClass}
+                >
+                  NCERT Study Assistant
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/board-exam-preparation"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('board-exam-preparation');
+                  }}
+                  className={linkClass}
+                >
+                  Board Exam Preparation
+                </a>
+              </li>
+              <li>
+                <a
                   href="/cbse-ai-tutor"
                   onClick={(e) => {
                     e.preventDefault();
@@ -160,6 +184,18 @@ export function ConanSiteFooter({
                   className={linkClass}
                 >
                   CBSE &amp; NCERT AI Tutor
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/class-9-cbse"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('class-9-cbse');
+                  }}
+                  className={linkClass}
+                >
+                  Class 9 CBSE Guide
                 </a>
               </li>
               <li>
@@ -329,10 +365,10 @@ export function ConanVisionFooter({
 
         <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
           <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.35 }}
-            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
           >
             <h2
               id="vision-heading"

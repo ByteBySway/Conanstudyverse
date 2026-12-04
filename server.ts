@@ -13,6 +13,7 @@ import {
   injectSeoIntoHtml,
   parseLocationRoute,
   resolveSiteOrigin,
+  routeToPath,
 } from './src/lib/seo.ts';
 import { attachApiMiddleware } from './api/_server/createApiApp.js';
 
@@ -110,8 +111,39 @@ async function startServer() {
         return;
       }
       try {
+        // Canonical host & HTTPS enforcement in production (non-www https://conanstudy.co.in)
+        const rawHost = (req.get('host') || '').toLowerCase();
+        const fwdProto = (req.get('x-forwarded-proto') || '').toLowerCase();
+        if (
+          rawHost === 'www.conanstudy.co.in' ||
+          rawHost === 'conanverse.co.in' ||
+          rawHost === 'www.conanverse.co.in' ||
+          (rawHost === 'conanstudy.co.in' && fwdProto === 'http')
+        ) {
+          const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+          res.redirect(301, `https://conanstudy.co.in${req.path}${qs}`);
+          return;
+        }
+
         const route = parseLocationRoute(req.path);
+
+        // Single-hop 301 redirect for trailing slashes, .html suffixes, or alias slugs
+        if (route.view !== 'not-found') {
+          const canonicalPath = routeToPath(route);
+          if (req.path !== canonicalPath) {
+            const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+            res.redirect(301, `${canonicalPath}${qs}`);
+            return;
+          }
+        }
+
         const status = route.view === 'not-found' ? 404 : 200;
+        if (route.view === 'auth' || route.view === 'chat') {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        } else if (route.view === 'not-found') {
+          res.setHeader('X-Robots-Tag', 'noindex, follow');
+        }
+
         const adsenseClientId =
           process.env.VITE_ADSENSE_CLIENT_ID ||
           process.env.ADSENSE_CLIENT_ID ||

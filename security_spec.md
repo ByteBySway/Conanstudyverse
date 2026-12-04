@@ -36,3 +36,14 @@
 1. **Strict Owner-Only Profiles (`conan_profiles/{userId}`)**: Contains student PII (`email`) and study settings (`selectedClass`, `board`, `themePreference`, `preferredModel`). Reads (`get`, `list`) and writes (`create`, `update`, `delete`) are strictly restricted to `request.auth.uid == userId`.
 2. **Private Per-User Conversations (`conan_conversations/{conversationId}`)**: Every conversation binds `userId == request.auth.uid` immutably on creation. `allow list` strictly enforces `resource.data.userId == request.auth.uid`. Users can rename, update, or delete only their own conversations.
 3. **Master-Gate Message Isolation (`conan_conversations/{conversationId}/messages/{messageId}`)**: Message creation validates parent ownership via `getAfter(...)` / `get(...)` on the parent conversation and binds `userId == request.auth.uid` and `conversationId == conversationId`. Message content exceeds bounds (>25,000 chars) or ghost fields are rejected.
+
+## 5. CONAN PLAY — KALINGA Security Invariants
+1. **Owner-Only Profile & Bounded Progression (`conan_play_profiles/{userId}`)**: New profiles MUST initialize with `firepower == 0`, `matchesPlayed == 0`, `wins == 0`, `kills == 0`, `deaths == 0`, `assists == 0`, `headshots == 0`. Updates require a non-empty server `verificationSignature` and strictly cap per-update deltas (`firepower <= existing().firepower + 950`, `matchesPlayed <= existing().matchesPlayed + 1`, `kills <= existing().kills + 60`) while keeping `userId` and `conanId` immutable.
+2. **Immutable Verified Match History (`conan_play_matches/{matchRecordId}`)**: Append-only (`allow update: if false;`), owner-scoped reads (`resource.data.userId == request.auth.uid || isAdmin()`), and strict bounds (`fpEarned` between 25 and 950, `kills <= 60`, `createdAt == request.time`, valid `verificationSignature`).
+3. **Public Non-PII Global Leaderboard (`conan_play_leaderboard/{userId}`)**: Contains zero PII (`email`, tokens excluded). Writes are strictly restricted to `isOwner(userId)` and MUST atomically match `getAfter(/databases/$(database)/documents/conan_play_profiles/$(userId)).data.firepower` so leaderboard scores cannot diverge from verified profile Firepower.
+
+## 6. KALINGA Action RPG (Phase 01) Character Security Invariants
+1. **Owner-Only Protagonist Isolation (`kalinga_rpg_characters/{userId}`)**: Reads (`get`, `list`) and writes (`create`, `update`) are strictly restricted to `request.auth.uid == userId` or `isAdmin()`.
+2. **Immutable Internal Player ID & Starter Attribute Guard**: Every character binds a separate unique `playerId` (`^KLG-P-[A-Z0-9]{8}$`) immutably on creation. During Phase 01, starter attributes (`level == 1`, `health == 120`, `maxHealth == 120`, `stamina == 100`, `strength == 14`, `agility == 12`, `focus == 10`, `posture == 15`) are locked against client-side stat inflation while allowing full appearance, concept, face, hair, and costume customization updates.
+
+

@@ -40,6 +40,7 @@ import {
 import {
   appendMessageToConversation,
   createConversationWithUserMessage,
+  createOptimisticId,
   deleteConversation,
   ensureConanBillingAccount,
   recordAiUsageLog,
@@ -114,7 +115,7 @@ const WELCOME_SUGGESTIONS = [
   },
 ];
 
-const STREAM_FLUSH_INTERVAL_MS = 48;
+const STREAM_FLUSH_INTERVAL_MS = 20;
 
 function makePreviewKey(convId: string, attachmentName: string, content: string): string {
   return `${convId}::${attachmentName}::${content.slice(0, 80)}`;
@@ -123,14 +124,20 @@ function makePreviewKey(convId: string, attachmentName: string, content: string)
 interface ConanChatWorkspaceProps {
   user: User;
   profile: ConanProfile;
+  initialBillingPlanId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly' | null;
+  onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
+  onOpenLearn?: () => void;
   onSignedOut: () => void;
 }
 
 export function ConanChatWorkspace({
   user,
   profile,
+  initialBillingPlanId = null,
+  onInitialBillingPlanConsumed,
   onGoHome,
+  onOpenLearn,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -158,7 +165,10 @@ export function ConanChatWorkspace({
   const [editingTitle, setEditingTitle] = useState('');
   const [confirmDeleteConvId, setConfirmDeleteConvId] = useState<string | null>(null);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
-  const [billingModalOpen, setBillingModalOpen] = useState(false);
+  const [billingModalOpen, setBillingModalOpen] = useState(Boolean(initialBillingPlanId));
+  const [billingModalPlanId, setBillingModalPlanId] = useState<
+    'plus_monthly' | 'plus_quarterly' | 'pro_yearly' | null
+  >(initialBillingPlanId);
   const [studentHubOpen, setStudentHubOpen] = useState(false);
   const [studentHubInitialTab, setStudentHubInitialTab] = useState<
     'leaderboard' | 'customize' | 'stars'
@@ -240,13 +250,13 @@ export function ConanChatWorkspace({
         });
       };
 
-      if (elapsed >= STREAM_FLUSH_INTERVAL_MS) {
+      if (lastStreamFlushAtRef.current === 0 || elapsed >= STREAM_FLUSH_INTERVAL_MS) {
         cancelScheduledStreamFlush();
         commit();
       } else if (streamFlushTimerRef.current === null && streamFlushRafRef.current === null) {
         streamFlushTimerRef.current = window.setTimeout(
           commit,
-          Math.max(12, STREAM_FLUSH_INTERVAL_MS - elapsed),
+          Math.max(8, STREAM_FLUSH_INTERVAL_MS - elapsed),
         );
       }
     },
@@ -659,6 +669,7 @@ export function ConanChatWorkspace({
       nextCount: number;
       currentAttachment?: ConanAttachment | null;
       replaceMessageId?: string;
+      waitForUserPersist?: Promise<void>;
     }) => {
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -687,53 +698,63 @@ export function ConanChatWorkspace({
         });
 
         cancelScheduledStreamFlush();
-        setStreamingContent(result.text);
-
         lastFailedAttachmentRef.current = null;
-        try {
-          if (params.replaceMessageId) {
-            const replacedMsg = await replaceAssistantMessage({
-              uid: user.uid,
-              conversationId: params.conversationId,
-              previousMessageId: params.replaceMessageId,
-              content: result.text,
-              model: result.model,
-              selectedClass: profile.selectedClass,
-              nextMessageCount: params.nextCount,
-            });
-            upsertLocalMessage(params.conversationId, replacedMsg, params.replaceMessageId);
-          } else {
-            const savedAssistantMsg = await appendMessageToConversation({
-              uid: user.uid,
-              conversationId: params.conversationId,
-              role: 'assistant',
-              content: result.text,
-              model: result.model,
-              selectedClass: profile.selectedClass,
-              nextMessageCount: params.nextCount,
-            });
-            upsertLocalMessage(params.conversationId, savedAssistantMsg);
+
+        // Commit the completed answer locally immediately so the UI unlocks with zero cloud-write delay
+        const assistantMsgId = createOptimisticId('msg');
+        const assistantCreatedAtIso = new Date().toISOString();
+        const optimisticAssistantMsg: ConanMessage = {
+          id: assistantMsgId,
+          conversationId: params.conversationId,
+          userId: user.uid,
+          role: 'assistant',
+          content: result.text,
+          model: result.model,
+          attachmentName: '',
+          createdAtIso: assistantCreatedAtIso,
+        };
+        upsertLocalMessage(params.conversationId, optimisticAssistantMsg, params.replaceMessageId);
+
+        // Persist assistant message in the background once the user-turn write settles
+        void (async () => {
+          try {
+            if (params.waitForUserPersist) {
+              await params.waitForUserPersist;
+            }
+            if (params.replaceMessageId) {
+              await replaceAssistantMessage({
+                uid: user.uid,
+                conversationId: params.conversationId,
+                previousMessageId: params.replaceMessageId,
+                content: result.text,
+                model: result.model,
+                selectedClass: profile.selectedClass,
+                nextMessageCount: params.nextCount,
+                messageId: assistantMsgId,
+                createdAtIso: assistantCreatedAtIso,
+              });
+            } else {
+              await appendMessageToConversation({
+                uid: user.uid,
+                conversationId: params.conversationId,
+                role: 'assistant',
+                content: result.text,
+                model: result.model,
+                selectedClass: profile.selectedClass,
+                nextMessageCount: params.nextCount,
+                messageId: assistantMsgId,
+                createdAtIso: assistantCreatedAtIso,
+              });
+            }
+          } catch (persistErr) {
+            setChatError(
+              formatFirestoreErrorForUi(
+                persistErr,
+                'Answer displayed below, but cloud history sync failed temporarily.',
+              ),
+            );
           }
-        } catch (persistErr) {
-          // Never erase the generated answer from the chat even if cloud sync fails
-          const fallbackMsg: ConanMessage = {
-            id: `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
-            conversationId: params.conversationId,
-            userId: user.uid,
-            role: 'assistant',
-            content: result.text,
-            model: result.model,
-            attachmentName: '',
-            createdAtIso: new Date().toISOString(),
-          };
-          upsertLocalMessage(params.conversationId, fallbackMsg, params.replaceMessageId);
-          setChatError(
-            formatFirestoreErrorForUi(
-              persistErr,
-              'Answer displayed below, but cloud history sync failed temporarily.',
-            ),
-          );
-        }
+        })();
 
         if (result.usage) {
           const today = new Date().toISOString().slice(0, 10);
@@ -874,68 +895,89 @@ export function ConanChatWorkspace({
       isNearBottomRef.current = true;
       setShowScrollToBottom(false);
 
-      let persistedUserTurn = false;
-      try {
-        let convId = activeConversationIdRef.current;
-        const currentMessages = messagesRef.current;
-        let priorHistory: Array<{ role: 'user' | 'assistant'; content: string }> =
-          currentMessages.map((m) => ({
-            role: m.role,
-            content: m.content,
-          }));
-        let currentCount = currentMessages.length;
+      const existingConvId = activeConversationIdRef.current;
+      const isNewConversation = !existingConvId;
+      const convId = existingConvId || createOptimisticId('conv');
+      const userMsgId = createOptimisticId('msg');
+      const userCreatedAtIso = new Date().toISOString();
 
-        if (!convId) {
-          const created = await createConversationWithUserMessage({
+      const currentMessages = messagesRef.current;
+      const priorHistory: Array<{ role: 'user' | 'assistant'; content: string }> = isNewConversation
+        ? [{ role: 'user', content: promptToSend }]
+        : [
+            ...currentMessages.map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            { role: 'user', content: promptToSend },
+          ];
+      const nextUserCount = isNewConversation ? 1 : currentMessages.length + 1;
+
+      const optimisticUserMessage: ConanMessage = {
+        id: userMsgId,
+        conversationId: convId,
+        userId: user.uid,
+        role: 'user',
+        content: promptToSend,
+        model: '',
+        attachmentName: (activeAtt?.name || '').slice(0, 160),
+        createdAtIso: userCreatedAtIso,
+      };
+
+      // Update UI immediately on frame 0 before waiting for Firestore network round-trip
+      if (isNewConversation) {
+        activeConversationIdRef.current = convId;
+        setActiveConversationId(convId);
+      }
+      upsertLocalMessage(convId, optimisticUserMessage);
+
+      if (activeAtt?.kind === 'image' && activeAtt.previewUrl) {
+        const previewKey = makePreviewKey(convId, activeAtt.name, promptToSend);
+        setSentImagePreviews((prev) => ({ ...prev, [previewKey]: activeAtt.previewUrl! }));
+      }
+
+      requestAnimationFrame(() => scrollToBottom('auto'));
+
+      // Persist the user turn in parallel with the AI request (eliminates 300-800ms pre-stream wait)
+      const userPersistPromise = (isNewConversation
+        ? createConversationWithUserMessage({
             uid: user.uid,
             userText: promptToSend,
             selectedClass: profile.selectedClass,
             model: selectedModelRef.current,
             attachmentName: activeAtt?.name,
-          });
-          convId = created.conversation.id;
-          activeConversationIdRef.current = convId;
-          setActiveConversationId(convId);
-          upsertLocalMessage(convId, created.userMessage);
-          priorHistory = [{ role: 'user', content: promptToSend }];
-          currentCount = 1;
-        } else {
-          const savedUserMsg = await appendMessageToConversation({
+            conversationId: convId,
+            messageId: userMsgId,
+            createdAtIso: userCreatedAtIso,
+          }).then(() => undefined)
+        : appendMessageToConversation({
             uid: user.uid,
             conversationId: convId,
             role: 'user',
             content: promptToSend,
             model: selectedModelRef.current,
             selectedClass: profile.selectedClass,
-            nextMessageCount: currentCount + 1,
+            nextMessageCount: nextUserCount,
             attachmentName: activeAtt?.name,
-          });
-          upsertLocalMessage(convId, savedUserMsg);
-          priorHistory = [...priorHistory, { role: 'user', content: promptToSend }];
-          currentCount += 1;
-        }
-        persistedUserTurn = true;
+            messageId: userMsgId,
+            createdAtIso: userCreatedAtIso,
+          }).then(() => undefined)
+      ).catch((persistErr) => {
+        setChatError(
+          formatFirestoreErrorForUi(
+            persistErr,
+            'Message sent, but cloud history sync had a temporary issue.',
+          ),
+        );
+      });
 
-        // Cache thumbnail locally so the sent user bubble displays the actual photo immediately
-        if (activeAtt?.kind === 'image' && activeAtt.previewUrl && convId) {
-          const previewKey = makePreviewKey(convId, activeAtt.name, promptToSend);
-          setSentImagePreviews((prev) => ({ ...prev, [previewKey]: activeAtt.previewUrl! }));
-        }
-
-        requestAnimationFrame(() => scrollToBottom('smooth'));
-
-        await runAssistantTurn({
-          conversationId: convId,
-          historyForAi: priorHistory,
-          nextCount: currentCount + 1,
-          currentAttachment: activeAtt,
-        });
-      } catch (err) {
-        if (!persistedUserTurn) {
-          composerRef.current?.restoreDraft(rawInput, activeAtt);
-        }
-        setChatError(formatFirestoreErrorForUi(err, 'Could not send message.'));
-      }
+      await runAssistantTurn({
+        conversationId: convId,
+        historyForAi: priorHistory,
+        nextCount: nextUserCount + 1,
+        currentAttachment: activeAtt,
+        waitForUserPersist: userPersistPromise,
+      });
     },
     [profile.selectedClass, runAssistantTurn, scrollToBottom, upsertLocalMessage, user.uid],
   );
@@ -1086,7 +1128,7 @@ export function ConanChatWorkspace({
       {/* LEFT SIDEBAR */}
       <aside
         aria-label="Chat history sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-white/10 transition-transform duration-200 will-change-transform lg:static lg:transition-[width] ${themeClasses.sidebar} ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-white/10 transition-transform duration-150 will-change-transform lg:static lg:transition-[width] ${themeClasses.sidebar} ${
           sidebarOpen
             ? 'translate-x-0 lg:w-72'
             : '-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0'
@@ -1121,6 +1163,20 @@ export function ConanChatWorkspace({
             </span>
             <span className="font-mono-tabular text-[10px] text-slate-400">Study</span>
           </button>
+
+          {onOpenLearn && (
+            <button
+              type="button"
+              onClick={onOpenLearn}
+              className="mt-2 flex min-h-[40px] w-full items-center justify-between rounded-xl border border-blue-400/35 bg-blue-500/12 px-3.5 py-2 text-xs font-semibold text-blue-100 transition-colors hover:border-blue-300/60 hover:bg-blue-500/20 hover:text-white"
+            >
+              <span className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-blue-300" aria-hidden="true" />
+                <span>CONAN Learn</span>
+              </span>
+              <span className="text-[10px] font-medium text-blue-200">Free</span>
+            </button>
+          )}
 
           {/* Search chat history */}
           <div className="relative mt-2.5">
@@ -1292,7 +1348,7 @@ export function ConanChatWorkspace({
                   {activeValidityTrack.daysLeft}d left
                 </span>
               ) : (
-                <span className="text-[10px] font-semibold text-indigo-300">₹50 / 28d</span>
+                <span className="text-[10px] font-semibold text-indigo-300">₹49 / 28d</span>
               )}
             </div>
 
@@ -1412,6 +1468,18 @@ export function ConanChatWorkspace({
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenLearn && (
+              <button
+                type="button"
+                onClick={onOpenLearn}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-blue-400/35 bg-blue-500/12 px-2.5 py-1.5 text-[11px] font-semibold text-blue-100 transition-colors hover:border-blue-300/60 hover:bg-blue-500/20 hover:text-white whitespace-nowrap"
+                title="Open CONAN LEARN Interactive AI Teacher & PDF Whiteboard"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
+                <span>CONAN Learn</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -1728,7 +1796,15 @@ export function ConanChatWorkspace({
         user={user}
         billingAccount={billingAccount}
         effectivePlanId={effectivePlanId}
-        onClose={() => setBillingModalOpen(false)}
+        initialSelectedPlanId={billingModalPlanId}
+        startOnPayment={Boolean(billingModalPlanId)}
+        onClose={() => {
+          setBillingModalOpen(false);
+          if (billingModalPlanId) {
+            setBillingModalPlanId(null);
+            onInitialBillingPlanConsumed?.();
+          }
+        }}
       />
     </div>
   );

@@ -253,7 +253,7 @@ export async function refineVoiceTranscript(params: {
   }
 
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 7500);
+  const timer = window.setTimeout(() => controller.abort(), 4800);
   try {
     const idToken = await user.getIdToken();
     const res = await fetch('/api/conan/refine-voice', {

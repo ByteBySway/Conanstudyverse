@@ -121,9 +121,9 @@ export function getConfigurablePlans() {
   const freeDailyTurns = readPositiveIntEnv('CONAN_FREE_DAILY_TURNS', 8, 3, 100);
   const trialDailyTurns = readPositiveIntEnv('CONAN_TRIAL_DAILY_TURNS', 15, 5, 100);
 
-  const plusMonthlyPriceInr = readPositiveIntEnv('CONAN_PLUS_MONTHLY_INR', 50, 10, 4999);
-  const plusQuarterlyPriceInr = readPositiveIntEnv('CONAN_PLUS_QUARTERLY_INR', 75, 10, 9999);
-  const proYearlyPriceInr = readPositiveIntEnv('CONAN_PRO_YEARLY_INR', 500, 50, 49999);
+  const plusMonthlyPriceInr = readPositiveIntEnv('CONAN_PLUS_MONTHLY_INR', 49, 10, 4999);
+  const plusQuarterlyPriceInr = readPositiveIntEnv('CONAN_PLUS_QUARTERLY_INR', 149, 10, 9999);
+  const proYearlyPriceInr = readPositiveIntEnv('CONAN_PRO_YEARLY_INR', 599, 50, 49999);
 
   const plusMonthlyDailyTurns = readPositiveIntEnv('CONAN_PLUS_MONTHLY_DAILY_TURNS', 25, 10, 300);
   const plusMonthlyPeriodTurns = readPositiveIntEnv('CONAN_PLUS_MONTHLY_PERIOD_TURNS', 280, 50, 5000);
@@ -216,7 +216,7 @@ export function getConfigurablePlans() {
       id: 'plus_quarterly',
       name: 'Conan Plus 3-Month Pack',
       shortName: 'Plus (3 Months)',
-      badge: 'Best Value · Save 50%',
+      badge: '3-Month Term Pack',
       billingLabel: `₹${plusQuarterlyPriceInr} / 3 Months`,
       priceInr: plusQuarterlyPriceInr,
       durationDays: 90,
@@ -232,7 +232,7 @@ export function getConfigurablePlans() {
       highlights: [
         `${plusQuarterlyDailyTurns} AI study turns/day (${plusQuarterlyPeriodTurns} turns across 90 days)`,
         'Premium HD Visual Notes-on-Image (Notebook, Mind-Map & Cheat-Sheet PNGs)',
-        'Just ₹25/month effective with Conan Auto + Core reasoning',
+        'Full 90-day term coverage with Conan Auto + Core reasoning',
         'Full image & study notes attachment analysis',
         'Single Google Pay / PhonePe UPI payment — no auto-debit',
       ],

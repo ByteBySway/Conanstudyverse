@@ -30,7 +30,7 @@ export const SITE_LEGAL_CONFIG = {
     'ConanStudyVerse Digital Education Desk, India (Online Grievance & Support Portal)',
   ),
   effectiveDate: 'November 28, 2026',
-  lastUpdated: 'December 2, 2026',
+  lastUpdated: 'December 3, 2026',
   responseSla: '24–48 business hours (IST)',
   dpdpGrievanceAckSla: '7 business days (statutory resolution under DPDP Act, 2023)',
   adsensePublisherId: 'ca-pub-2382170229648190',

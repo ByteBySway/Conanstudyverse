@@ -3,23 +3,54 @@ import { calculateGeminiRequestCost, MODEL_RATE_CARD } from './pricingAndModels.
 import { estimateTokens } from './contextOptimizer.js';
 
 let cachedGenAiModule = undefined;
+let genAiLoadPromise = null;
+let cachedClientApiKey = '';
+let cachedGenAiClient = null;
 
-async function loadGenAiSdk() {
+export async function loadGenAiSdk() {
   if (cachedGenAiModule !== undefined) {
     return cachedGenAiModule;
   }
-  try {
-    cachedGenAiModule = await import('@google/genai');
-    return cachedGenAiModule;
-  } catch (err) {
-    console.warn(
-      '[CONAN AI] @google/genai SDK unavailable in serverless bundle, using native Gemini REST SSE:',
-      err instanceof Error ? err.message : String(err),
-    );
-    cachedGenAiModule = null;
-    return null;
+  if (!genAiLoadPromise) {
+    genAiLoadPromise = import('@google/genai')
+      .then((mod) => {
+        cachedGenAiModule = mod;
+        return mod;
+      })
+      .catch((err) => {
+        console.warn(
+          '[CONAN AI] @google/genai SDK unavailable in serverless bundle, using native Gemini REST SSE:',
+          err instanceof Error ? err.message : String(err),
+        );
+        cachedGenAiModule = null;
+        return null;
+      });
   }
+  return genAiLoadPromise;
 }
+
+export async function getSharedGenAiClient(apiKey) {
+  const sdk = await loadGenAiSdk();
+  if (!sdk?.GoogleGenAI || !apiKey) {
+    return { sdk, ai: null };
+  }
+  if (cachedGenAiClient && cachedClientApiKey === apiKey) {
+    return { sdk, ai: cachedGenAiClient };
+  }
+  cachedClientApiKey = apiKey;
+  cachedGenAiClient = new sdk.GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+  return { sdk, ai: cachedGenAiClient };
+}
+
+// Non-blocking warm-up at module load so the first user message pays zero import overhead
+void loadGenAiSdk();
 
 export const DEFAULT_CONFIG = {
   activeProvider: 'gemini',
@@ -38,8 +69,8 @@ export const DEFAULT_CONFIG = {
   dailyRequestLimit: 150,
   maxInputChars: 14000,
   retryAttempts: 3,
-  upstreamTimeoutMs: 45_000,
-  chunkIdleTimeoutMs: 22_000,
+  upstreamTimeoutMs: 38_000,
+  chunkIdleTimeoutMs: 14_000,
   overloadCooldownMs: 120_000,
 };
 
@@ -277,6 +308,12 @@ export function resolveRoutingPlan(params) {
     turnsCount: params.turnsCount,
   });
   const enableSearch = needsWebSearch(params.prompt);
+  const lowerPrompt = String(params.prompt || '').toLowerCase();
+  const requiresDeepProof =
+    complexity === 'high' &&
+    /\b(jee|neet|olympiad|derive|derivation|prove|proof|prove that|show that|first principles|integration|differential equation|kirchhoff|biot[\s-]*savart|lensmaker|nernst)\b/.test(
+      lowerPrompt,
+    );
 
   let targetModel;
   if (requestedMode === 'gemini-3.1-flash-lite' || requestedMode === 'gemini-4-hydrogen') {
@@ -289,7 +326,8 @@ export function resolveRoutingPlan(params) {
       (taskCategory === 'SIMPLE_QUESTION' ||
         taskCategory === 'GENERAL_CONVERSATION' ||
         taskCategory === 'WRITING_AND_LANGUAGE' ||
-        taskCategory === 'SCIENCE_EXPLANATION')
+        taskCategory === 'SCIENCE_EXPLANATION' ||
+        taskCategory === 'EXAM_PREPARATION')
     ) {
       targetModel = 'gemini-3.1-flash-lite';
     } else if (
@@ -304,12 +342,16 @@ export function resolveRoutingPlan(params) {
     }
   }
 
-  let desiredThinking = 'MEDIUM';
+  // Latency-tuned thinking tiers: keep first-token time crisp while preserving rigor on proofs/derivations
+  let desiredThinking = 'LOW';
   if (targetModel === 'gemini-3.1-flash-lite') {
-    desiredThinking = complexity === 'low' ? 'MINIMAL' : 'MEDIUM';
+    desiredThinking = complexity === 'high' ? 'LOW' : 'MINIMAL';
   } else {
-    desiredThinking =
-      complexity === 'high' ? 'HIGH' : complexity === 'low' ? 'LOW' : 'MEDIUM';
+    desiredThinking = requiresDeepProof
+      ? 'HIGH'
+      : complexity === 'high'
+        ? 'MEDIUM'
+        : 'LOW';
   }
 
   const thinkingTier = coerceThinkingTierForModel(targetModel, desiredThinking);
@@ -642,17 +684,7 @@ export class GeminiProviderAdapter {
       throw new Error('GEMINI_API_KEY is not configured on the server.');
     }
 
-    const sdk = await loadGenAiSdk();
-    const ai = sdk?.GoogleGenAI
-      ? new sdk.GoogleGenAI({
-          apiKey,
-          httpOptions: {
-            headers: {
-              'User-Agent': 'aistudio-build',
-            },
-          },
-        })
-      : null;
+    const { sdk, ai } = await getSharedGenAiClient(apiKey);
 
     const candidateModels = orderCandidateModels(params.model);
     let lastError = null;
@@ -791,13 +823,15 @@ export class MultiModelRouter {
       }
     }
 
-    const plan = resolveRoutingPlan({
-      prompt: params.prompt,
-      requestedModel: params.requestedModel,
-      hasAttachment: params.hasAttachment,
-      turnsCount: params.turnsCount,
-      preferEconomy: params.preferEconomy,
-    });
+    const plan =
+      params.precomputedPlan ||
+      resolveRoutingPlan({
+        prompt: params.prompt,
+        requestedModel: params.requestedModel,
+        hasAttachment: params.hasAttachment,
+        turnsCount: params.turnsCount,
+        preferEconomy: params.preferEconomy,
+      });
 
     const adapter = this.getAdapter();
     let attempts = 0;
@@ -872,7 +906,7 @@ export class MultiModelRouter {
         ) {
           break;
         }
-        const backoffMs = Math.min(2500, Math.pow(2, attempts) * 350 + Math.floor(Math.random() * 200));
+        const backoffMs = Math.min(1200, Math.pow(2, attempts) * 180 + Math.floor(Math.random() * 120));
         await new Promise((resolve) => setTimeout(resolve, backoffMs));
       }
     }

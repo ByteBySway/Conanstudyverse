@@ -148,6 +148,8 @@ export function StudentAvatar({
       <img
         src={trimmed}
         alt={`${displayName} profile picture`}
+        loading="lazy"
+        decoding="async"
         className={`shrink-0 rounded-full border border-white/20 object-cover ${sizeClass} ${className}`}
       />
     );

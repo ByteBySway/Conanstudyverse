@@ -1,12 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { MotionConfig } from 'motion/react';
-import { AuthScreen } from './components/AuthScreen';
-import { ConanChatWorkspace } from './components/ConanChatWorkspace';
+import { motion, MotionConfig } from 'motion/react';
 import { ConanNavbar } from './components/ConanNavbar';
 import { DpdpConsentBanner } from './components/DpdpConsentBanner';
 import { GalaxyHeroSection } from './components/GalaxyHeroSection';
-import { ensureConanProfile, subscribeConanProfile } from './lib/conanFirestore';
+import {
+  ensureConanBillingAccount,
+  ensureConanProfile,
+  subscribeConanBillingAccount,
+  subscribeConanProfile,
+} from './lib/conanFirestore';
 import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
 import {
   applySeoToDocument,
@@ -17,7 +20,8 @@ import {
   type PublicPageView,
   type RouteState,
 } from './lib/seo';
-import type { ConanProfile } from './types/conan';
+import type { ConanPaidPlanId } from './lib/billing';
+import type { ConanBillingAccount, ConanProfile, PlanTierId } from './types/conan';
 
 function lazyWithRetry<T extends ComponentType<any>>(
   loader: () => Promise<{ default: T }>,
@@ -26,37 +30,65 @@ function lazyWithRetry<T extends ComponentType<any>>(
     try {
       return await loader();
     } catch {
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await new Promise((resolve) => setTimeout(resolve, 150));
       return loader();
     }
   });
 }
 
-const ConanVerseSection = lazyWithRetry(() =>
+const loadConanVerseSection = () =>
   import('./components/ConanVerseSection').then((m) => ({
     default: m.ConanVerseSection,
-  })),
-);
+  }));
 
-const AcademicTrustSection = lazyWithRetry(() =>
+const loadAcademicTrustSection = () =>
   import('./components/AcademicTrustSection').then((m) => ({
     default: m.AcademicTrustSection,
-  })),
-);
+  }));
 
-const ConanVisionFooter = lazyWithRetry(() =>
+const loadConanVisionFooter = () =>
   import('./components/ConanVisionFooter').then((m) => ({
     default: m.ConanVisionFooter,
+  }));
+
+const loadAboutPage = () =>
+  import('./components/pages/AboutPage').then((m) => ({ default: m.AboutPage }));
+
+const loadPrivacyPolicyPage = () =>
+  import('./components/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage }));
+
+const loadContactPage = () =>
+  import('./components/pages/ContactPage').then((m) => ({ default: m.ContactPage }));
+
+const loadCbseAiTutorPage = () =>
+  import('./components/pages/CbseAiTutorPage').then((m) => ({ default: m.CbseAiTutorPage }));
+
+const loadAuthScreen = () =>
+  import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen }));
+
+const loadConanChatWorkspace = () =>
+  import('./components/ConanChatWorkspace').then((m) => ({ default: m.ConanChatWorkspace }));
+
+const loadConanLearnWorkspace = () =>
+  import('./components/learn/ConanLearnWorkspace').then((m) => ({
+    default: m.ConanLearnWorkspace,
+  }));
+
+const AuthScreen = lazyWithRetry(loadAuthScreen);
+const ConanChatWorkspace = lazyWithRetry(loadConanChatWorkspace);
+const ConanLearnWorkspace = lazyWithRetry(loadConanLearnWorkspace);
+const ConanVerseSection = lazyWithRetry(loadConanVerseSection);
+const AcademicTrustSection = lazyWithRetry(loadAcademicTrustSection);
+const ConanVisionFooter = lazyWithRetry(loadConanVisionFooter);
+
+const BillingDashboardModal = lazyWithRetry(() =>
+  import('./components/BillingDashboardModal').then((m) => ({
+    default: m.BillingDashboardModal,
   })),
 );
 
-const AboutPage = lazyWithRetry(() =>
-  import('./components/pages/AboutPage').then((m) => ({ default: m.AboutPage })),
-);
-
-const PrivacyPolicyPage = lazyWithRetry(() =>
-  import('./components/pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })),
-);
+const AboutPage = lazyWithRetry(loadAboutPage);
+const PrivacyPolicyPage = lazyWithRetry(loadPrivacyPolicyPage);
 
 const DpdpCompliancePage = lazyWithRetry(() =>
   import('./components/pages/DpdpCompliancePage').then((m) => ({ default: m.DpdpCompliancePage })),
@@ -70,13 +102,8 @@ const DisclaimerPage = lazyWithRetry(() =>
   import('./components/pages/DisclaimerPage').then((m) => ({ default: m.DisclaimerPage })),
 );
 
-const ContactPage = lazyWithRetry(() =>
-  import('./components/pages/ContactPage').then((m) => ({ default: m.ContactPage })),
-);
-
-const CbseAiTutorPage = lazyWithRetry(() =>
-  import('./components/pages/CbseAiTutorPage').then((m) => ({ default: m.CbseAiTutorPage })),
-);
+const ContactPage = lazyWithRetry(loadContactPage);
+const CbseAiTutorPage = lazyWithRetry(loadCbseAiTutorPage);
 
 const ClassGuidePage = lazyWithRetry(() =>
   import('./components/pages/ClassGuidePage').then((m) => ({ default: m.ClassGuidePage })),
@@ -86,7 +113,7 @@ const SeoLandingPage = lazyWithRetry(() =>
   import('./components/pages/SeoLandingPage').then((m) => ({ default: m.SeoLandingPage })),
 );
 
-type NavigableView = PublicPageView | 'auth' | 'chat';
+type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
   return <div aria-hidden="true" className={`w-full bg-[#010205] ${heightClass}`} />;
@@ -104,10 +131,22 @@ export default function App() {
   const [profile, setProfile] = useState<ConanProfile | null>(null);
   const [profileError, setProfileError] = useState('');
   const [profileRetrySeed, setProfileRetrySeed] = useState(0);
+  const [homepageBillingPlan, setHomepageBillingPlan] = useState<ConanPaidPlanId | null>(null);
+  const [pendingCheckoutAfterAuth, setPendingCheckoutAfterAuth] =
+    useState<ConanPaidPlanId | null>(null);
+  const [homepageBillingAccount, setHomepageBillingAccount] =
+    useState<ConanBillingAccount | null>(null);
 
   const navigateToView = useCallback(
     (nextView: NavigableView, options?: { replace?: boolean }) => {
-      const nextRoute: RouteState = { view: nextView };
+      const nextRoute: RouteState =
+        nextView === 'auth'
+          ? { view: 'auth' }
+          : nextView === 'chat'
+            ? { view: 'chat' }
+            : nextView === 'learn'
+              ? { view: 'learn' }
+              : { view: nextView };
       const targetPath = routeToPath(nextRoute);
       setRoute(nextRoute);
       if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
@@ -150,6 +189,29 @@ export default function App() {
     sync();
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
+  }, []);
+
+  // Warm below-the-fold sections and primary nav routes during browser idle time for instant transitions
+  useEffect(() => {
+    const prefetch = () => {
+      void loadConanVerseSection().catch(() => undefined);
+      void loadAcademicTrustSection().catch(() => undefined);
+      void loadConanVisionFooter().catch(() => undefined);
+      void loadCbseAiTutorPage().catch(() => undefined);
+      void loadAboutPage().catch(() => undefined);
+      void loadPrivacyPolicyPage().catch(() => undefined);
+      void loadContactPage().catch(() => undefined);
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, { timeout: 600 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(prefetch, 220);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -208,12 +270,33 @@ export default function App() {
     };
   }, [authReady, authUser, profileRetrySeed]);
 
+  // Load live billing account only when signed-in user opens the homepage payment modal
+  useEffect(() => {
+    if (!homepageBillingPlan || !authUser) {
+      setHomepageBillingAccount(null);
+      return;
+    }
+    let active = true;
+    void ensureConanBillingAccount(authUser.uid)
+      .then((initial) => {
+        if (active) setHomepageBillingAccount(initial);
+      })
+      .catch(() => {});
+    const unsub = subscribeConanBillingAccount(authUser.uid, (next) => {
+      if (active && next) setHomepageBillingAccount(next);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [homepageBillingPlan, authUser]);
+
   const scrollToSection = useCallback(
     (sectionId: string, attempt = 0) => {
       const target = document.getElementById(sectionId);
       if (!target) {
         if (attempt < 12) {
-          window.setTimeout(() => scrollToSection(sectionId, attempt + 1), 80);
+          window.setTimeout(() => scrollToSection(sectionId, attempt + 1), 35);
         }
         return;
       }
@@ -229,7 +312,7 @@ export default function App() {
     (sectionId: string) => {
       if (route.view !== 'home') {
         navigateToView('home');
-        window.setTimeout(() => scrollToSection(sectionId, 0), 80);
+        window.setTimeout(() => scrollToSection(sectionId, 0), 35);
       } else {
         scrollToSection(sectionId, 0);
       }
@@ -245,6 +328,44 @@ export default function App() {
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [authUser, navigateToView]);
+
+  const handleOpenLearn = useCallback(() => {
+    navigateToView('learn');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [navigateToView]);
+
+  const handleSelectHomepagePlan = useCallback((planId: ConanPaidPlanId) => {
+    setHomepageBillingPlan(planId);
+  }, []);
+
+  const handleRequireAuthForCheckout = useCallback(
+    (planId: ConanPaidPlanId) => {
+      setHomepageBillingPlan(null);
+      setPendingCheckoutAfterAuth(planId);
+      navigateToView('auth');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    },
+    [navigateToView],
+  );
+
+  const resolveEffectiveHomepagePlanId = (account: ConanBillingAccount | null): PlanTierId => {
+    if (!account) return 'free';
+    if (account.planId === 'trial' && account.trialExpiresAtIso) {
+      if (Date.parse(account.trialExpiresAtIso) > Date.now()) return 'trial';
+      return 'free';
+    }
+    if (
+      (account.planId === 'plus_monthly' ||
+        account.planId === 'plus_quarterly' ||
+        account.planId === 'pro_yearly') &&
+      account.status === 'active'
+    ) {
+      if (!account.planExpiresAtIso || Date.parse(account.planExpiresAtIso) > Date.now()) {
+        return account.planId;
+      }
+    }
+    return 'free';
+  };
 
   if (route.view === 'not-found') {
     return (
@@ -368,11 +489,22 @@ export default function App() {
   if (route.view === 'auth' && !authUser) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <AuthScreen
-          onBackToHome={() => navigateToPublicPage('home')}
-          onAuthenticated={() => navigateToView('chat')}
-          onNavigatePage={navigateToPublicPage}
-        />
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
+              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
+                Loading Sign In...
+              </p>
+            </div>
+          }
+        >
+          <AuthScreen
+            onBackToHome={() => navigateToPublicPage('home')}
+            onAuthenticated={() => navigateToView('chat')}
+            onNavigatePage={navigateToPublicPage}
+          />
+        </Suspense>
       </MotionConfig>
     );
   }
@@ -413,15 +545,53 @@ export default function App() {
     );
   }
 
+  if (route.view === 'learn') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-blue-400" />
+              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
+                Opening CONAN LEARN...
+              </p>
+            </div>
+          }
+        >
+          <ConanLearnWorkspace
+            initialClass={profile?.selectedClass || 'Class 10'}
+            initialBoard={profile?.board || 'CBSE'}
+            onGoHome={() => navigateToPublicPage('home')}
+            onOpenChat={handleGoWithConan}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
   if (route.view === 'chat' && authUser && profile) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <ConanChatWorkspace
-          user={authUser}
-          profile={profile}
-          onGoHome={() => navigateToPublicPage('home')}
-          onSignedOut={() => navigateToView('home', { replace: true })}
-        />
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
+              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
+                Opening CONAN AI...
+              </p>
+            </div>
+          }
+        >
+          <ConanChatWorkspace
+            user={authUser}
+            profile={profile}
+            initialBillingPlanId={pendingCheckoutAfterAuth}
+            onInitialBillingPlanConsumed={() => setPendingCheckoutAfterAuth(null)}
+            onGoHome={() => navigateToPublicPage('home')}
+            onOpenLearn={handleOpenLearn}
+            onSignedOut={() => navigateToView('home', { replace: true })}
+          />
+        </Suspense>
       </MotionConfig>
     );
   }
@@ -447,19 +617,26 @@ export default function App() {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense fallback={<SectionSkeleton heightClass="min-h-screen" />}>
-          {isSeoLandingSlug(route.view) && (
-            <SeoLandingPage slug={route.view} {...publicPageProps} />
-          )}
-          {route.view === 'cbse-ai-tutor' && <CbseAiTutorPage {...publicPageProps} />}
-          {isCbseClassSlug(route.view) && (
-            <ClassGuidePage classSlug={route.view} {...publicPageProps} />
-          )}
-          {route.view === 'about' && <AboutPage {...publicPageProps} />}
-          {route.view === 'privacy-policy' && <PrivacyPolicyPage {...publicPageProps} />}
-          {route.view === 'dpdp-compliance' && <DpdpCompliancePage {...publicPageProps} />}
-          {route.view === 'terms' && <TermsPage {...publicPageProps} />}
-          {route.view === 'disclaimer' && <DisclaimerPage {...publicPageProps} />}
-          {route.view === 'contact' && <ContactPage {...publicPageProps} />}
+          <motion.div
+            key={route.view}
+            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {isSeoLandingSlug(route.view) && (
+              <SeoLandingPage slug={route.view} {...publicPageProps} />
+            )}
+            {route.view === 'cbse-ai-tutor' && <CbseAiTutorPage {...publicPageProps} />}
+            {isCbseClassSlug(route.view) && (
+              <ClassGuidePage classSlug={route.view} {...publicPageProps} />
+            )}
+            {route.view === 'about' && <AboutPage {...publicPageProps} />}
+            {route.view === 'privacy-policy' && <PrivacyPolicyPage {...publicPageProps} />}
+            {route.view === 'dpdp-compliance' && <DpdpCompliancePage {...publicPageProps} />}
+            {route.view === 'terms' && <TermsPage {...publicPageProps} />}
+            {route.view === 'disclaimer' && <DisclaimerPage {...publicPageProps} />}
+            {route.view === 'contact' && <ContactPage {...publicPageProps} />}
+          </motion.div>
         </Suspense>
         <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
       </MotionConfig>
@@ -474,6 +651,7 @@ export default function App() {
           onNavigatePage={navigateToPublicPage}
           onNavigateToSection={navigateToHomeSection}
           onOpenWorkspace={handleGoWithConan}
+          onOpenLearn={handleOpenLearn}
           isSignedIn={Boolean(authUser)}
         />
 
@@ -481,6 +659,7 @@ export default function App() {
           <GalaxyHeroSection
             reducedMotion={reducedMotion}
             onGoWithConan={handleGoWithConan}
+            onOpenLearn={handleOpenLearn}
           />
 
           <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
@@ -494,6 +673,7 @@ export default function App() {
             <AcademicTrustSection
               onNavigatePage={navigateToPublicPage}
               onOpenWorkspace={handleGoWithConan}
+              onSelectPlan={handleSelectHomepagePlan}
             />
           </Suspense>
 
@@ -506,6 +686,21 @@ export default function App() {
             />
           </Suspense>
         </main>
+
+        {homepageBillingPlan && (
+          <Suspense fallback={null}>
+            <BillingDashboardModal
+              open={Boolean(homepageBillingPlan)}
+              user={authUser}
+              billingAccount={homepageBillingAccount}
+              effectivePlanId={resolveEffectiveHomepagePlanId(homepageBillingAccount)}
+              initialSelectedPlanId={homepageBillingPlan}
+              startOnPayment={true}
+              onRequireAuth={handleRequireAuthForCheckout}
+              onClose={() => setHomepageBillingPlan(null)}
+            />
+          </Suspense>
+        )}
 
         <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
       </div>

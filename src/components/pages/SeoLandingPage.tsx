@@ -199,14 +199,14 @@ export function SeoLandingPage({
 
           <div className="rounded-2xl border border-indigo-400/35 bg-indigo-500/[0.08] p-5">
             <p className="font-mono-tabular text-xs text-indigo-300">
-              Conan Plus &amp; Pro · From ₹50 / 28 Days
+              Conan Plus &amp; Pro · From ₹49 / 28 Days
             </p>
             <h3 className="font-display mt-1 text-lg font-semibold text-white">
               25–45 Turns/Day + Visual Notes Studio
             </h3>
             <ul className="mt-3 space-y-1.5 text-sm leading-6 text-slate-200">
-              <li>• Conan Plus: ₹50 / 28 days or ₹75 / 90 days (₹25/mo)</li>
-              <li>• Conan Pro Annual: ₹500 / 365 days (45 turns/day)</li>
+              <li>• Conan Plus: ₹49 / 28 days or ₹149 / 90 days</li>
+              <li>• Conan Pro Annual: ₹599 / 365 days (45 turns/day)</li>
               <li>• Includes HD Visual Study Notes PNG export &amp; priority reasoning</li>
               <li>• Direct Google Pay / PhonePe UPI — zero automatic renewal</li>
             </ul>
@@ -224,23 +224,34 @@ export function SeoLandingPage({
             const isOpen = openFaq === idx;
             return (
               <div key={faq.question}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-indigo-200 sm:text-base"
+                <h3 className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={`seo-faq-${idx}`}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-indigo-200 sm:text-base"
+                  >
+                    <span>{faq.question}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-indigo-300' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </h3>
+                <div
+                  id={`seo-faq-${idx}`}
+                  aria-hidden={!isOpen}
+                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
                 >
-                  <span>{faq.question}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-indigo-300' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-                {isOpen && (
-                  <p className="pb-5 pr-6 text-sm leading-7 text-slate-300">{faq.answer}</p>
-                )}
+                  <div className="overflow-hidden">
+                    <p className="pb-5 pr-6 text-sm leading-7 text-slate-300">{faq.answer}</p>
+                  </div>
+                </div>
               </div>
             );
           })}

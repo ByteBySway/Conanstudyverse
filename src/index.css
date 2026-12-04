@@ -83,8 +83,55 @@
   background: rgba(139, 148, 255, 0.48);
 }
 
+/* Hardware-accelerated Astra-style scroll choreography (transform + opacity only: 60fps on every device) */
+.astra-motion-ready .astra-section {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.99);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform, opacity;
+}
+
+.astra-motion-ready .astra-section.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+.astra-motion-ready .astra-card {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.985);
+  transition:
+    transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) var(--astra-delay, 0ms),
+    opacity 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) var(--astra-delay, 0ms),
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+  will-change: transform, opacity;
+}
+
+.astra-motion-ready .astra-card.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .astra-motion-ready .astra-card.is-revealed:hover {
+    transform: translate3d(0, -4px, 0) scale(1.008);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
+  }
+
+  .astra-motion-ready .astra-section,
+  .astra-motion-ready .astra-card {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    will-change: auto !important;
   }
 }

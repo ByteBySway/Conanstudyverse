@@ -70,8 +70,8 @@ const SECURE_BACKEND_PLAN_CATALOG: readonly ConanPaidPlan[] = [
     name: 'Conan Plus (28 Days)',
     shortName: 'Plus (28 Days)',
     badge: 'Starter Pass',
-    priceInr: 50,
-    monthlyEffectiveInr: 50,
+    priceInr: 49,
+    monthlyEffectiveInr: 49,
     currency: 'INR',
     duration: {
       days: 28,
@@ -102,9 +102,9 @@ const SECURE_BACKEND_PLAN_CATALOG: readonly ConanPaidPlan[] = [
     tierFamily: 'Conan Plus',
     name: 'Conan Plus 3-Month Pack',
     shortName: 'Plus (3 Months)',
-    badge: 'Best Value · Save 50%',
-    priceInr: 75,
-    monthlyEffectiveInr: 25,
+    badge: '3-Month Term Pack',
+    priceInr: 149,
+    monthlyEffectiveInr: 50,
     currency: 'INR',
     duration: {
       days: 90,
@@ -122,7 +122,7 @@ const SECURE_BACKEND_PLAN_CATALOG: readonly ConanPaidPlan[] = [
     priorityRouting: true,
     highlights: [
       '20 AI study turns/day (450 turns across 90 days)',
-      'Just ₹25/month effective with Conan Auto + Core reasoning',
+      'Full 90-day term coverage with Conan Auto + Core reasoning',
       'Full image & study notes attachment analysis',
       'Single Google Pay / UPI payment — zero auto-debit',
     ],
@@ -136,7 +136,7 @@ const SECURE_BACKEND_PLAN_CATALOG: readonly ConanPaidPlan[] = [
     name: 'Conan Pro Annual',
     shortName: 'Pro (1 Year)',
     badge: 'Full Board Year Pass',
-    priceInr: 500,
+    priceInr: 599,
     currency: 'INR',
     duration: {
       days: 365,

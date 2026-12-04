@@ -8,6 +8,7 @@ interface ConanNavbarProps {
   onNavigatePage: (view: PublicPageView) => void;
   onNavigateToSection: (sectionId: string) => void;
   onOpenWorkspace?: () => void;
+  onOpenLearn?: () => void;
   isSignedIn?: boolean;
 }
 
@@ -16,6 +17,7 @@ export function ConanNavbar({
   onNavigatePage,
   onNavigateToSection,
   onOpenWorkspace,
+  onOpenLearn,
   isSignedIn = false,
 }: ConanNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -53,14 +55,30 @@ export function ConanNavbar({
           className="group inline-flex min-h-[44px] shrink-0 items-center gap-2.5 text-white whitespace-nowrap focus:outline-none"
           aria-label="CONAN AI home"
         >
-          <ConanLogoMark className="h-8 w-8 transition-transform duration-300 group-hover:scale-105" />
+          <ConanLogoMark className="h-8 w-8 transition-transform duration-150 group-hover:scale-105" />
           <span className="font-display text-base font-semibold tracking-[0.18em] text-white sm:text-lg">
             CONAN AI
           </span>
         </a>
 
-        {/* Zone 2: 4 Clean Single-Line Navigation Links */}
+        {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
+          <a
+            href="/learn"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              if (onOpenLearn) {
+                onOpenLearn();
+              } else {
+                window.history.pushState(null, '', '/learn');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }
+            }}
+            className="min-h-[44px] inline-flex items-center text-sm font-medium text-blue-300 transition-colors hover:text-white whitespace-nowrap shrink-0"
+          >
+            CONAN Learn
+          </a>
           <a
             href="/cbse-ai-tutor"
             onClick={(e) => {
@@ -144,6 +162,22 @@ export function ConanNavbar({
           className="border-t border-white/10 bg-[#010205]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
+            <a
+              href="/learn"
+              onClick={(e) => {
+                e.preventDefault();
+                setMobileMenuOpen(false);
+                if (onOpenLearn) {
+                  onOpenLearn();
+                } else {
+                  window.history.pushState(null, '', '/learn');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                }
+              }}
+              className="rounded-lg px-3 py-2.5 font-medium text-blue-300 hover:bg-white/[0.06] hover:text-white"
+            >
+              CONAN Learn (Interactive AI Teacher)
+            </a>
             <a
               href="/cbse-ai-tutor"
               onClick={(e) => {

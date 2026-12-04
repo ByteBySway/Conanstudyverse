@@ -338,6 +338,8 @@ export const ChatComposer = memo(
                   <img
                     src={attachment.previewUrl}
                     alt={attachment.name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                   />
                   <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">

@@ -6,7 +6,9 @@ export type SeoLandingSlug =
   | 'ai-homework-helper'
   | 'cbse-class-10-ai'
   | 'ai-pdf-solver'
-  | 'cbse-answer-evaluator';
+  | 'cbse-answer-evaluator'
+  | 'ncert-study-assistant'
+  | 'board-exam-preparation';
 
 export interface SeoLandingUseCase {
   title: string;
@@ -378,7 +380,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
     introHeading: 'Transparent Free Access Without Surprise Charges',
     introParagraphs: [
       'Many study apps hide every answer behind an immediate paywall or ask for recurring card mandates before you can test a single question. CONAN AI offers a genuine Free Starter tier: 8 daily AI study turns every day (including 2 Conan Core deep reasoning turns/day) across Classes 6–12 for ₹0 forever.',
-      'If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹50 for 28 days via Google Pay or PhonePe with zero auto-debit.',
+      'If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹49 for 28 days via Google Pay or PhonePe with zero auto-debit.',
     ],
     useCasesHeading: 'What Is Included in the Free Starter Tier',
     useCases: [
@@ -400,7 +402,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         title: 'Zero Hidden Subscriptions',
         detail:
-          'If you ever upgrade to a 28-day (₹50), 90-day (₹75), or 365-day (₹500) pass, it is a one-time UPI payment with zero auto-renewal.',
+          'If you ever upgrade to a 28-day (₹49), 90-day (₹149), or 365-day (₹599) pass, it is a one-time UPI payment with zero auto-renewal.',
       },
     ],
     examplesHeading: 'Ways Students Stretch Their Free Daily Turns',
@@ -672,7 +674,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'How much does the CBSE Class 10 AI tutor cost?',
         answer:
-          'You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹50 for 28 days (Conan Plus) with zero auto-debit.',
+          'You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹49 for 28 days (Conan Plus) with zero auto-debit.',
       },
     ],
     relatedSlugs: ['cbse-answer-evaluator', 'ai-pdf-solver', 'ai-study-assistant'],
@@ -715,7 +717,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         title: 'Downloadable HD Visual Notes PNG Studio',
         detail:
-          'On Conan Plus (₹50 / 28 days) and Conan Pro passes, export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.',
+          'On Conan Plus (₹49 / 28 days) and Conan Pro passes, export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.',
       },
     ],
     examplesHeading: 'Practical PDF & Notes Study Workflows',
@@ -772,7 +774,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Can CONAN AI create visual study notes from my chapter or photo?',
         answer:
-          'Yes. Every user can generate structured text revision notes and formula tables in chat, and Conan Plus (₹50 / 28 days) and Conan Pro users also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.',
+          'Yes. Every user can generate structured text revision notes and formula tables in chat, and Conan Plus (₹49 / 28 days) and Conan Pro users also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.',
       },
       {
         question: 'Does photo and screenshot uploading work on the Free Starter plan?',
@@ -885,7 +887,217 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
           'You can check practice answers across Science (Physics, Chemistry, Biology), Mathematics, Social Science (History, Geography, Civics, Economics), English writing formats, Accountancy, and Computer Science (Python & SQL) for Classes 6–12.',
       },
     ],
-    relatedSlugs: ['cbse-class-10-ai', 'ai-homework-helper', 'ai-pdf-solver'],
+    relatedSlugs: ['cbse-class-10-ai', 'board-exam-preparation', 'ncert-study-assistant'],
+  },
+  {
+    slug: 'ncert-study-assistant',
+    navLabel: 'NCERT Study Assistant',
+    seoTitle: 'NCERT Study Assistant for Classes 6–12 — CONAN AI',
+    seoDescription:
+      'Explain NCERT chapters, in-text questions, back exercises & Exemplar problems step by step with CONAN AI for Classes 6–12 in English, Hindi, and Hinglish.',
+    keywords:
+      'NCERT study assistant, AI explain NCERT chapters, NCERT Maths solutions AI, NCERT Science chapter summary, NCERT Exemplar helper, CONAN AI NCERT',
+    heroHeading: 'NCERT Study Assistant — Chapter-by-Chapter AI Help',
+    heroSubtitle:
+      'Break down NCERT textbook paragraphs, in-text activities, back-exercise numericals, and NCERT Exemplar problems across Classes 6 to 12 in English, Hindi, or Hinglish.',
+    metaTag: 'NCERT Classes 6–12 · Chapter & Exercise Clarity',
+    ctaLabel: 'Open NCERT Study Workspace',
+    introHeading: 'Can AI Explain NCERT Chapters Line by Line?',
+    introParagraphs: [
+      'Most CBSE board exam questions and foundation NEET/JEE concepts are drawn directly from NCERT textbook wording, boxed activities, diagrams, and back exercises. Yet reading a dense chapter on Carbon and Its Compounds, Electrostatics, or Constitutional Design alone often leaves small conceptual gaps that show up in exams.',
+      'CONAN AI works as a dedicated NCERT study assistant for Classes 6 to 12. Instead of giving generic internet summaries, it explains each NCERT chapter in clear classroom language, states the exact governing formula or definition, walks through in-text and back-exercise problems step by step, and flags common NCERT exam traps.',
+    ],
+    useCasesHeading: 'How Students Use CONAN AI for NCERT Study Assistance',
+    useCases: [
+      {
+        title: 'NCERT Chapter Explanations in Plain Language',
+        detail:
+          'Turn difficult NCERT Science, Maths, Social Science, Economics, or English chapters into structured section-wise explanations in English, Hindi, or Hinglish.',
+      },
+      {
+        title: 'In-Text & Back-Exercise Step-by-Step Solutions',
+        detail:
+          'Follow every algebraic manipulation, chemical balancing step, SI unit conversion, and geometric proof reason without skipped intermediate lines.',
+      },
+      {
+        title: 'NCERT Exemplar & Competency Practice',
+        detail:
+          'Practice higher-order NCERT Exemplar MCQs, Assertion–Reason pairs, and case-study passages after finishing the main textbook exercise.',
+      },
+      {
+        title: 'Diagram, Formula & Key-Term Revision Sheets',
+        detail:
+          'Extract essential NCERT definitions, balanced equations, ray-diagram sign conventions, and chapter formulas into crisp pre-test checklists.',
+      },
+    ],
+    examplesHeading: 'Real NCERT Study Questions Students Ask CONAN AI',
+    examples: [
+      {
+        label: 'NCERT Science Concept Breakdown',
+        studentPrompt:
+          'Explain NCERT Class 10 Science Chapter "Light — Reflection and Refraction" mirror formula and New Cartesian sign convention with one solved numerical.',
+        howConanHelps:
+          'States the sign rules for u, v, and f clearly, derives how magnification indicates real vs. virtual images, and solves a complete NCERT-pattern numerical with SI units.',
+      },
+      {
+        label: 'NCERT Maths Proof & Exercise Help',
+        studentPrompt:
+          'Explain Basic Proportionality Theorem (Thales Theorem) from NCERT Class 10 Triangles with Given, To Prove, Construction, and Proof.',
+        howConanHelps:
+          'Presents the exact CBSE-expected proof structure with area-ratio reasoning so students can write full-mark geometry proofs cleanly.',
+      },
+      {
+        label: 'NCERT Biology & SST Key-Point Mapping',
+        studentPrompt:
+          'Summarize NCERT Class 9 "The Fundamental Unit of Life" cell organelles in a quick comparison table for exam revision.',
+        howConanHelps:
+          'Organizes mitochondria, plastids, ER, Golgi apparatus, lysosomes, and vacuoles by structure and NCERT function for fast memorization.',
+      },
+    ],
+    workflowHeading: 'How to Master Any NCERT Chapter with CONAN AI',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Select Your Class (6–12) & Board Once',
+        detail:
+          'Set your grade inside CONAN AI so every chapter explanation stays matched to your NCERT textbook depth.',
+      },
+      {
+        step: '02',
+        title: 'Ask by Chapter Topic, Voice, or Textbook Photo',
+        detail:
+          'Type a concept doubt, speak a question aloud with Voice-to-Text, or upload a photo of a tough NCERT exercise sum.',
+      },
+      {
+        step: '03',
+        title: 'Verify Concepts & Practice Exam Questions',
+        detail:
+          'Ask for 5 quick NCERT-aligned practice questions after each topic and cross-check key definitions against your printed textbook.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Can CONAN AI explain NCERT chapters for Classes 6 to 12?',
+        answer:
+          'Yes. CONAN AI explains NCERT concepts, formulas, diagrams, and exercise problems across Classes 6 to 12 in Mathematics, Physics, Chemistry, Biology, Social Science, Economics, English, and Computer Science.',
+      },
+      {
+        question: 'Does CONAN AI help with NCERT Exemplar problems as well?',
+        answer:
+          'Yes. Students can ask for step-by-step solutions and conceptual hints for NCERT Exemplar multiple-choice, short-answer, and long-answer questions.',
+      },
+      {
+        question: 'Should I still keep my prescribed NCERT textbook alongside CONAN AI?',
+        answer:
+          'Yes. CONAN AI is an independent study companion designed to clarify NCERT chapters and numericals—students should always keep their official NCERT textbooks and teacher notes as primary exam references.',
+      },
+    ],
+    relatedSlugs: ['cbse-class-10-ai', 'board-exam-preparation', 'ai-homework-helper'],
+  },
+  {
+    slug: 'board-exam-preparation',
+    navLabel: 'Board Exam Preparation',
+    seoTitle: 'Board Exam Preparation & Study Productivity AI — CONAN AI',
+    seoDescription:
+      'Prepare for CBSE Class 10 & 12 board exams with CONAN AI. Marking-scheme answers, chapter revision plans, active recall drills, and student productivity tools.',
+    keywords:
+      'board exam preparation AI, how to prepare for board exams using AI, CBSE Class 10 board exam strategy, CBSE Class 12 revision plan, student productivity AI India, CONAN AI',
+    heroHeading: 'Board Exam Preparation & Student Productivity with AI',
+    heroSubtitle:
+      'Turn stressful pre-board weeks into calm, structured daily study sessions—marking-scheme answer practice, active recall quizzes, formula revision, and distraction-free focus for Class 10 and Class 12 students.',
+    metaTag: 'Class 10 & 12 Boards · Revision & Productivity',
+    ctaLabel: 'Start Board Exam Prep Free',
+    introHeading: 'How Students Can Prepare for Board Exams Using AI Effectively',
+    introParagraphs: [
+      'Scoring well in CBSE, ICSE, or State Board exams is rarely about reading the same chapter five times passively—it comes from clearing lingering doubts quickly, practicing timed marking-scheme answers, spotting recurring sign or unit mistakes, and revising high-weightage NCERT chapters consistently.',
+      'CONAN AI combines syllabus-aligned doubt solving with practical student productivity habits: build a realistic chapter-by-chapter revision timetable, drill 1-mark MCQs and 4-mark case studies, check written 3-mark and 5-mark answers for missing keywords, and convert dense chapters into clean visual revision notes.',
+    ],
+    useCasesHeading: 'Board Exam & Student Productivity Workflows in CONAN AI',
+    useCases: [
+      {
+        title: 'Structured Marking-Scheme Practice (1M–5M)',
+        detail:
+          'Practice CBSE-style 1-mark MCQs, Assertion–Reason questions, 2-mark VSA, 3-mark SA, 4-mark case-based passages, and 5-mark structured long answers.',
+      },
+      {
+        title: 'Personalized Chapter Revision Schedules',
+        detail:
+          'Generate realistic daily and weekly revision blocks around your school timetable, weak chapters, and upcoming pre-board or final board dates.',
+      },
+      {
+        title: 'Active Recall & Mistake-Log Drilling',
+        detail:
+          'Ask CONAN AI to quiz you immediately after studying a chapter and diagnose why a numerical step, chemical equation, or proof went wrong.',
+      },
+      {
+        title: 'Faster Note-Making & Formula Consolidation',
+        detail:
+          'Save hours of manual rewriting by turning chapters into concise formula sheets, comparison tables, and downloadable HD Visual Revision Notes.',
+      },
+    ],
+    examplesHeading: 'Board Exam & Productivity Prompts You Can Use Today',
+    examples: [
+      {
+        label: '14-Day Pre-Board Revision Planner',
+        studentPrompt:
+          'Create a realistic 14-day Class 10 CBSE revision timetable for Maths and Science with 3 hours per evening, prioritizing Trigonometry, Electricity, Light, and Carbon Compounds.',
+        howConanHelps:
+          'Balances high-weightage chapters with short active-recall tests and sample-paper practice slots so students stay consistent without burnout.',
+      },
+      {
+        label: 'Competency & Case-Study Drill',
+        studentPrompt:
+          'Give me two 4-mark CBSE Class 12 Physics case-study questions on Ray Optics with sub-parts, then check my answers step by step.',
+        howConanHelps:
+          'Generates realistic competency passages, waits for the student attempt, and reviews each sub-part against NCERT principles and sign conventions.',
+      },
+      {
+        label: 'Last-Minute Formula & Trap Audit',
+        studentPrompt:
+          'List the top 10 mistakes Class 10 students make in Quadratic Equations, Electricity, and Chemical Reactions numericals and how to avoid them.',
+        howConanHelps:
+          'Highlights discriminant sign checks, SI unit conversions (mA to A, cm to m), and balancing physical states in one crisp checklist.',
+      },
+    ],
+    workflowHeading: 'A 3-Step Daily Board Exam Study Loop',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Clear Chapter Doubts Immediately',
+        detail:
+          'Do not let a single confusing derivation or numerical stall your evening session—resolve it in minutes by text, voice, or photo.',
+      },
+      {
+        step: '02',
+        title: 'Write & Self-Evaluate Exam Answers',
+        detail:
+          'Attempt 3-mark and 5-mark questions on paper, then use CONAN AI to check for missing NCERT keywords, formulas, and units.',
+      },
+      {
+        step: '03',
+        title: 'Lock In Retention with Active Recall',
+        detail:
+          'Close each study block with a 5-question rapid quiz or a one-page formula recap so concepts stay sharp until exam day.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'How can students prepare for board exams using AI without becoming dependent on it?',
+        answer:
+          'Use AI as a study coach rather than a shortcut: read your NCERT chapter first, attempt exercises on paper yourself, and use CONAN AI to clarify stuck steps, test your recall with quizzes, and audit written answers for missing marking-scheme points.',
+      },
+      {
+        question: 'Can CONAN AI help both Class 10 and Class 12 board exam students?',
+        answer:
+          'Yes. CONAN AI supports Class 10 Boards (Maths Standard/Basic, Science, Social Science, English) and Class 12 Boards (Physics, Chemistry, Maths, Biology, Economics, Accountancy, Computer Science Python/SQL, and English).',
+      },
+      {
+        question: 'How does CONAN AI improve daily student productivity?',
+        answer:
+          'It cuts hours spent searching scattered videos for one stuck step, builds structured chapter revision schedules, formats clean formula recaps, and keeps all subject doubts organized in a distraction-free private workspace.',
+      },
+    ],
+    relatedSlugs: ['cbse-class-10-ai', 'cbse-answer-evaluator', 'ncert-study-assistant'],
   },
 ];
 

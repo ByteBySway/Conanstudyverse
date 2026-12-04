@@ -1,22 +1,10 @@
 import {
   clearModelCooldown,
+  getSharedGenAiClient,
   isTransientOverloadError,
   markModelOverloaded,
   orderCandidateModels,
 } from './aiRouter.js';
-
-let cachedGenAiModule = undefined;
-
-async function loadGenAiSdk() {
-  if (cachedGenAiModule !== undefined) return cachedGenAiModule;
-  try {
-    cachedGenAiModule = await import('@google/genai');
-    return cachedGenAiModule;
-  } catch {
-    cachedGenAiModule = null;
-    return null;
-  }
-}
 
 const VOICE_REFINER_MODEL_ID = 'gemini-3.1-flash-lite';
 
@@ -70,20 +58,11 @@ export async function refineVoiceWording({
   }
 
   const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
-  const sdk = apiKey ? await loadGenAiSdk() : null;
-  if (!apiKey || !sdk?.GoogleGenAI) {
+  const { sdk, ai } = apiKey ? await getSharedGenAiClient(apiKey) : { sdk: null, ai: null };
+  if (!apiKey || !ai || !sdk) {
     const fallback = localFallbackCleanup(raw);
     return { refinedText: fallback, correctionsMade: fallback !== raw, usedAi: false };
   }
-
-  const ai = new sdk.GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
 
   const schema = {
     type: sdk.Type?.OBJECT || 'OBJECT',
@@ -121,7 +100,7 @@ export async function refineVoiceWording({
         config: {
           systemInstruction: VOICE_REFINER_SYSTEM_INSTRUCTION,
           maxOutputTokens: 1024,
-          abortSignal: AbortSignal.timeout(6500),
+          abortSignal: AbortSignal.timeout(4200),
           responseMimeType: 'application/json',
           responseSchema: schema,
           ...(sdk.ThinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),

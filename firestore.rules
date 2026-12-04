@@ -2155,5 +2155,415 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isAdmin() && isValidId(logId);
     }
+
+    // --- CONAN PLAY (KALINGA) VALIDATION BLUEPRINTS ---
+    function isValidKalingaCharacter(charId) {
+      return charId in ['arjun', 'agni', 'vajra', 'kalinga'];
+    }
+
+    function isValidKalingaMap(mapId) {
+      return mapId in ['temple_courtyard', 'royal_fortress', 'celestial_city', 'coastal_kingdom'];
+    }
+
+    function isValidConanId(conanId) {
+      return conanId is string && conanId.size() == 12 && conanId.matches('^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
+
+    function isValidConanPlayProfile(data) {
+      return data.keys().hasAll([
+          'userId', 'conanId', 'displayName', 'title', 'firepower', 'matchesPlayed',
+          'wins', 'kills', 'deaths', 'assists', 'headshots', 'equippedCharacter',
+          'equippedSkins', 'unlockedSkins', 'verificationSignature', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'conanId', 'displayName', 'title', 'firepower', 'matchesPlayed',
+          'wins', 'kills', 'deaths', 'assists', 'headshots', 'equippedCharacter',
+          'equippedSkins', 'unlockedSkins', 'verificationSignature', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isValidConanId(data.conanId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 40
+        && data.firepower is number && data.firepower >= 0 && data.firepower <= 250000
+        && data.matchesPlayed is number && data.matchesPlayed >= 0 && data.matchesPlayed <= 50000
+        && data.wins is number && data.wins >= 0 && data.wins <= data.matchesPlayed
+        && data.kills is number && data.kills >= 0 && data.kills <= 500000
+        && data.deaths is number && data.deaths >= 0 && data.deaths <= 500000
+        && data.assists is number && data.assists >= 0 && data.assists <= 500000
+        && data.headshots is number && data.headshots >= 0 && data.headshots <= data.kills
+        && isValidKalingaCharacter(data.equippedCharacter)
+        && data.equippedSkins is map
+        && data.equippedSkins.keys().hasAll(['arjun', 'agni', 'vajra', 'kalinga'])
+        && data.equippedSkins.keys().hasOnly(['arjun', 'agni', 'vajra', 'kalinga'])
+        && data.equippedSkins.arjun is string && data.equippedSkins.arjun.size() <= 40
+        && data.equippedSkins.agni is string && data.equippedSkins.agni.size() <= 40
+        && data.equippedSkins.vajra is string && data.equippedSkins.vajra.size() <= 40
+        && data.equippedSkins.kalinga is string && data.equippedSkins.kalinga.size() <= 40
+        && data.unlockedSkins is list && data.unlockedSkins.size() >= 4 && data.unlockedSkins.size() <= 24
+        && data.verificationSignature is string && data.verificationSignature.size() >= 20 && data.verificationSignature.size() <= 512
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanPlayMatch(data) {
+      return data.keys().hasAll([
+          'id', 'matchId', 'userId', 'conanId', 'displayName', 'mapId', 'mode',
+          'characterId', 'team', 'outcome', 'isMvp', 'kills', 'deaths', 'assists',
+          'headshots', 'damageDealt', 'teamScore', 'enemyScore', 'durationSec',
+          'fpEarned', 'verificationSignature', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'matchId', 'userId', 'conanId', 'displayName', 'mapId', 'mode',
+          'characterId', 'team', 'outcome', 'isMvp', 'kills', 'deaths', 'assists',
+          'headshots', 'damageDealt', 'teamScore', 'enemyScore', 'durationSec',
+          'fpEarned', 'verificationSignature', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.matchId)
+        && isValidId(data.userId)
+        && isValidConanId(data.conanId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && isValidKalingaMap(data.mapId)
+        && data.mode in ['quick', 'solo', 'custom']
+        && isValidKalingaCharacter(data.characterId)
+        && data.team in ['surya', 'chandra']
+        && data.outcome in ['victory', 'defeat', 'draw']
+        && data.isMvp is bool
+        && data.kills is number && data.kills >= 0 && data.kills <= 60
+        && data.deaths is number && data.deaths >= 0 && data.deaths <= 60
+        && data.assists is number && data.assists >= 0 && data.assists <= 60
+        && data.headshots is number && data.headshots >= 0 && data.headshots <= data.kills
+        && data.damageDealt is number && data.damageDealt >= 0 && data.damageDealt <= 50000
+        && data.teamScore is number && data.teamScore >= 0 && data.teamScore <= 50
+        && data.enemyScore is number && data.enemyScore >= 0 && data.enemyScore <= 50
+        && data.durationSec is number && data.durationSec >= 10 && data.durationSec <= 600
+        && data.fpEarned is number && data.fpEarned >= 25 && data.fpEarned <= 950
+        && data.verificationSignature is string && data.verificationSignature.size() >= 20 && data.verificationSignature.size() <= 512
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConanPlayLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'userId', 'conanId', 'displayName', 'title', 'firepower', 'matchesPlayed',
+          'wins', 'kills', 'deaths', 'equippedCharacter', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'conanId', 'displayName', 'title', 'firepower', 'matchesPlayed',
+          'wins', 'kills', 'deaths', 'equippedCharacter', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isValidConanId(data.conanId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 40
+        && data.firepower is number && data.firepower >= 0 && data.firepower <= 250000
+        && data.matchesPlayed is number && data.matchesPlayed >= 0 && data.matchesPlayed <= 50000
+        && data.wins is number && data.wins >= 0 && data.wins <= data.matchesPlayed
+        && data.kills is number && data.kills >= 0 && data.kills <= 500000
+        && data.deaths is number && data.deaths >= 0 && data.deaths <= 500000
+        && isValidKalingaCharacter(data.equippedCharacter)
+        && data.updatedAt is timestamp;
+    }
+
+    match /conan_play_profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidConanPlayProfile(incoming())
+        && incoming().userId == userId
+        && incoming().firepower == 0
+        && incoming().matchesPlayed == 0
+        && incoming().wins == 0
+        && incoming().kills == 0
+        && incoming().deaths == 0
+        && incoming().assists == 0
+        && incoming().headshots == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidConanPlayProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().conanId == existing().conanId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().firepower >= existing().firepower
+        && incoming().firepower <= existing().firepower + 950
+        && incoming().matchesPlayed >= existing().matchesPlayed
+        && incoming().matchesPlayed <= existing().matchesPlayed + 1
+        && incoming().wins >= existing().wins
+        && incoming().wins <= existing().wins + 1
+        && incoming().kills >= existing().kills
+        && incoming().kills <= existing().kills + 60
+        && incoming().deaths >= existing().deaths
+        && incoming().deaths <= existing().deaths + 60
+        && incoming().assists >= existing().assists
+        && incoming().assists <= existing().assists + 60
+        && incoming().headshots >= existing().headshots
+        && incoming().headshots <= existing().headshots + 60;
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /conan_play_matches/{matchRecordId} {
+      allow get: if isSignedIn() && isValidId(matchRecordId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(matchRecordId)
+        && isValidConanPlayMatch(incoming())
+        && incoming().id == matchRecordId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(matchRecordId);
+    }
+
+    match /conan_play_leaderboard/{userId} {
+      allow get, list: if true;
+
+      allow create, update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidConanPlayLeaderboardEntry(incoming())
+        && incoming().userId == userId
+        && incoming().updatedAt == request.time
+        && incoming().firepower == getAfter(/databases/$(database)/documents/conan_play_profiles/$(userId)).data.firepower
+        && incoming().conanId == getAfter(/databases/$(database)/documents/conan_play_profiles/$(userId)).data.conanId;
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- KALINGA ACTION RPG (PHASE 01) CHARACTER STUDIO ---
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidKalingaRpgPlayerId(pid) {
+      return pid is string && pid.size() == 14 && pid.matches('^KLG-P-[A-Z0-9]{8}$');
+    }
+
+    function isValidKalingaRpgCustomization(c) {
+      return c is map
+        && c.keys().hasAll([
+          'conceptId', 'faceStructure', 'eyeShape', 'eyebrowStyle', 'skinToneHex',
+          'eyeColorHex', 'expression', 'facialMark', 'hairStyle', 'hairColorHex',
+          'costumeSet', 'lowerGarment', 'patternMotif',
+          'showShoulderArmour', 'showArmGuards', 'showWaistBelt', 'showOrnaments'
+        ])
+        && c.keys().hasOnly([
+          'conceptId', 'faceStructure', 'eyeShape', 'eyebrowStyle', 'skinToneHex',
+          'eyeColorHex', 'expression', 'facialMark', 'hairStyle', 'hairColorHex',
+          'costumeSet', 'lowerGarment', 'patternMotif',
+          'showShoulderArmour', 'showArmGuards', 'showWaistBelt', 'showOrnaments'
+        ])
+        && c.conceptId in ['starter_hero', 'royal_warrior', 'fire_warrior', 'shadow_warrior', 'divine_guardian']
+        && c.faceStructure in ['sculpted_heroic', 'regal_oval', 'sharp_angular', 'broad_warrior']
+        && c.eyeShape in ['almond_focused', 'wide_noble', 'narrow_intense', 'hooded_calm']
+        && c.eyebrowStyle in ['arched_royal', 'thick_determined', 'angled_fierce', 'refined_straight']
+        && isValidHexColor(c.skinToneHex)
+        && isValidHexColor(c.eyeColorHex)
+        && c.expression in ['calm_confident', 'fierce_resolve', 'serene_focus', 'noble_smile', 'battle_grit']
+        && c.facialMark in ['none', 'tilak_crimson', 'gold_brow_crest', 'cheek_scar', 'ash_warrior_bands', 'sunburst_mark']
+        && c.hairStyle in ['warrior_topknot', 'long_flowing', 'short_tapered', 'tied_ponytail', 'royal_crown_locks']
+        && isValidHexColor(c.hairColorHex)
+        && c.costumeSet in ['starter_vanguard', 'royal_armour', 'fire_regalia', 'shadow_garb', 'guardian_vestments']
+        && c.lowerGarment in ['dhoti_pleated', 'armoured_tassets', 'agile_wraps']
+        && c.patternMotif in ['konark_lotus', 'royal_paisley', 'geometric_chakra', 'flame_filigree']
+        && c.showShoulderArmour is bool
+        && c.showArmGuards is bool
+        && c.showWaistBelt is bool
+        && c.showOrnaments is bool;
+    }
+
+    function isValidKalingaRpgStarterAttributes(a) {
+      return a is map
+        && a.keys().hasAll([
+          'level', 'health', 'maxHealth', 'stamina', 'strength', 'agility', 'focus', 'posture', 'starterWeaponName'
+        ])
+        && a.keys().hasOnly([
+          'level', 'health', 'maxHealth', 'stamina', 'strength', 'agility', 'focus', 'posture', 'starterWeaponName'
+        ])
+        && a.level == 1
+        && a.health == 120
+        && a.maxHealth == 120
+        && a.stamina == 100
+        && a.strength == 14
+        && a.agility == 12
+        && a.focus == 10
+        && a.posture == 15
+        && a.starterWeaponName is string && a.starterWeaponName.size() >= 3 && a.starterWeaponName.size() <= 60;
+    }
+
+    function isValidKalingaRpgCharacter(data) {
+      return data.keys().hasAll([
+          'userId', 'playerId', 'displayName', 'customization', 'attributes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'playerId', 'displayName', 'customization', 'attributes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && isValidKalingaRpgPlayerId(data.playerId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+        && isValidKalingaRpgCustomization(data.customization)
+        && isValidKalingaRpgStarterAttributes(data.attributes)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /kalinga_rpg_characters/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidKalingaRpgCharacter(incoming())
+        && incoming().userId == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidKalingaRpgCharacter(incoming())
+        && incoming().userId == existing().userId
+        && incoming().playerId == existing().playerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- KALINGA 2D FIGHTING RPG PROFILES & VERIFIED ARENA LEADERBOARD ---
+    function isValidKalinga2DPlayerId(pid) {
+      return pid is string && pid.size() >= 8 && pid.size() <= 32 && pid.matches('^KLG-[A-Z0-9]{4,12}$');
+    }
+
+    function isValidKalinga2DEquipped(eq) {
+      return eq is map
+        && eq.keys().hasAll(['weaponId', 'armorId', 'helmId', 'astraId'])
+        && eq.keys().hasOnly(['weaponId', 'armorId', 'helmId', 'astraId'])
+        && isValidId(eq.weaponId)
+        && isValidId(eq.armorId)
+        && isValidId(eq.helmId)
+        && isValidId(eq.astraId);
+    }
+
+    function isValidKalinga2DAppearance(ap) {
+      return ap is map
+        && ap.keys().hasAll(['skinTone', 'hairStyle', 'hairColor', 'dyePaletteId', 'foreheadMark'])
+        && ap.keys().hasOnly(['skinTone', 'hairStyle', 'hairColor', 'dyePaletteId', 'foreheadMark'])
+        && isValidHexColor(ap.skinTone)
+        && ap.hairStyle in ['topknot', 'flowing', 'braided', 'short']
+        && isValidHexColor(ap.hairColor)
+        && isValidId(ap.dyePaletteId)
+        && ap.foreheadMark in ['tilak_gold', 'crescent', 'band', 'none'];
+    }
+
+    function isValidKalinga2DProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'playerId', 'warriorName', 'title', 'school', 'level', 'xp',
+          'mudra', 'shaktiShards', 'arenaRating', 'wins', 'losses', 'winStreak',
+          'bestCombo', 'totalParries', 'highestChapterCleared', 'clearedNodeIds',
+          'equipped', 'ownedGear', 'appearance', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'playerId', 'warriorName', 'title', 'school', 'level', 'xp',
+          'mudra', 'shaktiShards', 'arenaRating', 'wins', 'losses', 'winStreak',
+          'bestCombo', 'totalParries', 'highestChapterCleared', 'clearedNodeIds',
+          'equipped', 'ownedGear', 'appearance', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidKalinga2DPlayerId(data.playerId)
+        && data.warriorName is string && data.warriorName.size() >= 1 && data.warriorName.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 48
+        && data.school in ['surya', 'vayu', 'agni']
+        && data.level is number && data.level >= 1 && data.level <= 50
+        && data.xp is number && data.xp >= 0 && data.xp <= 500000
+        && data.mudra is number && data.mudra >= 0 && data.mudra <= 9999999
+        && data.shaktiShards is number && data.shaktiShards >= 0 && data.shaktiShards <= 999999
+        && data.arenaRating is number && data.arenaRating >= 800 && data.arenaRating <= 3500
+        && data.wins is number && data.wins >= 0 && data.wins <= 100000
+        && data.losses is number && data.losses >= 0 && data.losses <= 100000
+        && data.winStreak is number && data.winStreak >= 0 && data.winStreak <= 500
+        && data.bestCombo is number && data.bestCombo >= 0 && data.bestCombo <= 99
+        && data.totalParries is number && data.totalParries >= 0 && data.totalParries <= 100000
+        && data.highestChapterCleared is number && data.highestChapterCleared >= 0 && data.highestChapterCleared <= 7
+        && data.clearedNodeIds is list && data.clearedNodeIds.size() <= 40
+        && (data.clearedNodeIds.size() == 0 || data.clearedNodeIds[0] is string)
+        && isValidKalinga2DEquipped(data.equipped)
+        && data.ownedGear is list && data.ownedGear.size() >= 1 && data.ownedGear.size() <= 60
+        && data.ownedGear[0] is map
+        && isValidKalinga2DAppearance(data.appearance)
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidKalinga2DLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'playerId', 'warriorName', 'title', 'school', 'arenaRating',
+          'combatPower', 'highestChapter', 'wins', 'winStreak', 'verificationSignature',
+          'updatedAtIso', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'playerId', 'warriorName', 'title', 'school', 'arenaRating',
+          'combatPower', 'highestChapter', 'wins', 'winStreak', 'verificationSignature',
+          'updatedAtIso', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidKalinga2DPlayerId(data.playerId)
+        && data.warriorName is string && data.warriorName.size() >= 1 && data.warriorName.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 48
+        && data.school in ['surya', 'vayu', 'agni']
+        && data.arenaRating is number && data.arenaRating >= 800 && data.arenaRating <= 3500
+        && data.combatPower is number && data.combatPower >= 100 && data.combatPower <= 9999
+        && data.highestChapter is number && data.highestChapter >= 0 && data.highestChapter <= 7
+        && data.wins is number && data.wins >= 0 && data.wins <= 100000
+        && data.winStreak is number && data.winStreak >= 0 && data.winStreak <= 500
+        && data.verificationSignature is string && data.verificationSignature.size() >= 10 && data.verificationSignature.size() <= 128
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    match /kalinga_2d_profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidKalinga2DProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidKalinga2DProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().playerId == existing().playerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().arenaRating <= existing().arenaRating + 45
+        && incoming().wins <= existing().wins + 1
+        && incoming().losses <= existing().losses + 1;
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /kalinga_2d_leaderboard/{userId} {
+      allow get, list: if true;
+
+      allow create, update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidKalinga2DLeaderboardEntry(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time
+        && incoming().arenaRating == getAfter(/databases/$(database)/documents/kalinga_2d_profiles/$(userId)).data.arenaRating
+        && incoming().playerId == getAfter(/databases/$(database)/documents/kalinga_2d_profiles/$(userId)).data.playerId;
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
   }
 }

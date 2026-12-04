@@ -184,9 +184,9 @@ export function AuthScreen({ onBackToHome, onAuthenticated, onNavigatePage }: Au
 
       <main className="relative z-10 mx-auto my-8 w-full max-w-md">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
           className="rounded-3xl border border-white/12 bg-[#0b0e17]/95 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
         >
           <div className="text-center">

@@ -2,23 +2,11 @@ import { retrieveCurriculumContext } from './curriculumKnowledgeBase.js';
 import { calculateGeminiRequestCost } from './pricingAndModels.js';
 import {
   clearModelCooldown,
+  getSharedGenAiClient,
   isTransientOverloadError,
   markModelOverloaded,
   orderCandidateModels,
 } from './aiRouter.js';
-
-let cachedGenAiModule = undefined;
-
-async function loadGenAiSdk() {
-  if (cachedGenAiModule !== undefined) return cachedGenAiModule;
-  try {
-    cachedGenAiModule = await import('@google/genai');
-    return cachedGenAiModule;
-  } catch {
-    cachedGenAiModule = null;
-    return null;
-  }
-}
 
 const VISUAL_NOTES_MODEL_ID = 'gemini-4-hydrogen';
 
@@ -222,7 +210,7 @@ export async function generateVisualNotesSheet(params) {
     : VISUAL_NOTES_SYSTEM_INSTRUCTION;
 
   const contents = [{ role: 'user', parts }];
-  const sdk = await loadGenAiSdk();
+  const { sdk, ai } = await getSharedGenAiClient(apiKey);
 
   const candidateModels = orderCandidateModels(VISUAL_NOTES_MODEL_ID);
   let rawText = '';
@@ -231,17 +219,6 @@ export async function generateVisualNotesSheet(params) {
   let thoughtsTokens = 0;
   let modelUsed = candidateModels[0];
   let lastError = null;
-
-  const ai = sdk?.GoogleGenAI
-    ? new sdk.GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      })
-    : null;
 
   for (const candidateModel of candidateModels) {
     try {
@@ -253,9 +230,9 @@ export async function generateVisualNotesSheet(params) {
             systemInstruction: groundedSystemInstruction,
             responseMimeType: 'application/json',
             maxOutputTokens: 6144,
-            abortSignal: AbortSignal.timeout(35_000),
+            abortSignal: AbortSignal.timeout(30_000),
             thinkingConfig: {
-              thinkingLevel: sdk.ThinkingLevel?.MEDIUM ?? 'MEDIUM',
+              thinkingLevel: sdk?.ThinkingLevel?.LOW ?? 'LOW',
             },
           },
         });
@@ -279,10 +256,10 @@ export async function generateVisualNotesSheet(params) {
             generationConfig: {
               responseMimeType: 'application/json',
               maxOutputTokens: 6144,
-              thinkingConfig: { thinkingLevel: 'MEDIUM' },
+              thinkingConfig: { thinkingLevel: 'LOW' },
             },
           }),
-          signal: AbortSignal.timeout(35_000),
+          signal: AbortSignal.timeout(30_000),
         });
 
         if (!restRes.ok) {

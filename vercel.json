@@ -21,7 +21,7 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
-        { "key": "Permissions-Policy", "value": "microphone=(self), camera=(), geolocation=(), usb=()" },
+        { "key": "Permissions-Policy", "value": "microphone=(self), camera=(self), geolocation=(), usb=()" },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }
       ]
     },
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "source": "/(og-card\\.jpg|favicon\\.ico)",
+      "source": "/(og-card\\.jpg|favicon\\.ico|conan-logo\\.webp|conan-logo-192\\.png)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }
       ]
@@ -112,7 +112,32 @@
       ],
       "destination": "https://conanstudy.co.in/:path*",
       "permanent": true
-    }
+    },
+    { "source": "/about-us", "destination": "/about", "permanent": true },
+    { "source": "/privacy", "destination": "/privacy-policy", "permanent": true },
+    { "source": "/dpdp", "destination": "/dpdp-compliance", "permanent": true },
+    { "source": "/terms-of-service", "destination": "/terms", "permanent": true },
+    { "source": "/contact-us", "destination": "/contact", "permanent": true },
+    { "source": "/cbse", "destination": "/cbse-ai-tutor", "permanent": true },
+    { "source": "/ncert", "destination": "/ncert-study-assistant", "permanent": true },
+    { "source": "/ncert-study", "destination": "/ncert-study-assistant", "permanent": true },
+    { "source": "/board-exam-prep", "destination": "/board-exam-preparation", "permanent": true },
+    { "source": "/board-exams", "destination": "/board-exam-preparation", "permanent": true },
+    { "source": "/class-6", "destination": "/class-6-cbse", "permanent": true },
+    { "source": "/class-7", "destination": "/class-7-cbse", "permanent": true },
+    { "source": "/class-8", "destination": "/class-8-cbse", "permanent": true },
+    { "source": "/class-9", "destination": "/class-9-cbse", "permanent": true },
+    { "source": "/class-10", "destination": "/class-10-cbse", "permanent": true },
+    { "source": "/class-11", "destination": "/class-11-cbse", "permanent": true },
+    { "source": "/class-12", "destination": "/class-12-cbse", "permanent": true },
+    { "source": "/cbse-class-6", "destination": "/class-6-cbse", "permanent": true },
+    { "source": "/cbse-class-7", "destination": "/class-7-cbse", "permanent": true },
+    { "source": "/cbse-class-8", "destination": "/class-8-cbse", "permanent": true },
+    { "source": "/cbse-class-9", "destination": "/class-9-cbse", "permanent": true },
+    { "source": "/cbse-class-10", "destination": "/class-10-cbse", "permanent": true },
+    { "source": "/cbse-class-11", "destination": "/class-11-cbse", "permanent": true },
+    { "source": "/cbse-class-12", "destination": "/class-12-cbse", "permanent": true },
+    { "source": "/conan-learn", "destination": "/learn", "permanent": true }
   ],
   "rewrites": [
     {
@@ -150,6 +175,14 @@
     {
       "source": "/cbse-answer-evaluator",
       "destination": "/cbse-answer-evaluator.html"
+    },
+    {
+      "source": "/ncert-study-assistant",
+      "destination": "/ncert-study-assistant.html"
+    },
+    {
+      "source": "/board-exam-preparation",
+      "destination": "/board-exam-preparation.html"
     },
     {
       "source": "/cbse-ai-tutor",
@@ -208,7 +241,19 @@
       "destination": "/contact.html"
     },
     {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|googleacfe0582c2d77e1b\\.html|assets/|src/assets/).*)",
+      "source": "/auth",
+      "destination": "/auth.html"
+    },
+    {
+      "source": "/learn",
+      "destination": "/learn.html"
+    },
+    {
+      "source": "/chat",
+      "destination": "/chat.html"
+    },
+    {
+      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|conan-logo\\.webp|conan-logo-192\\.png|googleacfe0582c2d77e1b\\.html|assets/|src/assets/).*)",
       "destination": "/index.html"
     }
   ]

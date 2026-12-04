@@ -35,12 +35,16 @@ const BILLING_ACCOUNTS_COLLECTION = 'conan_billing_accounts';
 const PAYMENT_TRANSACTIONS_COLLECTION = 'conan_payment_transactions';
 const AI_USAGE_LOGS_COLLECTION = 'conan_ai_usage_logs';
 
-function makeSafeId(prefix: string): string {
+export function createOptimisticId(prefix: string): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '')
       : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
   return `${prefix}_${rand}`.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 120);
+}
+
+function makeSafeId(prefix: string): string {
+  return createOptimisticId(prefix);
 }
 
 function clampString(val: string, maxLen: number, fallback = ''): string {
@@ -224,10 +228,13 @@ export async function createConversationWithUserMessage(params: {
   selectedClass: string;
   model: string;
   attachmentName?: string;
+  conversationId?: string;
+  messageId?: string;
+  createdAtIso?: string;
 }): Promise<{ conversation: ConanConversation; userMessage: ConanMessage }> {
-  const conversationId = makeSafeId('conv');
-  const messageId = makeSafeId('msg');
-  const nowIso = new Date().toISOString();
+  const conversationId = params.conversationId || makeSafeId('conv');
+  const messageId = params.messageId || makeSafeId('msg');
+  const nowIso = params.createdAtIso || new Date().toISOString();
   const titleSeed = params.userText.replace(/\s+/g, ' ').trim();
   const title = clampString(
     titleSeed.length > 56 ? `${titleSeed.slice(0, 53)}...` : titleSeed,
@@ -290,9 +297,11 @@ export async function appendMessageToConversation(params: {
   selectedClass: string;
   nextMessageCount: number;
   attachmentName?: string;
+  messageId?: string;
+  createdAtIso?: string;
 }): Promise<ConanMessage> {
-  const messageId = makeSafeId('msg');
-  const nowIso = new Date().toISOString();
+  const messageId = params.messageId || makeSafeId('msg');
+  const nowIso = params.createdAtIso || new Date().toISOString();
   const cleanContent = clampString(params.content, 25000, 'Response');
   const preview = clampString(cleanContent.replace(/\s+/g, ' '), 220, 'Study note');
 
@@ -349,9 +358,11 @@ export async function replaceAssistantMessage(params: {
   model: string;
   selectedClass: string;
   nextMessageCount: number;
+  messageId?: string;
+  createdAtIso?: string;
 }): Promise<ConanMessage> {
-  const messageId = makeSafeId('msg');
-  const nowIso = new Date().toISOString();
+  const messageId = params.messageId || makeSafeId('msg');
+  const nowIso = params.createdAtIso || new Date().toISOString();
   const cleanContent = clampString(params.content, 25000, 'Response');
   const preview = clampString(cleanContent.replace(/\s+/g, ' '), 220, 'Study note');
 

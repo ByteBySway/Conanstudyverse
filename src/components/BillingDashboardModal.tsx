@@ -54,9 +54,12 @@ import type {
 
 interface BillingDashboardModalProps {
   open: boolean;
-  user: User;
+  user: User | null;
   billingAccount: ConanBillingAccount | null;
   effectivePlanId: PlanTierId;
+  initialSelectedPlanId?: ConanPaidPlanId | null;
+  startOnPayment?: boolean;
+  onRequireAuth?: (planId: ConanPaidPlanId) => void;
   onClose: () => void;
 }
 
@@ -132,11 +135,11 @@ function getPlanPsychologyCopy(plan: ConanPlanOption): {
 
   if (plan.id === 'plus_quarterly') {
     return {
-      tierIdentity: 'Gold Badge · Smartest Value',
-      perDayText: `₹${perDay} / day · ₹25/mo`,
+      tierIdentity: 'Gold Badge · 3-Month Term Pack',
+      perDayText: `₹${perDay} / day · 90 Days`,
       storyLine:
         'Cover an entire school term and pre-boards without ever watching the turn counter.',
-      anchorCallout: 'Just ₹25 more than the 28-day pass — 3× the study days.',
+      anchorCallout: 'Full 90-day coverage with 450 study turns and HD Visual Notes.',
       ctaLabel: `Claim 3-Month Pass — ₹${plan.priceInr}`,
       badgeAwardLabel: 'Verified Gold Badge',
     };
@@ -168,6 +171,9 @@ export function BillingDashboardModal({
   user,
   billingAccount,
   effectivePlanId,
+  initialSelectedPlanId = null,
+  startOnPayment = false,
+  onRequireAuth,
   onClose,
 }: BillingDashboardModalProps) {
   const [config, setConfig] = useState<ConanBillingConfig>({
@@ -212,9 +218,23 @@ export function BillingDashboardModal({
     setBannerSuccess('');
     setConfirmCancel(false);
     setQrImageFailed(false);
-    setCheckoutStep('select');
     setLaunchedUpiApp(null);
     setShowStaticQr(false);
+
+    if (initialSelectedPlanId) {
+      setSelectedQrPlanId(initialSelectedPlanId);
+      if (startOnPayment) {
+        setOrderRef(createOrderReference(initialSelectedPlanId));
+        setCheckoutStep('pay');
+        window.setTimeout(() => {
+          checkoutSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 90);
+      } else {
+        setCheckoutStep('confirm');
+      }
+    } else {
+      setCheckoutStep('select');
+    }
 
     const controller = new AbortController();
 
@@ -255,17 +275,20 @@ export function BillingDashboardModal({
     });
 
     return () => controller.abort();
-  }, [open]);
+  }, [open, initialSelectedPlanId, startOnPayment]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !user) {
+      setTransactions([]);
+      return;
+    }
     const unsub = subscribeUserTransactions(
       user.uid,
       setTransactions,
       (err) => setBannerError(formatFirestoreErrorForUi(err, 'Unable to load payment history.')),
     );
     return () => unsub();
-  }, [open, user.uid]);
+  }, [open, user]);
 
   useEffect(() => {
     if (!open) return;
@@ -444,6 +467,10 @@ export function BillingDashboardModal({
   };
 
   const handleStartTrial = async () => {
+    if (!user) {
+      onRequireAuth?.(selectedQrPlanId);
+      return;
+    }
     setBannerError('');
     setBannerSuccess('');
     setBusyAction('trial');
@@ -476,6 +503,10 @@ export function BillingDashboardModal({
 
   const handleSubmitUtr = async (e: FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      onRequireAuth?.(selectedQrPlanId);
+      return;
+    }
     setBannerError('');
     setBannerSuccess('');
 
@@ -523,6 +554,7 @@ export function BillingDashboardModal({
   };
 
   const handleCancelPlan = async () => {
+    if (!user) return;
     setBannerError('');
     setBannerSuccess('');
     setBusyAction('cancel');
@@ -600,6 +632,7 @@ export function BillingDashboardModal({
         )}
 
         {/* LIVE PLAN & VALIDITY TRACKER */}
+        {user && (
         <div
           ref={trackerSectionRef}
           className="mt-5 rounded-2xl border border-white/10 bg-[#0e1320] p-4 sm:p-5"
@@ -734,6 +767,7 @@ export function BillingDashboardModal({
             </div>
           )}
         </div>
+        )}
 
         {/* LIVE 3-STEP PAYMENT TRACKER */}
         {latestTrackedTx && (
@@ -850,7 +884,7 @@ export function BillingDashboardModal({
         )}
 
         {/* Opt-In 7-Day Free Trial */}
-        {!billingAccount?.trialUsed && effectivePlanId === 'free' && (
+        {user && !billingAccount?.trialUsed && effectivePlanId === 'free' && (
           <div className="mt-5 rounded-2xl border border-indigo-400/30 bg-indigo-500/[0.08] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -970,9 +1004,9 @@ export function BillingDashboardModal({
                   <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-emerald-300 uppercase">
                     The Math
                   </p>
-                  <p className="mt-1 font-medium text-white">₹0.83/day on the 3-Month Pass</p>
+                  <p className="mt-1 font-medium text-white">Starting at ₹1.64/day on Annual</p>
                   <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-                    3× the duration of the ₹50 pass for just ₹25 more — less than a single pen a week.
+                    One-time ₹49 (28 days), ₹149 (3 months), or ₹599 (1 year) — transparent student pricing.
                   </p>
                 </div>
                 <div>
@@ -1410,16 +1444,31 @@ export function BillingDashboardModal({
                     </div>
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={busyAction !== null || utrInput.replace(/\D+/g, '').length !== 12}
-                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {busyAction === 'submit-utr' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    <span>
-                      Submit ₹{selectedPlanOption.priceInr} Payment &amp; Track Activation
-                    </span>
-                  </button>
+                  {user ? (
+                    <button
+                      type="submit"
+                      disabled={busyAction !== null || utrInput.replace(/\D+/g, '').length !== 12}
+                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {busyAction === 'submit-utr' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      <span>
+                        Submit ₹{selectedPlanOption.priceInr} Payment &amp; Track Activation
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="space-y-2.5 rounded-xl border border-indigo-400/25 bg-indigo-500/[0.08] p-3">
+                      <p className="text-[11px] leading-relaxed text-indigo-100">
+                        Sign in to link your 12-digit UTR receipt to your CONAN AI account and activate your pass.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onRequireAuth?.(selectedQrPlanId)}
+                        className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-indigo-100"
+                      >
+                        <span>Sign in to Submit UTR &amp; Activate Pass</span>
+                      </button>
+                    </div>
+                  )}
                 </form>
               </div>
             </div>
@@ -1427,6 +1476,7 @@ export function BillingDashboardModal({
         </div>
 
         {/* Full Payment & Receipt History */}
+        {user && (
         <div className="mt-6 border-t border-white/10 pt-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-semibold text-white">
@@ -1501,6 +1551,7 @@ export function BillingDashboardModal({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

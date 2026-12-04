@@ -172,23 +172,34 @@ export function ClassGuidePage({
             const isOpen = openFaq === idx;
             return (
               <div key={faq.question}>
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white hover:text-indigo-200 sm:text-base"
+                <h3 className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={`class-faq-${idx}`}
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white hover:text-indigo-200 sm:text-base"
+                  >
+                    <span>{faq.question}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                        isOpen ? 'rotate-180 text-indigo-300' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </h3>
+                <div
+                  id={`class-faq-${idx}`}
+                  aria-hidden={!isOpen}
+                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
                 >
-                  <span>{faq.question}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
-                      isOpen ? 'rotate-180 text-indigo-300' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-                {isOpen && (
-                  <p className="pb-5 pr-6 text-sm leading-7 text-slate-300">{faq.answer}</p>
-                )}
+                  <div className="overflow-hidden">
+                    <p className="pb-5 pr-6 text-sm leading-7 text-slate-300">{faq.answer}</p>
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -234,6 +245,8 @@ export function ClassGuidePage({
                 ...(guide.classNumber === 10
                   ? [{ view: 'cbse-class-10-ai' as PublicPageView, label: 'CBSE Class 10 AI Tutor' }]
                   : []),
+                { view: 'ncert-study-assistant' as PublicPageView, label: 'NCERT Study Assistant' },
+                { view: 'board-exam-preparation' as PublicPageView, label: 'Board Exam Preparation' },
                 { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
                 { view: 'ai-pdf-solver' as PublicPageView, label: 'AI PDF & Notes Solver' },
                 { view: 'cbse-answer-evaluator' as PublicPageView, label: 'CBSE Answer Evaluator' },

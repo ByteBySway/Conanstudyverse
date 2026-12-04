@@ -24,7 +24,7 @@ async function loadGalaxyEarthStage3D(): Promise<{ default: ComponentType<Stage3
     const mod = await import('./GalaxyEarthStage3D');
     return { default: mod.GalaxyEarthStage3D };
   } catch {
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    await new Promise((resolve) => setTimeout(resolve, 150));
     try {
       const mod = await import('./GalaxyEarthStage3D');
       return { default: mod.GalaxyEarthStage3D };
@@ -57,11 +57,13 @@ class Stage3DErrorBoundary extends Component<
 interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
   onGoWithConan: () => void;
+  onOpenLearn?: () => void;
 }
 
 export function GalaxyHeroSection({
   reducedMotion,
   onGoWithConan,
+  onOpenLearn,
 }: GalaxyHeroSectionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -121,17 +123,29 @@ export function GalaxyHeroSection({
             style={reducedMotion ? undefined : { opacity: heroCopyOpacity }}
             className="pointer-events-auto flex flex-col items-center gap-4 self-center"
           >
-            <button
-              type="button"
-              onClick={onGoWithConan}
-              className="group relative inline-flex min-h-[52px] items-center gap-3 overflow-hidden rounded-full border border-white/30 bg-white px-7 py-3.5 text-xs font-bold tracking-[0.16em] text-[#03050c] uppercase shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-300 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 sm:text-sm whitespace-nowrap"
-            >
-              <span>Open CONAN AI</span>
-              <ChevronRight
-                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
-                aria-hidden="true"
-              />
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={onGoWithConan}
+                className="group relative inline-flex min-h-[52px] items-center gap-3 overflow-hidden rounded-full border border-white/30 bg-white px-7 py-3.5 text-xs font-bold tracking-[0.16em] text-[#03050c] uppercase shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-150 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 sm:text-sm whitespace-nowrap"
+              >
+                <span>Open CONAN AI</span>
+                <ChevronRight
+                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
+              </button>
+
+              {onOpenLearn && (
+                <button
+                  type="button"
+                  onClick={onOpenLearn}
+                  className="inline-flex min-h-[52px] items-center gap-2 rounded-full border border-blue-400/40 bg-[#070b14]/80 px-6 py-3.5 text-xs font-semibold tracking-[0.14em] text-blue-100 uppercase backdrop-blur-md transition-colors hover:border-blue-300 hover:bg-blue-500/20 hover:text-white sm:text-sm whitespace-nowrap"
+                >
+                  <span>Try CONAN Learn</span>
+                </button>
+              )}
+            </div>
 
             <motion.div
               style={reducedMotion ? undefined : { opacity: scrollPromptOpacity }}

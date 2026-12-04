@@ -85,6 +85,14 @@ function chatRateLimiter(req, res, next) {
   next();
 }
 
+const VERIFIED_TOKEN_CACHE_MAX = 500;
+const VERIFIED_TOKEN_CACHE_TTL_MS = 55_000;
+const verifiedTokenCache = new Map();
+
+function hashAuthToken(token) {
+  return crypto.createHash('sha256').update(token).digest('base64url');
+}
+
 async function requireFirebaseAuth(req, res, next) {
   try {
     const authHeader = req.get('authorization') || '';
@@ -105,10 +113,43 @@ async function requireFirebaseAuth(req, res, next) {
       return;
     }
 
+    const tokenKey = hashAuthToken(token);
+    const nowMs = Date.now();
+    const cached = verifiedTokenCache.get(tokenKey);
+    if (cached && cached.expiresAtMs > nowMs) {
+      req.authUid = cached.uid;
+      req.authEmail = cached.email;
+      req.authEmailVerified = cached.emailVerified;
+      next();
+      return;
+    }
+    if (cached) {
+      verifiedTokenCache.delete(tokenKey);
+    }
+
     const decoded = await getAdminAuth().verifyIdToken(token);
-    req.authUid = decoded.uid;
-    req.authEmail = typeof decoded.email === 'string' ? decoded.email : '';
-    req.authEmailVerified = Boolean(decoded.email_verified);
+    const uid = decoded.uid;
+    const email = typeof decoded.email === 'string' ? decoded.email : '';
+    const emailVerified = Boolean(decoded.email_verified);
+
+    const tokenExpMs = typeof decoded.exp === 'number' ? decoded.exp * 1000 - 5000 : 0;
+    const cacheUntilMs = Math.min(nowMs + VERIFIED_TOKEN_CACHE_TTL_MS, tokenExpMs);
+    if (cacheUntilMs > nowMs + 1000) {
+      if (verifiedTokenCache.size >= VERIFIED_TOKEN_CACHE_MAX) {
+        const oldestKey = verifiedTokenCache.keys().next().value;
+        if (oldestKey) verifiedTokenCache.delete(oldestKey);
+      }
+      verifiedTokenCache.set(tokenKey, {
+        uid,
+        email,
+        emailVerified,
+        expiresAtMs: cacheUntilMs,
+      });
+    }
+
+    req.authUid = uid;
+    req.authEmail = email;
+    req.authEmailVerified = emailVerified;
     next();
   } catch (err) {
     const code =
@@ -130,7 +171,21 @@ function buildStudentSystemInstruction(
   board,
   rollingSummary,
   curriculumGroundingText,
+  options = {},
 ) {
+  if (options.fastMode && !curriculumGroundingText) {
+    const fast = [
+      `You are CONAN AI, a sharp, accurate Indian educational AI mentor for ${selectedClass} (${board}).`,
+      'Your identity is CONAN AI, independent of any underlying AI model.',
+      'Respond fluently in the student’s language (English, Hindi, or Hinglish). Skip filler greetings and give a crisp, NCERT-accurate, easy-to-scan answer.',
+      'Use `$...$` for inline math and `$$...$$` for display math. Verify facts, formulas, and SI units carefully.',
+    ];
+    if (rollingSummary) {
+      fast.push('', 'CONVERSATION MEMORY CONTEXT', rollingSummary);
+    }
+    return fast.join('\n');
+  }
+
   const base = [
     'IDENTITY',
     'You are CONAN AI, a rigorous, topper-grade Indian educational AI mentor trained for Classes 6–12 (CBSE, ICSE, NCERT, State Boards) and Competitive Exams (JEE, NEET, CUET, Olympiads).',
@@ -175,7 +230,7 @@ function buildStudentSystemInstruction(
     '- Match response length to the student’s actual need: sharp and concise for quick doubts, deep and structured for derivations, numericals, and board prep.',
     '',
     'PREMIUM VISUAL NOTES-ON-IMAGE STUDIO',
-    '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Conan Plus ₹50/28 Days, 3-Month, and Pro Annual plans) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
+    '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Conan Plus ₹49/28 Days, 3-Month, and Pro Annual plans) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
     '- When a student asks to make notes on an image, revision poster, or mind-map image, provide clean, structured exam notes immediately AND invite them to click the "Notes Image" button in the top bar (or "Make Notes Image" under your reply) to download the HD visual notes PNG.',
   ];
 
@@ -444,13 +499,15 @@ export function createConanAiRouter() {
           ? 'gemini-3.1-flash-lite'
           : chosenModel;
 
-        const routingPlan = resolveRoutingPlan({
-          prompt: latestPrompt,
-          requestedModel: effectiveRequestedModel,
-          hasAttachment,
-          turnsCount: validMessages.length,
-          preferEconomy: entitlement.planId === 'free',
-        });
+        const routingPlan = quotaStatus.downgradedToSwift
+          ? resolveRoutingPlan({
+              prompt: latestPrompt,
+              requestedModel: effectiveRequestedModel,
+              hasAttachment,
+              turnsCount: validMessages.length,
+              preferEconomy: entitlement.planId === 'free',
+            })
+          : initialRoutingPlan;
 
         const optimizedContext = optimizeConversationContext(validMessages, {
           maxContextTurns: entitlement.plan.maxContextTurns,
@@ -484,6 +541,7 @@ export function createConanAiRouter() {
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-transform');
         res.setHeader('Connection', 'keep-alive');
+        res.setHeader('X-Accel-Buffering', 'no');
         res.setHeader('X-Conan-Request-Id', requestId);
         try {
           res.flushHeaders?.();
@@ -504,6 +562,9 @@ export function createConanAiRouter() {
           if (clientClosed || res.writableEnded) return;
           try {
             res.write(`data: ${JSON.stringify(payload)}\n\n`);
+            if (typeof res.flush === 'function') {
+              res.flush();
+            }
           } catch {
             clientClosed = true;
           }
@@ -522,10 +583,8 @@ export function createConanAiRouter() {
         if (cacheKey && !isRegenerate) {
           const cached = responseCache.get(cacheKey);
           if (cached) {
-            const chunks = cached.text.match(/.{1,140}(\s|$)|.{1,140}/g) || [cached.text];
-            for (const delta of chunks) {
-              if (clientClosed) break;
-              sendEvent({ delta });
+            if (!clientClosed) {
+              sendEvent({ delta: cached.text });
             }
 
             const cacheUsage = calculateGeminiRequestCost({
@@ -624,6 +683,13 @@ export function createConanAiRouter() {
 
         let emittedAnyDelta = false;
         try {
+          const useFastPrompt =
+            routingPlan.complexity === 'low' &&
+            !hasAttachment &&
+            (routingPlan.taskCategory === 'SIMPLE_QUESTION' ||
+              routingPlan.taskCategory === 'GENERAL_CONVERSATION' ||
+              routingPlan.taskCategory === 'WRITING_AND_LANGUAGE');
+
           const routingResult = await globalRouter.routeAndGenerate({
             requestId,
             userId,
@@ -631,6 +697,7 @@ export function createConanAiRouter() {
             selectedClass,
             board,
             requestedModel: effectiveRequestedModel,
+            precomputedPlan: routingPlan,
             hasAttachment,
             turnsCount: validMessages.length,
             preferEconomy: entitlement.planId === 'free',
@@ -641,6 +708,7 @@ export function createConanAiRouter() {
               board,
               optimizedContext.summaryPrefix,
               curriculumGrounding.text,
+              { fastMode: useFastPrompt },
             ),
             signal: upstreamAbort.signal,
             onDelta: (delta) => {
@@ -750,7 +818,7 @@ export function createConanAiRouter() {
           code: 'PREMIUM_REQUIRED',
           planId: entitlement.planId,
           error:
-            'HD Visual Notes-on-Image is a Premium feature. Upgrade to Conan Plus (₹50 / 28 Days) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
+            'HD Visual Notes-on-Image is a Premium feature. Upgrade to Conan Plus (₹49 / 28 Days) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
         });
         return;
       }

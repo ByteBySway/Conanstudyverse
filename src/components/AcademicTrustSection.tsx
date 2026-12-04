@@ -1,11 +1,16 @@
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { HOME_FAQ_ITEMS, type PublicPageView } from '../lib/seo';
+import type { ConanPaidPlanId } from '../lib/billing';
 
 interface AcademicTrustSectionProps {
   onNavigatePage: (view: PublicPageView) => void;
   onOpenWorkspace: () => void;
+  onSelectPlan: (planId: ConanPaidPlanId) => void;
 }
+
+const ASTRA_EASE = [0.16, 1, 0.3, 1] as const;
 
 const HOW_IT_WORKS_STEPS = [
   {
@@ -28,8 +33,17 @@ const HOW_IT_WORKS_STEPS = [
   },
 ] as const;
 
-const PLANS = [
+const PLANS: ReadonlyArray<{
+  planId: 'free' | ConanPaidPlanId;
+  name: string;
+  price: string;
+  period: string;
+  highlight: boolean;
+  points: readonly string[];
+  cta: string;
+}> = [
   {
+    planId: 'free',
     name: 'Free Starter',
     price: '₹0',
     period: 'Free forever',
@@ -42,8 +56,9 @@ const PLANS = [
     cta: 'Start Free',
   },
   {
+    planId: 'plus_monthly',
     name: 'Conan Plus · 28 Days',
-    price: '₹50',
+    price: '₹49',
     period: 'One-time UPI · 28 days',
     highlight: false,
     points: [
@@ -54,20 +69,22 @@ const PLANS = [
     cta: 'Choose 28 Days',
   },
   {
+    planId: 'plus_quarterly',
     name: 'Conan Plus · 3 Months',
-    price: '₹75',
+    price: '₹149',
     period: 'One-time UPI · 90 days',
     highlight: true,
     points: [
       '20 AI turns/day (8 Conan Core)',
       'HD Visual Notes PNG Studio',
-      'Gold badge · Best value',
+      'Gold badge · Full 90-day term',
     ],
     cta: 'Choose 3 Months',
   },
   {
+    planId: 'pro_yearly',
     name: 'Conan Pro Annual',
-    price: '₹500',
+    price: '₹599',
     period: 'One-time UPI · 365 days',
     highlight: false,
     points: [
@@ -77,13 +94,15 @@ const PLANS = [
     ],
     cta: 'Choose Annual',
   },
-] as const;
+];
 
 export function AcademicTrustSection({
   onNavigatePage,
   onOpenWorkspace,
+  onSelectPlan,
 }: AcademicTrustSectionProps) {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const reducedMotion = useReducedMotion();
 
   return (
     <section
@@ -94,22 +113,58 @@ export function AcademicTrustSection({
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* How CONAN AI Works */}
         <div>
-          <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase">
-            How It Works
-          </p>
-          <h2
-            id="how-it-works-heading"
-            className="font-display mt-3 text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-4xl"
+          <motion.p
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.12 }}
+            transition={{ duration: 0.22, ease: ASTRA_EASE }}
+            className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase"
           >
-            How CONAN AI works
-          </h2>
+            How It Works
+          </motion.p>
+
+          <div className="overflow-hidden">
+            <motion.h2
+              id="how-it-works-heading"
+              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={{ duration: 0.28, delay: 0.02, ease: ASTRA_EASE }}
+              className="font-display mt-3 text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-4xl"
+            >
+              How CONAN AI works
+            </motion.h2>
+          </div>
+
+          <motion.div
+            aria-hidden="true"
+            initial={reducedMotion ? false : { scaleX: 0, opacity: 0 }}
+            whileInView={{ scaleX: 1, opacity: 1 }}
+            viewport={{ once: true, amount: 0.12 }}
+            transition={{ duration: 0.34, delay: 0.04, ease: ASTRA_EASE }}
+            style={{ transformOrigin: '0% 50%' }}
+            className="mt-6 h-px w-full bg-gradient-to-r from-indigo-400/45 via-white/12 to-transparent"
+          />
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {HOW_IT_WORKS_STEPS.map((item) => (
-              <div
+            {HOW_IT_WORKS_STEPS.map((item, idx) => (
+              <motion.div
                 key={item.step}
-                className="rounded-2xl border border-white/10 bg-[#05070e] p-6"
+                initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{
+                  duration: 0.26,
+                  delay: idx * 0.035,
+                  ease: ASTRA_EASE,
+                }}
+                whileHover={reducedMotion ? undefined : { y: -4 }}
+                className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#05070e] p-6 transition-colors duration-150 hover:border-indigo-400/40"
               >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/0 to-transparent transition-opacity duration-150 group-hover:via-indigo-400/60"
+                />
                 <p className="font-mono-tabular text-xs font-medium text-indigo-300">
                   {item.step}
                 </p>
@@ -119,7 +174,7 @@ export function AcademicTrustSection({
                 <p className="mt-2.5 text-sm leading-6 text-slate-300">
                   {item.detail}
                 </p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
@@ -129,7 +184,13 @@ export function AcademicTrustSection({
           id="plans"
           className="mt-20 scroll-mt-24 border-t border-white/10 pt-16"
         >
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.12 }}
+            transition={{ duration: 0.26, ease: ASTRA_EASE }}
+            className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
+          >
             <div>
               <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase">
                 Plans
@@ -141,23 +202,32 @@ export function AcademicTrustSection({
             <p className="text-xs text-slate-400">
               One-time UPI payments · Zero auto-debit
             </p>
-          </div>
+          </motion.div>
 
           <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {PLANS.map((plan) => (
-              <div
+            {PLANS.map((plan, idx) => (
+              <motion.div
                 key={plan.name}
-                className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors ${
+                initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.08 }}
+                transition={{
+                  duration: 0.26,
+                  delay: idx * 0.035,
+                  ease: ASTRA_EASE,
+                }}
+                whileHover={reducedMotion ? undefined : { y: -4 }}
+                className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors duration-150 ${
                   plan.highlight
-                    ? 'border-indigo-400/50 bg-indigo-500/[0.08]'
-                    : 'border-white/10 bg-[#05070e]'
+                    ? 'border-indigo-400/50 bg-indigo-500/[0.08] hover:border-indigo-300/75'
+                    : 'border-white/10 bg-[#05070e] hover:border-white/25'
                 }`}
               >
                 <div>
                   <h3 className="font-display text-base font-semibold text-white">
                     {plan.name}
                   </h3>
-                  <p className="font-display mt-3 text-3xl font-semibold tracking-tight text-white">
+                  <p className="font-display font-mono-tabular mt-3 text-3xl font-semibold tracking-tight text-white">
                     {plan.price}
                   </p>
                   <p className="mt-1 text-xs text-slate-400">{plan.period}</p>
@@ -174,8 +244,14 @@ export function AcademicTrustSection({
 
                 <button
                   type="button"
-                  onClick={onOpenWorkspace}
-                  className={`mt-6 inline-flex min-h-[42px] w-full items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                  onClick={() => {
+                    if (plan.planId === 'free') {
+                      onOpenWorkspace();
+                    } else {
+                      onSelectPlan(plan.planId);
+                    }
+                  }}
+                  className={`mt-6 inline-flex min-h-[42px] w-full items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98] whitespace-nowrap ${
                     plan.highlight
                       ? 'bg-white text-[#05060b] hover:bg-indigo-100'
                       : 'border border-white/15 bg-white/[0.04] text-slate-100 hover:border-white/30 hover:text-white'
@@ -183,20 +259,85 @@ export function AcademicTrustSection({
                 >
                   {plan.cta}
                 </button>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
 
+        {/* Concise GEO Brand Summary & Study Guides Directory */}
+        <div
+          data-geo-summary=""
+          className="mt-20 border-t border-white/10 pt-16"
+        >
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase">
+                Academic Coverage
+              </p>
+              <h2 className="font-display mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                Built for CBSE, ICSE, NCERT &amp; Board Exams
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-slate-300">
+                <strong className="text-white">CONAN AI</strong> is an AI-powered educational
+                assistant for students in Classes 6–12 and competitive exam learners in India. It
+                breaks down NCERT chapters, solves Mathematics, Physics, Chemistry, and Biology
+                numericals step by step, and structures board answers in English, Hindi, and
+                Hinglish.
+              </p>
+            </div>
+            <div className="lg:col-span-7">
+              <p className="text-xs font-medium tracking-wide text-slate-400">
+                Explore syllabus guides &amp; study tools
+              </p>
+              <nav
+                aria-label="CBSE and NCERT study resources"
+                className="mt-3 flex flex-wrap gap-2.5"
+              >
+                {(
+                  [
+                    { view: 'cbse-class-10-ai' as PublicPageView, label: 'CBSE Class 10 AI Assistant' },
+                    { view: 'class-9-cbse' as PublicPageView, label: 'CBSE Class 9 Guide' },
+                    { view: 'cbse-ai-tutor' as PublicPageView, label: 'CBSE Classes 6–12 Hub' },
+                    { view: 'ncert-study-assistant' as PublicPageView, label: 'NCERT Study Assistant' },
+                    { view: 'board-exam-preparation' as PublicPageView, label: 'Board Exam Preparation' },
+                    { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
+                    { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
+                    { view: 'class-12-cbse' as PublicPageView, label: 'Class 12 CBSE Guide' },
+                  ] as const
+                ).map((item) => (
+                  <a
+                    key={item.view}
+                    href={`/${item.view}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigatePage(item.view);
+                    }}
+                    className="inline-flex min-h-[38px] items-center rounded-xl border border-white/12 bg-[#05070e] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-400/50 hover:text-white"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+            </div>
+          </div>
+        </div>
+
         {/* Essential FAQ */}
-        <div className="mt-20 border-t border-white/10 pt-16">
+        <motion.div
+          id="faqs"
+          initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.1 }}
+          transition={{ duration: 0.26, ease: ASTRA_EASE }}
+          className="mt-20 border-t border-white/10 pt-16"
+        >
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <h2 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
-                Questions
+                Frequently Asked Questions
               </h2>
               <p className="mt-2.5 text-sm leading-6 text-slate-400">
-                Quick answers on subjects, privacy, and support.
+                Clear answers on CONAN AI, CBSE &amp; NCERT study help, board exams, and privacy.
               </p>
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs">
                 <a
@@ -225,33 +366,45 @@ export function AcademicTrustSection({
             <div className="divide-y divide-white/10 border-t border-b border-white/10 lg:col-span-8">
               {HOME_FAQ_ITEMS.map((faq, idx) => {
                 const isOpen = openFaqIndex === idx;
+                const answerId = `home-faq-answer-${idx}`;
                 return (
                   <div key={faq.question}>
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                      className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-indigo-200 sm:text-base"
+                    <h3 className="m-0">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={answerId}
+                        onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                        className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-indigo-200 sm:text-base"
+                      >
+                        <span>{faq.question}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${
+                            isOpen ? 'rotate-180 text-indigo-300' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </h3>
+                    <div
+                      id={answerId}
+                      aria-hidden={!isOpen}
+                      className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                        isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      }`}
                     >
-                      <span>{faq.question}</span>
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-indigo-300' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {isOpen && (
-                      <p className="pb-5 pr-8 text-sm leading-7 text-slate-300">
-                        {faq.answer}
-                      </p>
-                    )}
+                      <div className="overflow-hidden">
+                        <p className="pb-5 pr-8 text-sm leading-7 text-slate-300">
+                          {faq.answer}
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

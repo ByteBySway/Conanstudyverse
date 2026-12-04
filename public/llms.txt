@@ -9,7 +9,7 @@
 - **Subjects Covered**: Mathematics, Physics, Chemistry, Biology, Social Science (History, Geography, Civics), Economics, Accountancy, Computer Science (Python & MySQL), and English Grammar & Writing
 - **Languages Supported**: English (India), Hindi, and Hinglish (text and browser Voice-to-Text input)
 - **Core Capabilities**: Step-by-step board marking-scheme answers (1M, 2M, 3M, 4M case study, 5M long answers), textbook & handwritten photo doubt solving, Voice-to-Text question asking, and Premium Visual Revision Notes PNG export
-- **Pricing (INR, Zero Auto-Debit via UPI)**: Free Starter (₹0), Conan Plus 28-Day Pass (₹50 / 28 days), Conan Plus 3-Month Pack (₹75 / 90 days), Conan Pro Annual (₹500 / 365 days)
+- **Pricing (INR, Zero Auto-Debit via UPI)**: Free Starter (₹0), Conan Plus 28-Day Pass (₹49 / 28 days), Conan Plus 3-Month Pack (₹149 / 90 days), Conan Pro Annual (₹599 / 365 days)
 - **Privacy & Child Safety**: Aligned with India’s Digital Personal Data Protection (DPDP) Act, 2023 including Section 9 children’s safeguards; private owner-only chat history; no sale of student data
 - **Support & Grievance Contact**: support@conanstudy.co.in
 
@@ -23,6 +23,8 @@
 - [CBSE Class 10 AI Tutor](https://conanstudy.co.in/cbse-class-10-ai): Prepare for CBSE Class 10 boards with CONAN AI: Class 10 Maths doubt solver, Class 10 Science AI numericals, NCERT revision notes & 1M–5M answer prep.
 - [AI PDF & Notes Solver](https://conanstudy.co.in/ai-pdf-solver): Solve NCERT PDF questions, summarize long chapters, and create clean study notes with CONAN AI using PDF page screenshots, text files & Visual Notes.
 - [CBSE Answer Evaluator](https://conanstudy.co.in/cbse-answer-evaluator): Check 2-, 3-, 4- & 5-mark practice answers with CONAN AI’s CBSE answer checker. Spot missing NCERT keywords, formula errors & sign mistakes before exams.
+- [NCERT Study Assistant](https://conanstudy.co.in/ncert-study-assistant): Explain NCERT chapters, in-text questions, back exercises & Exemplar problems step by step with CONAN AI for Classes 6–12 in English, Hindi, and Hinglish.
+- [Board Exam Preparation](https://conanstudy.co.in/board-exam-preparation): Prepare for CBSE Class 10 & 12 board exams with CONAN AI. Marking-scheme answers, chapter revision plans, active recall drills, and student productivity tools.
 - [CBSE & NCERT AI Tutor Hub](https://conanstudy.co.in/cbse-ai-tutor): Dedicated hub for Classes 6–12 CBSE & NCERT exam preparation.
 
 ## CBSE & NCERT Class 6–12 Study Guides

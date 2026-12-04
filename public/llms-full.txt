@@ -3,7 +3,7 @@
 Canonical Origin: https://conanstudy.co.in
 Region: India (IN)
 Primary Languages: English (en-IN), Hindi (hi-IN), Hinglish
-Last Updated: 2026-12-02
+Last Updated: 2026-12-03
 
 ## 1. Entity Summary
 CONAN AI (operated under ConanStudyVerse at https://conanstudy.co.in) is an Indian AI educational platform and study companion engineered specifically for school students from Class 6 to Class 12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, alongside foundation and competitive exam learners preparing for JEE Main, NEET UG, and CUET.
@@ -23,9 +23,9 @@ All paid passes use single one-time UPI payments (Google Pay / PhonePe) with zer
 | Plan | Price (INR) | Validity | Key Inclusions |
 | --- | --- | --- | --- |
 | Free Starter | ₹0 | Ongoing | Daily AI study chat, CBSE/NCERT explanations, Voice-to-Text, and photo doubt uploads |
-| Conan Plus (28 Days) | ₹50 | 28 Days | 25 study turns/day (280/period), priority deep reasoning, photo/note uploads, HD Visual Notes Studio |
-| Conan Plus 3-Month Pack | ₹75 | 90 Days | 20 study turns/day (450/period), ₹25/month effective, deep reasoning, Visual Notes Studio |
-| Conan Pro Annual | ₹500 | 365 Days | 45 study turns/day (3,200/year), expanded memory, 25 deep reasoning turns/day, full board year prep |
+| Conan Plus (28 Days) | ₹49 | 28 Days | 25 study turns/day (280/period), priority deep reasoning, photo/note uploads, HD Visual Notes Studio |
+| Conan Plus 3-Month Pack | ₹149 | 90 Days | 20 study turns/day (450/period), 3-month term coverage, deep reasoning, Visual Notes Studio |
+| Conan Pro Annual | ₹599 | 365 Days | 45 study turns/day (3,200/year), expanded memory, 25 deep reasoning turns/day, full board year prep |
 
 ## 4. Privacy, Academic Integrity & India DPDP Act, 2023 Compliance
 - **Private Study Workspace**: Signed-in student conversations are stored strictly per authenticated account and are excluded from search crawlers (`robots.txt` disallows `/api/`, `/auth`, `/chat` and sets `noindex`).
@@ -90,13 +90,13 @@ You can also upload or paste photos of textbook questions and handwritten sums, 
 
 ### Free AI Chatbot for Students — Start Learning at ₹0 (https://conanstudy.co.in/free-ai-chatbot)
 Many study apps hide every answer behind an immediate paywall or ask for recurring card mandates before you can test a single question. CONAN AI offers a genuine Free Starter tier: 8 daily AI study turns every day (including 2 Conan Core deep reasoning turns/day) across Classes 6–12 for ₹0 forever.
-If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹50 for 28 days via Google Pay or PhonePe with zero auto-debit.
+If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹49 for 28 days via Google Pay or PhonePe with zero auto-debit.
 
 **What Is Included in the Free Starter Tier:**
   - **8 Free Study Turns Every Day**: Daily turns reset every day so students can clear regular homework and concept doubts completely free.
   - **Conan Swift + Conan Core Access**: Includes fast Conan Swift explanations plus 2 daily Conan Core deep reasoning turns for tough derivations and numericals.
   - **Opt-In 7-Day Pro Trial (₹0)**: Unlock 15 turns/day and image/notes uploads for 7 days with explicit opt-in and automatic return to Free Starter.
-  - **Zero Hidden Subscriptions**: If you ever upgrade to a 28-day (₹50), 90-day (₹75), or 365-day (₹500) pass, it is a one-time UPI payment with zero auto-renewal.
+  - **Zero Hidden Subscriptions**: If you ever upgrade to a 28-day (₹49), 90-day (₹149), or 365-day (₹599) pass, it is a one-time UPI payment with zero auto-renewal.
 
 **FAQs:**
   - **Q:** Is CONAN AI really free to start without a credit card?
@@ -140,7 +140,7 @@ When you set your grade to Class 10 (CBSE) in CONAN AI, every response adapts di
   - **Q:** Can I upload photos of Class 10 NCERT or sample paper questions?
     **A:** Yes. You can upload, drag-and-drop, or paste photos of printed NCERT questions, circuit/ray diagrams, or handwritten sums directly in the chat box—even on the Free Starter tier.
   - **Q:** How much does the CBSE Class 10 AI tutor cost?
-    **A:** You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹50 for 28 days (Conan Plus) with zero auto-debit.
+    **A:** You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹49 for 28 days (Conan Plus) with zero auto-debit.
 
 ### AI PDF Question Solver, Chapter Summarizer & Study Notes Maker (https://conanstudy.co.in/ai-pdf-solver)
 Most Indian students study from official NCERT chapter PDFs, coaching assignment PDFs, and teacher-shared worksheets on phones or laptops. Instead of retyping long word problems, circuit diagrams, or tables by hand, CONAN AI lets you screenshot or photograph the exact PDF page (JPG, PNG, or WebP) and paste or upload it directly into the chat composer—or attach text/markdown study files (TXT, MD, CSV, JSON up to 200 KB) or paste copied PDF paragraphs.
@@ -150,13 +150,13 @@ CONAN AI reads the exact question or excerpt, solves numericals step by step in 
   - **Ask Questions From PDF Page Screenshots**: Snip or screenshot any question, math equation, graph, or diagram from an NCERT or sample-paper PDF and paste (Ctrl+V) or upload it straight into chat for a step-by-step solution.
   - **AI Chapter Summarizer for Long Readings**: Paste a chapter excerpt or attach a TXT/MD notes file to condense multi-page History, Biology, Economics, or Science text into clean headings, definitions, and comparison tables.
   - **AI Study Notes Maker & Formula Sheets**: Generate structured chapter notes with key definitions, NCERT formulas, balanced reactions, and common exam traps tailored to your exact class (Classes 6–12).
-  - **Downloadable HD Visual Notes PNG Studio**: On Conan Plus (₹50 / 28 days) and Conan Pro passes, export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.
+  - **Downloadable HD Visual Notes PNG Studio**: On Conan Plus (₹49 / 28 days) and Conan Pro passes, export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.
 
 **FAQs:**
   - **Q:** How do I ask questions from an NCERT PDF on CONAN AI?
     **A:** CONAN AI works directly with screenshots/photos of PDF pages (JPG, PNG, WebP — drag, upload, or Ctrl+V paste), pasted PDF text, and text study files (TXT, MD, CSV, JSON up to 200 KB). Capturing the exact question page as a screenshot gives sharper math/diagram accuracy than uploading a 50-page raw PDF.
   - **Q:** Can CONAN AI create visual study notes from my chapter or photo?
-    **A:** Yes. Every user can generate structured text revision notes and formula tables in chat, and Conan Plus (₹50 / 28 days) and Conan Pro users also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.
+    **A:** Yes. Every user can generate structured text revision notes and formula tables in chat, and Conan Plus (₹49 / 28 days) and Conan Pro users also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.
   - **Q:** Does photo and screenshot uploading work on the Free Starter plan?
     **A:** Yes. Free Starter users can upload or paste photos of textbook and PDF questions within their 8 daily study turns at ₹0, with automatic client-side image optimization so uploads stay fast on mobile data.
 
@@ -177,6 +177,42 @@ CONAN AI acts as a strict CBSE subjective answer evaluator and exam preparation 
     **A:** No. CONAN AI is an independent study and self-evaluation assistant, not officially affiliated with CBSE or any examination board. Its feedback helps you practice marking-scheme structure and verify concepts alongside your teachers and textbooks.
   - **Q:** Which subjects can I check subjective answers for?
     **A:** You can check practice answers across Science (Physics, Chemistry, Biology), Mathematics, Social Science (History, Geography, Civics, Economics), English writing formats, Accountancy, and Computer Science (Python & SQL) for Classes 6–12.
+
+### NCERT Study Assistant — Chapter-by-Chapter AI Help (https://conanstudy.co.in/ncert-study-assistant)
+Most CBSE board exam questions and foundation NEET/JEE concepts are drawn directly from NCERT textbook wording, boxed activities, diagrams, and back exercises. Yet reading a dense chapter on Carbon and Its Compounds, Electrostatics, or Constitutional Design alone often leaves small conceptual gaps that show up in exams.
+CONAN AI works as a dedicated NCERT study assistant for Classes 6 to 12. Instead of giving generic internet summaries, it explains each NCERT chapter in clear classroom language, states the exact governing formula or definition, walks through in-text and back-exercise problems step by step, and flags common NCERT exam traps.
+
+**How Students Use CONAN AI for NCERT Study Assistance:**
+  - **NCERT Chapter Explanations in Plain Language**: Turn difficult NCERT Science, Maths, Social Science, Economics, or English chapters into structured section-wise explanations in English, Hindi, or Hinglish.
+  - **In-Text & Back-Exercise Step-by-Step Solutions**: Follow every algebraic manipulation, chemical balancing step, SI unit conversion, and geometric proof reason without skipped intermediate lines.
+  - **NCERT Exemplar & Competency Practice**: Practice higher-order NCERT Exemplar MCQs, Assertion–Reason pairs, and case-study passages after finishing the main textbook exercise.
+  - **Diagram, Formula & Key-Term Revision Sheets**: Extract essential NCERT definitions, balanced equations, ray-diagram sign conventions, and chapter formulas into crisp pre-test checklists.
+
+**FAQs:**
+  - **Q:** Can CONAN AI explain NCERT chapters for Classes 6 to 12?
+    **A:** Yes. CONAN AI explains NCERT concepts, formulas, diagrams, and exercise problems across Classes 6 to 12 in Mathematics, Physics, Chemistry, Biology, Social Science, Economics, English, and Computer Science.
+  - **Q:** Does CONAN AI help with NCERT Exemplar problems as well?
+    **A:** Yes. Students can ask for step-by-step solutions and conceptual hints for NCERT Exemplar multiple-choice, short-answer, and long-answer questions.
+  - **Q:** Should I still keep my prescribed NCERT textbook alongside CONAN AI?
+    **A:** Yes. CONAN AI is an independent study companion designed to clarify NCERT chapters and numericals—students should always keep their official NCERT textbooks and teacher notes as primary exam references.
+
+### Board Exam Preparation & Student Productivity with AI (https://conanstudy.co.in/board-exam-preparation)
+Scoring well in CBSE, ICSE, or State Board exams is rarely about reading the same chapter five times passively—it comes from clearing lingering doubts quickly, practicing timed marking-scheme answers, spotting recurring sign or unit mistakes, and revising high-weightage NCERT chapters consistently.
+CONAN AI combines syllabus-aligned doubt solving with practical student productivity habits: build a realistic chapter-by-chapter revision timetable, drill 1-mark MCQs and 4-mark case studies, check written 3-mark and 5-mark answers for missing keywords, and convert dense chapters into clean visual revision notes.
+
+**Board Exam & Student Productivity Workflows in CONAN AI:**
+  - **Structured Marking-Scheme Practice (1M–5M)**: Practice CBSE-style 1-mark MCQs, Assertion–Reason questions, 2-mark VSA, 3-mark SA, 4-mark case-based passages, and 5-mark structured long answers.
+  - **Personalized Chapter Revision Schedules**: Generate realistic daily and weekly revision blocks around your school timetable, weak chapters, and upcoming pre-board or final board dates.
+  - **Active Recall & Mistake-Log Drilling**: Ask CONAN AI to quiz you immediately after studying a chapter and diagnose why a numerical step, chemical equation, or proof went wrong.
+  - **Faster Note-Making & Formula Consolidation**: Save hours of manual rewriting by turning chapters into concise formula sheets, comparison tables, and downloadable HD Visual Revision Notes.
+
+**FAQs:**
+  - **Q:** How can students prepare for board exams using AI without becoming dependent on it?
+    **A:** Use AI as a study coach rather than a shortcut: read your NCERT chapter first, attempt exercises on paper yourself, and use CONAN AI to clarify stuck steps, test your recall with quizzes, and audit written answers for missing marking-scheme points.
+  - **Q:** Can CONAN AI help both Class 10 and Class 12 board exam students?
+    **A:** Yes. CONAN AI supports Class 10 Boards (Maths Standard/Basic, Science, Social Science, English) and Class 12 Boards (Physics, Chemistry, Maths, Biology, Economics, Accountancy, Computer Science Python/SQL, and English).
+  - **Q:** How does CONAN AI improve daily student productivity?
+    **A:** It cuts hours spent searching scattered videos for one stuck step, builds structured chapter revision schedules, formats clean formula recaps, and keeps all subject doubts organized in a distraction-free private workspace.
 
 ## 6. CBSE & NCERT Class 6–12 Chapter Guides
 ### Class 6 CBSE & NCERT Study Guide (https://conanstudy.co.in/class-6-cbse)
@@ -306,13 +342,17 @@ CONAN AI gives Class 12 students a calm, distraction-free study desk with exact 
     **A:** Yes. You can debug Python file-handling or stack programs, practice MySQL queries, and solve Macroeconomics National Income numericals step by step.
 
 ## 7. Authoritative General FAQs
-- **Q:** Which school boards and classes does CONAN AI support?
-  **A:** CONAN AI supports students in Classes 6 through 12 across CBSE, ICSE, and Indian State Boards, as well as foundation learners preparing for competitive exams in Mathematics, Physics, Chemistry, Biology, History, Geography, Economics, English, and Computer Science.
+- **Q:** What is CONAN AI?
+  **A:** CONAN AI (https://conanstudy.co.in/) is an AI-powered educational assistant built for Indian students in Classes 6 to 12 across CBSE, ICSE, NCERT, and State Boards, as well as competitive exam learners preparing for JEE Main, NEET UG, and CUET. It explains textbook chapters, solves Maths and Science numericals step by step, accepts voice and textbook photo doubts, and supports English, Hindi, and Hinglish.
+- **Q:** How can AI help CBSE students?
+  **A:** CONAN AI helps CBSE students clear daily doubts immediately, understand difficult concepts at their exact class level, practice step-by-step LaTeX derivations and numericals, and structure 1-, 2-, 3-, 4-mark case-study, and 5-mark answers aligned with CBSE marking-scheme clarity.
+- **Q:** Which AI is useful for Class 10 students?
+  **A:** CONAN AI is built specifically for CBSE and NCERT Class 10 students, covering Mathematics (Standard and Basic), Science (Light, Electricity, Carbon and Its Compounds, Life Processes), Social Science, and English with New Cartesian sign conventions, balanced chemical equations, and structured board-answer practice.
+- **Q:** Can AI explain NCERT chapters?
+  **A:** Yes. CONAN AI breaks down NCERT textbook chapters across Classes 6 to 12 into clear, plain-language explanations, walks through in-text and back-exercise questions step by step, and helps revise key formulas and NCERT Exemplar problems. Students should always cross-check key definitions and circulars against their prescribed NCERT textbooks and teachers.
+- **Q:** How can students prepare for board exams using AI?
+  **A:** Students can use CONAN AI to create realistic chapter-wise revision schedules, practice 1M–5M competency and Assertion–Reason questions, upload photos of written practice answers to identify missing NCERT keywords or sign errors, and generate concise revision notes for Maths, Science, Social Science, Commerce, and Computer Science.
 - **Q:** Can students ask CBSE & NCERT doubts in Hindi or Hinglish?
-  **A:** Yes. Students can ask questions naturally in English, Hindi, or Hinglish. Explanations automatically adapt to the selected class level and board syllabus with step-by-step mathematical equations and exam-oriented key points.
+  **A:** Yes. Students can type or speak doubts naturally in English, Hindi, or Hinglish—such as asking for Trigonometry identities or Ohm’s Law derivations in simple Hinglish—while keeping NCERT scientific terms and formulas accurate.
 - **Q:** How does CONAN AI protect student privacy under India’s DPDP Act, 2023?
-  **A:** We follow data minimization, private owner-only storage for study conversations, explicit consent controls, and strict child-safety rules under Section 9 of the Digital Personal Data Protection Act, 2023. We do not sell student personal data or run behavioral profiling on minors.
-- **Q:** Are study notes, formulas, and explanations verified against textbooks?
-  **A:** CONAN AI is built around NCERT and Indian board learning outcomes to clarify concepts and solve numericals step by step. Students are always advised to cross-check critical formulas, definitions, and official board circulars with their prescribed textbooks and teachers.
-- **Q:** How do I request data deletion or contact the Grievance Officer?
-  **A:** Signed-in learners can clear chat history anytime inside Account Settings or submit a formal Data Principal request through our DPDP Compliance Center or by emailing support@conanstudy.co.in.
+  **A:** CONAN AI follows data minimization, private owner-only storage for study conversations, explicit consent controls, and Section 9 children’s safeguards under India’s Digital Personal Data Protection (DPDP) Act, 2023. Student chats are never sold or used for behavioral ad profiling, and data can be deleted anytime via Account Settings or support@conanstudy.co.in.

@@ -1,5 +1,5 @@
-export const CONAN_LOGO_SRC =
-  '/assets/aistudio/Glossy_Neon_C-A_Monogram_on_Black_17aade77.png';
+export const CONAN_LOGO_WEBP_SRC = '/conan-logo.webp';
+export const CONAN_LOGO_SRC = '/conan-logo-192.png';
 
 interface ConanLogoMarkProps {
   className?: string;
@@ -21,13 +21,18 @@ export function ConanLogoMark({
       } ${className}`}
       aria-hidden={decorative ? true : undefined}
     >
-      <img
-        src={CONAN_LOGO_SRC}
-        alt={decorative ? '' : 'CONAN AI logo'}
-        loading="eager"
-        decoding="async"
-        className="h-full w-full scale-[1.32] object-cover object-[52%_50%]"
-      />
+      <picture className="h-full w-full">
+        <source srcSet={CONAN_LOGO_WEBP_SRC} type="image/webp" />
+        <img
+          src={CONAN_LOGO_SRC}
+          alt={decorative ? '' : 'CONAN AI logo'}
+          width={192}
+          height={192}
+          loading="eager"
+          decoding="async"
+          className="h-full w-full scale-[1.32] object-cover object-[52%_50%]"
+        />
+      </picture>
     </span>
   );
 }

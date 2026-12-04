@@ -1,6 +1,7 @@
 import express from 'express';
 import { createBillingRouter } from './billingRoutes.js';
 import { createConanAiRouter } from './conanAiRoutes.js';
+import { createConanLearnRouter } from './conanLearnRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
 
 function isAllowedOrigin(origin, reqHost) {
@@ -66,7 +67,7 @@ export function attachApiMiddleware(app) {
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=(), usb=()');
+    res.setHeader('Permissions-Policy', 'microphone=(self), camera=(self), geolocation=(), usb=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     if (req.secure || req.get('x-forwarded-proto') === 'https') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -98,7 +99,7 @@ export function attachApiMiddleware(app) {
       ok: true,
       service: 'conan-ai',
       runtime: 'native-esm-js',
-      buildRevision: '2026-11-28-esm-v3',
+      buildRevision: '2026-12-03-learn-v1',
       aiConfigured: Boolean(
         (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim(),
       ),
@@ -107,6 +108,7 @@ export function attachApiMiddleware(app) {
   });
 
   app.use('/api', createConanAiRouter());
+  app.use('/api', createConanLearnRouter());
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
 
