@@ -8,7 +8,8 @@ export type SeoLandingSlug =
   | 'ai-pdf-solver'
   | 'cbse-answer-evaluator'
   | 'ncert-study-assistant'
-  | 'board-exam-preparation';
+  | 'board-exam-preparation'
+  | 'ai-for-developers';
 
 export interface SeoLandingUseCase {
   title: string;
@@ -1098,6 +1099,111 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       },
     ],
     relatedSlugs: ['cbse-class-10-ai', 'cbse-answer-evaluator', 'ncert-study-assistant'],
+  },
+  {
+    slug: 'ai-for-developers',
+    navLabel: 'AI for Developers',
+    seoTitle: 'AI Assistant for Developers — Code & Debug | CONAN AI',
+    seoDescription:
+      'Use CONAN AI as a fast AI assistant for developers and CS learners. Debug Python, JavaScript, TypeScript, and SQL with clear step-by-step code explanations.',
+    keywords:
+      'AI assistant for developers, AI coding assistant India, debug code with AI, Python SQL JavaScript AI helper, CONAN AI developers, computer science AI tutor',
+    heroHeading: 'AI Assistant for Developers & CS Learners',
+    heroSubtitle:
+      'Debug errors, understand algorithms, write cleaner Python, JavaScript, TypeScript, and SQL, and break down documentation in English or Hinglish.',
+    metaTag: 'Developer & Computer Science Assistant',
+    ctaLabel: 'Open Coding Chat',
+    introHeading: 'Practical Coding Help Without Bloated Answers',
+    introParagraphs: [
+      'Developers, engineering students, and Class 11–12 Computer Science learners regularly lose time chasing cryptic stack traces, broken SQL joins, or edge-case bugs across scattered forum threads. CONAN AI gives you clean, syntax-highlighted code blocks paired with concise explanations of why an issue happens and how the fix works.',
+      'Whether you are debugging a React component, writing MySQL queries for a project, learning Python recursion, or tracing time and space complexity for data structures and algorithms, CONAN AI explains every step clearly in English, Hindi, or Hinglish—and lets you paste error screenshots directly into chat.',
+    ],
+    useCasesHeading: 'What Developers & CS Learners Build and Debug with CONAN AI',
+    useCases: [
+      {
+        title: 'Stack Trace & Bug Diagnosis',
+        detail:
+          'Paste a terminal error, console log, or screenshot of your IDE to isolate the root cause and inspect a minimal, readable fix instead of rewriting unrelated files.',
+      },
+      {
+        title: 'Python, JavaScript, TypeScript & Web Dev',
+        detail:
+          'Get help structuring functions, async/await flows, REST API handlers, Tailwind layouts, React hooks, and strict TypeScript types with clear code comments.',
+      },
+      {
+        title: 'SQL, Databases & Schema Logic',
+        detail:
+          'Write and optimize SELECT, JOIN, GROUP BY, and subquery patterns in MySQL or PostgreSQL, and walk through normalization and indexing concepts step by step.',
+      },
+      {
+        title: 'Algorithms, Complexity & Code Walkthroughs',
+        detail:
+          'Trace dry runs line by line, compare brute-force vs optimal approaches with Big-O notation, and practice CBSE Computer Science, college labs, or technical interviews.',
+      },
+    ],
+    examplesHeading: 'Real Developer & Coding Prompts',
+    examples: [
+      {
+        label: 'Debugging a TypeScript & React State Bug',
+        studentPrompt:
+          'My React useEffect is firing twice and causing stale state when fetching search results. Show me how to cancel the previous request cleanly with AbortController in TypeScript.',
+        howConanHelps:
+          'Explains why race conditions happen during fast typing, provides a typed AbortController cleanup pattern inside useEffect, and highlights how to ignore AbortError cleanly.',
+      },
+      {
+        label: 'SQL Query & Join Verification',
+        studentPrompt:
+          'Write a MySQL query to find the top 3 departments by average salary where at least 5 employees are active, and explain the difference between WHERE and HAVING here.',
+        howConanHelps:
+          'Returns a clean GROUP BY + HAVING + ORDER BY + LIMIT query, explains the SQL execution order, and shows why row filters belong in WHERE while aggregate filters belong in HAVING.',
+      },
+      {
+        label: 'Hinglish DSA Concept Breakdown',
+        studentPrompt:
+          'Binary search on answer pattern ko Hinglish mein simple example ke saath samjhao and Python code bhi do.',
+        howConanHelps:
+          'Explains monotonic search spaces in friendly Hinglish, walks through a concrete allocation example, and provides clean commented Python code with O(n log m) complexity analysis.',
+      },
+    ],
+    workflowHeading: 'How to Use CONAN AI in Your Coding Workflow',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Paste Code, Error, or Screenshot',
+        detail:
+          'Share the exact snippet, error message, or screenshot of your code/terminal directly in the chat workspace.',
+      },
+      {
+        step: '02',
+        title: 'Inspect the Root Cause & Fix',
+        detail:
+          'Review the formatted code block and step-by-step explanation—ask follow-up questions in English or Hinglish until the logic is crystal clear.',
+      },
+      {
+        step: '03',
+        title: 'Verify & Test Locally',
+        detail:
+          'Always test generated snippets, edge cases, and security checks inside your own editor, test suite, and documentation.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Is CONAN AI useful for developers as well as students?',
+        answer:
+          'Yes. Alongside school and exam study support, CONAN AI assists developers and computer science learners with debugging, Python, JavaScript, TypeScript, SQL, HTML/CSS, React, algorithms, and system concepts through clean markdown code blocks.',
+      },
+      {
+        question: 'Can I paste screenshots of terminal errors or code into CONAN AI?',
+        answer:
+          'Yes. You can upload or paste screenshots of IDE errors, stack traces, or handwritten algorithm notes directly in chat, or switch to Tutor Display Mode to highlight and analyze sections of technical PDFs.',
+      },
+      {
+        question: 'Does CONAN AI cost USD like global coding assistants?',
+        answer:
+          'No. CONAN AI offers a Free Starter tier (₹0, 8 turns/day) and optional one-time Indian Rupee UPI passes starting at ₹49 for 28 days with zero auto-debit, plus a 5-message Guest trial to test the workspace before signing up.',
+      },
+    ],
+    relatedSlugs: ['ai-chat', 'free-ai-chatbot', 'ai-study-assistant'],
   },
 ];
 

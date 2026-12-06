@@ -34,8 +34,9 @@ export function ConanSiteFooter({
               <span>CONAN AI</span>
             </a>
             <p className="mt-3 max-w-sm text-sm leading-6 text-slate-400">
-              An Indian student learning platform built by {SITE_LEGAL_CONFIG.legalEntityName} for
-              Classes 6–12 across CBSE, ICSE, and State Boards.
+              An Indian-first AI assistant and study companion built by{' '}
+              {SITE_LEGAL_CONFIG.legalEntityName} for students, developers, creators, and everyday
+              learners.
             </p>
             <p className="mt-4 text-xs text-slate-400">
               Support &amp; Grievance Desk:{' '}
@@ -54,6 +55,11 @@ export function ConanSiteFooter({
               AI Tools &amp; Guides
             </h3>
             <ul className="mt-4 space-y-2.5">
+              <li>
+                <a href="/learn" className={linkClass}>
+                  Tutor Display Mode
+                </a>
+              </li>
               <li>
                 <a
                   href="/ai-chat"
@@ -76,6 +82,18 @@ export function ConanSiteFooter({
                   className={linkClass}
                 >
                   AI for Students
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-for-developers"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-for-developers');
+                  }}
+                  className={linkClass}
+                >
+                  AI for Developers
                 </a>
               </li>
               <li>
@@ -241,6 +259,18 @@ export function ConanSiteFooter({
                   className={linkClass}
                 >
                   About Us
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/faq"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('faq');
+                  }}
+                  className={linkClass}
+                >
+                  FAQ
                 </a>
               </li>
               <li>

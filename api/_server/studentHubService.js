@@ -1121,6 +1121,59 @@ export class StudentHubStore {
       dailyLimits: this.getDailyStarLimitsSnapshot(uid, nowMs),
     };
   }
+
+  /**
+   * Synchronizes server-verified quiz rewards from QuizRewardEngine without
+   * applying the legacy 3/day quick-quiz cap (since the Quiz Engine enforces
+   * exact 15-star first-completion + 5-star one-time perfect-bonus rules).
+   */
+  creditVerifiedQuizStars({
+    uid,
+    actionId,
+    starsDelta,
+    metadata = {},
+    seed = {},
+    nowMs = Date.now(),
+  }) {
+    const cleanActionId = String(actionId || '')
+      .trim()
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 96);
+    const student = this.getOrCreateStudent(uid, seed, nowMs);
+    const dedupeKey = `${uid}:verified_quiz:${cleanActionId}`;
+
+    const boundedDelta = Math.max(0, Math.min(20, Math.floor(Number(starsDelta) || 0)));
+    const alreadyProcessed = cleanActionId ? this.processedStarActions.has(dedupeKey) : false;
+
+    if (!alreadyProcessed && cleanActionId) {
+      this.processedStarActions.add(dedupeKey);
+      if (this.processedStarActions.size > 25_000) {
+        this.processedStarActions.clear();
+      }
+      student.lifetimeStars += boundedDelta;
+      student.weeklyStars += boundedDelta;
+      const nowIso = new Date(nowMs).toISOString();
+      student.quizHistory.unshift({
+        id: cleanActionId,
+        subject: String(metadata.subject || 'General').slice(0, 48),
+        score: Math.max(0, Math.min(50, Math.floor(Number(metadata.score) || 0))),
+        totalQuestions: Math.max(1, Math.min(50, Math.floor(Number(metadata.totalQuestions) || 5))),
+        starsEarned: boundedDelta,
+        completedAtIso: nowIso,
+      });
+      student.quizHistory = student.quizHistory.slice(0, 25);
+    }
+
+    return {
+      ok: true,
+      duplicate: alreadyProcessed,
+      starsAwarded: alreadyProcessed ? 0 : boundedDelta,
+      weeklyStars: student.weeklyStars,
+      lifetimeStars: student.lifetimeStars,
+      currentWeekKey: student.currentWeekKey,
+      quizHistory: student.quizHistory,
+    };
+  }
 }
 
 export const globalStudentHubStore = new StudentHubStore();

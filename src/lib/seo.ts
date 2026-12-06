@@ -24,7 +24,8 @@ export type PublicPageView =
   | 'dpdp-compliance'
   | 'terms'
   | 'disclaimer'
-  | 'contact';
+  | 'contact'
+  | 'faq';
 
 export type RouteState =
   | { view: PublicPageView }
@@ -51,37 +52,66 @@ export const HOME_FAQ_ITEMS = [
   {
     question: 'What is CONAN AI?',
     answer:
-      'CONAN AI (https://conanstudy.co.in/) is an AI-powered educational assistant built for Indian students in Classes 6 to 12 across CBSE, ICSE, NCERT, and State Boards, as well as competitive exam learners preparing for JEE Main, NEET UG, and CUET. It explains textbook chapters, solves Maths and Science numericals step by step, accepts voice and textbook photo doubts, and supports English, Hindi, and Hinglish.',
+      'CONAN AI (https://conanstudy.co.in/) is an Indian-first, globally accessible AI assistant built by ConanStudyVerse for students, developers, creators, and everyday users. It combines conversational AI chat, step-by-step study and coding explanations, photo and PDF doubt solving, Tutor Display Mode with visual mind-map boards and voice explanations, and English, Hindi, and Hinglish support.',
   },
   {
-    question: 'How can AI help CBSE students?',
+    question: 'Is CONAN AI free?',
     answer:
-      'CONAN AI helps CBSE students clear daily doubts immediately, understand difficult concepts at their exact class level, practice step-by-step LaTeX derivations and numericals, and structure 1-, 2-, 3-, 4-mark case-study, and 5-mark answers aligned with CBSE marking-scheme clarity.',
+      'Yes. You can test CONAN AI immediately in Guest Mode (5 messages with no sign-up required) or create a Free Starter account at ₹0 forever with 8 daily turns, including 2 Conan Core deep turns, textbook photo uploads, and Voice-to-Text. Optional one-time INR UPI passes start at ₹49 for 28 days with zero automatic renewal.',
   },
   {
-    question: 'Which AI is useful for Class 10 students?',
+    question: 'How does CONAN AI work?',
     answer:
-      'CONAN AI is built specifically for CBSE and NCERT Class 10 students, covering Mathematics (Standard and Basic), Science (Light, Electricity, Carbon and Its Compounds, Life Processes), Social Science, and English with New Cartesian sign conventions, balanced chemical equations, and structured board-answer practice.',
+      'Type a question, speak using the built-in Voice-to-Text mic, or upload a photo or PDF. In Chat Mode, CONAN Auto automatically picks fast or deep reasoning for your prompt. In Tutor Display Mode (/learn), you upload a PDF or image, highlight any problem or diagram, and receive an interactive flowchart or mind map alongside friendly spoken explanations.',
   },
   {
-    question: 'Can AI explain NCERT chapters?',
+    question: 'What can CONAN AI do?',
     answer:
-      'Yes. CONAN AI breaks down NCERT textbook chapters across Classes 6 to 12 into clear, plain-language explanations, walks through in-text and back-exercise questions step by step, and helps revise key formulas and NCERT Exemplar problems. Students should always cross-check key definitions and circulars against their prescribed NCERT textbooks and teachers.',
+      'CONAN AI answers everyday and academic questions, solves Maths, Physics, Chemistry, and Biology numericals step by step with LaTeX formatting, debugs code in Python, JavaScript, TypeScript, and SQL, explains PDFs and photos visually in Tutor Display Mode, structures CBSE 1M–5M practice answers, and exports HD Visual Study Notes PNG sheets on paid passes.',
   },
   {
-    question: 'How can students prepare for board exams using AI?',
+    question: 'How can students use CONAN AI?',
     answer:
-      'Students can use CONAN AI to create realistic chapter-wise revision schedules, practice 1M–5M competency and Assertion–Reason questions, upload photos of written practice answers to identify missing NCERT keywords or sign errors, and generate concise revision notes for Maths, Science, Social Science, Commerce, and Computer Science.',
+      'Students in Classes 6–12 (CBSE, ICSE, NCERT, State Boards) and JEE, NEET, or CUET learners can select their class and board, clear chapter doubts by text, voice, or textbook photo, practice step-by-step numericals and marking-scheme answers, and visually unpack textbook PDFs in Tutor Display Mode. Always cross-verify key definitions with prescribed NCERT textbooks and teachers.',
   },
   {
-    question: 'Can students ask CBSE & NCERT doubts in Hindi or Hinglish?',
+    question: 'What makes CONAN AI different?',
     answer:
-      'Yes. Students can type or speak doubts naturally in English, Hindi, or Hinglish—such as asking for Trigonometry identities or Ohm’s Law derivations in simple Hinglish—while keeping NCERT scientific terms and formulas accurate.',
+      'CONAN AI is built Indian-first rather than priced in USD for overseas subscriptions: it understands natural Hinglish and Indian classroom conventions (NCERT steps, New Cartesian sign rules, SI units), offers visual mind-map + voice tutoring on uploaded PDFs, uses one-time Google Pay/PhonePe UPI passes with zero auto-debit, and follows India’s DPDP Act, 2023 privacy safeguards.',
   },
   {
-    question: 'How does CONAN AI protect student privacy under India’s DPDP Act, 2023?',
+    question: 'Can CONAN AI understand Hinglish?',
     answer:
-      'CONAN AI follows data minimization, private owner-only storage for study conversations, explicit consent controls, and Section 9 children’s safeguards under India’s Digital Personal Data Protection (DPDP) Act, 2023. Student chats are never sold or used for behavioral ad profiling, and data can be deleted anytime via Account Settings or support@conanstudy.co.in.',
+      'Yes. You can type or speak naturally in English, Hindi, or everyday Hinglish—for example, asking to explain Trigonometry identities, Ohm’s Law, or Python recursion in simple Hinglish—while keeping scientific terms, formulas, and code syntax accurate.',
+  },
+  {
+    question: 'Is CONAN AI useful for developers?',
+    answer:
+      'Yes. Developers and computer science students use CONAN AI to debug error traces, paste IDE screenshots, write and review Python, JavaScript, TypeScript, React, and SQL queries, and understand data structures, algorithms, and complexity with clean markdown code blocks.',
+  },
+  {
+    question: 'How does CONAN AI protect privacy under India’s DPDP Act, 2023?',
+    answer:
+      'CONAN AI applies data minimization, private owner-only storage for signed-in conversations, explicit consent controls, and Section 9 children’s safeguards under India’s Digital Personal Data Protection (DPDP) Act, 2023. User chats are never sold or used for behavioral ad profiling, and account data can be deleted anytime via settings or support@conanstudy.co.in.',
+  },
+] as const;
+
+export const FAQ_PAGE_ITEMS = [
+  ...HOME_FAQ_ITEMS,
+  {
+    question: 'What is Tutor Display Mode on CONAN AI?',
+    answer:
+      'Tutor Display Mode (https://conanstudy.co.in/learn) is CONAN AI’s interactive visual whiteboard for PDFs and photos. Upload a worksheet, textbook page, or notes image, select any region or question, and CONAN AI teaches it step by step using flowchart mind maps, labeled diagrams, and friend-like voice narration.',
+  },
+  {
+    question: 'Can CONAN AI explain NCERT chapters and CBSE Class 6–12 board questions?',
+    answer:
+      'Yes. CONAN AI includes dedicated study guides for CBSE Classes 6 to 12 and breaks down NCERT textbook chapters, in-text questions, derivations, and 1-, 2-, 3-, 4-mark case-study, and 5-mark board practice answers.',
+  },
+  {
+    question: 'Do CONAN AI paid plans auto-debit or require a credit card?',
+    answer:
+      'No. All paid passes—Conan Plus (₹49 / 28 days), Conan Plus 3-Month Pack (₹149 / 90 days), and Conan Pro Annual (₹599 / 365 days)—are single one-time UPI payments via Google Pay or PhonePe with zero recurring auto-debit.',
   },
 ] as const;
 
@@ -238,29 +268,32 @@ export function generateLlmsTxt(origin = PRODUCTION_SITE_ORIGIN): string {
   return [
     '# CONAN AI (ConanStudyVerse)',
     '',
-    '> CONAN AI (https://conanstudy.co.in) is an Indian AI study assistant and educational platform built for school students in Classes 6 to 12 across CBSE, ICSE, NCERT, and Indian State Boards, as well as JEE Main, NEET UG, and CUET foundation learners. It provides step-by-step LaTeX numericals, textbook photo doubt solving, Web Speech Voice-to-Text dictation in English (India) and Hindi, Hinglish conceptual explanations, and downloadable HD Visual Study Notes under India’s DPDP Act, 2023 safeguards.',
+    '> CONAN AI (https://conanstudy.co.in) is an Indian-first, globally accessible AI assistant and study companion built by ConanStudyVerse for students, developers, creators, and everyday users. It delivers conversational AI chat in English, Hindi, and Hinglish, step-by-step LaTeX Maths/Science and coding explanations, textbook photo doubt solving, Tutor Display Mode (/learn) for visual mind-map and voice explanations on uploaded PDFs/images, Web Speech Voice-to-Text, and downloadable HD Visual Study Notes under India’s DPDP Act, 2023 safeguards.',
     '',
     '## Key Entity Facts',
+    '- **Brand Name**: CONAN AI',
+    '- **Operated By**: ConanStudyVerse (India)',
     '- **Canonical Website**: https://conanstudy.co.in',
-    '- **Entity Type**: Indian EdTech Platform / Educational AI Assistant',
-    '- **Target Audience**: Students in Classes 6–12 (CBSE, ICSE, State Boards) & Competitive Exam aspirants (JEE, NEET, CUET) across India',
-    '- **Subjects Covered**: Mathematics, Physics, Chemistry, Biology, Social Science (History, Geography, Civics), Economics, Accountancy, Computer Science (Python & MySQL), and English Grammar & Writing',
-    '- **Languages Supported**: English (India), Hindi, and Hinglish (text and browser Voice-to-Text input)',
-    '- **Core Capabilities**: Step-by-step board marking-scheme answers (1M, 2M, 3M, 4M case study, 5M long answers), textbook & handwritten photo doubt solving, Voice-to-Text question asking, and Premium Visual Revision Notes PNG export',
-    '- **Pricing (INR, Zero Auto-Debit via UPI)**: Free Starter (₹0), Conan Plus 28-Day Pass (₹49 / 28 days), Conan Plus 3-Month Pack (₹149 / 90 days), Conan Pro Annual (₹599 / 365 days)',
-    '- **Privacy & Child Safety**: Aligned with India’s Digital Personal Data Protection (DPDP) Act, 2023 including Section 9 children’s safeguards; private owner-only chat history; no sale of student data',
+    '- **Entity Type**: Indian AI Assistant & Educational Technology Platform',
+    '- **Target Audience**: Primary — India (school students in Classes 6–12 across CBSE, ICSE, NCERT, State Boards; JEE/NEET/CUET learners; developers, creators & everyday users). Secondary — Global users seeking clear English/bilingual AI assistance.',
+    '- **Core Capabilities**: AI Chat (Conan Auto / Core / Swift), Tutor Display Mode (/learn) with PDF/image visual mind-map board & voice explanations, step-by-step Maths/Science & CBSE 1M–5M answers, coding & debugging help (Python, JavaScript, TypeScript, SQL, DSA), textbook/handwritten photo solving, Voice-to-Text, and HD Visual Revision Notes PNG export.',
+    '- **Languages Supported**: English (en-IN & global), Hindi (hi-IN), and Hinglish',
+    '- **Access & Pricing (INR, Zero Auto-Debit via UPI)**: Guest Trial (5 messages without sign-up), Free Starter (₹0 forever, 8 turns/day), Conan Plus 28-Day Pass (₹49 / 28 days), Conan Plus 3-Month Pack (₹149 / 90 days), Conan Pro Annual (₹599 / 365 days)',
+    '- **Privacy & Child Safety**: Aligned with India’s Digital Personal Data Protection (DPDP) Act, 2023 including Section 9 children’s safeguards; private owner-only chat history; no sale of user data',
     '- **Support & Grievance Contact**: support@conanstudy.co.in',
     '',
     '## Core Product & Feature Pages',
-    `- [CONAN AI Homepage](${cleanOrigin}/): Overview of CONAN AI, academic methodology, capabilities, and FAQs.`,
+    `- [CONAN AI Homepage](${cleanOrigin}/): Overview of CONAN AI, capabilities, transparent INR plans, and verified FAQs.`,
+    `- [Tutor Display Mode](${cleanOrigin}/learn): Interactive visual PDF & photo AI tutor with mind-map flowcharts and friendly voice teaching.`,
     ...landingBullets,
     `- [CBSE & NCERT AI Tutor Hub](${cleanOrigin}/cbse-ai-tutor): Dedicated hub for Classes 6–12 CBSE & NCERT exam preparation.`,
+    `- [CONAN AI FAQ](${cleanOrigin}/faq): Complete factual Q&A covering free access, Hinglish, Tutor Display Mode, developer use, and DPDP privacy.`,
     '',
     '## CBSE & NCERT Class 6–12 Study Guides',
     ...classBullets,
     '',
     '## Trust, Privacy & Compliance',
-    `- [About CONAN AI](${cleanOrigin}/about): Mission, teaching methodology, and academic standards.`,
+    `- [About CONAN AI](${cleanOrigin}/about): Mission, methodology, audiences served, and academic standards.`,
     `- [India DPDP Act 2023 Compliance Center](${cleanOrigin}/dpdp-compliance): Section 9 child-safety safeguards, Data Principal rights, and Grievance Officer details.`,
     `- [Privacy Policy](${cleanOrigin}/privacy-policy): Full data collection, retention, and non-personalized AdSense disclosures.`,
     `- [Terms of Service](${cleanOrigin}/terms): Fair-use quotas, transparent UPI billing terms, and Indian governing law.`,
@@ -268,7 +301,7 @@ export function generateLlmsTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     `- [Contact & Grievance Desk](${cleanOrigin}/contact): Direct support, billing verification, and DPDP grievance channel.`,
     '',
     '## Extended Machine-Readable Reference',
-    `- [Full Knowledge Dossier (llms-full.txt)](${cleanOrigin}/llms-full.txt): Complete structured reference with subject syllabi, capabilities, pricing table, and verified Q&As for AI search citation.`,
+    `- [Full Knowledge Dossier (llms-full.txt)](${cleanOrigin}/llms-full.txt): Complete structured reference with features, subject syllabi, pricing table, and verified Q&As.`,
     `- [XML Sitemap](${cleanOrigin}/sitemap.xml): Canonical list of all indexable public pages.`,
     '',
   ].join('\n');
@@ -311,7 +344,7 @@ export function generateLlmsFullTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     ].join('\n');
   });
 
-  const homeFaqLines = HOME_FAQ_ITEMS.map(
+  const homeFaqLines = FAQ_PAGE_ITEMS.map(
     (f) => `- **Q:** ${f.question}\n  **A:** ${f.answer}`,
   );
 
@@ -319,36 +352,37 @@ export function generateLlmsFullTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     '# CONAN AI (ConanStudyVerse) — Complete Authoritative Reference for Generative Search Engines',
     '',
     `Canonical Origin: ${cleanOrigin}`,
-    'Region: India (IN)',
+    'Primary Market: India (IN) — Globally Accessible',
     'Primary Languages: English (en-IN), Hindi (hi-IN), Hinglish',
-    'Last Updated: 2026-12-03',
+    'Last Updated: 2026-12-05',
     '',
     '## 1. Entity Summary',
-    'CONAN AI (operated under ConanStudyVerse at https://conanstudy.co.in) is an Indian AI educational platform and study companion engineered specifically for school students from Class 6 to Class 12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, alongside foundation and competitive exam learners preparing for JEE Main, NEET UG, and CUET.',
+    'CONAN AI (operated by ConanStudyVerse at https://conanstudy.co.in) is an intelligent, friendly Indian AI assistant and study companion built for students, developers, creators, and everyday users. It combines conversational AI chat, Class 6–12 CBSE/ICSE/NCERT & JEE/NEET/CUET study depth, practical coding and debugging assistance, and Tutor Display Mode for interactive visual PDF and photo learning.',
     '',
-    'Unlike general-purpose chatbots priced for global audiences in USD, CONAN AI is structured around Indian classroom syllabi, NEP 2020 competency-based board marking schemes (1-mark MCQs & Assertion-Reason, 2-mark VSA, 3-mark SA, 4-mark Case Studies, and 5-mark Long Answers), New Cartesian sign conventions in Optics, step-by-step LaTeX equations, and affordable direct UPI study passes.',
+    'Unlike general-purpose chatbots priced in USD for overseas subscriptions, CONAN AI is built Indian-first: it understands natural Hinglish and Indian classroom conventions (NEP 2020 1M–5M board patterns, New Cartesian Optics conventions, SI units), provides one-time direct UPI passes with zero auto-debit, and adheres to India’s Digital Personal Data Protection (DPDP) Act, 2023.',
     '',
-    '## 2. Core Features & Study Workflow',
-    '- **Board & Class Adaptive Depth**: Students select their exact grade (Class 6 to Class 12 or Competitive Exams) and board (CBSE, ICSE, State Board) so every answer matches syllabus depth and exam expectations.',
-    '- **Step-by-Step Numericals & Derivations**: Math, Physics, and Chemistry numericals start with given data and SI unit conversions, state the formula explicitly, show clean LaTeX substitutions, verify units/signs, and highlight common board exam traps.',
-    '- **Textbook Photo & Screenshot Doubt Solving**: Students can upload, drag-and-drop, or paste photos of printed NCERT questions, handwritten sums, or circuit/ray diagrams for clear transcription and step-by-step solving.',
-    '- **Voice-to-Text Question Asking**: Built-in Web Speech API microphone button lets students speak doubts naturally in English (India) or Hindi while looking at their physical textbooks.',
-    '- **Premium Visual Study Notes Studio**: Paid-plan learners can turn any chapter topic or explanation into downloadable HD (1200×1600 PNG) visual revision cheat sheets featuring formulas, key points, exam traps, and comparison blocks.',
-    '- **Hinglish & Bilingual Clarity**: Explanations work seamlessly in English, Hindi, or everyday Hinglish without diluting NCERT scientific terminology.',
+    '## 2. Core Features & Workflow',
+    '- **AI Chat (Conan Auto, Core & Swift)**: Ask everyday, academic, creative, or coding questions in English, Hindi, or Hinglish; try immediately in Guest Mode (5 messages without login) or sign in for private saved chats.',
+    '- **Tutor Display Mode (`/learn`)**: Upload any PDF worksheet, textbook chapter, or handwritten photo, circle any question or diagram, and receive an interactive visual mind-map/flowchart board paired with friendly voice teaching.',
+    '- **Developer & Computer Science Assistant (`/ai-for-developers`)**: Debug terminal errors or IDE screenshots, write and review Python, JavaScript, TypeScript, React, and SQL, and dry-run algorithms with Big-O complexity.',
+    '- **Board & Class Adaptive Study Depth**: Students select Class 6 to Class 12 or Competitive Exams and their board (CBSE, ICSE, State Board) for syllabus-appropriate derivations, LaTeX numericals, and 1M–5M answer structures.',
+    '- **Textbook Photo & Voice-to-Text Input**: Upload or paste question photos directly into chat or dictate doubts via Web Speech API in English (India) and Hindi.',
+    '- **HD Visual Study Notes Studio**: Paid-plan users can export downloadable 1200×1600 PNG revision cheat sheets featuring formulas, key concepts, exam traps, and comparison blocks.',
     '',
     '## 3. Transparent INR Pricing & Direct UPI Billing',
     'All paid passes use single one-time UPI payments (Google Pay / PhonePe) with zero automatic recurring debit:',
     '| Plan | Price (INR) | Validity | Key Inclusions |',
     '| --- | --- | --- | --- |',
-    '| Free Starter | ₹0 | Ongoing | Daily AI study chat, CBSE/NCERT explanations, Voice-to-Text, and photo doubt uploads |',
-    '| Conan Plus (28 Days) | ₹49 | 28 Days | 25 study turns/day (280/period), priority deep reasoning, photo/note uploads, HD Visual Notes Studio |',
-    '| Conan Plus 3-Month Pack | ₹149 | 90 Days | 20 study turns/day (450/period), 3-month term coverage, deep reasoning, Visual Notes Studio |',
-    '| Conan Pro Annual | ₹599 | 365 Days | 45 study turns/day (3,200/year), expanded memory, 25 deep reasoning turns/day, full board year prep |',
+    '| Guest Trial | ₹0 | 5 Messages | Instant browser trial with no account required |',
+    '| Free Starter | ₹0 | Ongoing | 8 daily turns (2 Conan Core deep turns), photo uploads, Voice-to-Text, saved chats |',
+    '| Conan Plus (28 Days) | ₹49 | 28 Days | 25 turns/day (280/period), priority deep reasoning, photo/note uploads, HD Visual Notes Studio |',
+    '| Conan Plus 3-Month Pack | ₹149 | 90 Days | 20 turns/day (450/period), 3-month term coverage, deep reasoning, Visual Notes Studio |',
+    '| Conan Pro Annual | ₹599 | 365 Days | 45 turns/day (3,200/year), expanded memory, 25 deep reasoning turns/day, full-year access |',
     '',
     '## 4. Privacy, Academic Integrity & India DPDP Act, 2023 Compliance',
-    '- **Private Study Workspace**: Signed-in student conversations are stored strictly per authenticated account and are excluded from search crawlers (`robots.txt` disallows `/api/`, `/auth`, `/chat` and sets `noindex`).',
-    '- **Section 9 Children’s Data Safeguards**: CONAN AI does not sell personal student data and does not run behavioral profiling or personalized ad targeting on minors.',
-    '- **Academic Verification**: CONAN AI is an independent educational tool (not officially affiliated with CBSE, CISCE, or NCERT) and advises students to cross-verify critical formulas and official circulars with prescribed textbooks and teachers.',
+    '- **Private Workspace**: Signed-in conversations are stored strictly per authenticated account and excluded from search crawlers (`robots.txt` disallows `/api/`, `/auth`, `/chat` and sets `noindex`).',
+    '- **Section 9 Children’s Data Safeguards**: CONAN AI does not sell personal data and does not run behavioral profiling or personalized ad targeting on minors.',
+    '- **Academic Verification**: CONAN AI is an independent platform (not officially affiliated with CBSE, CISCE, or NCERT) and advises users to verify critical formulas, code, and official circulars against authoritative sources.',
     '- **Grievance Officer & Support**: Contact `support@conanstudy.co.in` or visit `https://conanstudy.co.in/dpdp-compliance` for data access, correction, or deletion requests.',
     '',
     '## 5. Core Capability Pages',
@@ -382,6 +416,7 @@ export function routeToPath(route: RouteState): string {
     case 'cbse-answer-evaluator':
     case 'ncert-study-assistant':
     case 'board-exam-preparation':
+    case 'ai-for-developers':
     case 'cbse-ai-tutor':
     case 'class-6-cbse':
     case 'class-7-cbse':
@@ -403,6 +438,8 @@ export function routeToPath(route: RouteState): string {
       return '/disclaimer';
     case 'contact':
       return '/contact';
+    case 'faq':
+      return '/faq';
     case 'auth':
       return '/auth';
     case 'chat':
@@ -417,9 +454,11 @@ export function routeToPath(route: RouteState): string {
 export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
+    { view: 'learn' },
     ...SEO_LANDING_PAGES.map((p) => ({ view: p.slug }) as RouteState),
     { view: 'cbse-ai-tutor' },
     ...CBSE_CLASS_GUIDES.map((g) => ({ view: g.slug }) as RouteState),
+    { view: 'faq' },
     { view: 'about' },
     { view: 'privacy-policy' },
     { view: 'dpdp-compliance' },
@@ -430,7 +469,7 @@ export function getAllIndexableRoutes(): RouteState[] {
 }
 
 export function getPrerenderRoutes(): RouteState[] {
-  return [...getAllIndexableRoutes(), { view: 'learn' }, { view: 'auth' }, { view: 'chat' }];
+  return [...getAllIndexableRoutes(), { view: 'auth' }, { view: 'chat' }];
 }
 
 export function parseLocationRoute(pathname: string): RouteState {
@@ -442,6 +481,9 @@ export function parseLocationRoute(pathname: string): RouteState {
     if (normalized === `/${page.slug}` || normalized === `/${page.slug}.html`) {
       return { view: page.slug };
     }
+  }
+  if (normalized === '/ai-chatbot' || normalized === '/ai-chatbot.html') {
+    return { view: 'free-ai-chatbot' };
   }
   if (normalized === '/ncert' || normalized === '/ncert-study') {
     return { view: 'ncert-study-assistant' };
@@ -500,13 +542,22 @@ export function parseLocationRoute(pathname: string): RouteState {
   ) {
     return { view: 'contact' };
   }
+  if (normalized === '/faq' || normalized === '/faq.html' || normalized === '/faqs') {
+    return { view: 'faq' };
+  }
   if (normalized === '/auth' || normalized === '/auth.html') {
     return { view: 'auth' };
   }
   if (normalized === '/chat' || normalized === '/chat.html') {
     return { view: 'chat' };
   }
-  if (normalized === '/learn' || normalized === '/learn.html' || normalized === '/conan-learn') {
+  if (
+    normalized === '/learn' ||
+    normalized === '/learn.html' ||
+    normalized === '/conan-learn' ||
+    normalized === '/tutor-display-mode' ||
+    normalized === '/tutor-display-mode.html'
+  ) {
     return { view: 'learn' };
   }
   return { view: 'not-found', path: pathname };
@@ -518,9 +569,9 @@ export function getSeoMetadata(
 ): SeoMetadata {
   const cleanOrigin = resolveSiteOrigin(origin);
   const ogImageUrl = `${cleanOrigin}${OG_IMAGE_PATH}`;
-  const defaultImageAlt = 'CONAN AI — Indian Educational Platform for CBSE, ICSE & Class 6–12';
+  const defaultImageAlt = 'CONAN AI — Indian AI Assistant & Study Companion for Students and Developers';
 
-  const lastModifiedDate = '2026-12-03';
+  const lastModifiedDate = '2026-12-05';
   const publicRobots = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
 
   const organizationNode = {
@@ -528,7 +579,7 @@ export function getSeoMetadata(
     '@id': `${cleanOrigin}/#organization`,
     name: 'CONAN AI',
     legalName: 'ConanStudyVerse',
-    alternateName: ['CONAN AI (ConanStudyVerse)', 'ConanStudyVerse', 'CONAN AI Study Assistant'],
+    alternateName: ['CONAN AI (ConanStudyVerse)', 'ConanStudyVerse', 'CONAN AI Assistant'],
     url: `${cleanOrigin}/`,
     logo: {
       '@type': 'ImageObject',
@@ -544,18 +595,20 @@ export function getSeoMetadata(
       '@type': 'Country',
       name: 'India',
     },
-    areaServed: {
-      '@type': 'Country',
-      name: 'India',
-    },
+    areaServed: [
+      {
+        '@type': 'Country',
+        name: 'India',
+      },
+      'Worldwide',
+    ],
     knowsLanguage: ['en-IN', 'hi-IN'],
     knowsAbout: [
-      'CBSE Curriculum (Classes 6–12)',
-      'NCERT Textbooks and Exemplar Problems',
-      'ICSE and ISC School Syllabus',
-      'Indian State Board Examinations',
-      'Board Exam Preparation and Student Productivity',
+      'Indian AI Assistants and Hinglish Communication',
+      'CBSE, ICSE, NCERT, and State Board Curricula (Classes 6–12)',
+      'Interactive PDF and Visual Mind-Map Tutoring (Tutor Display Mode)',
       'Mathematics, Physics, Chemistry, and Biology Doubt Solving',
+      'Software Development, Python, JavaScript, TypeScript, SQL, and Algorithms',
       'JEE Main, NEET UG, and CUET Exam Preparation',
       'India Digital Personal Data Protection (DPDP) Act, 2023',
     ],
@@ -563,13 +616,13 @@ export function getSeoMetadata(
     privacyPolicy: `${cleanOrigin}/privacy-policy`,
     contactPoint: {
       '@type': 'ContactPoint',
-      contactType: 'student support and DPDP grievance desk',
+      contactType: 'user support and DPDP grievance desk',
       email: 'support@conanstudy.co.in',
       areaServed: 'IN',
       availableLanguage: ['English', 'Hindi'],
     },
     description:
-      'CONAN AI is an AI-powered educational assistant for students in Classes 6–12 (CBSE, ICSE, NCERT, State Boards) and competitive exam learners in India.',
+      'CONAN AI (ConanStudyVerse) is an intelligent, friendly Indian AI assistant for students, developers, creators, and everyday users across India and globally.',
   };
 
   const webSiteNode = {
@@ -579,7 +632,7 @@ export function getSeoMetadata(
     alternateName: 'ConanStudyVerse',
     url: `${cleanOrigin}/`,
     description:
-      'CONAN AI is an AI-powered educational assistant for Classes 6–12 across CBSE, ICSE, NCERT, State Boards, and competitive exam learners in India.',
+      'CONAN AI is an Indian AI assistant and study companion for students, developers, creators, and everyday users in English, Hindi, and Hinglish.',
     publisher: { '@id': `${cleanOrigin}/#organization` },
     inLanguage: ['en-IN', 'hi-IN'],
   };
@@ -587,7 +640,8 @@ export function getSeoMetadata(
   const educationalAudienceNode = {
     '@type': 'EducationalAudience',
     educationalRole: 'student',
-    audienceType: 'Students in Classes 6–12 (CBSE, ICSE, NCERT, State Boards) and competitive exam learners in India',
+    audienceType:
+      'Students (Classes 6–12 CBSE, ICSE, NCERT, State Boards & JEE/NEET/CUET), developers, creators, and everyday learners in India and globally',
   };
 
   const publishedOffersNode = [
@@ -779,19 +833,20 @@ export function getSeoMetadata(
   switch (route.view) {
     case 'home': {
       const description =
-        'CONAN AI is an AI-powered educational assistant for CBSE, ICSE & NCERT Classes 6–12 and competitive exam learners in India. Step-by-step Maths & Science help.';
+        'CONAN AI is a friendly Indian AI assistant for students, developers, and everyday users. Chat in English, Hindi, or Hinglish, solve doubts, and learn visually.';
       return {
-        title: 'CONAN AI — AI Study Assistant & CBSE Class 6–12 Tutor',
+        title: 'CONAN AI — Indian AI Assistant & Study Companion',
         description,
         keywords:
-          'CONAN AI, AI for CBSE students, AI study assistant, AI tutor for students, AI doubt solver, AI homework helper, CBSE Class 10 AI tutor, CBSE Class 9 AI study assistant, NCERT study assistance, board exam preparation AI',
+          'CONAN AI, Indian AI chatbot, free AI chatbot, AI assistant, AI study assistant, AI assistant for students, Hinglish AI assistant, AI tutor, Tutor Display Mode, AI assistant for developers, CBSE NCERT AI study helper',
         canonicalUrl: `${cleanOrigin}/`,
         ogImageUrl,
         ogImageAlt: defaultImageAlt,
         robots: publicRobots,
         ogType: 'website',
-        bootHeading: 'CONAN AI — AI Study Assistant for Classes 6–12',
-        bootSubtitle: 'Ask questions, learn faster, and master CBSE, ICSE & NCERT Classes 6–12 in English, Hindi & Hinglish.',
+        bootHeading: 'CONAN AI — Indian AI Assistant & Study Companion',
+        bootSubtitle:
+          'Chat in English, Hindi, or Hinglish, solve study and coding doubts, and learn visually with Tutor Display Mode.',
         schemaJson: {
           '@context': 'https://schema.org',
           '@graph': [
@@ -801,7 +856,7 @@ export function getSeoMetadata(
               '@type': 'WebPage',
               '@id': `${cleanOrigin}/#webpage`,
               url: `${cleanOrigin}/`,
-              name: 'CONAN AI — AI Study Assistant & CBSE Class 6–12 Tutor',
+              name: 'CONAN AI — Indian AI Assistant & Study Companion',
               description,
               isPartOf: { '@id': `${cleanOrigin}/#website` },
               about: { '@id': `${cleanOrigin}/#organization` },
@@ -815,7 +870,7 @@ export function getSeoMetadata(
             {
               '@type': 'SoftwareApplication',
               '@id': `${cleanOrigin}/#software`,
-              name: 'CONAN AI — Educational Study Assistant',
+              name: 'CONAN AI',
               url: `${cleanOrigin}/`,
               applicationCategory: 'EducationalApplication',
               operatingSystem: 'Web, Android, iOS, Windows, macOS',
@@ -824,14 +879,15 @@ export function getSeoMetadata(
               publisher: { '@id': `${cleanOrigin}/#organization` },
               description,
               featureList: [
-                'CBSE, ICSE, NCERT & State Board Class 6–12 syllabus alignment',
-                'JEE Main, NEET UG, and CUET exam-rigorous numericals and trap alerts',
-                'Step-by-step Mathematics, Physics, and Chemistry derivations in LaTeX',
+                'Conversational AI chat in English, Hindi, and Hinglish with Guest trial and Free Starter tier',
+                'Tutor Display Mode: upload PDFs or photos for interactive mind-map flowcharts and friendly voice teaching',
+                'CBSE, ICSE, NCERT & State Board Class 6–12 syllabus alignment and JEE/NEET/CUET numericals',
+                'Step-by-step Mathematics, Physics, Chemistry, and Biology derivations in LaTeX',
+                'Developer and Computer Science help for Python, JavaScript, TypeScript, SQL, and debugging',
                 'Textbook photo, screenshot, and handwritten sum doubt solving',
                 'Web Speech API Voice-to-Text dictation in English (India) and Hindi',
-                'Downloadable HD Visual Study Notes PNG Studio on Plus & Pro plans',
-                'English, Hindi, and Hinglish conceptual explanations',
-                'India DPDP Act 2023 compliant private student workspace',
+                'Downloadable HD Visual Study Notes PNG Studio on Plus & Pro UPI passes',
+                'India DPDP Act 2023 compliant private workspace with zero auto-debit INR UPI plans',
               ],
               offers: publishedOffersNode,
             },
@@ -1250,19 +1306,78 @@ export function getSeoMetadata(
       };
     }
 
+    case 'faq': {
+      const canonicalUrl = `${cleanOrigin}/faq`;
+      const description =
+        'Answers to common questions about CONAN AI: free access, Guest trial, Hinglish support, Tutor Display Mode, student & developer features, and DPDP privacy.';
+      return {
+        title: 'CONAN AI FAQ — Free Access, Hinglish, Features & Privacy',
+        description,
+        keywords:
+          'CONAN AI FAQ, what is CONAN AI, is CONAN AI free, CONAN AI Hinglish, CONAN AI developers, Tutor Display Mode FAQ, CONAN AI DPDP privacy',
+        canonicalUrl,
+        ogImageUrl,
+        ogImageAlt: 'CONAN AI Frequently Asked Questions',
+        robots: publicRobots,
+        ogType: 'website',
+        bootHeading: 'CONAN AI Frequently Asked Questions',
+        bootSubtitle:
+          'Factual answers on free access, Hinglish support, Tutor Display Mode, coding help, and India DPDP privacy.',
+        schemaJson: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            organizationNode,
+            webSiteNode,
+            {
+              '@type': 'BreadcrumbList',
+              '@id': `${canonicalUrl}#breadcrumb`,
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'FAQ', item: canonicalUrl },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              '@id': `${canonicalUrl}#webpage`,
+              name: 'CONAN AI Frequently Asked Questions',
+              url: canonicalUrl,
+              description,
+              dateModified: lastModifiedDate,
+              inLanguage: 'en-IN',
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+              about: { '@id': `${cleanOrigin}/#organization` },
+              breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+            },
+            {
+              '@type': 'FAQPage',
+              '@id': `${canonicalUrl}#faq`,
+              mainEntity: FAQ_PAGE_ITEMS.map((item) => ({
+                '@type': 'Question',
+                name: item.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: item.answer,
+                },
+              })),
+            },
+          ],
+        },
+      };
+    }
+
     case 'auth':
       return {
         title: 'Sign In — CONAN AI Study Workspace',
         description:
-          'Sign in to your CONAN AI student account to access saved study chats, CBSE & NCERT aligned explanations, and class preferences.',
-        keywords: 'CONAN AI sign in, student login',
+          'Sign in to your CONAN AI account to access saved chats, CBSE & NCERT aligned explanations, Tutor Display Mode, and personal preferences.',
+        keywords: 'CONAN AI sign in, login',
         canonicalUrl: `${cleanOrigin}/auth`,
         ogImageUrl,
         ogImageAlt: defaultImageAlt,
         robots: 'noindex, nofollow',
         ogType: 'website',
         bootHeading: 'Sign In to CONAN AI',
-        bootSubtitle: 'Access your private CBSE & NCERT study workspace.',
+        bootSubtitle: 'Access your private CONAN AI workspace.',
         schemaJson: {
           '@context': 'https://schema.org',
           '@type': 'WebPage',
@@ -1273,49 +1388,90 @@ export function getSeoMetadata(
 
     case 'chat':
       return {
-        title: 'Study Chat Workspace — CONAN AI',
+        title: 'AI Chat Workspace — CONAN AI',
         description:
-          'Interactive CONAN AI private study workspace for CBSE, ICSE & NCERT Classes 6–12 Maths, Science, Humanities, Voice-to-Text & Coding.',
-        keywords: 'CONAN AI study workspace',
+          'Private CONAN AI chat workspace for study doubts, coding, photo analysis, Voice-to-Text, and English, Hindi, or Hinglish conversations.',
+        keywords: 'CONAN AI chat workspace',
         canonicalUrl: `${cleanOrigin}/chat`,
         ogImageUrl,
         ogImageAlt: defaultImageAlt,
         robots: 'noindex, nofollow',
         ogType: 'website',
-        bootHeading: 'CONAN AI Study Workspace',
-        bootSubtitle: 'Opening your saved study conversations...',
+        bootHeading: 'CONAN AI Chat Workspace',
+        bootSubtitle: 'Opening your private conversations...',
         schemaJson: {
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
-          name: 'CONAN AI Study Workspace',
+          name: 'CONAN AI Chat Workspace',
           url: `${cleanOrigin}/chat`,
         },
       };
 
-    case 'learn':
+    case 'learn': {
+      const canonicalUrl = `${cleanOrigin}/learn`;
+      const description =
+        'Upload a PDF or photo, circle any question or diagram, and learn with Tutor Display Mode: interactive mind-map flowcharts and friendly voice explanations.';
       return {
-        title: 'CONAN LEARN — Interactive AI Teacher, Visual Board & PDF Tutor',
-        description:
-          'Upload any textbook PDF or image, circle any diagram or equation, and press Teach Me. CONAN LEARN explains with voice, interactive graphs, diagrams, and step-by-step clarity.',
+        title: 'Tutor Display Mode — Visual PDF & Voice AI Tutor | CONAN AI',
+        description,
         keywords:
-          'CONAN LEARN, interactive AI teacher, PDF AI tutor, visual whiteboard AI, CBSE NCERT visual tutor, AI voice teacher India',
-        canonicalUrl: `${cleanOrigin}/learn`,
+          'Tutor Display Mode, interactive AI tutor, PDF AI tutor, mind map flowchart AI, visual whiteboard AI, CBSE NCERT visual tutor, CONAN AI learn',
+        canonicalUrl,
         ogImageUrl,
-        ogImageAlt: 'CONAN LEARN — Interactive AI Teacher & Visual Teaching Board',
+        ogImageAlt: 'CONAN AI Tutor Display Mode — Visual Mind-Map & Voice PDF Tutor',
         robots: publicRobots,
         ogType: 'website',
-        bootHeading: 'CONAN LEARN — Your Personal AI Teacher',
+        bootHeading: 'Tutor Display Mode — Visual PDF & Voice AI Tutor',
         bootSubtitle: 'Upload a PDF or photo, select any portion, and press Teach Me.',
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'WebApplication',
-          name: 'CONAN LEARN — Interactive AI Teacher',
-          applicationCategory: 'EducationalApplication',
-          operatingSystem: 'Web, Android, iOS, Windows, macOS',
-          url: `${cleanOrigin}/learn`,
-          isAccessibleForFree: true,
+          '@graph': [
+            organizationNode,
+            webSiteNode,
+            {
+              '@type': 'BreadcrumbList',
+              '@id': `${canonicalUrl}#breadcrumb`,
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'Tutor Display Mode', item: canonicalUrl },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              '@id': `${canonicalUrl}#webpage`,
+              url: canonicalUrl,
+              name: 'Tutor Display Mode — Visual PDF & Voice AI Tutor | CONAN AI',
+              description,
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+              about: { '@id': `${cleanOrigin}/#organization` },
+              breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+              inLanguage: 'en-IN',
+              dateModified: lastModifiedDate,
+            },
+            {
+              '@type': 'SoftwareApplication',
+              '@id': `${canonicalUrl}#software`,
+              name: 'CONAN AI Tutor Display Mode',
+              url: canonicalUrl,
+              applicationCategory: 'EducationalApplication',
+              operatingSystem: 'Web, Android, iOS, Windows, macOS',
+              inLanguage: ['en-IN', 'hi-IN'],
+              isAccessibleForFree: true,
+              audience: educationalAudienceNode,
+              publisher: { '@id': `${cleanOrigin}/#organization` },
+              description,
+              featureList: [
+                'PDF and textbook photo region selection with one-tap Teach Me',
+                'Interactive mind-map and flowchart visual teaching board',
+                'Friendly voice narration explaining concepts step by step',
+                'Supports English, Hindi, and Hinglish explanations',
+              ],
+              offers: publishedOffersNode,
+            },
+          ],
         },
       };
+    }
 
     case 'not-found':
       return {
@@ -1409,14 +1565,16 @@ export function applySeoToDocument(route: RouteState, origin?: string): void {
 
 export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const cleanOrigin = resolveSiteOrigin(origin);
-  const lastmod = '2026-12-03';
-  const priorityByView: Record<PublicPageView, { priority: string; freq: string }> = {
+  const lastmod = '2026-12-05';
+  const priorityByView: Record<PublicPageView | 'learn', { priority: string; freq: string }> = {
     home: { priority: '1.0', freq: 'weekly' },
+    learn: { priority: '0.96', freq: 'weekly' },
     'cbse-class-10-ai': { priority: '0.96', freq: 'weekly' },
     'ncert-study-assistant': { priority: '0.95', freq: 'weekly' },
     'board-exam-preparation': { priority: '0.95', freq: 'weekly' },
     'ai-study-assistant': { priority: '0.95', freq: 'weekly' },
     'ai-for-students': { priority: '0.95', freq: 'weekly' },
+    'ai-for-developers': { priority: '0.94', freq: 'weekly' },
     'ai-pdf-solver': { priority: '0.95', freq: 'weekly' },
     'cbse-answer-evaluator': { priority: '0.95', freq: 'weekly' },
     'ai-chat': { priority: '0.93', freq: 'weekly' },
@@ -1430,6 +1588,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
     'class-8-cbse': { priority: '0.85', freq: 'monthly' },
     'class-7-cbse': { priority: '0.85', freq: 'monthly' },
     'class-6-cbse': { priority: '0.85', freq: 'monthly' },
+    faq: { priority: '0.88', freq: 'weekly' },
     about: { priority: '0.8', freq: 'monthly' },
     contact: { priority: '0.8', freq: 'monthly' },
     'privacy-policy': { priority: '0.7', freq: 'monthly' },
@@ -1439,7 +1598,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   };
 
   const urls = getAllIndexableRoutes().map((r) => {
-    const view = r.view as PublicPageView;
+    const view = r.view as PublicPageView | 'learn';
     const meta = priorityByView[view];
     const loc = `${cleanOrigin}${routeToPath(r)}`;
     return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${meta.freq}</changefreq>\n    <priority>${meta.priority}</priority>\n  </url>`;
@@ -1520,13 +1679,19 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
         `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
     ).join('');
     bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>CBSE &amp; NCERT Class 6–12 Study Guides</h2><ul>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
+  } else if (route.view === 'faq') {
+    const faqsHtml = FAQ_PAGE_ITEMS.map(
+      (f) =>
+        `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
+    ).join('');
+    bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>Frequently Asked Questions</h2>${faqsHtml}`;
   } else if (route.view === 'home') {
     const faqsHtml = HOME_FAQ_ITEMS.map(
       (f) =>
         `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
     ).join('');
-    const geoSpecHtml = `<section><h2>CONAN AI — Platform Specifications &amp; Academic Coverage</h2><dl><dt><strong>Platform</strong></dt><dd>CONAN AI (ConanStudyVerse) — https://conanstudy.co.in</dd><dt><strong>Target Learners</strong></dt><dd>Classes 6–12 across CBSE, ICSE/ISC, NCERT, and Indian State Boards, plus JEE Main, NEET UG, and CUET foundation</dd><dt><strong>Input Modes</strong></dt><dd>Text chat (English, Hindi, Hinglish), Web Speech Voice-to-Text (EN-IN &amp; Hindi), and textbook/handwritten photo doubt upload</dd><dt><strong>Study Tools</strong></dt><dd>Step-by-step LaTeX numericals, CBSE marking-scheme answers (1M–5M), exam-trap alerts, and HD Visual Study Notes PNG Studio</dd><dt><strong>Pricing (INR via Direct UPI)</strong></dt><dd>Free Starter (₹0), Conan Plus (₹49 / 28 Days), Conan Plus 3-Month Pack (₹149 / 90 Days), Conan Pro Annual (₹599 / 365 Days) — zero auto-debit</dd><dt><strong>Privacy Standard</strong></dt><dd>India DPDP Act, 2023 aligned with Section 9 children’s safeguards and private owner-only study chats</dd></dl></section>`;
-    bodySection = `<p>${escapeHtmlText(seo.description)}</p>${geoSpecHtml}<h2>AI Assistant &amp; Study Capabilities</h2><ul>${seoLandingLinks}</ul><h2>CBSE &amp; NCERT Study Guides (Classes 6–12)</h2><ul><li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor Hub</a></li>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
+    const geoSpecHtml = `<section><h2>CONAN AI — Brand Overview &amp; Platform Specifications</h2><dl><dt><strong>Brand &amp; Operator</strong></dt><dd>CONAN AI by ConanStudyVerse — https://conanstudy.co.in (India, globally accessible)</dd><dt><strong>Who It Serves</strong></dt><dd>Students (Classes 6–12 CBSE, ICSE, NCERT, State Boards &amp; JEE/NEET/CUET), developers, creators, and everyday users</dd><dt><strong>Core Features</strong></dt><dd>AI Chat in English/Hindi/Hinglish, Tutor Display Mode (/learn) with PDF/photo mind-map board &amp; voice teaching, coding &amp; debugging help, Voice-to-Text, and HD Visual Study Notes PNG Studio</dd><dt><strong>Access &amp; Pricing (INR via UPI)</strong></dt><dd>Guest Trial (5 messages), Free Starter (₹0, 8 turns/day), Conan Plus (₹49 / 28 Days), Conan Plus 3-Month Pack (₹149 / 90 Days), Conan Pro Annual (₹599 / 365 Days) — zero auto-debit</dd><dt><strong>Privacy Standard</strong></dt><dd>India DPDP Act, 2023 aligned with Section 9 children’s safeguards and private owner-only chat history</dd></dl></section>`;
+    bodySection = `<p>${escapeHtmlText(seo.description)}</p>${geoSpecHtml}<h2>AI Assistant &amp; Study Capabilities</h2><ul><li><a href="/learn" style="color:#a5b4fc;">Tutor Display Mode — Visual PDF &amp; Voice AI Tutor</a></li>${seoLandingLinks}</ul><h2>CBSE &amp; NCERT Study Guides (Classes 6–12)</h2><ul><li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor Hub</a></li>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
   }
 
   return `<noscript>
@@ -1537,9 +1702,11 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
           <h2>Explore CONAN AI</h2>
           <ul>
             <li><a href="/" style="color:#a5b4fc;">Home</a></li>
+            <li><a href="/learn" style="color:#a5b4fc;">Tutor Display Mode (Visual PDF &amp; Voice AI Tutor)</a></li>
             ${seoLandingLinks}
             <li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor</a></li>
             ${classLinks}
+            <li><a href="/faq" style="color:#a5b4fc;">Frequently Asked Questions</a></li>
             <li><a href="/about" style="color:#a5b4fc;">About Us</a></li>
             <li><a href="/privacy-policy" style="color:#a5b4fc;">Privacy Policy</a></li>
             <li><a href="/dpdp-compliance" style="color:#a5b4fc;">India DPDP Act 2023 Compliance</a></li>

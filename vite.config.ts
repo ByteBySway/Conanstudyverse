@@ -76,6 +76,15 @@ export default defineConfig(() => {
               fs.writeFileSync(path.join(targetDir, 'index.html'), routeHtml, 'utf8');
             }
 
+            // Generate dedicated 404.html so Vercel returns genuine HTTP 404 (avoiding Soft 404s)
+            const notFoundHtml = injectSeoIntoHtml(
+              baseHtml,
+              {view: 'not-found', path: '/404'},
+              siteOrigin,
+              adsenseClientId,
+            );
+            fs.writeFileSync(path.join(distDir, '404.html'), notFoundHtml, 'utf8');
+
             const sitemapXml = generateSitemapXml(siteOrigin);
             fs.writeFileSync(path.join(distDir, 'sitemap.xml'), sitemapXml, 'utf8');
 

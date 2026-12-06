@@ -197,8 +197,8 @@ export function ConanChatWorkspace({
   >(isGuest ? null : initialBillingPlanId);
   const [studentHubOpen, setStudentHubOpen] = useState(false);
   const [studentHubInitialTab, setStudentHubInitialTab] = useState<
-    'leaderboard' | 'customize' | 'stars'
-  >('leaderboard');
+    'quizzes' | 'leaderboard' | 'customize' | 'stars'
+  >('quizzes');
   const [billingAccount, setBillingAccount] = useState<ConanBillingAccount | null>(null);
   const [effectivePlanId, setEffectivePlanId] = useState<PlanTierId>('free');
   const [studentHub, setStudentHub] = useState<ConanStudentHubAccount | null>(null);
@@ -1552,8 +1552,25 @@ export function ConanChatWorkspace({
           </div>
         ) : (
           <>
-            {/* Student Hub Quick Entry + Live Plan Card */}
+            {/* Quizzes, Student Hub Quick Entry + Live Plan Card */}
             <div className="space-y-2 border-t border-white/8 px-3 pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setStudentHubInitialTab('quizzes');
+                  setStudentHubOpen(true);
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/[0.09] px-3 py-2.5 text-left transition-colors hover:border-emerald-300/50 hover:bg-emerald-500/[0.15]"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Sparkles className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                  <span className="truncate text-xs font-semibold text-white">Quizzes &amp; Stars</span>
+                </span>
+                <span className="shrink-0 rounded-md border border-amber-300/30 bg-amber-400/15 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-amber-200">
+                  5 Free
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {

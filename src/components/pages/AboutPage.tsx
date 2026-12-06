@@ -22,7 +22,7 @@ export function AboutPage(props: PageCommonProps) {
     <LegalPageLayout
       currentView="about"
       title="About CONAN AI"
-      subtitle="Built for Indian students across Classes 6 to 12 who want clear conceptual explanations, step-by-step problem solving, and a calm, distraction-free study desk."
+      subtitle="An Indian-first, globally accessible AI assistant built by ConanStudyVerse for students, developers, creators, and everyday users who want clear explanations and calm visual learning."
       metaItems={[
         SITE_LEGAL_CONFIG.legalEntityName,
         SITE_LEGAL_CONFIG.domain,
@@ -36,18 +36,42 @@ export function AboutPage(props: PageCommonProps) {
           Our Mission
         </h2>
         <p>
-          Students preparing for school examinations and board assessments often hit roadblocks late
-          in the evening when a single missed step in a derivation, a confusing grammar rule, or an
-          unclear historical timeline stalls hours of self-study. {SITE_LEGAL_CONFIG.legalEntityName}{' '}
-          was developed to bridge that gap with structured, syllabus-aware explanations that feel
-          like sitting down with an attentive subject teacher.
+          Whether you are a school student stuck on a late-evening derivation, a developer debugging
+          an unfamiliar error trace, or an everyday learner exploring a new subject, finding a
+          clear, patient explanation should not require expensive overseas USD subscriptions.{' '}
+          {SITE_LEGAL_CONFIG.legalEntityName} builds CONAN AI at{' '}
+          <strong className="text-white">{SITE_LEGAL_CONFIG.origin}</strong> to deliver structured,
+          human-friendly answers in English, Hindi, and Hinglish.
         </p>
         <p>
-          Instead of overwhelming learners with raw web snippets or unverified shortcuts, CONAN AI
-          focuses on conceptual depth. Every explanation is calibrated to the student’s chosen class
-          and board so a Class 7 learner studying friction receives intuitive everyday examples,
-          while a Class 12 student working on electrostatics gets rigorous derivations and SI unit
-          checks.
+          Alongside conversational AI chat, CONAN AI includes{' '}
+          <a href="/learn" className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200">
+            Tutor Display Mode
+          </a>{' '}
+          for uploading PDFs or textbook photos and learning with interactive mind-map flowcharts
+          and voice teaching, as well as dedicated depth for{' '}
+          <a
+            href="/cbse-ai-tutor"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('cbse-ai-tutor');
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            CBSE &amp; NCERT Classes 6–12
+          </a>{' '}
+          and{' '}
+          <a
+            href="/ai-for-developers"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('ai-for-developers');
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            developers &amp; Computer Science learners
+          </a>
+          .
         </p>
       </section>
 
@@ -175,6 +199,16 @@ export function AboutPage(props: PageCommonProps) {
             className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
           >
             DPDP Act 2023 Compliance Center
+          </a>
+          <a
+            href="/faq"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('faq');
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            Frequently Asked Questions
           </a>
           <a
             href="/disclaimer"

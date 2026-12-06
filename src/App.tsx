@@ -113,6 +113,10 @@ const SeoLandingPage = lazyWithRetry(() =>
   import('./components/pages/SeoLandingPage').then((m) => ({ default: m.SeoLandingPage })),
 );
 
+const FaqPage = lazyWithRetry(() =>
+  import('./components/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
+);
+
 type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
@@ -456,6 +460,36 @@ export default function App() {
               AI Study Assistant
             </a>
             <a
+              href="/learn"
+              onClick={(e) => {
+                e.preventDefault();
+                handleOpenLearn();
+              }}
+              className="hover:text-white"
+            >
+              Tutor Display Mode
+            </a>
+            <a
+              href="/ai-for-developers"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('ai-for-developers');
+              }}
+              className="hover:text-white"
+            >
+              AI for Developers
+            </a>
+            <a
+              href="/faq"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('faq');
+              }}
+              className="hover:text-white"
+            >
+              FAQ
+            </a>
+            <a
               href="/cbse-ai-tutor"
               onClick={(e) => {
                 e.preventDefault();
@@ -670,7 +704,8 @@ export default function App() {
     route.view === 'dpdp-compliance' ||
     route.view === 'terms' ||
     route.view === 'disclaimer' ||
-    route.view === 'contact'
+    route.view === 'contact' ||
+    route.view === 'faq'
   ) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
@@ -694,6 +729,7 @@ export default function App() {
             {route.view === 'terms' && <TermsPage {...publicPageProps} />}
             {route.view === 'disclaimer' && <DisclaimerPage {...publicPageProps} />}
             {route.view === 'contact' && <ContactPage {...publicPageProps} />}
+            {route.view === 'faq' && <FaqPage {...publicPageProps} />}
           </motion.div>
         </Suspense>
         <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />

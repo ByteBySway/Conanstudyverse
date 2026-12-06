@@ -51,6 +51,12 @@
       ]
     },
     {
+      "source": "/404.html",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, follow" }
+      ]
+    },
+    {
       "source": "/sitemap.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
@@ -137,7 +143,10 @@
     { "source": "/cbse-class-10", "destination": "/class-10-cbse", "permanent": true },
     { "source": "/cbse-class-11", "destination": "/class-11-cbse", "permanent": true },
     { "source": "/cbse-class-12", "destination": "/class-12-cbse", "permanent": true },
-    { "source": "/conan-learn", "destination": "/learn", "permanent": true }
+    { "source": "/conan-learn", "destination": "/learn", "permanent": true },
+    { "source": "/tutor-display-mode", "destination": "/learn", "permanent": true },
+    { "source": "/ai-chatbot", "destination": "/free-ai-chatbot", "permanent": true },
+    { "source": "/faqs", "destination": "/faq", "permanent": true }
   ],
   "rewrites": [
     {
@@ -183,6 +192,10 @@
     {
       "source": "/board-exam-preparation",
       "destination": "/board-exam-preparation.html"
+    },
+    {
+      "source": "/ai-for-developers",
+      "destination": "/ai-for-developers.html"
     },
     {
       "source": "/cbse-ai-tutor",
@@ -241,6 +254,10 @@
       "destination": "/contact.html"
     },
     {
+      "source": "/faq",
+      "destination": "/faq.html"
+    },
+    {
       "source": "/auth",
       "destination": "/auth.html"
     },
@@ -251,10 +268,6 @@
     {
       "source": "/chat",
       "destination": "/chat.html"
-    },
-    {
-      "source": "/((?!api(?:/|$)|sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|ads\\.txt|og-card\\.jpg|favicon\\.ico|conan-logo\\.webp|conan-logo-192\\.png|googleacfe0582c2d77e1b\\.html|assets/|src/assets/).*)",
-      "destination": "/index.html"
     }
   ]
 }

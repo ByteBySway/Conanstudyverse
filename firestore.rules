@@ -2565,5 +2565,276 @@ service cloud.firestore {
 
       allow delete: if isAdmin() && isValidId(userId);
     }
+
+    // --- 24. CONAN AI GAMIFIED CLASS-WISE QUIZ LIBRARY & ATOMIC STAR LEDGER ---
+    function isValidQuizClassLevel(val) {
+      return val is string
+        && val in ['Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10', 'Class 11', 'Class 12'];
+    }
+
+    function isValidQuizCategory(val) {
+      return val is string
+        && val in [
+          'Daily Challenge',
+          'Chapter-wise Quiz',
+          'Speed Test',
+          'Concept Master',
+          'PYQ Challenge',
+          'Mixed Practice',
+          'Weekly Challenge'
+        ];
+    }
+
+    function isValidConanQuiz(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'description', 'classLevel', 'subject', 'chapter', 'topic',
+          'difficulty', 'category', 'isFreeStarter', 'starterOrder', 'timeLimitSec',
+          'maxAttempts', 'starReward', 'perfectBonusStars', 'status', 'source',
+          'questionCount', 'questions', 'integrityHash', 'createdByUid',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'description', 'classLevel', 'subject', 'chapter', 'topic',
+          'difficulty', 'category', 'isFreeStarter', 'starterOrder', 'timeLimitSec',
+          'maxAttempts', 'starReward', 'perfectBonusStars', 'status', 'source',
+          'questionCount', 'questions', 'integrityHash', 'createdByUid',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 56
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 320
+        && isValidQuizClassLevel(data.classLevel)
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 120
+        && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 120
+        && data.difficulty is string && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && isValidQuizCategory(data.category)
+        && data.isFreeStarter is bool
+        && (data.starterOrder == null || (data.starterOrder is number && data.starterOrder >= 1 && data.starterOrder <= 5))
+        && (data.timeLimitSec == null || (data.timeLimitSec is number && data.timeLimitSec >= 30 && data.timeLimitSec <= 3600))
+        && data.maxAttempts is number && data.maxAttempts >= 1 && data.maxAttempts <= 3
+        && data.starReward is number && data.starReward == 15
+        && data.perfectBonusStars is number && data.perfectBonusStars == 5
+        && data.status is string && data.status in ['published', 'draft', 'unpublished']
+        && data.source is string && data.source in ['builtin', 'firestore']
+        && data.questions is list && data.questions.size() >= 3 && data.questions.size() <= 25
+        && data.questions[0] is map
+        && data.questionCount is number && data.questionCount == data.questions.size()
+        && data.integrityHash is string && data.integrityHash.size() >= 0 && data.integrityHash.size() <= 256
+        && data.createdByUid is string && data.createdByUid.size() >= 0 && data.createdByUid.size() <= 128
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanQuizProgress(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'quizId', 'quizTitle', 'classLevel', 'subject', 'chapter',
+          'category', 'isFreeStarter', 'attemptsUsed', 'maxAttempts', 'bestScore',
+          'latestScore', 'totalQuestions', 'bestAccuracy', 'completed',
+          'completionRewardClaimed', 'perfectBonusClaimed', 'totalStarsEarnedOnQuiz',
+          'lastAttemptAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'quizId', 'quizTitle', 'classLevel', 'subject', 'chapter',
+          'category', 'isFreeStarter', 'attemptsUsed', 'maxAttempts', 'bestScore',
+          'latestScore', 'totalQuestions', 'bestAccuracy', 'completed',
+          'completionRewardClaimed', 'perfectBonusClaimed', 'totalStarsEarnedOnQuiz',
+          'lastAttemptAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid) && data.uid.size() <= 64
+        && isValidId(data.quizId) && data.quizId.size() <= 56
+        && data.quizTitle is string && data.quizTitle.size() >= 2 && data.quizTitle.size() <= 120
+        && isValidQuizClassLevel(data.classLevel)
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 120
+        && isValidQuizCategory(data.category)
+        && data.isFreeStarter is bool
+        && data.maxAttempts is number && data.maxAttempts >= 1 && data.maxAttempts <= 3
+        && data.attemptsUsed is number && data.attemptsUsed >= 1 && data.attemptsUsed <= data.maxAttempts
+        && data.totalQuestions is number && data.totalQuestions >= 3 && data.totalQuestions <= 25
+        && data.bestScore is number && data.bestScore >= 0 && data.bestScore <= data.totalQuestions
+        && data.latestScore is number && data.latestScore >= 0 && data.latestScore <= data.totalQuestions
+        && data.bestAccuracy is number && data.bestAccuracy >= 0 && data.bestAccuracy <= 100
+        && data.completed is bool
+        && data.completionRewardClaimed is bool
+        && data.perfectBonusClaimed is bool
+        && data.totalStarsEarnedOnQuiz is number && data.totalStarsEarnedOnQuiz >= 0 && data.totalStarsEarnedOnQuiz <= 20
+        && data.lastAttemptAtIso is string && data.lastAttemptAtIso.size() >= 10 && data.lastAttemptAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanQuizAttempt(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'quizId', 'quizTitle', 'classLevel', 'subject', 'chapter',
+          'category', 'difficulty', 'isFreeStarter', 'attemptNumber', 'score',
+          'totalQuestions', 'accuracyPercent', 'durationSec', 'starsAwarded',
+          'completionStarsAwarded', 'perfectBonusAwarded', 'answers',
+          'rewardSignature', 'completedAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'quizId', 'quizTitle', 'classLevel', 'subject', 'chapter',
+          'category', 'difficulty', 'isFreeStarter', 'attemptNumber', 'score',
+          'totalQuestions', 'accuracyPercent', 'durationSec', 'starsAwarded',
+          'completionStarsAwarded', 'perfectBonusAwarded', 'answers',
+          'rewardSignature', 'completedAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid) && data.uid.size() <= 64
+        && isValidId(data.quizId) && data.quizId.size() <= 56
+        && data.quizTitle is string && data.quizTitle.size() >= 2 && data.quizTitle.size() <= 120
+        && isValidQuizClassLevel(data.classLevel)
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 120
+        && isValidQuizCategory(data.category)
+        && data.difficulty is string && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && data.isFreeStarter is bool
+        && data.attemptNumber is number && data.attemptNumber >= 1 && data.attemptNumber <= 3
+        && data.totalQuestions is number && data.totalQuestions >= 3 && data.totalQuestions <= 25
+        && data.score is number && data.score >= 0 && data.score <= data.totalQuestions
+        && data.accuracyPercent is number && data.accuracyPercent >= 0 && data.accuracyPercent <= 100
+        && data.durationSec is number && data.durationSec >= 1 && data.durationSec <= 7200
+        && data.completionStarsAwarded is number && (data.completionStarsAwarded == 0 || data.completionStarsAwarded == 15)
+        && data.perfectBonusAwarded is number && (data.perfectBonusAwarded == 0 || data.perfectBonusAwarded == 5)
+        && data.starsAwarded is number && data.starsAwarded == (data.completionStarsAwarded + data.perfectBonusAwarded)
+        && data.answers is list && data.answers.size() == data.totalQuestions && data.answers.size() <= 25
+        && data.rewardSignature is string && data.rewardSignature.size() >= 16 && data.rewardSignature.size() <= 256
+        && data.completedAtIso is string && data.completedAtIso.size() >= 10 && data.completedAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConanStarLedgerEntry(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'quizId', 'quizTitle', 'attemptId', 'classLevel', 'subject',
+          'rewardType', 'starsDelta', 'rewardSignature', 'createdAtIso', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'quizId', 'quizTitle', 'attemptId', 'classLevel', 'subject',
+          'rewardType', 'starsDelta', 'rewardSignature', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid) && data.uid.size() <= 64
+        && isValidId(data.quizId) && data.quizId.size() <= 56
+        && data.quizTitle is string && data.quizTitle.size() >= 2 && data.quizTitle.size() <= 120
+        && isValidId(data.attemptId)
+        && isValidQuizClassLevel(data.classLevel)
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.rewardType is string && data.rewardType in ['quiz_first_completion', 'quiz_perfect_bonus']
+        && data.starsDelta is number && (data.starsDelta == 15 || data.starsDelta == 5)
+        && data.rewardSignature is string && data.rewardSignature.size() >= 16 && data.rewardSignature.size() <= 256
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    match /conan_quizzes/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId) && (resource == null || existing().status == 'published' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.status == 'published' || isAdmin());
+
+      allow create: if isAdmin()
+        && isValidId(quizId)
+        && isValidConanQuiz(incoming())
+        && incoming().id == quizId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(quizId)
+        && isValidConanQuiz(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(quizId);
+    }
+
+    match /conan_quiz_progress/{progressId} {
+      allow get: if isSignedIn() && isValidId(progressId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(progressId)
+        && isValidConanQuizProgress(incoming())
+        && incoming().id == progressId
+        && incoming().uid == request.auth.uid
+        && progressId == (request.auth.uid + '__' + incoming().quizId)
+        && incoming().attemptsUsed == 1
+        && incoming().completed == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(progressId)
+        && isValidConanQuizProgress(incoming())
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().quizId == existing().quizId
+        && incoming().maxAttempts == existing().maxAttempts
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'quizTitle', 'attemptsUsed', 'bestScore', 'latestScore', 'bestAccuracy',
+              'completed', 'completionRewardClaimed', 'perfectBonusClaimed',
+              'totalStarsEarnedOnQuiz', 'lastAttemptAtIso', 'updatedAtIso', 'updatedAt'
+            ])
+            && incoming().attemptsUsed == existing().attemptsUsed + 1
+            && incoming().attemptsUsed <= existing().maxAttempts
+            && incoming().bestScore >= existing().bestScore
+            && (!existing().completed || incoming().completed == true)
+            && (!existing().completionRewardClaimed || incoming().completionRewardClaimed == true)
+            && (!existing().perfectBonusClaimed || incoming().perfectBonusClaimed == true)
+            && incoming().totalStarsEarnedOnQuiz >= existing().totalStarsEarnedOnQuiz
+            && incoming().totalStarsEarnedOnQuiz <= 20
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(progressId);
+    }
+
+    match /conan_quiz_attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(attemptId)
+        && isValidConanQuizAttempt(incoming())
+        && incoming().id == attemptId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(attemptId);
+    }
+
+    match /conan_star_ledger/{ledgerId} {
+      allow get: if isSignedIn() && isValidId(ledgerId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(ledgerId)
+        && isValidConanStarLedgerEntry(incoming())
+        && incoming().id == ledgerId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          (incoming().rewardType == 'quiz_first_completion'
+            && incoming().starsDelta == 15
+            && ledgerId == (request.auth.uid + '__' + incoming().quizId + '__completion'))
+          || (incoming().rewardType == 'quiz_perfect_bonus'
+            && incoming().starsDelta == 5
+            && ledgerId == (request.auth.uid + '__' + incoming().quizId + '__perfect'))
+        )
+        && existsAfter(/databases/$(database)/documents/conan_quiz_progress/$(request.auth.uid + '__' + incoming().quizId));
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(ledgerId);
+    }
   }
 }
