@@ -125,26 +125,61 @@ export function buildWeeklyLeaderboardDocId(weekKey, classLevel, uid) {
   return `${safeWeek}_${safeClass}_${safeUid}`.slice(0, 128);
 }
 
+export const GOLD_BADGE_STAR_THRESHOLD = 500;
+export const PLATINUM_BADGE_STAR_THRESHOLD = 1000;
+
+const BADGE_RANK = Object.freeze({
+  silver: 0,
+  gold: 1,
+  platinum: 2,
+});
+
+export function deriveBadgeTierFromStars(lifetimeStars) {
+  const safeStars = Math.max(0, Math.floor(Number(lifetimeStars) || 0));
+  if (safeStars >= PLATINUM_BADGE_STAR_THRESHOLD) return 'platinum';
+  if (safeStars >= GOLD_BADGE_STAR_THRESHOLD) return 'gold';
+  return 'silver';
+}
+
 /**
- * Server-authoritative subscription badge derivation.
+ * Server-authoritative badge derivation combining verified subscription tier AND lifetime stars.
  * Users can NEVER choose or forge their badge.
- * - Free / trial / expired / cancelled -> 'silver'
- * - Mid-tier paid (plus_monthly, plus_quarterly) -> 'gold'
- * - Highest-tier premium (pro_yearly) -> 'platinum'
+ * - 1,000+ lifetime stars OR Conan Pro Annual (pro_yearly) -> 'platinum'
+ * - 500+ lifetime stars OR Conan Plus (plus_monthly, plus_quarterly) -> 'gold'
+ * - Below 500 stars on Free / trial / expired / cancelled -> 'silver'
  */
-export function deriveSubscriptionBadge(entitlementToken, uid, nowMs = Date.now()) {
+export function deriveSubscriptionBadge(
+  entitlementToken,
+  uid,
+  nowMs = Date.now(),
+  lifetimeStars = 0,
+) {
   const resolved = resolveActiveEntitlement(entitlementToken, uid, nowMs);
-  let badgeTier = 'silver';
-  let badgeLabel = 'Silver';
+  let planTier = 'silver';
 
   if (resolved.status === 'active') {
     if (resolved.planId === 'pro_yearly') {
-      badgeTier = 'platinum';
-      badgeLabel = 'Platinum';
+      planTier = 'platinum';
     } else if (resolved.planId === 'plus_monthly' || resolved.planId === 'plus_quarterly') {
-      badgeTier = 'gold';
-      badgeLabel = 'Gold';
+      planTier = 'gold';
     }
+  }
+
+  const safeLifetimeStars = Math.max(0, Math.floor(Number(lifetimeStars) || 0));
+  const starTier = deriveBadgeTierFromStars(safeLifetimeStars);
+
+  const badgeTier =
+    BADGE_RANK[starTier] >= BADGE_RANK[planTier] ? starTier : planTier;
+  const badgeLabel =
+    badgeTier === 'platinum' ? 'Platinum' : badgeTier === 'gold' ? 'Gold' : 'Silver';
+
+  let badgeSource = 'default';
+  if (badgeTier !== 'silver') {
+    const earnedByStars = BADGE_RANK[starTier] >= BADGE_RANK[badgeTier];
+    const earnedByPlan = BADGE_RANK[planTier] >= BADGE_RANK[badgeTier];
+    if (earnedByStars && earnedByPlan) badgeSource = 'both';
+    else if (earnedByStars) badgeSource = 'stars';
+    else badgeSource = 'subscription';
   }
 
   const weekInfo = getIstWeekInfo(nowMs);
@@ -154,11 +189,15 @@ export function deriveSubscriptionBadge(entitlementToken, uid, nowMs = Date.now(
     planId: resolved.planId,
     expiresAtIso: resolved.expiresAtIso || '',
     weekKey: weekInfo.weekKey,
+    badgeSource,
+    lifetimeStars: safeLifetimeStars,
   });
 
   return {
     badgeTier,
     badgeLabel,
+    badgeSource,
+    lifetimeStars: safeLifetimeStars,
     planId: resolved.planId,
     subscriptionStatus: resolved.status,
     expiresAtIso: resolved.expiresAtIso,
@@ -168,7 +207,15 @@ export function deriveSubscriptionBadge(entitlementToken, uid, nowMs = Date.now(
   };
 }
 
-export function signBadgeAttestation({ uid, badgeTier, planId, expiresAtIso, weekKey }) {
+export function signBadgeAttestation({
+  uid,
+  badgeTier,
+  planId,
+  expiresAtIso,
+  weekKey,
+  badgeSource = 'default',
+  lifetimeStars = 0,
+}) {
   const payload = {
     v: 1,
     uid,
@@ -176,6 +223,8 @@ export function signBadgeAttestation({ uid, badgeTier, planId, expiresAtIso, wee
     p: planId,
     e: expiresAtIso || '',
     w: weekKey,
+    src: badgeSource,
+    ls: Math.max(0, Math.floor(Number(lifetimeStars) || 0)),
   };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = hmacSign(`badge:${body}`);
@@ -206,18 +255,30 @@ export function verifyBadgeAttestation(badgeSignature, expectedUid, nowMs = Date
     if (!['silver', 'gold', 'platinum'].includes(parsed.t)) {
       return { valid: false, badgeTier: 'silver' };
     }
-    if (parsed.t !== 'silver') {
+
+    const starsCount = Math.max(0, Math.floor(Number(parsed.ls) || 0));
+    const starTier = deriveBadgeTierFromStars(starsCount);
+    const qualifiedByStars =
+      (parsed.src === 'stars' || parsed.src === 'both') &&
+      BADGE_RANK[starTier] >= BADGE_RANK[parsed.t];
+
+    if (parsed.t !== 'silver' && !qualifiedByStars) {
       if (!parsed.e) {
-        return { valid: false, badgeTier: 'silver' };
+        return { valid: false, badgeTier: starTier };
       }
       const expiryMs = Date.parse(parsed.e);
       if (!Number.isFinite(expiryMs) || nowMs > expiryMs) {
-        return { valid: false, badgeTier: 'silver', expired: true };
+        return {
+          valid: starTier !== 'silver',
+          badgeTier: starTier,
+          expired: true,
+        };
       }
     }
     return {
       valid: true,
       badgeTier: parsed.t,
+      badgeSource: parsed.src || 'subscription',
       planId: parsed.p,
       expiresAtIso: parsed.e || null,
     };

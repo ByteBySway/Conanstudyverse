@@ -11,7 +11,10 @@ import {
   QUIZ_STATUSES,
   sanitizeQuizForStudent,
 } from './quizCatalogData.js';
-import { globalStudentHubStore } from './studentHubService.js';
+import {
+  deriveSubscriptionBadge,
+  globalStudentHubStore,
+} from './studentHubService.js';
 
 export const ADMIN_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 
@@ -376,6 +379,7 @@ export class QuizRewardEngine {
     submissionKey = '',
     progressSnapshot = null,
     dynamicQuiz = null,
+    entitlementToken = '',
     studentSeed = {},
     nowMs = Date.now(),
   }) {
@@ -631,6 +635,13 @@ export class QuizRewardEngine {
       nowMs,
     });
 
+    const badge = deriveSubscriptionBadge(
+      entitlementToken,
+      cleanUid,
+      nowMs,
+      hubSync.lifetimeStars,
+    );
+
     return {
       ok: true,
       attempt,
@@ -644,6 +655,12 @@ export class QuizRewardEngine {
       alreadyClaimedCompletion: wasCompletionClaimed && completionStarsAwarded === 0,
       alreadyClaimedPerfect: wasPerfectClaimed && isPerfectScore && perfectBonusAwarded === 0,
       wasAlreadyCompleted: wasCompleted,
+      badge: {
+        tier: badge.badgeTier,
+        label: badge.badgeLabel,
+        source: badge.badgeSource,
+        signature: badge.badgeSignature,
+      },
       hubTotals: {
         weeklyStars: hubSync.weeklyStars,
         lifetimeStars: hubSync.lifetimeStars,

@@ -109,6 +109,7 @@ export function createQuizRouter() {
       submissionKey: body.submissionKey,
       progressSnapshot: body.progressSnapshot,
       dynamicQuiz: body.dynamicQuiz,
+      entitlementToken: typeof body.entitlementToken === 'string' ? body.entitlementToken : '',
       studentSeed: {
         displayName: body.displayName || decoded.name || 'Student',
         classLevel: body.studentClassLevel || 'Class 10',

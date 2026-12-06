@@ -131,8 +131,7 @@ export function createStudentHubRouter() {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
-    // Ignore any client-provided badgeTier field — badge is strictly server-derived
-    const badge = deriveSubscriptionBadge(body.entitlementToken, uid);
+    // Ignore any client-provided badgeTier field — badge is strictly server-derived from plan + stars
     const student = globalStudentHubStore.getOrCreateStudent(uid, {
       displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
       photoUrl: typeof body.photoUrl === 'string' ? body.photoUrl : undefined,
@@ -146,6 +145,12 @@ export function createStudentHubRouter() {
       quizHistory: body.quizHistory,
       referralHistory: body.referralHistory,
     });
+    const badge = deriveSubscriptionBadge(
+      body.entitlementToken,
+      uid,
+      Date.now(),
+      student.lifetimeStars,
+    );
 
     const weekInfo = getIstWeekInfo();
     const customizationStateToken = signCustomizationStateToken({
@@ -161,6 +166,7 @@ export function createStudentHubRouter() {
       badge: {
         tier: badge.badgeTier,
         label: badge.badgeLabel,
+        source: badge.badgeSource,
         planId: badge.planId,
         subscriptionStatus: badge.subscriptionStatus,
         expiresAtIso: badge.expiresAtIso,
@@ -248,7 +254,12 @@ export function createStudentHubRouter() {
       return;
     }
 
-    const badge = deriveSubscriptionBadge(body.entitlementToken, uid);
+    const badge = deriveSubscriptionBadge(
+      body.entitlementToken,
+      uid,
+      Date.now(),
+      result.lifetimeStars,
+    );
     res.json({
       ok: true,
       duplicate: result.duplicate,
@@ -260,6 +271,7 @@ export function createStudentHubRouter() {
       badge: {
         tier: badge.badgeTier,
         label: badge.badgeLabel,
+        source: badge.badgeSource,
         signature: badge.badgeSignature,
       },
       weekInfo: getIstWeekInfo(),
