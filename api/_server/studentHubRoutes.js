@@ -131,14 +131,12 @@ export function createStudentHubRouter() {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
 
-    // Ignore any client-provided badgeTier field — badge is strictly server-derived from plan + stars
+    // Ignore any client-provided badgeTier or raw star totals — derive strictly from server state + verified HMAC attestations
     const student = globalStudentHubStore.getOrCreateStudent(uid, {
       displayName: typeof body.displayName === 'string' ? body.displayName : undefined,
       photoUrl: typeof body.photoUrl === 'string' ? body.photoUrl : undefined,
       classLevel: typeof body.classLevel === 'string' ? body.classLevel : undefined,
-      lifetimeStars: body.lifetimeStars,
-      weeklyStars: body.weeklyStars,
-      currentWeekKey: body.currentWeekKey,
+      badgeSignature: typeof body.badgeSignature === 'string' ? body.badgeSignature : '',
       nameChangeCount: body.nameChangeCount,
       avatarChangeCount: body.avatarChangeCount,
       customizationStateToken: body.customizationStateToken,
@@ -150,6 +148,7 @@ export function createStudentHubRouter() {
       uid,
       Date.now(),
       student.lifetimeStars,
+      student.weeklyStars,
     );
 
     const weekInfo = getIstWeekInfo();
@@ -238,9 +237,7 @@ export function createStudentHubRouter() {
       stars: body.stars,
       metadata: body.metadata && typeof body.metadata === 'object' ? body.metadata : {},
       seed: {
-        lifetimeStars: body.currentLifetimeStars,
-        weeklyStars: body.currentWeeklyStars,
-        currentWeekKey: body.currentWeekKey,
+        badgeSignature: typeof body.badgeSignature === 'string' ? body.badgeSignature : '',
       },
     });
 
@@ -259,6 +256,7 @@ export function createStudentHubRouter() {
       uid,
       Date.now(),
       result.lifetimeStars,
+      result.weeklyStars,
     );
     res.json({
       ok: true,

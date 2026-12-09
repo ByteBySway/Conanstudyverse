@@ -188,7 +188,7 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
 
 export async function syncServerBillingStatus(
   entitlementToken: string,
-  lifetimeStars = 0,
+  badgeSignature = '',
 ): Promise<{
   planId: PlanTierId;
   status: 'active' | 'expired' | 'cancelled';
@@ -209,7 +209,7 @@ export async function syncServerBillingStatus(
     },
     body: JSON.stringify({
       entitlementToken,
-      lifetimeStars: Math.max(0, Math.floor(Number(lifetimeStars) || 0)),
+      badgeSignature: typeof badgeSignature === 'string' ? badgeSignature : '',
     }),
   });
   const data = (await res.json()) as {

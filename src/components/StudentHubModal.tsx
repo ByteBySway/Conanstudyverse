@@ -6,7 +6,6 @@ import {
   Award,
   Camera,
   Check,
-  CheckCircle2,
   Clock,
   Copy,
   ExternalLink,

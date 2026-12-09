@@ -343,26 +343,18 @@ export class QuizRewardEngine {
       return this.dynamicQuizzes.get(cleanId);
     }
 
-    // 2. If dynamic Firestore quiz supplied with valid server HMAC integrityHash, trust & cache it
+    // 2. If dynamic Firestore/AI quiz supplied, strictly require valid server HMAC integrityHash
     if (dynamicQuizPayload && dynamicQuizPayload.id === cleanId) {
       if (verifyQuizIntegrityHash(dynamicQuizPayload)) {
         this.registerDynamicQuiz(dynamicQuizPayload);
         return dynamicQuizPayload;
       }
-      // Fallback: if Firestore quiz matches a verified builtin quiz ID, use authoritative builtin
+      // Fallback ONLY if ID matches an authoritative built-in catalog quiz
       if (BUILTIN_QUIZ_MAP.has(cleanId)) {
         return BUILTIN_QUIZ_MAP.get(cleanId);
       }
-      // If a Firestore quiz was created before a server cold start (ephemeral secret rotation),
-      // validate its strict structure so students are never broken across deployments, while
-      // still enforcing starReward=15, perfectBonusStars=5, maxAttempts=3 strictly server-side.
-      const revalidated = validateAdminQuizInput(dynamicQuizPayload, {
-        adminUid: dynamicQuizPayload.createdByUid || '',
-      });
-      if (revalidated.ok) {
-        return revalidated.quiz;
-      }
-      return null;
+      // Reject unsigned or tampered dynamic quiz payloads so clients cannot fabricate quizzes to farm stars
+      return { _invalidSignature: true };
     }
 
     // 3. Built-in verified NCERT catalog
@@ -397,6 +389,14 @@ export class QuizRewardEngine {
     }
 
     const quiz = this.resolveAuthoritativeQuiz(cleanQuizId, dynamicQuiz);
+    if (quiz && quiz._invalidSignature) {
+      return {
+        ok: false,
+        statusCode: 403,
+        code: 'INVALID_QUIZ_SIGNATURE',
+        error: 'This quiz could not be cryptographically verified. Please refresh the quiz library or generate a fresh quiz.',
+      };
+    }
     if (!quiz) {
       return { ok: false, statusCode: 404, error: 'Quiz not found or no longer available.' };
     }
@@ -647,6 +647,7 @@ export class QuizRewardEngine {
       cleanUid,
       nowMs,
       hubSync.lifetimeStars,
+      hubSync.weeklyStars,
     );
 
     return {

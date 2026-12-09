@@ -561,6 +561,7 @@ export async function submitQuizAttemptAtomic(params: {
       displayName: profile.displayName,
       studentClassLevel: profile.selectedClass,
       entitlementToken,
+      badgeSignature: ensuredHub.badgeSignature || badgeSignature || '',
       lifetimeStars: ensuredHub.lifetimeStars ?? 0,
       weeklyStars: ensuredHub.weeklyStars ?? 0,
       currentWeekKey: ensuredHub.currentWeekKey ?? weekInfo.weekKey,

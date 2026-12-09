@@ -346,8 +346,8 @@ export function ConanChatWorkspace({
           return;
         }
         if (account.entitlementToken) {
-          const currentLifetimeStars = studentHubRef.current?.lifetimeStars ?? 0;
-          void syncServerBillingStatus(account.entitlementToken, currentLifetimeStars)
+          const currentBadgeSig = studentHubRef.current?.badgeSignature || '';
+          void syncServerBillingStatus(account.entitlementToken, currentBadgeSig)
             .then((statusRes) => {
               if (!active) return;
               setEffectivePlanId(statusRes.planId);
@@ -433,6 +433,7 @@ export function ConanChatWorkspace({
       nameChangeCount: studentHub.nameChangeCount,
       avatarChangeCount: studentHub.avatarChangeCount,
       customizationStateToken: studentHub.customizationStateToken,
+      badgeSignature: studentHub.badgeSignature || '',
     })
       .then((res) => {
         if (!active) return;
@@ -881,6 +882,7 @@ export function ConanChatWorkspace({
               actionId,
               stars: 5,
               entitlementToken: currentBilling?.entitlementToken || '',
+              badgeSignature: hubSnapshot.badgeSignature || '',
               currentLifetimeStars: hubSnapshot.lifetimeStars,
               currentWeeklyStars: hubSnapshot.weeklyStars,
               currentWeekKey: hubSnapshot.currentWeekKey,

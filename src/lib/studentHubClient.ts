@@ -302,6 +302,7 @@ export async function syncStudentHubWithServer(params: {
   nameChangeCount?: number;
   avatarChangeCount?: number;
   customizationStateToken?: string;
+  badgeSignature?: string;
 }): Promise<HubSyncResponse> {
   const token = await getIdToken();
   const res = await fetch('/api/hub/sync', {
@@ -359,6 +360,7 @@ export async function awardStarsOnServer(params: {
   stars: number;
   metadata?: Record<string, unknown>;
   entitlementToken: string;
+  badgeSignature?: string;
   currentLifetimeStars: number;
   currentWeeklyStars: number;
   currentWeekKey: string;
@@ -986,6 +988,7 @@ export async function recordQuizStarsAndSync(params: {
     stars,
     metadata: { subject: params.subject, score: params.score, totalQuestions: params.totalQuestions },
     entitlementToken: params.entitlementToken,
+    badgeSignature: params.hub.badgeSignature || '',
     currentLifetimeStars: params.hub.lifetimeStars,
     currentWeeklyStars: params.hub.weeklyStars,
     currentWeekKey: params.hub.currentWeekKey,
@@ -1056,6 +1059,7 @@ export async function recordReferralStarsAndSync(params: {
     stars: 25,
     metadata: { referredLabel: params.referredLabel },
     entitlementToken: params.entitlementToken,
+    badgeSignature: params.hub.badgeSignature || '',
     currentLifetimeStars: params.hub.lifetimeStars,
     currentWeeklyStars: params.hub.weeklyStars,
     currentWeekKey: params.hub.currentWeekKey,

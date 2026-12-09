@@ -59,15 +59,55 @@ async function requireVerifiedAdmin(req, res) {
   return decoded;
 }
 
+function createQuizRateLimiter({ maxPerWindow, windowMs = 60_000, errorMessage }) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const ip = (req.ip || req.socket?.remoteAddress || 'unknown').slice(0, 64);
+    const key = `ip:${ip}`;
+    const now = Date.now();
+    const recent = (hits.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (recent.length >= maxPerWindow) {
+      res.setHeader('Retry-After', String(Math.ceil(windowMs / 1000)));
+      res.status(429).json({ ok: false, code: 'RATE_LIMITED', error: errorMessage });
+      return;
+    }
+    recent.push(now);
+    hits.set(key, recent);
+    if (hits.size > 3000) {
+      for (const [k, list] of hits.entries()) {
+        if (list.every((ts) => now - ts >= windowMs)) hits.delete(k);
+      }
+    }
+    next();
+  };
+}
+
 export function createQuizRouter() {
   const router = express.Router();
+
+  const quizCatalogLimiter = createQuizRateLimiter({
+    maxPerWindow: 60,
+    errorMessage: 'Too many quiz catalog requests. Please wait a minute and retry.',
+  });
+  const quizSubmitLimiter = createQuizRateLimiter({
+    maxPerWindow: 20,
+    errorMessage: 'Too many quiz submissions in a short time. Please slow down and try again.',
+  });
+  const quizAiBurstLimiter = createQuizRateLimiter({
+    maxPerWindow: 6,
+    errorMessage: 'You are generating AI quizzes too quickly. Please wait a minute and retry.',
+  });
+  const quizAdminLimiter = createQuizRateLimiter({
+    maxPerWindow: 30,
+    errorMessage: 'Too many admin quiz requests. Please wait a minute and retry.',
+  });
 
   /**
    * GET /api/quizzes/syllabus
    * Returns the official rationalised NCERT New Syllabus (2025–26) chapter directory
    * for Classes 6–12 so students & admins can select aligned chapters.
    */
-  router.get('/quizzes/syllabus', (_req, res) => {
+  router.get('/quizzes/syllabus', quizCatalogLimiter, (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.json({
       ok: true,
@@ -82,7 +122,7 @@ export function createQuizRouter() {
    * Serves the verified built-in NCERT quiz catalog.
    * Strips answer keys for students; includes answer keys ONLY for verified Admins when ?includeKeys=1.
    */
-  router.get('/quizzes/catalog', async (req, res) => {
+  router.get('/quizzes/catalog', quizCatalogLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const classLevel = typeof req.query.classLevel === 'string' ? req.query.classLevel.trim() : '';
     const wantsKeys = req.query.includeKeys === '1' || req.query.includeKeys === 'true';
@@ -117,7 +157,7 @@ export function createQuizRouter() {
    * GET /api/quizzes/ai/quota
    * Returns the signed-in user's remaining daily AI NCERT quiz generations.
    */
-  router.get('/quizzes/ai/quota', async (req, res) => {
+  router.get('/quizzes/ai/quota', quizCatalogLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const decoded = await requireAuthenticatedUser(req, res);
     if (!decoded) return;
@@ -134,7 +174,7 @@ export function createQuizRouter() {
    * Generates a personalized, NCERT New Syllabus-aligned quiz tailored to the user's
    * preferred class, subject, chapter, difficulty, and category via server-side Gemini.
    */
-  router.post('/quizzes/ai/generate', async (req, res) => {
+  router.post('/quizzes/ai/generate', quizAiBurstLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const decoded = await requireAuthenticatedUser(req, res);
     if (!decoded) return;
@@ -173,7 +213,7 @@ export function createQuizRouter() {
    * awards 15 stars only on first completion and 5 bonus stars only once on a perfect score,
    * and returns signed receipts for atomic Firestore persistence.
    */
-  router.post('/quizzes/submit', async (req, res) => {
+  router.post('/quizzes/submit', quizSubmitLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const decoded = await requireAuthenticatedUser(req, res);
     if (!decoded) return;
@@ -191,9 +231,7 @@ export function createQuizRouter() {
       studentSeed: {
         displayName: body.displayName || decoded.name || 'Student',
         classLevel: body.studentClassLevel || 'Class 10',
-        lifetimeStars: body.lifetimeStars,
-        weeklyStars: body.weeklyStars,
-        currentWeekKey: body.currentWeekKey,
+        badgeSignature: typeof body.badgeSignature === 'string' ? body.badgeSignature : '',
       },
     });
 
@@ -210,7 +248,7 @@ export function createQuizRouter() {
    * Validates, sanitizes, and cryptographically signs an Admin-created or edited quiz
    * before saving to Firestore `conan_quizzes`.
    */
-  router.post('/quizzes/admin/prepare', async (req, res) => {
+  router.post('/quizzes/admin/prepare', quizAdminLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const admin = await requireVerifiedAdmin(req, res);
     if (!admin) return;
@@ -234,7 +272,7 @@ export function createQuizRouter() {
    * Returns all verified NCERT built-in quizzes with server-signed integrity hashes
    * so verified Admins can publish/seed the entire class-wise library into Firestore.
    */
-  router.post('/quizzes/admin/seed-pack', async (req, res) => {
+  router.post('/quizzes/admin/seed-pack', quizAdminLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const admin = await requireVerifiedAdmin(req, res);
     if (!admin) return;

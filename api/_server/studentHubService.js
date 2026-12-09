@@ -153,6 +153,7 @@ export function deriveSubscriptionBadge(
   uid,
   nowMs = Date.now(),
   lifetimeStars = 0,
+  weeklyStars = 0,
 ) {
   const resolved = resolveActiveEntitlement(entitlementToken, uid, nowMs);
   let planTier = 'silver';
@@ -166,6 +167,7 @@ export function deriveSubscriptionBadge(
   }
 
   const safeLifetimeStars = Math.max(0, Math.floor(Number(lifetimeStars) || 0));
+  const safeWeeklyStars = Math.max(0, Math.floor(Number(weeklyStars) || 0));
   const starTier = deriveBadgeTierFromStars(safeLifetimeStars);
 
   const badgeTier =
@@ -191,6 +193,7 @@ export function deriveSubscriptionBadge(
     weekKey: weekInfo.weekKey,
     badgeSource,
     lifetimeStars: safeLifetimeStars,
+    weeklyStars: safeWeeklyStars,
   });
 
   return {
@@ -198,6 +201,7 @@ export function deriveSubscriptionBadge(
     badgeLabel,
     badgeSource,
     lifetimeStars: safeLifetimeStars,
+    weeklyStars: safeWeeklyStars,
     planId: resolved.planId,
     subscriptionStatus: resolved.status,
     expiresAtIso: resolved.expiresAtIso,
@@ -215,6 +219,7 @@ export function signBadgeAttestation({
   weekKey,
   badgeSource = 'default',
   lifetimeStars = 0,
+  weeklyStars = 0,
 }) {
   const payload = {
     v: 1,
@@ -225,6 +230,7 @@ export function signBadgeAttestation({
     w: weekKey,
     src: badgeSource,
     ls: Math.max(0, Math.floor(Number(lifetimeStars) || 0)),
+    ws: Math.max(0, Math.floor(Number(weeklyStars) || 0)),
   };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = hmacSign(`badge:${body}`);
@@ -233,30 +239,75 @@ export function signBadgeAttestation({
 
 export function verifyBadgeAttestation(badgeSignature, expectedUid, nowMs = Date.now()) {
   if (typeof badgeSignature !== 'string' || !badgeSignature.includes('.')) {
-    return { valid: false, badgeTier: 'silver' };
+    return {
+      valid: false,
+      hmacAuthentic: false,
+      badgeTier: 'silver',
+      verifiedLifetimeStars: 0,
+      verifiedWeeklyStars: 0,
+      hasSignedWeeklyStars: false,
+      weekKey: '',
+    };
   }
   const dotIdx = badgeSignature.indexOf('.');
   if (dotIdx <= 0 || dotIdx >= badgeSignature.length - 1 || badgeSignature.length > 1024) {
-    return { valid: false, badgeTier: 'silver' };
+    return {
+      valid: false,
+      hmacAuthentic: false,
+      badgeTier: 'silver',
+      verifiedLifetimeStars: 0,
+      verifiedWeeklyStars: 0,
+      hasSignedWeeklyStars: false,
+      weekKey: '',
+    };
   }
 
   const body = badgeSignature.slice(0, dotIdx);
   const providedSig = badgeSignature.slice(dotIdx + 1);
   const expectedSig = hmacSign(`badge:${body}`);
   if (!timingSafeEqualStr(providedSig, expectedSig)) {
-    return { valid: false, badgeTier: 'silver' };
+    return {
+      valid: false,
+      hmacAuthentic: false,
+      badgeTier: 'silver',
+      verifiedLifetimeStars: 0,
+      verifiedWeeklyStars: 0,
+      hasSignedWeeklyStars: false,
+      weekKey: '',
+    };
   }
 
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (parsed.v !== 1 || parsed.uid !== expectedUid) {
-      return { valid: false, badgeTier: 'silver' };
+      return {
+        valid: false,
+        hmacAuthentic: false,
+        badgeTier: 'silver',
+        verifiedLifetimeStars: 0,
+        verifiedWeeklyStars: 0,
+        hasSignedWeeklyStars: false,
+        weekKey: '',
+      };
     }
     if (!['silver', 'gold', 'platinum'].includes(parsed.t)) {
-      return { valid: false, badgeTier: 'silver' };
+      return {
+        valid: false,
+        hmacAuthentic: false,
+        badgeTier: 'silver',
+        verifiedLifetimeStars: 0,
+        verifiedWeeklyStars: 0,
+        hasSignedWeeklyStars: false,
+        weekKey: '',
+      };
     }
 
-    const starsCount = Math.max(0, Math.floor(Number(parsed.ls) || 0));
+    const starsCount = Math.max(0, Math.min(10_000_000, Math.floor(Number(parsed.ls) || 0)));
+    const hasSignedWeeklyStars = typeof parsed.ws === 'number' && Number.isFinite(parsed.ws) && parsed.ws >= 0;
+    const weeklyStarsCount = hasSignedWeeklyStars
+      ? Math.max(0, Math.min(1_000_000, Math.floor(parsed.ws)))
+      : 0;
+    const signedWeekKey = typeof parsed.w === 'string' ? parsed.w : '';
     const starTier = deriveBadgeTierFromStars(starsCount);
     const qualifiedByStars =
       (parsed.src === 'stars' || parsed.src === 'both') &&
@@ -264,26 +315,52 @@ export function verifyBadgeAttestation(badgeSignature, expectedUid, nowMs = Date
 
     if (parsed.t !== 'silver' && !qualifiedByStars) {
       if (!parsed.e) {
-        return { valid: false, badgeTier: starTier };
+        return {
+          valid: false,
+          hmacAuthentic: true,
+          badgeTier: starTier,
+          verifiedLifetimeStars: starsCount,
+          verifiedWeeklyStars: weeklyStarsCount,
+          hasSignedWeeklyStars,
+          weekKey: signedWeekKey,
+        };
       }
       const expiryMs = Date.parse(parsed.e);
       if (!Number.isFinite(expiryMs) || nowMs > expiryMs) {
         return {
           valid: starTier !== 'silver',
+          hmacAuthentic: true,
           badgeTier: starTier,
           expired: true,
+          verifiedLifetimeStars: starsCount,
+          verifiedWeeklyStars: weeklyStarsCount,
+          hasSignedWeeklyStars,
+          weekKey: signedWeekKey,
         };
       }
     }
     return {
       valid: true,
+      hmacAuthentic: true,
       badgeTier: parsed.t,
       badgeSource: parsed.src || 'subscription',
       planId: parsed.p,
       expiresAtIso: parsed.e || null,
+      verifiedLifetimeStars: starsCount,
+      verifiedWeeklyStars: weeklyStarsCount,
+      hasSignedWeeklyStars,
+      weekKey: signedWeekKey,
     };
   } catch {
-    return { valid: false, badgeTier: 'silver' };
+    return {
+      valid: false,
+      hmacAuthentic: false,
+      badgeTier: 'silver',
+      verifiedLifetimeStars: 0,
+      verifiedWeeklyStars: 0,
+      hasSignedWeeklyStars: false,
+      weekKey: '',
+    };
   }
 }
 
@@ -380,7 +457,13 @@ export function sanitizePublicLeaderboardEntries(entries, { classLevel, weekKey,
     seenUids.add(uid);
 
     const verifiedBadge = verifyBadgeAttestation(raw.badgeSignature, uid, nowMs);
-    const weeklyStars = Math.max(0, Math.min(1_000_000, Math.floor(Number(raw.weeklyStars) || 0)));
+    const rawWeeklyStars = Math.max(0, Math.min(1_000_000, Math.floor(Number(raw.weeklyStars) || 0)));
+    const weeklyStars =
+      verifiedBadge.hmacAuthentic &&
+      verifiedBadge.hasSignedWeeklyStars &&
+      verifiedBadge.weekKey === weekKey
+        ? verifiedBadge.verifiedWeeklyStars
+        : rawWeeklyStars;
     const displayName =
       typeof raw.displayName === 'string' && raw.displayName.trim()
         ? raw.displayName.replace(/[\u0000-\u001F\u007F<>]/g, '').trim().slice(0, 48)
@@ -504,6 +587,29 @@ export class StudentHubStore {
   getOrCreateStudent(uid, seed = {}, nowMs = Date.now()) {
     const weekInfo = getIstWeekInfo(nowMs);
     let existing = this.students.get(uid);
+
+    // Cryptographically verify any server-signed badge/star attestation token before hydrating stars.
+    // Raw unsigned client lifetimeStars / weeklyStars are NEVER trusted on HTTP routes.
+    const verifiedBadge = seed.badgeSignature
+      ? verifyBadgeAttestation(seed.badgeSignature, uid, nowMs)
+      : { hmacAuthentic: false, verifiedLifetimeStars: 0, verifiedWeeklyStars: 0, hasSignedWeeklyStars: false, weekKey: '' };
+
+    const trustedLifetimeSeed = seed._trustedServerSeed === true
+      ? Math.max(0, Math.min(10_000_000, Math.floor(Number(seed.lifetimeStars) || 0)))
+      : verifiedBadge.hmacAuthentic
+        ? verifiedBadge.verifiedLifetimeStars
+        : 0;
+
+    const trustedWeeklySeed = seed._trustedServerSeed === true
+      ? seed.currentWeekKey === weekInfo.weekKey
+        ? Math.max(0, Math.min(1_000_000, Math.floor(Number(seed.weeklyStars) || 0)))
+        : 0
+      : verifiedBadge.hmacAuthentic &&
+          verifiedBadge.hasSignedWeeklyStars &&
+          verifiedBadge.weekKey === weekInfo.weekKey
+        ? verifiedBadge.verifiedWeeklyStars
+        : 0;
+
     if (!existing) {
       const nameCheck = validateDisplayName(seed.displayName);
       existing = {
@@ -511,9 +617,9 @@ export class StudentHubStore {
         displayName: nameCheck.ok ? nameCheck.value : 'Student',
         photoUrl: validateProfilePhoto(seed.photoUrl).ok ? seed.photoUrl : 'preset:nebula',
         classLevel: isLeaderboardClass(seed.classLevel) ? seed.classLevel : 'Class 10',
-        lifetimeStars: Math.max(0, Math.floor(Number(seed.lifetimeStars) || 0)),
-        weeklyStars: Math.max(0, Math.floor(Number(seed.weeklyStars) || 0)),
-        currentWeekKey: seed.currentWeekKey || weekInfo.weekKey,
+        lifetimeStars: trustedLifetimeSeed,
+        weeklyStars: trustedWeeklySeed,
+        currentWeekKey: weekInfo.weekKey,
         nameChangeCount: Math.max(0, Math.floor(Number(seed.nameChangeCount) || 0)),
         avatarChangeCount: Math.max(0, Math.floor(Number(seed.avatarChangeCount) || 0)),
         quizHistory: Array.isArray(seed.quizHistory) ? [...seed.quizHistory].slice(0, 25) : [],
@@ -525,18 +631,16 @@ export class StudentHubStore {
       }
       this.students.set(uid, existing);
     } else {
-      // Reconcile persisted Firestore star totals without ever regressing downward
-      const seedLifetime = Math.max(0, Math.min(10_000_000, Math.floor(Number(seed.lifetimeStars) || 0)));
-      if (seedLifetime > existing.lifetimeStars) {
-        existing.lifetimeStars = seedLifetime;
+      // Only hydrate star totals upward from cryptographically verified server attestations
+      if (trustedLifetimeSeed > existing.lifetimeStars) {
+        existing.lifetimeStars = trustedLifetimeSeed;
       }
-      if (seed.currentWeekKey === weekInfo.weekKey) {
-        const seedWeekly = Math.max(0, Math.min(1_000_000, Math.floor(Number(seed.weeklyStars) || 0)));
+      if (trustedWeeklySeed > 0) {
         if (existing.currentWeekKey === weekInfo.weekKey) {
-          existing.weeklyStars = Math.max(existing.weeklyStars, seedWeekly);
+          existing.weeklyStars = Math.max(existing.weeklyStars, trustedWeeklySeed);
         } else {
           existing.currentWeekKey = weekInfo.weekKey;
-          existing.weeklyStars = seedWeekly;
+          existing.weeklyStars = trustedWeeklySeed;
         }
       }
       if (isLeaderboardClass(seed.classLevel)) {

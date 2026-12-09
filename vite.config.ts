@@ -114,10 +114,15 @@ export default defineConfig(() => {
     ],
     build: {
       target: 'es2020',
+      chunkSizeWarningLimit: 600,
       rollupOptions: {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules/three')) return 'vendor-three';
+            if (id.includes('node_modules/pdfjs-dist')) return 'vendor-pdf';
+            if (id.includes('node_modules/@firebase/firestore') || id.includes('node_modules/firebase/firestore')) {
+              return 'vendor-firestore';
+            }
             if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
               return 'vendor-firebase';
             }
