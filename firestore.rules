@@ -2597,7 +2597,7 @@ service cloud.firestore {
           'id', 'title', 'description', 'classLevel', 'subject', 'chapter', 'topic',
           'difficulty', 'category', 'isFreeStarter', 'starterOrder', 'timeLimitSec',
           'maxAttempts', 'starReward', 'perfectBonusStars', 'status', 'source',
-          'questionCount', 'questions', 'integrityHash', 'createdByUid',
+          'syllabusTag', 'questionCount', 'questions', 'integrityHash', 'createdByUid',
           'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.id) && data.id.size() <= 56
@@ -2617,11 +2617,57 @@ service cloud.firestore {
         && data.perfectBonusStars is number && data.perfectBonusStars == 5
         && data.status is string && data.status in ['published', 'draft', 'unpublished']
         && data.source is string && data.source in ['builtin', 'firestore']
+        && (!('syllabusTag' in data) || (data.syllabusTag is string && data.syllabusTag.size() <= 80))
         && data.questions is list && data.questions.size() >= 3 && data.questions.size() <= 25
         && data.questions[0] is map
         && data.questionCount is number && data.questionCount == data.questions.size()
         && data.integrityHash is string && data.integrityHash.size() >= 0 && data.integrityHash.size() <= 256
         && data.createdByUid is string && data.createdByUid.size() >= 0 && data.createdByUid.size() <= 128
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanAiQuiz(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'title', 'description', 'classLevel', 'subject', 'chapter', 'topic',
+          'difficulty', 'category', 'isFreeStarter', 'starterOrder', 'timeLimitSec',
+          'maxAttempts', 'starReward', 'perfectBonusStars', 'status', 'source',
+          'syllabusTag', 'questionCount', 'questions', 'integrityHash', 'createdByUid',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'title', 'description', 'classLevel', 'subject', 'chapter', 'topic',
+          'difficulty', 'category', 'isFreeStarter', 'starterOrder', 'timeLimitSec',
+          'maxAttempts', 'starReward', 'perfectBonusStars', 'status', 'source',
+          'syllabusTag', 'questionCount', 'questions', 'integrityHash', 'createdByUid',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id.size() <= 56
+        && isValidId(data.uid) && data.uid.size() <= 64
+        && data.title is string && data.title.size() >= 4 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 320
+        && isValidQuizClassLevel(data.classLevel)
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
+        && data.chapter is string && data.chapter.size() >= 2 && data.chapter.size() <= 120
+        && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 120
+        && data.difficulty is string && data.difficulty in ['Easy', 'Medium', 'Hard']
+        && isValidQuizCategory(data.category)
+        && data.isFreeStarter == false
+        && data.starterOrder == null
+        && (data.timeLimitSec == null || (data.timeLimitSec is number && data.timeLimitSec >= 30 && data.timeLimitSec <= 3600))
+        && data.maxAttempts is number && data.maxAttempts >= 1 && data.maxAttempts <= 3
+        && data.starReward is number && data.starReward == 15
+        && data.perfectBonusStars is number && data.perfectBonusStars == 5
+        && data.status == 'published'
+        && data.source == 'ai'
+        && data.syllabusTag is string && data.syllabusTag.size() >= 4 && data.syllabusTag.size() <= 80
+        && data.questions is list && data.questions.size() >= 3 && data.questions.size() <= 12
+        && data.questions[0] is map
+        && data.questionCount is number && data.questionCount == data.questions.size()
+        && data.integrityHash is string && data.integrityHash.size() >= 16 && data.integrityHash.size() <= 256
+        && data.createdByUid is string && data.createdByUid == data.uid
         && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
         && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
         && data.createdAt is timestamp
@@ -2749,6 +2795,22 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
 
       allow delete: if isAdmin() && isValidId(quizId);
+    }
+
+    match /conan_ai_quizzes/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(quizId)
+        && isValidConanAiQuiz(incoming())
+        && incoming().id == quizId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(quizId) && (existing().uid == request.auth.uid || isAdmin());
     }
 
     match /conan_quiz_progress/{progressId} {

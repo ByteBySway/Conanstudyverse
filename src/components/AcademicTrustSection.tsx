@@ -275,27 +275,30 @@ export function AcademicTrustSection({
                 Academic Coverage
               </p>
               <h2 className="font-display mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
-                Built for CBSE, ICSE, NCERT &amp; Board Exams
+                Best AI for Education, NCERT Quizzes &amp; Board Exams
               </h2>
               <p className="mt-3 text-sm leading-7 text-slate-300">
-                <strong className="text-white">CONAN AI</strong> is an AI-powered educational
-                assistant for students in Classes 6–12 and competitive exam learners in India. It
-                breaks down NCERT chapters, solves Mathematics, Physics, Chemistry, and Biology
-                numericals step by step, and structures board answers in English, Hindi, and
-                Hinglish.
+                <strong className="text-white">CONAN AI</strong> is an Indian-first AI education
+                platform and free online AI tutor for students in Classes 6–12 and JEE, NEET, and
+                CUET learners. It combines step-by-step LaTeX doubt solving in English, Hindi, and
+                Hinglish, visual PDF mind-map tutoring, 93+ verified NCERT quizzes, and a
+                rationalised Class 10 AI MCQ generator across 75 chapters.
               </p>
             </div>
             <div className="lg:col-span-7">
               <p className="text-xs font-medium tracking-wide text-slate-400">
-                Explore syllabus guides &amp; study tools
+                Explore AI education tools &amp; NCERT syllabus guides
               </p>
               <nav
-                aria-label="CBSE and NCERT study resources"
+                aria-label="AI education and CBSE NCERT study resources"
                 className="mt-3 flex flex-wrap gap-2.5"
               >
                 {(
                   [
-                    { view: 'cbse-class-10-ai' as PublicPageView, label: 'CBSE Class 10 AI Assistant' },
+                    { view: 'best-ai-for-education' as PublicPageView, label: 'Best AI for Education' },
+                    { view: 'ai-quiz-generator' as PublicPageView, label: 'AI Quiz Generator (NCERT)' },
+                    { view: 'ai-tutor-online' as PublicPageView, label: 'Free AI Tutor Online' },
+                    { view: 'cbse-class-10-ai' as PublicPageView, label: 'CBSE Class 10 AI Tutor' },
                     { view: 'class-9-cbse' as PublicPageView, label: 'CBSE Class 9 Guide' },
                     { view: 'cbse-ai-tutor' as PublicPageView, label: 'CBSE Classes 6–12 Hub' },
                     { view: 'ncert-study-assistant' as PublicPageView, label: 'NCERT Study Assistant' },

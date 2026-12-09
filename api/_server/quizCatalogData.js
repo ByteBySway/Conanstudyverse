@@ -1,5 +1,6 @@
 import { MIDDLE_SCHOOL_QUIZZES } from './quizCatalogMiddle.js';
 import { SENIOR_SCHOOL_QUIZZES } from './quizCatalogSenior.js';
+import { EXPANSION_QUIZZES } from './quizCatalogExpansion.js';
 
 export const QUIZ_CLASS_LEVELS = Object.freeze([
   'Class 6',
@@ -30,13 +31,18 @@ export const DEFAULT_MAX_ATTEMPTS = 3;
 export const FIRST_COMPLETION_STARS = 15;
 export const PERFECT_SCORE_BONUS_STARS = 5;
 
-const rawCatalog = [...MIDDLE_SCHOOL_QUIZZES, ...SENIOR_SCHOOL_QUIZZES];
+const rawCatalog = [
+  ...MIDDLE_SCHOOL_QUIZZES,
+  ...SENIOR_SCHOOL_QUIZZES,
+  ...EXPANSION_QUIZZES,
+];
 
 export const BUILTIN_QUIZ_CATALOG = Object.freeze(
   rawCatalog.map((quiz) =>
     Object.freeze({
       ...quiz,
       source: 'builtin',
+      syllabusTag: 'NCERT New Syllabus (2025–26)',
       questionCount: quiz.questions.length,
       createdAtIso: '2026-01-01T00:00:00.000Z',
       updatedAtIso: '2026-01-01T00:00:00.000Z',
@@ -79,6 +85,8 @@ export function sanitizeQuizForStudent(quiz, includeAnswerKey = false) {
     perfectBonusStars: Number(quiz.perfectBonusStars) || PERFECT_SCORE_BONUS_STARS,
     status: quiz.status || 'published',
     source: quiz.source || 'builtin',
+    syllabusTag: quiz.syllabusTag || 'NCERT New Syllabus (2025–26)',
+    uid: quiz.uid || undefined,
     questionCount: Array.isArray(quiz.questions) ? quiz.questions.length : 0,
     integrityHash: quiz.integrityHash || '',
     createdAtIso: quiz.createdAtIso || '2026-01-01T00:00:00.000Z',

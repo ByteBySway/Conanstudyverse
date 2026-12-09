@@ -43,6 +43,29 @@ export const LEADERBOARD_CLASSES: readonly LeaderboardClassLevel[] = [
   'Class 12',
 ];
 
+export const GOLD_BADGE_STAR_THRESHOLD = 500;
+export const PLATINUM_BADGE_STAR_THRESHOLD = 1000;
+
+const BADGE_RANK: Record<SubscriptionBadgeTier, number> = {
+  silver: 0,
+  gold: 1,
+  platinum: 2,
+};
+
+export function deriveStarBadgeTier(lifetimeStars: number): SubscriptionBadgeTier {
+  const safe = Math.max(0, Math.floor(Number(lifetimeStars) || 0));
+  if (safe >= PLATINUM_BADGE_STAR_THRESHOLD) return 'platinum';
+  if (safe >= GOLD_BADGE_STAR_THRESHOLD) return 'gold';
+  return 'silver';
+}
+
+export function resolveHigherBadgeTier(
+  a: SubscriptionBadgeTier,
+  b: SubscriptionBadgeTier,
+): SubscriptionBadgeTier {
+  return (BADGE_RANK[a] ?? 0) >= (BADGE_RANK[b] ?? 0) ? a : b;
+}
+
 export interface PresetAvatarMeta {
   id: string;
   label: string;
@@ -242,6 +265,7 @@ export interface HubSyncResponse {
   badge: {
     tier: SubscriptionBadgeTier;
     label: string;
+    source?: string;
     planId: PlanTierId;
     subscriptionStatus: 'active' | 'expired' | 'cancelled';
     expiresAtIso: string | null;
@@ -348,6 +372,7 @@ export async function awardStarsOnServer(params: {
   badge: {
     tier: SubscriptionBadgeTier;
     label: string;
+    source?: string;
     signature: string;
   };
   weekInfo: IstWeekInfo;
@@ -369,7 +394,8 @@ export async function awardStarsOnServer(params: {
     weeklyStars: number;
     lifetimeStars: number;
     currentWeekKey: string;
-    badge: { tier: SubscriptionBadgeTier; label: string; signature: string };
+    dailyLimits?: DailyStarLimitsSnapshot;
+    badge: { tier: SubscriptionBadgeTier; label: string; source?: string; signature: string };
     weekInfo: IstWeekInfo;
   };
   if (!res.ok || !data.ok) {
@@ -1016,6 +1042,12 @@ export async function recordReferralStarsAndSync(params: {
   weeklyStars: number;
   lifetimeStars: number;
   dailyLimits?: DailyStarLimitsSnapshot;
+  badge: {
+    tier: SubscriptionBadgeTier;
+    label: string;
+    source?: string;
+    signature: string;
+  };
 }> {
   const actionId = `ref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const serverRes = await awardStarsOnServer({
@@ -1062,5 +1094,6 @@ export async function recordReferralStarsAndSync(params: {
     weeklyStars: serverRes.weeklyStars,
     lifetimeStars: serverRes.lifetimeStars,
     dailyLimits: serverRes.dailyLimits,
+    badge: serverRes.badge,
   };
 }

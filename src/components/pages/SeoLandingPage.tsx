@@ -83,6 +83,49 @@ export function SeoLandingPage({
         </div>
       </section>
 
+      {page.comparisonRows && page.comparisonRows.length > 0 && (
+        <section
+          id="comparison"
+          aria-labelledby="comparison-heading"
+          className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8"
+        >
+          <h2
+            id="comparison-heading"
+            className="font-display text-2xl font-semibold tracking-tight text-white"
+          >
+            {page.comparisonHeading || 'CONAN AI vs. Generic AI Chatbots'}
+          </h2>
+          <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#070b18]">
+            <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/10 bg-white/[0.03]">
+                  <th scope="col" className="px-4 py-3 font-semibold text-slate-200">
+                    Education Criterion
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-emerald-300">
+                    CONAN AI (Education-First)
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-semibold text-slate-400">
+                    Generic Chatbots
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/8">
+                {page.comparisonRows.map((row) => (
+                  <tr key={row.criterion}>
+                    <th scope="row" className="px-4 py-3.5 font-medium text-white align-top">
+                      {row.criterion}
+                    </th>
+                    <td className="px-4 py-3.5 text-slate-200 align-top">{row.conanAi}</td>
+                    <td className="px-4 py-3.5 text-slate-400 align-top">{row.genericChatbots}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* Section 2: Key Use Cases */}
       <section id="capabilities" className="scroll-mt-24 space-y-5 border-t border-white/10 pt-8">
         <h2 className="font-display text-2xl font-semibold tracking-tight text-white">

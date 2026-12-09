@@ -56,6 +56,42 @@ export function ConanSiteFooter({
             </h3>
             <ul className="mt-4 space-y-2.5">
               <li>
+                <a
+                  href="/best-ai-for-education"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('best-ai-for-education');
+                  }}
+                  className={linkClass}
+                >
+                  Best AI for Education
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-quiz-generator"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-quiz-generator');
+                  }}
+                  className={linkClass}
+                >
+                  AI Quiz Generator (NCERT)
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/ai-tutor-online"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('ai-tutor-online');
+                  }}
+                  className={linkClass}
+                >
+                  Free AI Tutor Online
+                </a>
+              </li>
+              <li>
                 <a href="/learn" className={linkClass}>
                   Tutor Display Mode
                 </a>

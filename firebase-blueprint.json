@@ -1254,6 +1254,61 @@
         "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
       ]
     },
+    "ConanAiQuiz": {
+      "title": "ConanAiQuiz",
+      "description": "Owner-scoped, immutable AI-generated NCERT New Syllabus quiz personalized to a student's preferred class, subject, and chapter, signed by the backend.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 56 },
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 320 },
+        "classLevel": {
+          "type": "string",
+          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+        },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Daily Challenge",
+            "Chapter-wise Quiz",
+            "Speed Test",
+            "Concept Master",
+            "PYQ Challenge",
+            "Mixed Practice",
+            "Weekly Challenge"
+          ]
+        },
+        "isFreeStarter": { "type": "boolean" },
+        "starterOrder": { "type": ["number", "null"] },
+        "timeLimitSec": { "type": ["number", "null"] },
+        "maxAttempts": { "type": "number" },
+        "starReward": { "type": "number" },
+        "perfectBonusStars": { "type": "number" },
+        "status": { "type": "string", "enum": ["published"] },
+        "source": { "type": "string", "enum": ["ai"] },
+        "syllabusTag": { "type": "string", "maxLength": 80 },
+        "questionCount": { "type": "number" },
+        "questions": { "type": "array", "items": { "type": "object" } },
+        "integrityHash": { "type": "string", "minLength": 16, "maxLength": 256 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "uid", "title", "description", "classLevel", "subject", "chapter", "topic",
+        "difficulty", "category", "isFreeStarter", "starterOrder", "timeLimitSec",
+        "maxAttempts", "starReward", "perfectBonusStars", "status", "source",
+        "syllabusTag", "questionCount", "questions", "integrityHash", "createdByUid",
+        "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
     "ConanQuizProgress": {
       "title": "ConanQuizProgress",
       "description": "Per-student, per-quiz progress keyed deterministically by {uid}__{quizId} enforcing monotonic attempt counts (max 3), best/latest score, and one-time star reward flags.",
@@ -1549,6 +1604,10 @@
     "/conan_quizzes/{quizId}": {
       "schema": { "$ref": "#/entities/ConanQuiz" },
       "description": "Admin-managed NCERT/CBSE class-wise quizzes with publication status and server integrity hashes."
+    },
+    "/conan_ai_quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/ConanAiQuiz" },
+      "description": "Owner-scoped, immutable AI-generated NCERT New Syllabus quizzes persisted per student."
     },
     "/conan_quiz_progress/{progressId}": {
       "schema": { "$ref": "#/entities/ConanQuizProgress" },

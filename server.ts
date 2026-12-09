@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_ADSENSE_CLIENT_ID,
   generateAdsTxt,
+  generateAiInfoJson,
   generateLlmsFullTxt,
   generateLlmsTxt,
   generateRobotsTxt,
@@ -71,6 +72,12 @@ async function startServer() {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.send(generateLlmsFullTxt(resolveSiteOrigin(getHostOrigin(req))));
+  });
+
+  app.get(['/ai-info.json', '/.well-known/ai-overview.json'], (req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(generateAiInfoJson(resolveSiteOrigin(getHostOrigin(req))));
   });
 
   app.get('/ads.txt', (_req: Request, res: Response) => {

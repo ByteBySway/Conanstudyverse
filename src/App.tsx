@@ -420,6 +420,36 @@ export default function App() {
             className="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-400"
           >
             <a
+              href="/best-ai-for-education"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('best-ai-for-education');
+              }}
+              className="hover:text-white"
+            >
+              Best AI for Education
+            </a>
+            <a
+              href="/ai-quiz-generator"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('ai-quiz-generator');
+              }}
+              className="hover:text-white"
+            >
+              AI Quiz Generator
+            </a>
+            <a
+              href="/ai-tutor-online"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToPublicPage('ai-tutor-online');
+              }}
+              className="hover:text-white"
+            >
+              Free AI Tutor Online
+            </a>
+            <a
               href="/ai-chat"
               onClick={(e) => {
                 e.preventDefault();

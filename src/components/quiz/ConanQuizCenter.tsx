@@ -19,16 +19,23 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Trash2,
   Trophy,
+  Wand2,
 } from 'lucide-react';
 import {
   computeStudentQuizDashboard,
+  deleteStudentAiQuiz,
   isQuizAdminUser,
   loadMergedQuizCatalog,
   loadStudentQuizState,
   submitQuizAttemptAtomic,
 } from '../../lib/quizClient';
-import { isLeaderboardClassLevel } from '../../lib/studentHubClient';
+import {
+  GOLD_BADGE_STAR_THRESHOLD,
+  isLeaderboardClassLevel,
+  PLATINUM_BADGE_STAR_THRESHOLD,
+} from '../../lib/studentHubClient';
 import type {
   ConanProfile,
   ConanStudentHubAccount,
@@ -46,6 +53,8 @@ import {
   type QuizSubmissionResult,
   type StarLedgerEntry,
 } from '../../types/quiz';
+import { SubscriptionBadge } from '../SubscriptionBadge';
+import { AiNcertQuizStudio } from './AiNcertQuizStudio';
 import { QuizAdminPanel } from './QuizAdminPanel';
 import { QuizPlayerModal } from './QuizPlayerModal';
 
@@ -53,28 +62,38 @@ interface ConanQuizCenterProps {
   user: User;
   profile: ConanProfile;
   studentHub: ConanStudentHubAccount | null;
+  entitlementToken?: string;
   badgeTier: SubscriptionBadgeTier;
   badgeSignature: string;
   weekInfo: IstWeekInfo;
+  initialView?: QuizCenterView;
+  onBadgeUpdated?: (tier: SubscriptionBadgeTier, signature: string) => void;
 }
 
-type QuizCenterView = 'library' | 'dashboard' | 'admin';
+export type QuizCenterView = 'library' | 'ai-generator' | 'dashboard' | 'admin';
 
 export function ConanQuizCenter({
   user,
   profile,
   studentHub,
+  entitlementToken = '',
   badgeTier,
   badgeSignature,
   weekInfo,
+  initialView = 'library',
+  onBadgeUpdated,
 }: ConanQuizCenterProps) {
   const defaultClass: QuizClassLevel = isLeaderboardClassLevel(profile.selectedClass)
     ? profile.selectedClass
     : 'Class 10';
   const isAdmin = isQuizAdminUser(user);
 
-  const [view, setView] = useState<QuizCenterView>('library');
+  const [view, setView] = useState<QuizCenterView>(initialView);
   const [selectedClass, setSelectedClass] = useState<QuizClassLevel>(defaultClass);
+
+  useEffect(() => {
+    setView(initialView);
+  }, [initialView]);
   const [selectedSubject, setSelectedSubject] = useState<string>('ALL');
   const [selectedChapter, setSelectedChapter] = useState<string>('ALL');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('ALL');
@@ -219,12 +238,19 @@ export function ConanQuizCenter({
         durationSec,
         existingProgress: progressByQuizId[activeQuiz.id] || null,
         studentHub,
+        entitlementToken,
         badgeTier,
         badgeSignature,
         weekInfo,
       });
 
       setLatestResult(submission);
+      if (submission.upgradedBadge?.tier) {
+        onBadgeUpdated?.(
+          submission.upgradedBadge.tier,
+          submission.upgradedBadge.signature,
+        );
+      }
       setProgressByQuizId((prev) => ({
         ...prev,
         [activeQuiz.id]: submission.progress,
@@ -248,6 +274,31 @@ export function ConanQuizCenter({
     setSelectedDifficulty('ALL');
     setSelectedCategory('ALL');
     setSearchQuery('');
+  };
+
+  const handleAiQuizCreated = (newQuiz: QuizDefinition, launchImmediately: boolean) => {
+    setQuizzes((prev) => {
+      const withoutDup = prev.filter((item) => item.id !== newQuiz.id);
+      return [newQuiz, ...withoutDup];
+    });
+    if (newQuiz.classLevel !== selectedClass) {
+      setSelectedClass(newQuiz.classLevel);
+    }
+    if (launchImmediately) {
+      handleOpenQuiz(newQuiz);
+    }
+  };
+
+  const handleRemoveAiQuiz = async (quiz: QuizDefinition) => {
+    if (quiz.source !== 'ai') return;
+    try {
+      await deleteStudentAiQuiz(quiz.id);
+      setQuizzes((prev) => prev.filter((item) => item.id !== quiz.id));
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Unable to remove your AI quiz right now.',
+      );
+    }
   };
 
   const renderQuizCard = (quiz: QuizDefinition, featuredStarter = false) => {
@@ -275,6 +326,12 @@ export function ConanQuizCenter({
                   FREE STARTER #{quiz.starterOrder ?? 1}
                 </span>
               )}
+              {quiz.source === 'ai' && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-cyan-300/35 bg-cyan-400/15 px-2 py-0.5 text-cyan-200">
+                  <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                  AI NCERT
+                </span>
+              )}
               <span className="rounded-md border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-200">
                 {quiz.subject}
               </span>
@@ -283,17 +340,30 @@ export function ConanQuizCenter({
               </span>
             </div>
 
-            <span
-              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                quiz.difficulty === 'Easy'
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : quiz.difficulty === 'Medium'
-                    ? 'bg-amber-400/15 text-amber-200'
-                    : 'bg-rose-500/15 text-rose-200'
-              }`}
-            >
-              {quiz.difficulty}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                  quiz.difficulty === 'Easy'
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : quiz.difficulty === 'Medium'
+                      ? 'bg-amber-400/15 text-amber-200'
+                      : 'bg-rose-500/15 text-rose-200'
+                }`}
+              >
+                {quiz.difficulty}
+              </span>
+              {quiz.source === 'ai' && (
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveAiQuiz(quiz)}
+                  title="Remove this AI quiz from my library"
+                  aria-label={`Remove ${quiz.title}`}
+                  className="rounded-md border border-white/10 bg-white/[0.03] p-1 text-slate-400 hover:border-rose-400/40 hover:text-rose-300"
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
 
           <h4 className="mt-2.5 font-display text-sm font-semibold text-white sm:text-[15px]">
@@ -414,6 +484,19 @@ export function ConanQuizCenter({
 
           <button
             type="button"
+            onClick={() => setView('ai-generator')}
+            className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              view === 'ai-generator'
+                ? 'bg-cyan-500/20 text-cyan-100 ring-1 ring-cyan-300/50'
+                : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+            }`}
+          >
+            <Wand2 className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+            <span>AI Quiz Generator</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setView('dashboard')}
             className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               view === 'dashboard'
@@ -493,6 +576,53 @@ export function ConanQuizCenter({
         </div>
       ) : view === 'admin' && isAdmin ? (
         <QuizAdminPanel user={user} quizzes={quizzes} onRefreshCatalog={refreshAll} />
+      ) : view === 'ai-generator' ? (
+        /* ================= DEDICATED AI NCERT QUIZ GENERATOR STUDIO ================= */
+        <div className="space-y-6">
+          <AiNcertQuizStudio
+            user={user}
+            preferredClass={selectedClass}
+            preferredSubject={selectedSubject}
+            existingTitles={quizzes.map((q) => q.title)}
+            expanded
+            onQuizCreated={handleAiQuizCreated}
+          />
+
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+                <h3 className="font-display text-sm font-semibold text-white sm:text-base">
+                  My Saved AI NCERT Quizzes ({quizzes.filter((q) => q.source === 'ai').length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setView('library')}
+                className="text-xs font-medium text-emerald-300 hover:underline"
+              >
+                Browse All Built-in NCERT Quizzes →
+              </button>
+            </div>
+
+            {quizzes.filter((q) => q.source === 'ai').length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-[#0b101e] px-5 py-8 text-center">
+                <p className="text-sm font-medium text-white">
+                  No AI-generated quizzes saved yet
+                </p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Pick your preferred Class 10 subject and chapter above, then click &ldquo;Generate &amp; Start Quiz&rdquo; to craft your first tailored NCERT MCQ set.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+                {quizzes
+                  .filter((q) => q.source === 'ai')
+                  .map((quiz) => renderQuizCard(quiz, false))}
+              </div>
+            )}
+          </section>
+        </div>
       ) : view === 'dashboard' ? (
         /* ================= STUDENT QUIZ DASHBOARD VIEW ================= */
         <div className="space-y-5">
@@ -539,6 +669,83 @@ export function ConanQuizCenter({
                 <Flame className="h-3 w-3 text-amber-400" aria-hidden="true" />
                 {dashboardStats.dailyStreakDays} day streak · {dashboardStats.perfectScoresCount} perfect
               </p>
+            </div>
+          </div>
+
+          {/* Star Prestige Badge Milestones: 500★ Gold & 1,000★ Platinum */}
+          <div className="rounded-2xl border border-amber-300/25 bg-gradient-to-br from-[#10162b] via-[#0b101e] to-[#0d1924] p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-amber-300 uppercase">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Automatic Star Prestige Badges
+                </span>
+                <h3 className="mt-1 font-display text-sm font-semibold text-white sm:text-base">
+                  500 ★ unlocks Gold Badge · 1,000 ★ unlocks Platinum Elite
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-slate-400">Your Badge:</span>
+                <SubscriptionBadge tier={badgeTier} size="sm" />
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(() => {
+                const stars = dashboardStats.totalStars;
+                const goldPct = Math.min(100, Math.round((stars / GOLD_BADGE_STAR_THRESHOLD) * 100));
+                const platPct = Math.min(100, Math.round((stars / PLATINUM_BADGE_STAR_THRESHOLD) * 100));
+                const goldUnlocked = stars >= GOLD_BADGE_STAR_THRESHOLD || badgeTier === 'gold' || badgeTier === 'platinum';
+                const platUnlocked = stars >= PLATINUM_BADGE_STAR_THRESHOLD || badgeTier === 'platinum';
+
+                return (
+                  <>
+                    <div className="rounded-xl border border-amber-300/25 bg-black/30 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <SubscriptionBadge tier="gold" size="sm" />
+                        <span className="font-mono-tabular text-xs font-semibold text-amber-200">
+                          {goldUnlocked
+                            ? 'Unlocked ✓'
+                            : `${Math.min(stars, GOLD_BADGE_STAR_THRESHOLD)} / ${GOLD_BADGE_STAR_THRESHOLD} ★`}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-200 transition-all duration-500"
+                          style={{ width: `${goldUnlocked ? 100 : goldPct}%` }}
+                        />
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-slate-400">
+                        {goldUnlocked
+                          ? '24K Gold metallic badge shines permanently on your profile & leaderboard.'
+                          : `${Math.max(0, GOLD_BADGE_STAR_THRESHOLD - stars)} more ★ needed to unlock Gold Badge.`}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-cyan-200/25 bg-black/30 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <SubscriptionBadge tier="platinum" size="sm" />
+                        <span className="font-mono-tabular text-xs font-semibold text-cyan-100">
+                          {platUnlocked
+                            ? 'Unlocked ✓'
+                            : `${Math.min(stars, PLATINUM_BADGE_STAR_THRESHOLD)} / ${PLATINUM_BADGE_STAR_THRESHOLD} ★`}
+                        </span>
+                      </div>
+                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-cyan-300 via-white to-indigo-300 transition-all duration-500"
+                          style={{ width: `${platUnlocked ? 100 : platPct}%` }}
+                        />
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-slate-400">
+                        {platUnlocked
+                          ? 'Diamond-finish Platinum Elite badge shines permanently across CONAN AI.'
+                          : `${Math.max(0, PLATINUM_BADGE_STAR_THRESHOLD - stars)} more ★ needed to unlock Platinum Elite.`}
+                      </p>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 
@@ -785,6 +992,15 @@ export function ConanQuizCenter({
               </div>
             )}
           </section>
+
+          {/* AI NCERT NEW SYLLABUS QUIZ GENERATOR STUDIO */}
+          <AiNcertQuizStudio
+            user={user}
+            preferredClass={selectedClass}
+            preferredSubject={selectedSubject}
+            existingTitles={publishedQuizzesForClass.map((q) => q.title)}
+            onQuizCreated={handleAiQuizCreated}
+          />
 
           {/* CLASS-WISE DYNAMIC QUIZ LIBRARY WITH FULL FILTERS */}
           <section className="space-y-4">

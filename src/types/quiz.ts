@@ -91,6 +91,7 @@ export interface QuizAdminQuestion {
 
 export interface QuizDefinition {
   id: string;
+  uid?: string;
   title: string;
   description: string;
   classLevel: QuizClassLevel;
@@ -106,13 +107,73 @@ export interface QuizDefinition {
   starReward: number;
   perfectBonusStars: number;
   status: QuizStatus;
-  source: 'builtin' | 'firestore';
+  source: 'builtin' | 'firestore' | 'ai';
+  syllabusTag?: string;
   questionCount: number;
   questions: QuizQuestion[];
   integrityHash?: string;
   createdByUid?: string;
   createdAtIso?: string;
   updatedAtIso?: string;
+}
+
+export type NcertSyllabusByClass = Record<QuizClassLevel, Record<string, string[]>>;
+
+export type AiQuizQuestionStyle =
+  | 'conceptual'
+  | 'assertion_reason'
+  | 'case_based'
+  | 'board_pyq';
+
+export const AI_QUIZ_QUESTION_STYLES: readonly {
+  id: AiQuizQuestionStyle;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'conceptual',
+    label: 'NCERT Conceptual',
+    description: 'Core concepts, laws, formulas & textbook accuracy',
+  },
+  {
+    id: 'assertion_reason',
+    label: 'Assertion–Reason',
+    description: 'Official CBSE Board 4-option A/R MCQ format',
+  },
+  {
+    id: 'case_based',
+    label: 'Case-Based (NEP)',
+    description: 'Real-world competency & application scenarios',
+  },
+  {
+    id: 'board_pyq',
+    label: 'Board PYQ & Numericals',
+    description: 'High-weightage Class 10 board exam questions',
+  },
+] as const;
+
+export interface AiQuizGenerateInput {
+  classLevel: QuizClassLevel;
+  subject: string;
+  chapter?: string;
+  difficulty: QuizDifficulty;
+  category: QuizCategory;
+  questionStyle?: AiQuizQuestionStyle;
+  questionCount?: number;
+  customFocus?: string;
+  avoidTitles?: string[];
+  mode?: 'student' | 'admin_draft';
+}
+
+export interface AiQuizQuotaInfo {
+  dailyLimit: number;
+  usedToday: number;
+  remainingDailyGenerations: number;
+}
+
+export interface AiQuizGenerateResult extends AiQuizQuotaInfo {
+  quiz: QuizDefinition;
+  modelUsed: string;
 }
 
 export interface QuizProgressRecord {
@@ -200,6 +261,14 @@ export interface QuizSubmissionResult {
   remainingAttempts: number;
   alreadyClaimedCompletion: boolean;
   alreadyClaimedPerfect: boolean;
+  upgradedBadge?: {
+    tier: 'silver' | 'gold' | 'platinum';
+    label: string;
+    source: string;
+    signature: string;
+    unlockedNewTier: boolean;
+    previousTier: 'silver' | 'gold' | 'platinum';
+  };
 }
 
 export interface SubjectPerformanceMetric {

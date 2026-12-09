@@ -1,6 +1,14 @@
 import express from 'express';
 import { verifyFirebaseIdToken } from './firebaseAdmin.js';
 import {
+  NCERT_NEW_SYLLABUS_TAG,
+  NCERT_SYLLABUS_BY_CLASS,
+} from './ncertSyllabusCatalog.js';
+import {
+  generateNcertQuizWithAi,
+  getAiQuizQuotaStatus,
+} from './quizAiService.js';
+import {
   QUIZ_CATEGORIES,
   QUIZ_CLASS_LEVELS,
   QUIZ_DIFFICULTIES,
@@ -55,6 +63,21 @@ export function createQuizRouter() {
   const router = express.Router();
 
   /**
+   * GET /api/quizzes/syllabus
+   * Returns the official rationalised NCERT New Syllabus (2025–26) chapter directory
+   * for Classes 6–12 so students & admins can select aligned chapters.
+   */
+  router.get('/quizzes/syllabus', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json({
+      ok: true,
+      syllabusTag: NCERT_NEW_SYLLABUS_TAG,
+      classLevels: QUIZ_CLASS_LEVELS,
+      syllabusByClass: NCERT_SYLLABUS_BY_CLASS,
+    });
+  });
+
+  /**
    * GET /api/quizzes/catalog
    * Serves the verified built-in NCERT quiz catalog.
    * Strips answer keys for students; includes answer keys ONLY for verified Admins when ?includeKeys=1.
@@ -82,11 +105,66 @@ export function createQuizRouter() {
     const quizzes = globalQuizEngine.getCatalog({ classLevel, includeAnswerKey });
     res.json({
       ok: true,
+      syllabusTag: NCERT_NEW_SYLLABUS_TAG,
       classLevels: QUIZ_CLASS_LEVELS,
       categories: QUIZ_CATEGORIES,
       difficulties: QUIZ_DIFFICULTIES,
       quizzes,
     });
+  });
+
+  /**
+   * GET /api/quizzes/ai/quota
+   * Returns the signed-in user's remaining daily AI NCERT quiz generations.
+   */
+  router.get('/quizzes/ai/quota', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const decoded = await requireAuthenticatedUser(req, res);
+    if (!decoded) return;
+
+    const isAdmin = isVerifiedAdminUser(decoded);
+    res.json({
+      ok: true,
+      ...getAiQuizQuotaStatus(decoded.uid, isAdmin),
+    });
+  });
+
+  /**
+   * POST /api/quizzes/ai/generate
+   * Generates a personalized, NCERT New Syllabus-aligned quiz tailored to the user's
+   * preferred class, subject, chapter, difficulty, and category via server-side Gemini.
+   */
+  router.post('/quizzes/ai/generate', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const decoded = await requireAuthenticatedUser(req, res);
+    if (!decoded) return;
+
+    const isAdmin = isVerifiedAdminUser(decoded);
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const requestedMode = body.mode === 'admin_draft' && isAdmin ? 'admin_draft' : 'student';
+
+    const result = await generateNcertQuizWithAi({
+      uid: decoded.uid,
+      isAdmin,
+      mode: requestedMode,
+      classLevel: body.classLevel,
+      subject: body.subject,
+      chapter: body.chapter,
+      difficulty: body.difficulty,
+      category: body.category,
+      questionStyle: body.questionStyle,
+      questionCount: body.questionCount,
+      customFocus: body.customFocus,
+      avoidTitles: body.avoidTitles,
+    });
+
+    if (!result.ok) {
+      res.status(result.statusCode || 400).json(result);
+      return;
+    }
+
+    globalQuizEngine.registerDynamicQuiz(result.quiz);
+    res.json(result);
   });
 
   /**

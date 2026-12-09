@@ -83,6 +83,13 @@
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
+    },
+    {
+      "source": "/(ai-info\\.json|\\.well-known/ai-overview\\.json)",
+      "headers": [
+        { "key": "Content-Type", "value": "application/json; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
     }
   ],
   "redirects": [
@@ -146,12 +153,37 @@
     { "source": "/conan-learn", "destination": "/learn", "permanent": true },
     { "source": "/tutor-display-mode", "destination": "/learn", "permanent": true },
     { "source": "/ai-chatbot", "destination": "/free-ai-chatbot", "permanent": true },
+    { "source": "/ai-education", "destination": "/best-ai-for-education", "permanent": true },
+    { "source": "/ai-for-education", "destination": "/best-ai-for-education", "permanent": true },
+    { "source": "/education-ai", "destination": "/best-ai-for-education", "permanent": true },
+    { "source": "/best-ai-for-students", "destination": "/best-ai-for-education", "permanent": true },
+    { "source": "/ai-quiz", "destination": "/ai-quiz-generator", "permanent": true },
+    { "source": "/ai-mcq-generator", "destination": "/ai-quiz-generator", "permanent": true },
+    { "source": "/ncert-quiz", "destination": "/ai-quiz-generator", "permanent": true },
+    { "source": "/ncert-quizzes", "destination": "/ai-quiz-generator", "permanent": true },
+    { "source": "/class-10-quiz", "destination": "/ai-quiz-generator", "permanent": true },
+    { "source": "/ai-tutor", "destination": "/ai-tutor-online", "permanent": true },
+    { "source": "/ai-teacher", "destination": "/ai-tutor-online", "permanent": true },
+    { "source": "/best-ai-tutor", "destination": "/ai-tutor-online", "permanent": true },
+    { "source": "/free-ai-tutor", "destination": "/ai-tutor-online", "permanent": true },
     { "source": "/faqs", "destination": "/faq", "permanent": true }
   ],
   "rewrites": [
     {
       "source": "/api/((?!health$).+)",
       "destination": "/api/server?__conanPath=$1"
+    },
+    {
+      "source": "/best-ai-for-education",
+      "destination": "/best-ai-for-education.html"
+    },
+    {
+      "source": "/ai-quiz-generator",
+      "destination": "/ai-quiz-generator.html"
+    },
+    {
+      "source": "/ai-tutor-online",
+      "destination": "/ai-tutor-online.html"
     },
     {
       "source": "/ai-chat",

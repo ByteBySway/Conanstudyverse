@@ -186,7 +186,10 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
   };
 }
 
-export async function syncServerBillingStatus(entitlementToken: string): Promise<{
+export async function syncServerBillingStatus(
+  entitlementToken: string,
+  lifetimeStars = 0,
+): Promise<{
   planId: PlanTierId;
   status: 'active' | 'expired' | 'cancelled';
   startsAtIso: string | null;
@@ -194,6 +197,7 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
   expiredFromPlan: PlanTierId | null;
   badgeTier: 'silver' | 'gold' | 'platinum';
   badgeLabel: string;
+  badgeSource: string;
   badgeSignature: string;
 }> {
   const token = await getIdToken();
@@ -203,7 +207,10 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ entitlementToken }),
+    body: JSON.stringify({
+      entitlementToken,
+      lifetimeStars: Math.max(0, Math.floor(Number(lifetimeStars) || 0)),
+    }),
   });
   const data = (await res.json()) as {
     ok?: boolean;
@@ -215,6 +222,7 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
     expiredFromPlan?: PlanTierId | null;
     badgeTier?: 'silver' | 'gold' | 'platinum';
     badgeLabel?: string;
+    badgeSource?: string;
     badgeSignature?: string;
   };
   if (!res.ok || !data.ok) {
@@ -228,6 +236,7 @@ export async function syncServerBillingStatus(entitlementToken: string): Promise
     expiredFromPlan: data.expiredFromPlan ?? null,
     badgeTier: data.badgeTier || 'silver',
     badgeLabel: data.badgeLabel || 'Silver',
+    badgeSource: data.badgeSource || 'default',
     badgeSignature: data.badgeSignature || '',
   };
 }

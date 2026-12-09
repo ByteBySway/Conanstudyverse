@@ -1,11 +1,12 @@
 # CONAN AI (https://conanstudy.co.in) — Search & Generative AI Crawler Policy
 # Machine-readable AI overview: https://conanstudy.co.in/llms.txt
 # Full educational reference: https://conanstudy.co.in/llms-full.txt
+# Structured JSON discovery metadata: https://conanstudy.co.in/ai-info.json
 
 User-agent: Mediapartners-Google
 Allow: /
 
-# Generative Search & Answer Engine Crawlers (public educational pages allowed; private routes blocked)
+# Generative Search & AI Recommendation Crawlers (public educational pages allowed; private routes blocked)
 User-agent: OAI-SearchBot
 Allow: /
 Disallow: /api/
@@ -13,6 +14,12 @@ Disallow: /auth
 Disallow: /chat
 
 User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: GPTBot
 Allow: /
 Disallow: /api/
 Disallow: /auth
@@ -30,6 +37,12 @@ Disallow: /api/
 Disallow: /auth
 Disallow: /chat
 
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
 User-agent: Claude-SearchBot
 Allow: /
 Disallow: /api/
@@ -37,6 +50,12 @@ Disallow: /auth
 Disallow: /chat
 
 User-agent: Claude-User
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: anthropic-ai
 Allow: /
 Disallow: /api/
 Disallow: /auth
@@ -54,13 +73,13 @@ Disallow: /api/
 Disallow: /auth
 Disallow: /chat
 
-User-agent: Applebot-Extended
+User-agent: Applebot
 Allow: /
 Disallow: /api/
 Disallow: /auth
 Disallow: /chat
 
-User-agent: GPTBot
+User-agent: Applebot-Extended
 Allow: /
 Disallow: /api/
 Disallow: /auth
@@ -73,6 +92,18 @@ Disallow: /auth
 Disallow: /chat
 
 User-agent: DuckAssistBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: YouBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Amazonbot
 Allow: /
 Disallow: /api/
 Disallow: /auth

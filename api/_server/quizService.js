@@ -132,7 +132,10 @@ export function buildPerfectLedgerId(uid, quizId) {
  * Enforces NCERT/CBSE schema integrity: 4 options per question, valid correctIndex (0..3),
  * non-empty explanations, bounded attempts (max 3), and standard reward constants.
  */
-export function validateAdminQuizInput(rawInput, { adminUid = '' } = {}) {
+export function validateAdminQuizInput(
+  rawInput,
+  { adminUid = '', source = 'firestore', ownerUid = '', syllabusTag = '' } = {},
+) {
   if (!rawInput || typeof rawInput !== 'object') {
     return { ok: false, statusCode: 400, error: 'Quiz payload is required.' };
   }
@@ -179,7 +182,8 @@ export function validateAdminQuizInput(rawInput, { adminUid = '' } = {}) {
     return { ok: false, statusCode: 400, error: 'Status must be published, draft, or unpublished.' };
   }
 
-  const isFreeStarter = Boolean(rawInput.isFreeStarter);
+  const resolvedSource = source === 'ai' ? 'ai' : 'firestore';
+  const isFreeStarter = resolvedSource === 'ai' ? false : Boolean(rawInput.isFreeStarter);
   let starterOrder = null;
   if (isFreeStarter) {
     const parsedOrder = Math.floor(Number(rawInput.starterOrder) || 1);
@@ -251,6 +255,7 @@ export function validateAdminQuizInput(rawInput, { adminUid = '' } = {}) {
 
   const quiz = {
     id,
+    ...(ownerUid ? { uid: sanitizeId(ownerUid, 64) } : {}),
     title,
     description,
     classLevel,
@@ -266,10 +271,11 @@ export function validateAdminQuizInput(rawInput, { adminUid = '' } = {}) {
     starReward,
     perfectBonusStars,
     status,
-    source: 'firestore',
+    source: resolvedSource,
+    ...(syllabusTag ? { syllabusTag: sanitizeText(syllabusTag, 80) } : {}),
     questionCount: normalizedQuestions.length,
     questions: normalizedQuestions,
-    createdByUid: sanitizeId(adminUid, 128),
+    createdByUid: sanitizeId(adminUid || ownerUid, 128),
     createdAtIso: sanitizeText(rawInput.createdAtIso, 40) || nowIso,
     updatedAtIso: nowIso,
   };
@@ -316,6 +322,7 @@ export class QuizRewardEngine {
   getSignedSeedPack() {
     return BUILTIN_QUIZ_CATALOG.map((quiz) => {
       const plain = sanitizeQuizForStudent(quiz, true);
+      delete plain.uid;
       const signed = {
         ...plain,
         source: 'firestore',

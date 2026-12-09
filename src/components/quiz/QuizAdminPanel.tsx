@@ -11,11 +11,14 @@ import {
   Plus,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
   deleteAdminQuiz,
+  generateAdminDraftQuizWithAi,
   saveAdminQuiz,
   seedVerifiedCatalogToFirestore,
   toggleAdminQuizStatus,
@@ -85,6 +88,7 @@ export function QuizAdminPanel({
 
   const filteredQuizzes = useMemo(() => {
     return quizzes.filter((q) => {
+      if (q.source === 'ai') return false;
       if (filterClass !== 'ALL' && q.classLevel !== filterClass) return false;
       if (filterStatus !== 'ALL' && q.status !== filterStatus) return false;
       return true;
@@ -224,6 +228,52 @@ export function QuizAdminPanel({
     }
   };
 
+  const handleAiAutoDraft = async () => {
+    setBusyAction('ai-draft');
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await generateAdminDraftQuizWithAi(user, {
+        classLevel: form.classLevel,
+        subject: form.subject,
+        chapter: form.chapter.trim() || undefined,
+        difficulty: form.difficulty,
+        category: form.category,
+        questionCount: Math.max(5, Math.min(10, form.questions.length || 5)),
+        customFocus: form.topic.trim() || undefined,
+        avoidTitles: quizzes
+          .filter((q) => q.classLevel === form.classLevel)
+          .map((q) => q.title)
+          .slice(0, 10),
+      });
+      const draft = res.quiz;
+      setForm((prev) => ({
+        ...prev,
+        title: draft.title,
+        description: draft.description,
+        chapter: draft.chapter,
+        topic: draft.topic,
+        timeLimitSec: draft.timeLimitSec,
+        questions: draft.questions.map((q, idx) => ({
+          id: q.id || `q${idx + 1}`,
+          prompt: q.prompt,
+          options: [...q.options] as [string, string, string, string],
+          correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
+          explanation: q.explanation || '',
+        })),
+      }));
+      setSuccessMsg(
+        `AI drafted "${draft.title}" (${draft.questions.length} NCERT New Syllabus questions). Review every answer below, then click "Validate & Save Quiz" to publish globally.`,
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Unable to auto-draft NCERT quiz with AI right now.',
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Admin Header */}
@@ -286,17 +336,35 @@ export function QuizAdminPanel({
           onSubmit={(e) => void handleSaveQuiz(e)}
           className="space-y-4 rounded-2xl border border-emerald-400/30 bg-[#0b101e] p-4 sm:p-5"
         >
-          <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
             <h4 className="font-display text-sm font-semibold text-white">
               {editingQuiz ? `Edit Quiz: ${editingQuiz.title}` : 'Create Verified NCERT Quiz'}
             </h4>
-            <button
-              type="button"
-              onClick={() => setShowEditor(false)}
-              className="rounded-lg border border-white/10 p-1.5 text-slate-400 hover:text-white"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={Boolean(busyAction)}
+                onClick={() => void handleAiAutoDraft()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-300/35 bg-cyan-500/15 px-3 py-1.5 text-[11px] font-semibold text-cyan-100 hover:bg-cyan-500/25 disabled:opacity-50"
+              >
+                {busyAction === 'ai-draft' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>
+                  {busyAction === 'ai-draft' ? 'Drafting with AI...' : 'Auto-Draft NCERT with AI'}
+                </span>
+                {busyAction !== 'ai-draft' && <Sparkles className="h-3 w-3" aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEditor(false)}
+                className="rounded-lg border border-white/10 p-1.5 text-slate-400 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

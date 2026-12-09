@@ -32,12 +32,13 @@ import {
   ensureStudentHubAccount,
   fetchRawWeeklyLeaderboardEntries,
   getClientIstWeekInfo,
+  GOLD_BADGE_STAR_THRESHOLD,
   isLeaderboardClassLevel,
   LEADERBOARD_CLASSES,
   persistProfileOrderInFirestore,
+  PLATINUM_BADGE_STAR_THRESHOLD,
   PRESET_AVATARS,
   recordProfileChangeLogInFirestore,
-  recordQuizStarsAndSync,
   recordReferralStarsAndSync,
   submitPaidProfileOrderUtrOnServer,
   subscribeUserProfileChangeLogs,
@@ -66,13 +67,14 @@ import type {
   UpiAppMethod,
 } from '../types/conan';
 import { StudentAvatar, SubscriptionBadge } from './SubscriptionBadge';
-import { ConanQuizCenter } from './quiz/ConanQuizCenter';
+import { ConanQuizCenter, type QuizCenterView } from './quiz/ConanQuizCenter';
 
 type HubTab = 'quizzes' | 'leaderboard' | 'customize' | 'stars';
 
 interface StudentHubModalProps {
   open: boolean;
   initialTab?: HubTab;
+  initialQuizView?: QuizCenterView;
   user: User;
   profile: ConanProfile;
   billingAccount: ConanBillingAccount | null;
@@ -81,159 +83,10 @@ interface StudentHubModalProps {
   badgeTier: SubscriptionBadgeTier;
   badgeSignature: string;
   weekInfo: IstWeekInfo;
+  onBadgeUpdated?: (tier: SubscriptionBadgeTier, signature: string) => void;
   onOpenBilling: () => void;
   onClose: () => void;
 }
-
-interface QuickQuizQuestion {
-  q: string;
-  options: string[];
-  answerIndex: number;
-  subject: string;
-}
-
-const QUICK_QUIZ_BY_CLASS: Record<LeaderboardClassLevel, QuickQuizQuestion[]> = {
-  'Class 6': [
-    {
-      subject: 'Science',
-      q: 'Which part of a plant primarily performs photosynthesis?',
-      options: ['Root', 'Leaf', 'Stem bark', 'Seed coat'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Maths',
-      q: 'What is the LCM of 12 and 18?',
-      options: ['24', '36', '48', '72'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Science',
-      q: 'Which nutrient is the main source of instant energy for our body?',
-      options: ['Carbohydrates', 'Vitamins', 'Minerals', 'Roughage'],
-      answerIndex: 0,
-    },
-  ],
-  'Class 7': [
-    {
-      subject: 'Science',
-      q: 'Which acid is naturally present in ant stings?',
-      options: ['Citric acid', 'Formic acid', 'Acetic acid', 'Tartaric acid'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Maths',
-      q: 'The sum of all interior angles of a triangle is:',
-      options: ['90°', '180°', '270°', '360°'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Science',
-      q: 'What is the SI unit of speed?',
-      options: ['km/min', 'm/s', 'cm/h', 'm/min'],
-      answerIndex: 1,
-    },
-  ],
-  'Class 8': [
-    {
-      subject: 'Science',
-      q: 'Which gas is produced when metals react with dilute acids?',
-      options: ['Oxygen', 'Nitrogen', 'Hydrogen', 'Carbon dioxide'],
-      answerIndex: 2,
-    },
-    {
-      subject: 'Maths',
-      q: 'What is the cube root of 512?',
-      options: ['6', '7', '8', '9'],
-      answerIndex: 2,
-    },
-    {
-      subject: 'Science',
-      q: 'Force acting per unit area is known as:',
-      options: ['Momentum', 'Pressure', 'Friction', 'Work'],
-      answerIndex: 1,
-    },
-  ],
-  'Class 9': [
-    {
-      subject: 'Physics',
-      q: 'According to Newton’s Second Law, Force F equals:',
-      options: ['m / a', 'm × a', 'm × v', 'v / t'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Maths',
-      q: 'Which of the following is an irrational number?',
-      options: ['√16', '22/7', '√5', '0.25'],
-      answerIndex: 2,
-    },
-    {
-      subject: 'Biology',
-      q: 'Which organelle is called the powerhouse of the cell?',
-      options: ['Ribosome', 'Lysosome', 'Mitochondria', 'Golgi apparatus'],
-      answerIndex: 2,
-    },
-  ],
-  'Class 10': [
-    {
-      subject: 'Science',
-      q: 'What is the focal length of a convex lens whose power is +2 D?',
-      options: ['+25 cm', '+50 cm', '-50 cm', '+200 cm'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Maths',
-      q: 'For a quadratic equation ax² + bx + c = 0 to have real and equal roots, D must be:',
-      options: ['D > 0', 'D < 0', 'D = 0', 'D = 1'],
-      answerIndex: 2,
-    },
-    {
-      subject: 'Chemistry',
-      q: 'What is the chemical formula of Plaster of Paris?',
-      options: ['CaSO₄·2H₂O', 'CaSO₄·½H₂O', 'CaCO₃', 'CaOCl₂'],
-      answerIndex: 1,
-    },
-  ],
-  'Class 11': [
-    {
-      subject: 'Physics',
-      q: 'The dimensional formula for Work / Energy is:',
-      options: ['[MLT⁻²]', '[ML²T⁻²]', '[ML²T⁻³]', '[ML⁻¹T⁻²]'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Maths',
-      q: 'What is the derivative of sin(x) with respect to x?',
-      options: ['-cos(x)', 'cos(x)', 'tan(x)', '-sin(x)'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Chemistry',
-      q: 'Avogadro’s number equals approximately:',
-      options: ['6.022 × 10²³', '3.0 × 10⁸', '1.6 × 10⁻¹⁹', '9.8 × 10²'],
-      answerIndex: 0,
-    },
-  ],
-  'Class 12': [
-    {
-      subject: 'Physics',
-      q: 'What is the SI unit of Electric Flux?',
-      options: ['N·m²/C', 'N/C', 'V/m', 'J/C'],
-      answerIndex: 0,
-    },
-    {
-      subject: 'Maths',
-      q: 'What is ∫ eˣ dx equal to?',
-      options: ['x·eˣ + C', 'eˣ + C', 'eˣ⁻¹ + C', 'ln(x) + C'],
-      answerIndex: 1,
-    },
-    {
-      subject: 'Chemistry',
-      q: 'Which law relates vapor pressure of a volatile component to its mole fraction?',
-      options: ['Henry’s Law', 'Raoult’s Law', 'Faraday’s Law', 'Kohlrausch’s Law'],
-      answerIndex: 1,
-    },
-  ],
-};
 
 function formatIstResetCountdown(nextResetUtcIso: string): string {
   const diff = Date.parse(nextResetUtcIso) - Date.now();
@@ -260,6 +113,7 @@ function getStarRankInfo(lifetimeStars: number): {
 export function StudentHubModal({
   open,
   initialTab = 'leaderboard',
+  initialQuizView = 'library',
   user,
   profile,
   billingAccount,
@@ -268,6 +122,7 @@ export function StudentHubModal({
   badgeTier,
   badgeSignature,
   weekInfo,
+  onBadgeUpdated,
   onOpenBilling,
   onClose,
 }: StudentHubModalProps) {
@@ -315,13 +170,7 @@ export function StudentHubModal({
   const [bannerError, setBannerError] = useState('');
   const [bannerSuccess, setBannerSuccess] = useState('');
 
-  // Quick Quiz & Referral Stars state
-  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
-  const [quizSubmittedResult, setQuizSubmittedResult] = useState<{
-    score: number;
-    total: number;
-    starsEarned: number;
-  } | null>(null);
+  // Referral Stars state
   const [referralInput, setReferralInput] = useState('');
   const [copiedRefCode, setCopiedRefCode] = useState(false);
   const [dailyLimits, setDailyLimits] = useState<DailyStarLimitsSnapshot | null>(null);
@@ -357,8 +206,12 @@ export function StudentHubModal({
       customizationStateToken: studentHub?.customizationStateToken || '',
     })
       .then((res) => {
-        if (active && res.stars.dailyLimits) {
+        if (!active) return;
+        if (res.stars.dailyLimits) {
           setDailyLimits(res.stars.dailyLimits);
+        }
+        if (res.badge?.tier) {
+          onBadgeUpdated?.(res.badge.tier, res.badge.signature);
         }
       })
       .catch(() => {
@@ -468,8 +321,6 @@ export function StudentHubModal({
     () => leaderboardRows.find((r) => r.isCurrentUser) || null,
     [leaderboardRows],
   );
-
-  const quizQuestions = QUICK_QUIZ_BY_CLASS[defaultClass];
 
   if (!open) return null;
 
@@ -663,54 +514,6 @@ export function StudentHubModal({
     }
   };
 
-  const handleSubmitQuickQuiz = async () => {
-    setBannerError('');
-    setBannerSuccess('');
-    setBusyAction('quiz');
-    try {
-      const activeHub =
-        studentHub ||
-        (await ensureStudentHubAccount({
-          uid: user.uid,
-          initialPhotoUrl: currentPhoto,
-          initialBadgeTier: badgeTier,
-          initialBadgeSignature: badgeSignature,
-          initialWeekKey: weekInfo.weekKey,
-        }));
-      let score = 0;
-      quizQuestions.forEach((item, idx) => {
-        if (quizAnswers[idx] === item.answerIndex) score += 1;
-      });
-      const res = await recordQuizStarsAndSync({
-        uid: user.uid,
-        displayName: profile.displayName,
-        photoUrl: currentPhoto,
-        classLevel: profile.selectedClass,
-        entitlementToken: billingAccount?.entitlementToken || '',
-        hub: activeHub,
-        subject: `${defaultClass} Mixed Revision`,
-        score,
-        totalQuestions: quizQuestions.length,
-      });
-      if (res.dailyLimits) setDailyLimits(res.dailyLimits);
-      setQuizSubmittedResult({
-        score,
-        total: quizQuestions.length,
-        starsEarned: res.starsEarned,
-      });
-      setBannerSuccess(
-        isLeaderboardClassLevel(profile.selectedClass)
-          ? `Quiz saved to your permanent history! You earned +${res.starsEarned} weekly & lifetime stars.`
-          : `Quiz saved permanently (+${res.starsEarned} stars)! Note: Weekly class leaderboards are open to Classes 6–12.`,
-      );
-      void loadLeaderboard();
-    } catch (err) {
-      setBannerError(formatFirestoreErrorForUi(err, 'Unable to submit quiz stars.'));
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleClaimReferral = async (e: FormEvent) => {
     e.preventDefault();
     const cleaned = referralInput.trim();
@@ -741,6 +544,9 @@ export function StudentHubModal({
         referredLabel: cleaned,
       });
       if (res.dailyLimits) setDailyLimits(res.dailyLimits);
+      if (res.badge?.tier) {
+        onBadgeUpdated?.(res.badge.tier, res.badge.signature);
+      }
       setReferralInput('');
       setBannerSuccess(
         `Referral recorded permanently (+${res.starsEarned} weekly & lifetime stars)!`,
@@ -869,9 +675,12 @@ export function StudentHubModal({
               user={user}
               profile={profile}
               studentHub={studentHub}
+              entitlementToken={billingAccount?.entitlementToken || ''}
               badgeTier={badgeTier}
               badgeSignature={badgeSignature}
               weekInfo={weekInfo}
+              initialView={initialQuizView}
+              onBadgeUpdated={onBadgeUpdated}
             />
           )}
 
@@ -1525,10 +1334,10 @@ export function StudentHubModal({
           {activeTab === 'stars' && (() => {
             const lifetimeStarsCount = studentHub?.lifetimeStars ?? 0;
             const starRank = getStarRankInfo(lifetimeStarsCount);
-            const quizzesRemaining = dailyLimits?.quizzesRemainingToday ?? 3;
-            const quizzesLimit = dailyLimits?.quizzesDailyLimit ?? 3;
             const referralsRemaining = dailyLimits?.referralsRemainingToday ?? 3;
             const referralsLimit = dailyLimits?.referralsDailyLimit ?? 3;
+            const starsToGold = Math.max(0, GOLD_BADGE_STAR_THRESHOLD - lifetimeStarsCount);
+            const starsToPlatinum = Math.max(0, PLATINUM_BADGE_STAR_THRESHOLD - lifetimeStarsCount);
 
             return (
             <div className="space-y-5">
@@ -1579,12 +1388,14 @@ export function StudentHubModal({
                   <div className="mt-2">
                     <SubscriptionBadge tier={badgeTier} size="sm" />
                   </div>
-                  <p className="mt-2 text-[11px] text-slate-400">
+                  <p className="mt-2 text-[11px] text-slate-300">
                     {badgeTier === 'platinum'
-                      ? 'Conan Pro Annual · Highest Tier'
+                      ? lifetimeStarsCount >= PLATINUM_BADGE_STAR_THRESHOLD
+                        ? '1,000+ ★ Platinum Elite · Permanent Prestige Shine'
+                        : 'Conan Pro Annual · Platinum Elite Tier'
                       : badgeTier === 'gold'
-                        ? 'Conan Plus · Mid-Tier Subscriber'
-                        : 'Free Starter · Upgrade for Gold/Platinum'}
+                        ? `${starsToPlatinum} ★ away from Platinum (1,000 ★)`
+                        : `${starsToGold} ★ to Gold (500 ★) · ${starsToPlatinum} ★ to Platinum (1,000 ★)`}
                   </p>
                 </div>
               </div>

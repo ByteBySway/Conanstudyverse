@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 import {
   DEFAULT_ADSENSE_CLIENT_ID,
   generateAdsTxt,
+  generateAiInfoJson,
   generateLlmsFullTxt,
   generateLlmsTxt,
   generateRobotsTxt,
@@ -96,6 +97,12 @@ export default defineConfig(() => {
 
             const llmsFullTxt = generateLlmsFullTxt(siteOrigin);
             fs.writeFileSync(path.join(distDir, 'llms-full.txt'), llmsFullTxt, 'utf8');
+
+            const aiInfoJson = generateAiInfoJson(siteOrigin);
+            fs.writeFileSync(path.join(distDir, 'ai-info.json'), aiInfoJson, 'utf8');
+            const wellKnownDir = path.join(distDir, '.well-known');
+            fs.mkdirSync(wellKnownDir, {recursive: true});
+            fs.writeFileSync(path.join(wellKnownDir, 'ai-overview.json'), aiInfoJson, 'utf8');
 
             const adsTxt = generateAdsTxt(adsenseClientId);
             if (adsTxt) {

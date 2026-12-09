@@ -3,12 +3,14 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   query,
   runTransaction,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebaseClient';
@@ -19,6 +21,10 @@ import type {
   SubscriptionBadgeTier,
 } from '../types/conan';
 import type {
+  AiQuizGenerateInput,
+  AiQuizGenerateResult,
+  AiQuizQuotaInfo,
+  NcertSyllabusByClass,
   QuizAchievementBadge,
   QuizAdminQuestion,
   QuizAttemptRecord,
@@ -34,13 +40,17 @@ import type {
 } from '../types/quiz';
 import {
   buildWeeklyLeaderboardDocId,
+  deriveStarBadgeTier,
+  ensureStudentHubAccount,
   isLeaderboardClassLevel,
+  resolveHigherBadgeTier,
 } from './studentHubClient';
 
 export const QUIZ_ADMIN_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 
 const COLLECTIONS = {
   quizzes: 'conan_quizzes',
+  aiQuizzes: 'conan_ai_quizzes',
   progress: 'conan_quiz_progress',
   attempts: 'conan_quiz_attempts',
   ledger: 'conan_star_ledger',
@@ -150,15 +160,193 @@ export async function loadFirestoreQuizzes(includeUnpublished = false): Promise<
   }
 }
 
+export async function fetchNcertSyllabusMap(): Promise<{
+  syllabusTag: string;
+  syllabusByClass: NcertSyllabusByClass;
+}> {
+  const data = await quizApiFetch<{
+    ok: true;
+    syllabusTag: string;
+    syllabusByClass: NcertSyllabusByClass;
+  }>(null, '/api/quizzes/syllabus');
+  return {
+    syllabusTag: data.syllabusTag || 'NCERT New Syllabus (2025–26 Rationalised)',
+    syllabusByClass: data.syllabusByClass,
+  };
+}
+
+export async function fetchAiQuizQuota(user: User): Promise<AiQuizQuotaInfo> {
+  const data = await quizApiFetch<{ ok: true } & AiQuizQuotaInfo>(
+    user,
+    '/api/quizzes/ai/quota',
+  );
+  return {
+    dailyLimit: data.dailyLimit,
+    usedToday: data.usedToday,
+    remainingDailyGenerations: data.remainingDailyGenerations,
+  };
+}
+
+export async function loadStudentAiQuizzes(uid: string): Promise<QuizDefinition[]> {
+  try {
+    const colRef = collection(db, COLLECTIONS.aiQuizzes);
+    const q = query(colRef, where('uid', '==', uid), limit(60));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as Record<string, unknown>;
+      const questions = Array.isArray(data.questions)
+        ? (data.questions as QuizDefinition['questions'])
+        : [];
+      return {
+        id: String(data.id || d.id),
+        uid: String(data.uid || uid),
+        title: String(data.title || 'AI NCERT Quiz'),
+        description: String(data.description || ''),
+        classLevel: (data.classLevel as QuizClassLevel) || 'Class 10',
+        subject: String(data.subject || 'Science'),
+        chapter: String(data.chapter || 'NCERT Practice'),
+        topic: String(data.topic || 'General'),
+        difficulty: (data.difficulty as QuizDefinition['difficulty']) || 'Medium',
+        category: (data.category as QuizDefinition['category']) || 'Chapter-wise Quiz',
+        isFreeStarter: false,
+        starterOrder: null,
+        timeLimitSec: typeof data.timeLimitSec === 'number' ? data.timeLimitSec : null,
+        maxAttempts: Math.max(1, Math.min(3, Number(data.maxAttempts) || 3)),
+        starReward: 15,
+        perfectBonusStars: 5,
+        status: 'published',
+        source: 'ai',
+        syllabusTag:
+          typeof data.syllabusTag === 'string'
+            ? data.syllabusTag
+            : 'NCERT New Syllabus (2025–26 Rationalised)',
+        questionCount: questions.length,
+        questions,
+        integrityHash: typeof data.integrityHash === 'string' ? data.integrityHash : '',
+        createdByUid: typeof data.createdByUid === 'string' ? data.createdByUid : uid,
+        createdAtIso: typeof data.createdAtIso === 'string' ? data.createdAtIso : undefined,
+        updatedAtIso: typeof data.updatedAtIso === 'string' ? data.updatedAtIso : undefined,
+      };
+    });
+  } catch (err) {
+    console.warn('[QUIZ] Student AI quizzes read fallback:', err);
+    return [];
+  }
+}
+
+export async function generateAndSaveStudentAiQuiz(
+  user: User,
+  input: AiQuizGenerateInput,
+): Promise<AiQuizGenerateResult> {
+  const res = await quizApiFetch<{ ok: true } & AiQuizGenerateResult>(
+    user,
+    '/api/quizzes/ai/generate',
+    {
+      method: 'POST',
+      body: {
+        ...input,
+        mode: 'student',
+      },
+    },
+  );
+
+  const quiz = res.quiz;
+  const docPayload = {
+    id: quiz.id,
+    uid: user.uid,
+    title: quiz.title,
+    description: quiz.description,
+    classLevel: quiz.classLevel,
+    subject: quiz.subject,
+    chapter: quiz.chapter,
+    topic: quiz.topic,
+    difficulty: quiz.difficulty,
+    category: quiz.category,
+    isFreeStarter: false,
+    starterOrder: null,
+    timeLimitSec: quiz.timeLimitSec ?? null,
+    maxAttempts: Math.max(1, Math.min(3, Number(quiz.maxAttempts) || 3)),
+    starReward: 15,
+    perfectBonusStars: 5,
+    status: 'published' as const,
+    source: 'ai' as const,
+    syllabusTag: quiz.syllabusTag || 'NCERT New Syllabus (2025–26 Rationalised)',
+    questionCount: quiz.questions.length,
+    questions: quiz.questions,
+    integrityHash: quiz.integrityHash || '',
+    createdByUid: user.uid,
+    createdAtIso: quiz.createdAtIso || new Date().toISOString(),
+    updatedAtIso: quiz.updatedAtIso || new Date().toISOString(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, COLLECTIONS.aiQuizzes, quiz.id), docPayload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `${COLLECTIONS.aiQuizzes}/${quiz.id}`);
+    throw err;
+  }
+
+  return {
+    quiz: {
+      ...quiz,
+      uid: user.uid,
+      source: 'ai',
+      isFreeStarter: false,
+      starterOrder: null,
+      status: 'published',
+    },
+    modelUsed: res.modelUsed,
+    dailyLimit: res.dailyLimit,
+    usedToday: res.usedToday,
+    remainingDailyGenerations: res.remainingDailyGenerations,
+  };
+}
+
+export async function generateAdminDraftQuizWithAi(
+  user: User,
+  input: AiQuizGenerateInput,
+): Promise<AiQuizGenerateResult> {
+  const res = await quizApiFetch<{ ok: true } & AiQuizGenerateResult>(
+    user,
+    '/api/quizzes/ai/generate',
+    {
+      method: 'POST',
+      body: {
+        ...input,
+        mode: 'admin_draft',
+      },
+    },
+  );
+  return {
+    quiz: res.quiz,
+    modelUsed: res.modelUsed,
+    dailyLimit: res.dailyLimit,
+    usedToday: res.usedToday,
+    remainingDailyGenerations: res.remainingDailyGenerations,
+  };
+}
+
+export async function deleteStudentAiQuiz(quizId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, COLLECTIONS.aiQuizzes, quizId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `${COLLECTIONS.aiQuizzes}/${quizId}`);
+    throw err;
+  }
+}
+
 /**
  * Loads and merges the verified built-in NCERT catalog with dynamic Admin-managed
- * Firestore quizzes. Firestore documents override built-ins with the same ID.
+ * Firestore quizzes AND the signed-in student's personalized AI NCERT quizzes.
  */
 export async function loadMergedQuizCatalog(user: User): Promise<QuizDefinition[]> {
   const isAdmin = isQuizAdminUser(user);
-  const [builtinQuizzes, firestoreQuizzes] = await Promise.all([
+  const [builtinQuizzes, firestoreQuizzes, studentAiQuizzes] = await Promise.all([
     fetchBuiltinQuizCatalog(user, isAdmin),
     loadFirestoreQuizzes(isAdmin),
+    loadStudentAiQuizzes(user.uid),
   ]);
 
   const mergedMap = new Map<string, QuizDefinition>();
@@ -172,6 +360,9 @@ export async function loadMergedQuizCatalog(user: User): Promise<QuizDefinition[
     }
     mergedMap.set(fsQuiz.id, fsQuiz);
   }
+  for (const aiQuiz of studentAiQuizzes) {
+    mergedMap.set(aiQuiz.id, aiQuiz);
+  }
 
   return Array.from(mergedMap.values()).sort((a, b) => {
     if (a.classLevel !== b.classLevel) {
@@ -180,6 +371,13 @@ export async function loadMergedQuizCatalog(user: User): Promise<QuizDefinition[
     if (a.isFreeStarter !== b.isFreeStarter) return a.isFreeStarter ? -1 : 1;
     if (a.isFreeStarter && b.isFreeStarter) {
       return (a.starterOrder ?? 99) - (b.starterOrder ?? 99);
+    }
+    // Show student's newest AI-personalized quizzes near the top of the non-starter library
+    if ((a.source === 'ai') !== (b.source === 'ai')) {
+      return a.source === 'ai' ? -1 : 1;
+    }
+    if (a.source === 'ai' && b.source === 'ai') {
+      return Date.parse(b.createdAtIso || '') - Date.parse(a.createdAtIso || '');
     }
     return a.title.localeCompare(b.title);
   });
@@ -295,6 +493,12 @@ interface BackendSubmitResponse {
   remainingAttempts: number;
   alreadyClaimedCompletion: boolean;
   alreadyClaimedPerfect: boolean;
+  badge?: {
+    tier: SubscriptionBadgeTier;
+    label: string;
+    source?: string;
+    signature: string;
+  };
 }
 
 /**
@@ -303,7 +507,7 @@ interface BackendSubmitResponse {
  * 1. Enforce max 3 attempts against live Firestore progress (prevents race conditions).
  * 2. Create deterministic star ledger entries (completion +15 once, perfect +5 once).
  * 3. Record immutable attempt history & update quiz progress.
- * 4. Credit `conan_student_hub` & `conan_weekly_leaderboard` atomically.
+ * 4. Credit `conan_student_hub` & `conan_weekly_leaderboard` atomically (including 500★ Gold / 1000★ Platinum upgrades).
  */
 export async function submitQuizAttemptAtomic(params: {
   user: User;
@@ -313,6 +517,7 @@ export async function submitQuizAttemptAtomic(params: {
   durationSec: number;
   existingProgress: QuizProgressRecord | null;
   studentHub: ConanStudentHubAccount | null;
+  entitlementToken?: string;
   badgeTier: SubscriptionBadgeTier;
   badgeSignature: string;
   weekInfo: IstWeekInfo;
@@ -324,11 +529,23 @@ export async function submitQuizAttemptAtomic(params: {
     answers,
     durationSec,
     existingProgress,
-    studentHub,
+    entitlementToken = '',
     badgeTier,
     badgeSignature,
     weekInfo,
   } = params;
+
+  // Ensure conan_student_hub/{uid} exists before the atomic transaction so brand-new
+  // accounts never silently skip star crediting or leaderboard updates.
+  const ensuredHub =
+    params.studentHub ||
+    (await ensureStudentHubAccount({
+      uid: user.uid,
+      initialPhotoUrl: profile.photoUrl || 'preset:nebula',
+      initialBadgeTier: badgeTier,
+      initialBadgeSignature: badgeSignature,
+      initialWeekKey: weekInfo.weekKey,
+    }));
 
   const submissionKey = `sub_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -340,12 +557,13 @@ export async function submitQuizAttemptAtomic(params: {
       durationSec,
       submissionKey,
       progressSnapshot: existingProgress,
-      dynamicQuiz: quiz.source === 'firestore' ? quiz : null,
+      dynamicQuiz: quiz.source === 'firestore' || quiz.source === 'ai' ? quiz : null,
       displayName: profile.displayName,
       studentClassLevel: profile.selectedClass,
-      lifetimeStars: studentHub?.lifetimeStars ?? 0,
-      weeklyStars: studentHub?.weeklyStars ?? 0,
-      currentWeekKey: studentHub?.currentWeekKey ?? weekInfo.weekKey,
+      entitlementToken,
+      lifetimeStars: ensuredHub.lifetimeStars ?? 0,
+      weeklyStars: ensuredHub.weeklyStars ?? 0,
+      currentWeekKey: ensuredHub.currentWeekKey ?? weekInfo.weekKey,
     },
   });
 
@@ -524,7 +742,17 @@ export async function submitQuizAttemptAtomic(params: {
         createdLedgerEntries.push(entry);
       }
 
-      // Atomically update conan_student_hub & conan_weekly_leaderboard
+      // Atomically update conan_student_hub & conan_weekly_leaderboard (with server-signed 500★ Gold / 1000★ Platinum badge upgrade)
+      const prevBadgeTier: SubscriptionBadgeTier = hubSnap.exists()
+        ? ((hubSnap.data() as Record<string, unknown>).badgeTier as SubscriptionBadgeTier) || badgeTier
+        : badgeTier;
+
+      let effectiveBadgeTier: SubscriptionBadgeTier = serverRes.badge?.tier
+        ? resolveHigherBadgeTier(serverRes.badge.tier, prevBadgeTier)
+        : prevBadgeTier;
+      let effectiveBadgeSignature = serverRes.badge?.signature || badgeSignature;
+      const effectiveBadgeSource = serverRes.badge?.source || 'default';
+
       if (hubSnap.exists()) {
         const hubData = hubSnap.data() as Record<string, unknown>;
         const prevLifetime = Math.max(0, Number(hubData.lifetimeStars) || 0);
@@ -535,6 +763,12 @@ export async function submitQuizAttemptAtomic(params: {
         const nextWeekly = prevWeekly + actualTotalStars;
         const prevQuizCount = Math.max(0, Number(hubData.quizHistoryCount) || 0);
         const prevRecent = Array.isArray(hubData.recentQuizzes) ? hubData.recentQuizzes : [];
+
+        const starDerivedTier = deriveStarBadgeTier(nextLifetime);
+        effectiveBadgeTier = resolveHigherBadgeTier(effectiveBadgeTier, starDerivedTier);
+        if (serverRes.badge?.tier === effectiveBadgeTier && serverRes.badge.signature) {
+          effectiveBadgeSignature = serverRes.badge.signature;
+        }
 
         const nextRecent = [
           {
@@ -552,8 +786,8 @@ export async function submitQuizAttemptAtomic(params: {
           lifetimeStars: nextLifetime,
           weeklyStars: nextWeekly,
           currentWeekKey: weekInfo.weekKey,
-          badgeTier,
-          badgeSignature,
+          badgeTier: effectiveBadgeTier,
+          badgeSignature: effectiveBadgeSignature,
           quizHistoryCount: prevQuizCount + 1,
           recentQuizzes: nextRecent,
           updatedAtIso: completedAtIso,
@@ -568,8 +802,8 @@ export async function submitQuizAttemptAtomic(params: {
             classLevel: leaderboardClass,
             displayName: (profile.displayName || 'Student').slice(0, 60),
             photoUrl: String(hubData.photoUrl || profile.photoUrl || 'preset:nebula'),
-            badgeTier,
-            badgeSignature,
+            badgeTier: effectiveBadgeTier,
+            badgeSignature: effectiveBadgeSignature,
             weeklyStars: nextWeekly,
             updatedAtIso: completedAtIso,
             updatedAt: serverTimestamp(),
@@ -591,6 +825,15 @@ export async function submitQuizAttemptAtomic(params: {
         }
       }
 
+      const tierRank = { silver: 0, gold: 1, platinum: 2 } as const;
+      const unlockedNewTier = tierRank[effectiveBadgeTier] > tierRank[prevBadgeTier];
+      const badgeLabel =
+        effectiveBadgeTier === 'platinum'
+          ? 'Platinum'
+          : effectiveBadgeTier === 'gold'
+            ? 'Gold'
+            : 'Silver';
+
       return {
         attempt: finalAttempt,
         progress: finalProgress,
@@ -601,6 +844,14 @@ export async function submitQuizAttemptAtomic(params: {
         remainingAttempts: Math.max(0, maxAttempts - nextAttemptsUsed),
         alreadyClaimedCompletion: !grantCompletionStars,
         alreadyClaimedPerfect: score === totalQuestions && !grantPerfectBonus,
+        upgradedBadge: {
+          tier: effectiveBadgeTier,
+          label: badgeLabel,
+          source: effectiveBadgeSource,
+          signature: effectiveBadgeSignature,
+          unlockedNewTier,
+          previousTier: prevBadgeTier,
+        },
       };
     });
 
@@ -643,7 +894,7 @@ export interface AdminQuizFormInput {
 export async function saveAdminQuiz(
   user: User,
   input: AdminQuizFormInput,
-  isEditingExisting: boolean,
+  _isEditingExisting: boolean,
 ): Promise<QuizDefinition> {
   const prepared = await quizApiFetch<{ ok: true; quiz: QuizDefinition }>(
     user,
@@ -657,16 +908,13 @@ export async function saveAdminQuiz(
   const quiz = prepared.quiz;
   const quizRef = doc(db, COLLECTIONS.quizzes, quiz.id);
   try {
-    if (isEditingExisting) {
-      await setDoc(
-        quizRef,
-        {
-          ...quiz,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: false },
-      );
+    const existingSnap = await getDoc(quizRef);
+    if (existingSnap.exists()) {
+      // Preserve immutable createdAt so firestore.rules allow update succeeds
+      await updateDoc(quizRef, {
+        ...quiz,
+        updatedAt: serverTimestamp(),
+      });
     } else {
       await setDoc(quizRef, {
         ...quiz,
@@ -737,12 +985,21 @@ export async function seedVerifiedCatalogToFirestore(user: User): Promise<number
   let written = 0;
   for (const quiz of res.quizzes) {
     const ref = doc(db, COLLECTIONS.quizzes, quiz.id);
-    await setDoc(ref, {
-      ...quiz,
-      createdByUid: user.uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, {
+        ...quiz,
+        createdByUid: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(ref, {
+        ...quiz,
+        createdByUid: user.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
     written += 1;
   }
   return written;

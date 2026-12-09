@@ -19,6 +19,7 @@ import type {
   QuizProgressRecord,
   QuizSubmissionResult,
 } from '../../types/quiz';
+import { SubscriptionBadge } from '../SubscriptionBadge';
 
 interface QuizPlayerModalProps {
   quiz: QuizDefinition;
@@ -252,6 +253,38 @@ export function QuizPlayerModal({
                     </div>
                   </div>
                 </div>
+
+                {result.upgradedBadge?.unlockedNewTier && (
+                  <div
+                    className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                      result.upgradedBadge.tier === 'platinum'
+                        ? 'border-cyan-200/45 bg-gradient-to-r from-cyan-400/15 via-indigo-400/12 to-white/10'
+                        : 'border-amber-300/45 bg-gradient-to-r from-amber-400/18 via-yellow-300/12 to-amber-500/10'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Sparkles
+                        className={`h-4 w-4 shrink-0 ${
+                          result.upgradedBadge.tier === 'platinum'
+                            ? 'text-cyan-200'
+                            : 'text-amber-300'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="text-xs font-bold text-white">
+                          {result.upgradedBadge.tier === 'platinum'
+                            ? '1,000+ ★ Milestone Reached — Platinum Elite Unlocked!'
+                            : '500+ ★ Milestone Reached — Gold Badge Unlocked!'}
+                        </p>
+                        <p className="text-[11px] text-slate-300">
+                          Your new prestige badge is now live across your profile and weekly leaderboard.
+                        </p>
+                      </div>
+                    </div>
+                    <SubscriptionBadge tier={result.upgradedBadge.tier} size="sm" />
+                  </div>
+                )}
 
                 {/* Attempts & Action Buttons */}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
