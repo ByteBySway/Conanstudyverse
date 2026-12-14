@@ -275,19 +275,38 @@ export function AcademicTrustSection({
                 Academic Coverage
               </p>
               <h2 className="font-display mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
-                Best AI for Education, NCERT Quizzes &amp; Board Exams
+                AI Study Assistant, NCERT Quizzes &amp; Board Exam Guides
               </h2>
               <p className="mt-3 text-sm leading-7 text-slate-300">
-                <strong className="text-white">CONAN AI</strong> is an Indian-first AI education
-                platform and free online AI tutor for students in Classes 6–12 and JEE, NEET, and
-                CUET learners. It combines step-by-step LaTeX doubt solving in English, Hindi, and
-                Hinglish, visual PDF mind-map tutoring, 93+ verified NCERT quizzes, and a
-                rationalised Class 10 AI MCQ generator across 75 chapters.
+                <strong className="text-white">CONAN AI</strong> is an Indian educational AI
+                assistant and free online tutor for students in Classes 6–12, educators, and JEE,
+                NEET, and CUET aspirants. It combines step-by-step LaTeX doubt solving in English,
+                Hindi, and Hinglish, direct PDF question solving in Tutor Display Mode, 93+ curated
+                NCERT quizzes, and a rationalised Class 10 AI MCQ generator across 75 chapters.
               </p>
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenWorkspace}
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100"
+                >
+                  Ask Your First Question
+                </button>
+                <a
+                  href="/class-10-cbse-study-resources"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigatePage('class-10-cbse-study-resources');
+                  }}
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
+                >
+                  Explore Study Resources
+                </a>
+              </div>
             </div>
             <div className="lg:col-span-7">
               <p className="text-xs font-medium tracking-wide text-slate-400">
-                Explore AI education tools &amp; NCERT syllabus guides
+                Explore AI study tools, subject help &amp; NCERT syllabus guides
               </p>
               <nav
                 aria-label="AI education and CBSE NCERT study resources"
@@ -295,16 +314,22 @@ export function AcademicTrustSection({
               >
                 {(
                   [
-                    { view: 'best-ai-for-education' as PublicPageView, label: 'Best AI for Education' },
+                    { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
+                    { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
+                    { view: 'ai-tutor-for-students' as PublicPageView, label: 'AI Tutor for Students' },
+                    {
+                      view: 'class-10-cbse-study-resources' as PublicPageView,
+                      label: 'Class 10 CBSE Study Resources',
+                    },
+                    { view: 'physics-homework-help' as PublicPageView, label: 'Physics Homework Help' },
+                    { view: 'ai-pdf-question-solver' as PublicPageView, label: 'AI PDF Question Solver' },
                     { view: 'ai-quiz-generator' as PublicPageView, label: 'AI Quiz Generator (NCERT)' },
-                    { view: 'ai-tutor-online' as PublicPageView, label: 'Free AI Tutor Online' },
-                    { view: 'cbse-class-10-ai' as PublicPageView, label: 'CBSE Class 10 AI Tutor' },
-                    { view: 'class-9-cbse' as PublicPageView, label: 'CBSE Class 9 Guide' },
+                    { view: 'free-ai-chatbot' as PublicPageView, label: 'Free AI Chatbot' },
+                    { view: 'best-ai-for-education' as PublicPageView, label: 'AI for Education' },
                     { view: 'cbse-ai-tutor' as PublicPageView, label: 'CBSE Classes 6–12 Hub' },
                     { view: 'ncert-study-assistant' as PublicPageView, label: 'NCERT Study Assistant' },
                     { view: 'board-exam-preparation' as PublicPageView, label: 'Board Exam Preparation' },
-                    { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
-                    { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
+                    { view: 'class-10-cbse' as PublicPageView, label: 'Class 10 CBSE Guide' },
                     { view: 'class-12-cbse' as PublicPageView, label: 'Class 12 CBSE Guide' },
                   ] as const
                 ).map((item) => (

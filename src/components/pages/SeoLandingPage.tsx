@@ -28,14 +28,31 @@ export function SeoLandingPage({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const toc = [
+    ...(page.quickAnswerQuestion ? [{ id: 'quick-answer', label: 'Quick Answer' }] : []),
     { id: 'overview', label: 'Overview' },
+    ...(page.keyDefinitions && page.keyDefinitions.length > 0
+      ? [{ id: 'definitions', label: 'Key Definitions' }]
+      : []),
+    ...(page.comparisonRows && page.comparisonRows.length > 0
+      ? [{ id: 'comparison', label: 'Comparison' }]
+      : []),
     { id: 'capabilities', label: 'Key Capabilities' },
     { id: 'examples', label: 'Real Study Examples' },
     { id: 'how-to-start', label: 'How to Start' },
     { id: 'pricing', label: 'Free & Paid Plans' },
+    ...(page.externalReferences && page.externalReferences.length > 0
+      ? [{ id: 'references', label: 'Official References' }]
+      : []),
     { id: 'faqs', label: 'FAQs' },
     { id: 'explore-more', label: 'Related Guides' },
   ];
+
+  const secondaryResourceView: PublicPageView =
+    slug === 'class-10-cbse-study-resources' ? 'cbse-ai-tutor' : 'class-10-cbse-study-resources';
+  const secondaryResourceLabel =
+    slug === 'class-10-cbse-study-resources'
+      ? 'Browse All Class 6–12 CBSE Guides'
+      : 'Explore Study Resources';
 
   return (
     <LegalPageLayout
@@ -53,6 +70,25 @@ export function SeoLandingPage({
       onNavigateHomeSection={onNavigateHomeSection}
       onOpenWorkspace={onOpenWorkspace}
     >
+      {/* AEO Quick Answer Block */}
+      {page.quickAnswerQuestion && page.quickAnswerSummary && (
+        <section
+          id="quick-answer"
+          data-geo-summary
+          className="scroll-mt-24 rounded-2xl border border-indigo-400/25 bg-indigo-500/[0.07] p-5 sm:p-6"
+        >
+          <p className="font-mono-tabular text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
+            Direct Answer
+          </p>
+          <h2 className="font-display mt-1.5 text-lg font-semibold tracking-tight text-white sm:text-xl">
+            {page.quickAnswerQuestion}
+          </h2>
+          <p className="mt-2.5 text-sm leading-7 text-slate-200 sm:text-[15px]">
+            {page.quickAnswerSummary}
+          </p>
+        </section>
+      )}
+
       {/* Section 1: Overview */}
       <section id="overview" className="scroll-mt-24 space-y-4">
         <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
@@ -71,17 +107,49 @@ export function SeoLandingPage({
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
           <a
-            href="/cbse-ai-tutor"
+            href={`/${secondaryResourceView}`}
             onClick={(e) => {
               e.preventDefault();
-              onNavigatePage('cbse-ai-tutor');
+              onNavigatePage(secondaryResourceView);
             }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
           >
-            <span>Browse Class 6–12 CBSE Guides</span>
+            <span>{secondaryResourceLabel}</span>
           </a>
+          {(slug === 'ai-pdf-question-solver' ||
+            slug === 'ai-pdf-solver' ||
+            slug === 'physics-homework-help' ||
+            slug === 'ai-tutor-for-students') && (
+            <a
+              href="/learn"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2.5 text-sm font-medium text-indigo-200 transition-colors hover:border-indigo-300/50 hover:text-white"
+            >
+              <span>Open PDF Tutor Display Mode</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          )}
         </div>
       </section>
+
+      {/* AEO Key Definitions */}
+      {page.keyDefinitions && page.keyDefinitions.length > 0 && (
+        <section id="definitions" className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+            {page.keyDefinitionsHeading || 'Key Concepts & Definitions'}
+          </h2>
+          <dl className="grid grid-cols-1 gap-3.5">
+            {page.keyDefinitions.map((item) => (
+              <div
+                key={item.term}
+                className="rounded-2xl border border-white/10 bg-[#070b18] p-5"
+              >
+                <dt className="font-display text-base font-semibold text-white">{item.term}</dt>
+                <dd className="mt-1.5 text-sm leading-6 text-slate-300">{item.definition}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       {page.comparisonRows && page.comparisonRows.length > 0 && (
         <section
@@ -256,6 +324,43 @@ export function SeoLandingPage({
           </div>
         </div>
       </section>
+
+      {/* Section 4.75: Official External References (GEO Trust Signals) */}
+      {page.externalReferences && page.externalReferences.length > 0 && (
+        <section
+          id="references"
+          className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8"
+        >
+          <div>
+            <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+              Official Educational References
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-400">
+              CONAN AI is an independent study companion (not officially affiliated with NCERT or
+              CBSE). Always verify official circulars and textbook editions directly on government
+              academic portals:
+            </p>
+          </div>
+          <ul className="space-y-3">
+            {page.externalReferences.map((ref) => (
+              <li
+                key={ref.url}
+                className="rounded-xl border border-white/10 bg-[#070b18] p-4"
+              >
+                <a
+                  href={ref.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-display text-sm font-semibold text-indigo-300 underline decoration-indigo-400/40 underline-offset-4 transition-colors hover:text-indigo-200"
+                >
+                  {ref.label}
+                </a>
+                <p className="mt-1 text-xs leading-6 text-slate-400">{ref.note}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Section 5: FAQs */}
       <section id="faqs" className="scroll-mt-24 space-y-5 border-t border-white/10 pt-8">

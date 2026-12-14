@@ -166,6 +166,16 @@
     { "source": "/ai-teacher", "destination": "/ai-tutor-online", "permanent": true },
     { "source": "/best-ai-tutor", "destination": "/ai-tutor-online", "permanent": true },
     { "source": "/free-ai-tutor", "destination": "/ai-tutor-online", "permanent": true },
+    { "source": "/ai-tutor-students", "destination": "/ai-tutor-for-students", "permanent": true },
+    { "source": "/student-ai-tutor", "destination": "/ai-tutor-for-students", "permanent": true },
+    { "source": "/physics-help", "destination": "/physics-homework-help", "permanent": true },
+    { "source": "/ai-physics-solver", "destination": "/physics-homework-help", "permanent": true },
+    { "source": "/physics-doubt-solver", "destination": "/physics-homework-help", "permanent": true },
+    { "source": "/class-10-notes", "destination": "/class-10-cbse-study-resources", "permanent": true },
+    { "source": "/cbse-class-10-notes", "destination": "/class-10-cbse-study-resources", "permanent": true },
+    { "source": "/class-10-study-resources", "destination": "/class-10-cbse-study-resources", "permanent": true },
+    { "source": "/pdf-question-solver", "destination": "/ai-pdf-question-solver", "permanent": true },
+    { "source": "/pdf-solver", "destination": "/ai-pdf-question-solver", "permanent": true },
     { "source": "/faqs", "destination": "/faq", "permanent": true }
   ],
   "rewrites": [
@@ -184,6 +194,10 @@
     {
       "source": "/ai-tutor-online",
       "destination": "/ai-tutor-online.html"
+    },
+    {
+      "source": "/ai-tutor-for-students",
+      "destination": "/ai-tutor-for-students.html"
     },
     {
       "source": "/ai-chat",
@@ -206,12 +220,24 @@
       "destination": "/ai-homework-helper.html"
     },
     {
+      "source": "/physics-homework-help",
+      "destination": "/physics-homework-help.html"
+    },
+    {
       "source": "/cbse-class-10-ai",
       "destination": "/cbse-class-10-ai.html"
     },
     {
+      "source": "/class-10-cbse-study-resources",
+      "destination": "/class-10-cbse-study-resources.html"
+    },
+    {
       "source": "/ai-pdf-solver",
       "destination": "/ai-pdf-solver.html"
+    },
+    {
+      "source": "/ai-pdf-question-solver",
+      "destination": "/ai-pdf-question-solver.html"
     },
     {
       "source": "/cbse-answer-evaluator",

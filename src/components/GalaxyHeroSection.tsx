@@ -111,10 +111,14 @@ export function GalaxyHeroSection({
           >
             <h1 className="font-display text-4xl font-semibold tracking-[0.16em] text-white drop-shadow-[0_6px_30px_rgba(3,5,12,0.9)] sm:text-6xl lg:text-7xl">
               CONAN AI
+              <span className="sr-only">
+                {' '}
+                — Free AI Study Assistant &amp; Tutor for Indian Students
+              </span>
             </h1>
 
             <p className="mt-3 max-w-lg text-base font-medium leading-relaxed text-slate-100/95 [text-wrap:balance] drop-shadow-[0_2px_18px_rgba(3,5,12,0.95)] sm:mt-4 sm:text-xl">
-              Ask anything. Learn step by step — by typing, speaking, or sharing a photo.
+              Ask anything. Learn step by step — by typing, speaking, or sharing a photo or PDF.
             </p>
           </motion.div>
 
@@ -129,7 +133,7 @@ export function GalaxyHeroSection({
                 onClick={onGoWithConan}
                 className="group relative inline-flex min-h-[54px] items-center gap-2.5 overflow-hidden rounded-full border border-white/30 bg-white px-8 py-3.5 text-base font-semibold text-[#03050c] shadow-[0_0_40px_rgba(124,107,242,0.35)] transition-all duration-150 hover:scale-[1.02] hover:bg-[#eef2ff] hover:shadow-[0_0_52px_rgba(147,197,253,0.55)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:px-9 whitespace-nowrap"
               >
-                <span>Start Chatting Free</span>
+                <span>Try CONAN AI Free</span>
                 <ChevronRight
                   className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-1"
                   aria-hidden="true"

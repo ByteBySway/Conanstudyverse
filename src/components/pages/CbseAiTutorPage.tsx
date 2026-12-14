@@ -117,6 +117,26 @@ export function CbseAiTutorPage(props: PageCommonProps) {
           {(
             [
               {
+                view: 'class-10-cbse-study-resources' as PublicPageView,
+                title: 'Class 10 CBSE Study Resources',
+                desc: 'Rationalised 2025–26 NCERT syllabus map, revision notes workflow & CBSE MCQs.',
+              },
+              {
+                view: 'physics-homework-help' as PublicPageView,
+                title: 'Physics Homework Help',
+                desc: 'Step-by-step Physics numericals, SI unit checks, circuits & optics sign conventions.',
+              },
+              {
+                view: 'ai-tutor-for-students' as PublicPageView,
+                title: 'AI Tutor for Students (Classes 6–12)',
+                desc: 'Interactive step-by-step tutoring in English, Hindi & Hinglish with NCERT quizzes.',
+              },
+              {
+                view: 'ai-pdf-question-solver' as PublicPageView,
+                title: 'AI PDF Question Solver',
+                desc: 'Upload NCERT PDFs or worksheets in Tutor Display Mode & highlight any question.',
+              },
+              {
                 view: 'cbse-class-10-ai' as PublicPageView,
                 title: 'CBSE Class 10 AI Tutor',
                 desc: 'Board exam Maths, Science numericals, Optics sign convention & 1M–5M answers.',
@@ -137,11 +157,6 @@ export function CbseAiTutorPage(props: PageCommonProps) {
                 desc: 'Check written or handwritten 2-, 3-, 4- & 5-mark answers for missing NCERT keywords.',
               },
               {
-                view: 'ai-pdf-solver' as PublicPageView,
-                title: 'AI PDF & Notes Solver',
-                desc: 'Solve NCERT PDF screenshots, summarize chapters & export Visual Notes.',
-              },
-              {
                 view: 'ai-homework-helper' as PublicPageView,
                 title: 'AI Homework Helper',
                 desc: 'Step-by-step LaTeX derivations, equation balancing & formula verification.',
@@ -150,11 +165,6 @@ export function CbseAiTutorPage(props: PageCommonProps) {
                 view: 'ai-study-assistant' as PublicPageView,
                 title: 'AI Study Assistant',
                 desc: 'Structured 6-step Teaching Engine, Voice-to-Text doubts & revision sheets.',
-              },
-              {
-                view: 'free-ai-chatbot' as PublicPageView,
-                title: 'Free AI Chatbot (₹0 Starter)',
-                desc: '8 daily study turns forever at ₹0 plus optional ₹49 one-time UPI passes.',
               },
             ] as const
           ).map((tool) => (

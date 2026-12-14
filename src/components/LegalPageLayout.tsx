@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { ArrowLeft } from 'lucide-react';
-import type { PublicPageView } from '../lib/seo';
+import { routeToPath, type PublicPageView } from '../lib/seo';
 import { ConanNavbar } from './ConanNavbar';
 import { ConanSiteFooter } from './ConanVisionFooter';
 
@@ -230,7 +230,7 @@ export function LegalPageLayout({
               <>
                 <span aria-hidden="true">/</span>
                 <a
-                  href={`/${parentBreadcrumb.view}`}
+                  href={routeToPath({ view: parentBreadcrumb.view })}
                   onClick={(e) => {
                     e.preventDefault();
                     onNavigatePage(parentBreadcrumb.view);

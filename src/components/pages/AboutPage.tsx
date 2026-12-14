@@ -150,6 +150,29 @@ export function AboutPage(props: PageCommonProps) {
           misleading claims such as guaranteed exam predictions or leaked question papers.
         </p>
         <p>
+          CONAN AI is an independent Indian educational technology platform and is not officially
+          affiliated with NCERT, CBSE, or CISCE. For authoritative textbook PDFs, rationalised
+          syllabus circulars, and official sample question papers, students should always cross-check{' '}
+          <a
+            href="https://ncert.nic.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            NCERT (ncert.nic.in)
+          </a>{' '}
+          and{' '}
+          <a
+            href="https://cbseacademic.nic.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            CBSE Academic (cbseacademic.nic.in)
+          </a>
+          .
+        </p>
+        <p>
           If a student, parent, or educator spots a factual inaccuracy, syllabus mismatch, or
           formatting issue anywhere on the platform, it can be reported directly through our{' '}
           <a
@@ -162,7 +185,29 @@ export function AboutPage(props: PageCommonProps) {
           >
             Contact &amp; Content Review Desk
           </a>
-          .
+          . You can also explore our{' '}
+          <a
+            href="/class-10-cbse-study-resources"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('class-10-cbse-study-resources');
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            Class 10 CBSE Study Resources
+          </a>{' '}
+          and{' '}
+          <a
+            href="/physics-homework-help"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('physics-homework-help');
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            Physics Homework Help
+          </a>{' '}
+          guides.
         </p>
       </section>
 

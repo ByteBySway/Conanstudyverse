@@ -2,13 +2,17 @@ export type SeoLandingSlug =
   | 'best-ai-for-education'
   | 'ai-quiz-generator'
   | 'ai-tutor-online'
+  | 'ai-tutor-for-students'
   | 'ai-chat'
   | 'ai-for-students'
   | 'ai-study-assistant'
   | 'free-ai-chatbot'
   | 'ai-homework-helper'
+  | 'physics-homework-help'
   | 'cbse-class-10-ai'
+  | 'class-10-cbse-study-resources'
   | 'ai-pdf-solver'
+  | 'ai-pdf-question-solver'
   | 'cbse-answer-evaluator'
   | 'ncert-study-assistant'
   | 'board-exam-preparation'
@@ -36,9 +40,21 @@ export interface SeoComparisonRow {
   genericChatbots: string;
 }
 
+export interface SeoKeyDefinition {
+  term: string;
+  definition: string;
+}
+
+export interface SeoExternalReference {
+  label: string;
+  url: string;
+  note: string;
+}
+
 export interface SeoLandingPageData {
   slug: SeoLandingSlug;
   navLabel: string;
+  ogType?: 'website' | 'article';
   seoTitle: string;
   seoDescription: string;
   keywords: string;
@@ -46,8 +62,12 @@ export interface SeoLandingPageData {
   heroSubtitle: string;
   metaTag: string;
   ctaLabel: string;
+  quickAnswerQuestion?: string;
+  quickAnswerSummary?: string;
   introHeading: string;
   introParagraphs: string[];
+  keyDefinitionsHeading?: string;
+  keyDefinitions?: SeoKeyDefinition[];
   comparisonHeading?: string;
   comparisonRows?: SeoComparisonRow[];
   useCasesHeading: string;
@@ -56,6 +76,7 @@ export interface SeoLandingPageData {
   examples: SeoLandingExample[];
   workflowHeading: string;
   workflowSteps: Array<{ step: string; title: string; detail: string }>;
+  externalReferences?: SeoExternalReference[];
   faqs: SeoLandingFaq[];
   relatedSlugs: SeoLandingSlug[];
 }
@@ -63,21 +84,37 @@ export interface SeoLandingPageData {
 export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'best-ai-for-education',
-    navLabel: 'Best AI for Education',
-    seoTitle: 'Best AI for Education & Student Learning (2026) | CONAN AI',
+    navLabel: 'AI for Education & Learning',
+    ogType: 'article',
+    seoTitle: 'AI for Education & Student Learning in India (2026) | CONAN AI',
     seoDescription:
-      'Discover why CONAN AI is a top AI for education: step-by-step tutoring, 93+ NCERT quizzes, Class 10 AI MCQ generator, visual PDF board & Hinglish support.',
+      'Explore how CONAN AI supports Indian students and educators with syllabus-aligned tutoring, 93+ NCERT quizzes, PDF solving, and Hinglish explanations at ₹0.',
     keywords:
-      'best AI for education, AI for education, AI education platform, best AI app for students, AI learning platform India, top AI study tools, CBSE NCERT AI platform, educational AI assistant',
-    heroHeading: 'Best AI for Education & Interactive Student Learning',
+      'AI for education and learning, best AI tools for students in India, AI education platform India, educational AI assistant, CBSE NCERT AI study tools, free educational AI assistant',
+    heroHeading: 'AI for Education & Interactive Student Learning in India',
     heroSubtitle:
       'CONAN AI unifies syllabus-matched AI tutoring, visual PDF & voice explanations, an NCERT Class 6–12 quiz library, and a chapter-wise AI MCQ generator in English, Hindi, and Hinglish.',
     metaTag: 'AI Education Platform · Classes 6–12 & Competitive',
-    ctaLabel: 'Start Learning Free on CONAN AI',
+    ctaLabel: 'Try CONAN AI Free',
+    quickAnswerQuestion: 'What makes an AI tool genuinely effective for students in India?',
+    quickAnswerSummary:
+      'An effective educational AI tool for Indian students aligns explanations with NCERT, CBSE, ICSE, and State Board grade depth, shows intermediate steps for board marking schemes, supports English, Hindi, and Hinglish, pairs doubt solving with active-recall quizzes, and protects minor privacy under India’s DPDP Act, 2023.',
     introHeading: 'What Makes an AI Platform Truly Effective for Education?',
     introParagraphs: [
-      'When students, parents, and teachers search for the best AI for education, generic chatbots often fall short: they skip intermediate math steps, ignore prescribed textbook depth, lack built-in practice quizzes, and charge recurring USD subscriptions. Real educational AI needs curriculum alignment, structured pedagogy, active recall practice, visual explanations, and child-safe privacy.',
-      'CONAN AI (ConanStudyVerse) is purpose-built for education from the ground up. Students can clear doubts step by step with LaTeX equations, upload textbook photos or PDF worksheets into Tutor Display Mode for interactive mind-map flowcharts and voice narration, test mastery with 93+ curated NCERT quizzes, and generate custom rationalised Class 10 NCERT MCQs by chapter—all starting at ₹0 with India DPDP Act 2023 safeguards.',
+      'When students, parents, and teachers evaluate AI tools for education and learning in India, general-purpose chatbots often fall short: they skip intermediate math steps, ignore prescribed textbook depth, lack built-in NCERT practice quizzes, and charge recurring USD subscriptions. Practical educational AI needs curriculum alignment, structured pedagogy, active recall practice, visual explanations, and child-safe privacy.',
+      'CONAN AI (ConanStudyVerse) is purpose-built for Indian school and competitive exam learning. Students can clear doubts step by step with LaTeX equations, upload textbook photos or PDF worksheets into Tutor Display Mode for interactive mind-map flowcharts and voice narration, test mastery with 93+ curated NCERT quizzes, and generate custom rationalised Class 10 NCERT MCQs by chapter—all starting at ₹0 with India DPDP Act 2023 safeguards.',
+    ],
+    externalReferences: [
+      {
+        label: 'NCERT Official Textbooks & Rationalised Syllabus (ncert.nic.in)',
+        url: 'https://ncert.nic.in/',
+        note: 'Official National Council of Educational Research and Training portal for prescribed textbooks and curriculum updates.',
+      },
+      {
+        label: 'CBSE Academic Curriculum & Sample Papers (cbseacademic.nic.in)',
+        url: 'https://cbseacademic.nic.in/',
+        note: 'Official Central Board of Secondary Education academic portal for syllabus PDFs and marking schemes.',
+      },
     ],
     comparisonHeading: 'CONAN AI vs. Generic Overseas Chatbots for Education',
     comparisonRows: [
@@ -617,20 +654,42 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'ai-study-assistant',
     navLabel: 'AI Study Assistant',
+    ogType: 'article',
     seoTitle: 'AI Study Assistant for Students & Exam Revision | CONAN AI',
     seoDescription:
-      'Use CONAN AI as your online AI study assistant for structured concept breakdowns, revision notes, formula sheets, and textbook photo analysis.',
+      'Use CONAN AI as your free AI study assistant for Indian students: 6-step NCERT explanations, revision notes, formula sheets, and image or PDF problem solving.',
     keywords:
-      'AI study assistant, free online AI study assistant, AI study tools, AI tool for understanding difficult topics, how to use AI for studying',
+      'AI study assistant, free educational AI assistant, AI study tools for students in India, Class 10 CBSE AI study assistant, how to use AI for studying',
     heroHeading: 'AI Study Assistant for Deep Understanding & Exam Revision',
     heroSubtitle:
       'Turn difficult textbook chapters into clear definitions, relatable examples, step-by-step formulas, and structured revision notes with CONAN AI’s built-in Teaching Engine.',
     metaTag: '6-Step Teaching Engine · Notes & Uploads',
-    ctaLabel: 'Launch AI Study Assistant',
-    introHeading: 'How to Use AI for Studying Without Passive Copying',
+    ctaLabel: 'Try CONAN AI Free',
+    quickAnswerQuestion: 'What does an AI study assistant do for school and exam students?',
+    quickAnswerSummary:
+      'An AI study assistant breaks dense textbook chapters into plain definitions, worked step-by-step numericals, formula tables, and active-recall practice questions. On CONAN AI, students in Classes 6–12 and JEE/NEET/CUET can ask doubts via text, voice, image, or PDF in English, Hindi, or Hinglish—starting free at ₹0.',
+    introHeading: 'How to Use an AI Study Assistant Without Passive Copying',
     introParagraphs: [
       'Reading a textbook paragraph five times when a core concept has not clicked wastes hours. CONAN AI works like an attentive subject teacher: when you ask it to explain a topic, its structured Teaching Engine begins with a plain definition, walks through the underlying idea, connects it to a real-life example, lists governing formulas, highlights exam points, and closes with a short takeaway.',
-      'You can also upload or paste photos of textbook questions and handwritten sums, attach TXT/MD/CSV/JSON study notes, or use the built-in Voice-to-Text mic in English (India) and Hindi to ask doubts naturally while studying.',
+      'You can also upload or paste photos of textbook questions and handwritten sums, highlight questions inside a PDF in Tutor Display Mode, attach TXT/MD/CSV/JSON study notes, or use the built-in Voice-to-Text mic in English (India) and Hindi to ask doubts naturally while studying.',
+    ],
+    keyDefinitionsHeading: 'Key Study Methods Supported by CONAN AI',
+    keyDefinitions: [
+      {
+        term: 'Active Recall',
+        definition:
+          'A learning technique where you retrieve formulas, definitions, or problem steps from memory—through self-testing or MCQs—before checking the solution, building stronger exam retention than passive rereading.',
+      },
+      {
+        term: '6-Step Teaching Engine',
+        definition:
+          'CONAN AI’s structured explanation sequence: concise definition, core intuition, everyday example, governing formula or rule, common exam trap alert, and a short revision takeaway.',
+      },
+      {
+        term: 'Syllabus-Locked Depth',
+        definition:
+          'Matching notation, derivations, and answer length to the student’s chosen grade (Classes 6–12 or Competitive) and board (CBSE, ICSE, NCERT, or State Board) rather than returning generic university-level text.',
+      },
     ],
     useCasesHeading: 'Core Capabilities of the CONAN AI Study Assistant',
     useCases: [
@@ -717,7 +776,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
           'Yes. Every conversation is automatically saved in your private sidebar where you can rename threads by chapter, search past explanations, and export HD Visual Study Notes PNGs on paid plans.',
       },
     ],
-    relatedSlugs: ['cbse-class-10-ai', 'ai-pdf-solver', 'cbse-answer-evaluator'],
+    relatedSlugs: ['ai-tutor-for-students', 'class-10-cbse-study-resources', 'ai-pdf-question-solver'],
   },
   {
     slug: 'free-ai-chatbot',
@@ -827,20 +886,24 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
   {
     slug: 'ai-homework-helper',
     navLabel: 'AI Homework Helper',
+    ogType: 'article',
     seoTitle: 'AI Homework Helper — Step-by-Step Maths & Science | CONAN AI',
     seoDescription:
-      'Get step-by-step homework help in Maths, Physics, Chemistry, Biology, Social Science & Coding with CONAN AI. Understand every formula and step.',
+      'Get step-by-step AI homework help in Maths, Physics, Chemistry, Biology, Social Science & Coding. Verify formulas, SI units, and your own working on CONAN AI.',
     keywords:
-      'AI homework helper, step by step maths AI solver, science homework AI, CBSE homework help online, NCERT question helper',
+      'AI homework helper, AI question solver, step by step maths AI solver, physics homework help, CBSE homework help online, NCERT question helper',
     heroHeading: 'AI Homework Helper That Explains Every Step',
     heroSubtitle:
       'Stuck on a tough Maths equation, Physics numerical, Chemistry balancing problem, or Social Science question? CONAN AI walks through each formula and step so you actually learn the method.',
     metaTag: 'Step-by-Step Method · LaTeX Solutions',
-    ctaLabel: 'Solve a Homework Doubt',
+    ctaLabel: 'Ask Your First Question',
+    quickAnswerQuestion: 'How does an AI homework helper explain problems without just giving final answers?',
+    quickAnswerSummary:
+      'CONAN AI’s homework helper identifies the given data, states the NCERT or board formula first, converts units to SI, solves each intermediate algebraic step in clean LaTeX, and checks student-submitted attempts to highlight sign, unit, or reasoning errors.',
     introHeading: 'Learn the Method—Not Just the Final Answer',
     introParagraphs: [
       'Copying a bare final answer never helps when a similar question shows up in a class test or board exam. CONAN AI’s Mathematical Reasoning workflow states the governing formula before substituting values, explains why each algebraic or scientific step is taken, checks units carefully, and flags incorrect assumptions in your attempt.',
-      'Whether you are working through NCERT exercises, school worksheets, or coding assignments, CONAN AI breaks big multi-part problems into manageable logical steps you can verify yourself.',
+      'Whether you are working through NCERT exercises, school worksheets, Physics numericals, or coding assignments, CONAN AI breaks big multi-part problems into manageable logical steps you can verify yourself.',
     ],
     useCasesHeading: 'Homework Subjects Supported on CONAN AI',
     useCases: [
@@ -927,7 +990,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
           'Yes. CONAN AI is an educational study companion designed to clarify concepts and steps. Always cross-check critical definitions, formulas, and specific classroom formatting rules with your prescribed textbook and teacher.',
       },
     ],
-    relatedSlugs: ['cbse-class-10-ai', 'ai-pdf-solver', 'cbse-answer-evaluator'],
+    relatedSlugs: ['physics-homework-help', 'ai-pdf-question-solver', 'ai-tutor-for-students'],
   },
   {
     slug: 'cbse-class-10-ai',
@@ -1558,6 +1621,610 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       },
     ],
     relatedSlugs: ['ai-chat', 'free-ai-chatbot', 'ai-study-assistant'],
+  },
+  {
+    slug: 'ai-tutor-for-students',
+    navLabel: 'AI Tutor for Students',
+    ogType: 'article',
+    seoTitle: 'AI Tutor for Students in India (Classes 6–12) — CONAN AI',
+    seoDescription:
+      'Learn faster with CONAN AI, a free AI tutor for Indian students in Classes 6–12 and JEE/NEET/CUET. Step-by-step doubts, PDF solving, NCERT quizzes & Hinglish.',
+    keywords:
+      'AI tutor for students, free AI chatbot for students, free educational AI assistant, AI question solver, CBSE ICSE NCERT AI tutor India, online tutor for Classes 6 to 12',
+    heroHeading: 'AI Tutor for Students — Step-by-Step Learning Across Classes 6–12',
+    heroSubtitle:
+      'An always-available, syllabus-aware AI tutor built for Indian school students and exam aspirants. Clear concepts in English, Hindi, or Hinglish, solve textbook photos or PDFs, and practice NCERT quizzes starting at ₹0.',
+    metaTag: 'Classes 6–12 · CBSE, ICSE, NCERT & JEE/NEET',
+    ctaLabel: 'Try CONAN AI Free',
+    quickAnswerQuestion: 'What is an AI tutor for students, and how does CONAN AI teach differently?',
+    quickAnswerSummary:
+      'An AI tutor for students provides on-demand, interactive one-on-one explanations tailored to a learner’s school grade and syllabus. CONAN AI combines a 6-step Teaching Engine, Tutor Display Mode for interactive PDF and voice lessons, LaTeX math derivations, and 93+ NCERT quizzes in English, Hindi, and Hinglish—starting free at ₹0.',
+    introHeading: 'Why Students Need a Structured AI Tutor Instead of Generic Answers',
+    introParagraphs: [
+      'Most students get stuck late in the evening while solving homework or revising a tough chapter before a school test—when teachers and coaching mentors are unavailable. Searching random web pages often leads to contradictory shortcuts or college-level explanations that do not match Indian school marking schemes.',
+      'CONAN AI acts as a patient, syllabus-aligned AI tutor for Classes 6–12 (CBSE, ICSE, NCERT, and State Boards) as well as JEE, NEET, and CUET aspirants. Set your class once, ask follow-up questions without hesitation in English, Hindi, or Hinglish, upload photos or PDF worksheets, and switch to active-recall quizzes to confirm you truly understand the chapter.',
+    ],
+    keyDefinitionsHeading: 'Core Concepts Behind Guided AI Tutoring',
+    keyDefinitions: [
+      {
+        term: 'Scaffolded Step-by-Step Tutoring',
+        definition:
+          'Breaking a complex question into smaller logical sub-steps—definitions, governing formulas, unit conversions, and verification—so the student grasps why each step works rather than memorizing a final number.',
+      },
+      {
+        term: 'Tutor Display Mode (/learn)',
+        definition:
+          'CONAN AI’s visual learning canvas where students upload a study PDF or textbook image, select any specific question region, and receive interactive flowchart breakdowns paired with spoken tutor narration.',
+      },
+      {
+        term: 'Bilingual & Hinglish Reasoning',
+        definition:
+          'Explaining scientific and mathematical logic in everyday conversational Hindi-English (Hinglish) while preserving exact English NCERT keywords, SI units, and chemical symbols needed for board exams.',
+      },
+    ],
+    comparisonHeading: 'CONAN AI Tutor vs. Passive Answer Websites',
+    comparisonRows: [
+      {
+        criterion: 'Interactive Follow-Up Doubts',
+        conanAi: 'Ask “why did step 2 happen?” or “explain in simpler Hinglish” until clear',
+        genericChatbots: 'Static text pages that cannot adapt when a single step is confusing',
+      },
+      {
+        criterion: 'Visual PDF & Photo Solving',
+        conanAi: 'Direct PDF region selection in Tutor Display Mode + photo uploads in chat',
+        genericChatbots: 'Requires retyping complex equations or searching exact question strings',
+      },
+      {
+        criterion: 'Practice & Mastery Check',
+        conanAi: '93+ NCERT quizzes + Class 10 AI MCQ generator with instant explanations',
+        genericChatbots: 'No structured self-testing tied to your chapter doubts',
+      },
+      {
+        criterion: 'Student Privacy & Pricing',
+        conanAi: '₹0 Free Starter (8 daily turns) + DPDP Act 2023 aligned private workspace',
+        genericChatbots: 'Ad-heavy popups or expensive recurring subscriptions',
+      },
+    ],
+    useCasesHeading: 'How Students Across Grades Use CONAN AI as a Daily Tutor',
+    useCases: [
+      {
+        title: 'Middle School Foundations (Classes 6–8)',
+        detail:
+          'Build clear intuition in Fractions, Integers, Linear Equations, Algebraic Identities, Light, Force & Pressure, and Grammar with friendly everyday analogies.',
+      },
+      {
+        title: 'Board Exam Preparation (Classes 9–10)',
+        detail:
+          'Master CBSE & NCERT Maths, Physics numericals, Chemistry equations, Biology diagrams, and Social Science 3-mark and 5-mark structured answers.',
+      },
+      {
+        title: 'Senior Secondary & Entrance Prep (Classes 11–12)',
+        detail:
+          'Work through Calculus, Vectors, Mechanics, Electrostatics, Organic Mechanisms, Accountancy, and Python/SQL alongside JEE, NEET, and CUET conceptual drills.',
+      },
+      {
+        title: 'Voice, Image & PDF Doubt Clearing',
+        detail:
+          'Speak questions using the built-in mic, snap a photo of a handwritten sum, or highlight a tough question directly inside an uploaded PDF in Tutor Display Mode.',
+      },
+    ],
+    examplesHeading: 'Real Student Tutoring Conversations on CONAN AI',
+    examples: [
+      {
+        label: 'Class 9 Science Concept Doubt (Hinglish)',
+        studentPrompt:
+          'Newton’s Third Law mein agar action aur reaction equal and opposite hote hain, toh object move kaise karta hai? Hinglish mein explain karo.',
+        howConanHelps:
+          'Explains clearly in Hinglish that action and reaction act on two different bodies—never the same object—using a foot pushing the ground and a boat moving backward as textbook examples.',
+      },
+      {
+        label: 'Class 11 Mathematics Step Check',
+        studentPrompt:
+          'Explain the difference between permutations and combinations with two simple exam examples so I stop mixing up nPr and nCr.',
+        howConanHelps:
+          'Contrasts order-matters arrangements (PIN codes, podium ranks) with order-independent selections (committee teams), writes both formulas in LaTeX, and adds a 2-question quick check.',
+      },
+      {
+        label: 'Class 12 Chemistry Mechanism Guidance',
+        studentPrompt:
+          'Compare SN1 and SN2 mechanisms in Class 12 Haloalkanes covering order of kinetics, stereochemistry, and reactivity order of 1°, 2°, and 3° alkyl halides.',
+        howConanHelps:
+          'Builds an NCERT-exact comparison table covering carbocation intermediate stability, inversion vs. racemization, and rate laws for clean board revision.',
+      },
+    ],
+    workflowHeading: 'Start Studying with Your AI Tutor in 3 Simple Steps',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Open Workspace & Set Class',
+        detail:
+          'Start with 5 instant guest messages or sign in free for 8 daily turns, then select your exact class (6–12 or Competitive) and board.',
+      },
+      {
+        step: '02',
+        title: 'Ask by Text, Voice, Photo, or PDF',
+        detail:
+          'Type a chapter question, upload a notebook photo, or open Tutor Display Mode (/learn) to highlight any problem inside a PDF.',
+      },
+      {
+        step: '03',
+        title: 'Verify Understanding with Quizzes',
+        detail:
+          'Switch to the NCERT Quiz Center after clearing your doubt to confirm you can solve exam-style questions independently.',
+      },
+    ],
+    externalReferences: [
+      {
+        label: 'NCERT Official Portal (ncert.nic.in)',
+        url: 'https://ncert.nic.in/',
+        note: 'Primary textbook and rationalised curriculum reference for Indian school students.',
+      },
+      {
+        label: 'CBSE Academic Portal (cbseacademic.nic.in)',
+        url: 'https://cbseacademic.nic.in/',
+        note: 'Official curriculum documents, sample question papers, and marking schemes.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Is CONAN AI free to use as an AI tutor for students?',
+        answer:
+          'Yes. Every student can test the workspace with 5 guest messages and then use Free Starter forever at ₹0 (8 daily study turns, including 2 Conan Core deep reasoning turns/day, photo uploads, and 5 free NCERT quizzes). Optional one-time UPI passes start at ₹49 for 28 days with zero auto-debit.',
+      },
+      {
+        question: 'Which classes and boards does CONAN AI tutor support?',
+        answer:
+          'CONAN AI supports Classes 6, 7, 8, 9, 10, 11, and 12 across CBSE, ICSE, NCERT, and Indian State Boards, plus conceptual doubt clearing for JEE, NEET, and CUET aspirants.',
+      },
+      {
+        question: 'Can CONAN AI replace school teachers or NCERT textbooks?',
+        answer:
+          'No. CONAN AI is designed as a supplementary study companion to help students clear doubts between classes, practice active recall, and organize revision notes alongside their school teachers and official textbooks.',
+      },
+      {
+        question: 'Does the AI tutor support Hindi and Hinglish doubts?',
+        answer:
+          'Yes. You can ask questions in English, Hindi (Devanagari), or Romanized Hinglish, and CONAN AI replies clearly while keeping standard exam keywords and formulas accurate.',
+      },
+    ],
+    relatedSlugs: ['ai-study-assistant', 'physics-homework-help', 'class-10-cbse-study-resources'],
+  },
+  {
+    slug: 'class-10-cbse-study-resources',
+    navLabel: 'Class 10 CBSE Study Resources',
+    ogType: 'article',
+    seoTitle: 'Class 10 CBSE Study Resources, Notes & AI Assistant | CONAN AI',
+    seoDescription:
+      'Access structured Class 10 CBSE study resources: rationalised 2025–26 NCERT syllabus map, revision notes workflow, marking scheme tips & AI MCQ quizzes.',
+    keywords:
+      'Class 10 CBSE AI study assistant, CBSE Class 10 notes, Class 10 CBSE study resources, NCERT Class 10 chapter list 2025-26, Class 10 Maths Science revision notes, CBSE Class 10 MCQ practice',
+    heroHeading: 'Class 10 CBSE Study Resources, NCERT Notes & Revision Hub',
+    heroSubtitle:
+      'Everything a CBSE Class 10 board student needs in one place: rationalised 2025–26 NCERT chapter coverage across 6 subjects, structured revision note workflows, 1M–5M marking-scheme guidance, and an AI MCQ quiz generator.',
+    metaTag: 'CBSE Class 10 · 2025–26 Rationalised NCERT',
+    ctaLabel: 'Explore Study Resources in Workspace',
+    quickAnswerQuestion: 'What are the best free Class 10 CBSE study resources to focus on before boards?',
+    quickAnswerSummary:
+      'The highest-yield free Class 10 CBSE study resources are the official rationalised NCERT textbooks and Exemplar problems, CBSE sample question papers with official marking schemes, chapter-wise formula and reaction sheets, and active-recall MCQ practice covering Conceptual, Assertion–Reason, and Case-Based formats—all supported inside CONAN AI at ₹0.',
+    introHeading: 'How to Organize Class 10 CBSE Notes & Revision Without Information Overload',
+    introParagraphs: [
+      'CBSE Class 10 board students often drown in dozens of unverified PDFs, outdated chapters that were already deleted in the rationalised NCERT syllabus, and long notes that are impossible to revise the night before an exam. High-scoring board preparation comes from sticking strictly to the current rationalised NCERT chapters, practicing step-marking presentation, and revising crisp chapter summaries repeatedly.',
+      'CONAN AI pairs structured Class 10 CBSE study guidance with interactive AI tools: generate custom chapter-wise NCERT MCQs across 75 rationalised Class 10 chapters (Mathematics, Science, Social Science, English, Hindi, and Computer Applications / AI), convert tough chapters into clean bullet-point revision sheets, solve Physics and Maths numericals step by step, and verify written 3-mark and 5-mark practice answers.',
+    ],
+    keyDefinitionsHeading: 'CBSE Class 10 Board Exam Format & Key Terms',
+    keyDefinitions: [
+      {
+        term: 'Rationalised NCERT Syllabus (2025–26)',
+        definition:
+          'The updated NCERT Class 10 curriculum reflecting official chapter and exercise reductions across Mathematics (14 chapters), Science (13 chapters), Social Science (19 chapters), English (14 units), Hindi (10 units), and Computer/AI (5 units).',
+      },
+      {
+        term: 'CBSE Competency-Based Questions',
+        definition:
+          'Application-oriented board exam items—including 1-mark Assertion–Reason questions and 4-mark Case-Based Study passages—that test conceptual understanding rather than rote memorization.',
+      },
+      {
+        term: 'CBSE Step-Marking Scheme',
+        definition:
+          'The official board evaluation rubric that awards partial marks for stating the governing formula, converting values to SI units, drawing labeled diagrams, and showing intermediate steps—even if a final arithmetic slip occurs.',
+      },
+    ],
+    useCasesHeading: 'Subject-Wise Class 10 CBSE Study Resources on CONAN AI',
+    useCases: [
+      {
+        title: 'Class 10 Mathematics (14 Rationalised Chapters)',
+        detail:
+          'Formula sheets, theorem proofs (BPT, tangent properties), Trigonometry identities, Quadratic Equations, AP, Mensuration, and Statistics step-by-step practice.',
+      },
+      {
+        title: 'Class 10 Science (13 Rationalised Chapters)',
+        detail:
+          'Balanced chemical equations (Ch. 1–4), Life Processes, Control & Coordination, Heredity notes (Ch. 5–8), plus Light sign-convention optics and Electricity circuits (Ch. 9–13).',
+      },
+      {
+        title: 'Class 10 Social Science (History, Geo, Civics, Eco)',
+        detail:
+          'Date-wise Nationalism timelines, Soil & Resources tables, Federalism & Power Sharing comparisons, and 3-mark / 5-mark numbered answer templates across 19 NCERT chapters.',
+      },
+      {
+        title: 'Class 10 AI Quiz Generator & English/Hindi/IT Prep',
+        detail:
+          'Generate instant 5-, 10-, or 15-question CBSE-pattern MCQ quizzes by chapter, revise First Flight & Footprints literature themes, and practice analytical paragraphs or Python/HTML basics.',
+      },
+    ],
+    examplesHeading: 'High-Yield Class 10 Revision Prompts You Can Run Free',
+    examples: [
+      {
+        label: 'CBSE Class 10 Science Notes (Chemistry)',
+        studentPrompt:
+          'Create concise Class 10 CBSE revision notes for Acids, Bases and Salts covering indicators, pH in daily life, and balanced equations for Bleaching Powder, Baking Soda, Washing Soda, and Plaster of Paris.',
+        howConanHelps:
+          'Produces an NCERT-accurate summary table with chemical names, formulas, preparation equations, and key board exam uses—ready for 5-minute revision.',
+      },
+      {
+        label: 'Class 10 Maths Formula & Mistake Checklist',
+        studentPrompt:
+          'List all Class 10 Surface Areas and Volumes formulas (cone, cylinder, sphere, hemisphere, combinations) with the top 4 calculation traps students make in boards.',
+        howConanHelps:
+          'Formats CSA, TSA, and Volume equations in crisp LaTeX and warns about radius vs. diameter confusion, open-top solids, and slant height $l = \\sqrt{r^2 + h^2}$.',
+      },
+      {
+        label: 'Class 10 Social Science 5-Mark Structuring',
+        studentPrompt:
+          'How should I structure a 5-mark CBSE Class 10 History answer on the role of different social groups in the Civil Disobedience Movement?',
+        howConanHelps:
+          'Provides 5 clearly titled NCERT points (Rich Peasants, Poor Peasantry, Business Classes, Industrial Workers, and Women) with concise sub-points aligned to CBSE rubrics.',
+      },
+    ],
+    workflowHeading: 'A Practical 3-Step Class 10 Board Study Plan',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Revise One NCERT Chapter & Core Formulas',
+        detail:
+          'Read the prescribed NCERT chapter first, then ask CONAN AI for a crisp 1-page formula, definition, and exam-trap checklist.',
+      },
+      {
+        step: '02',
+        title: 'Test Yourself with Chapter-Wise AI MCQs',
+        detail:
+          'Open the Quiz Center, select Class 10 and your exact chapter, and attempt a 10-question CBSE-style MCQ quiz (Conceptual, Assertion–Reason, or Case-Based).',
+      },
+      {
+        step: '03',
+        title: 'Check Written 3M & 5M Practice Answers',
+        detail:
+          'Write out 2 long answers on paper, snap a photo or type them into CONAN AI, and review missing NCERT keywords and step-marking checkpoints.',
+      },
+    ],
+    externalReferences: [
+      {
+        label: 'NCERT Class 10 Official Textbooks (ncert.nic.in)',
+        url: 'https://ncert.nic.in/textbook.php',
+        note: 'Download free official Class 10 NCERT chapter PDFs directly from NCERT.',
+      },
+      {
+        label: 'CBSE Class 10 Sample Question Papers & Marking Schemes (cbseacademic.nic.in)',
+        url: 'https://cbseacademic.nic.in/SQP_CLASSX_2025-26.html',
+        note: 'Official CBSE Class 10 sample papers and step-marking guidelines.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Are CONAN AI’s Class 10 CBSE study resources aligned with the rationalised NCERT syllabus?',
+        answer:
+          'Yes. CONAN AI’s Class 10 syllabus map and AI Quiz Generator cover the 75 rationalised NCERT chapters across Mathematics (14), Science (13), Social Science (19), English (14), Hindi (10), and Computer/AI (5). Always cross-check the latest official CBSE circular for your exam year.',
+      },
+      {
+        question: 'Can I generate CBSE Class 10 notes for any chapter for free?',
+        answer:
+          'Yes. You can generate structured text revision notes, formula sheets, balanced reaction tables, and chapter summaries in chat on the Free Starter plan (8 turns/day at ₹0). Downloadable HD Visual Notes PNG exports are available on Conan Plus (₹49 / 28 days) and Conan Pro.',
+      },
+      {
+        question: 'How can I practice Class 10 Assertion–Reason and Case-Based questions?',
+        answer:
+          'You can use CONAN AI’s built-in Class 10 AI Quiz Generator to choose CBSE Board MCQ, Assertion–Reason, Case-Based, or PYQ-style practice by chapter, or ask the chat workspace to create timed practice sets with marking-scheme solutions.',
+      },
+      {
+        question: 'Does CONAN AI cover both Standard and Basic Class 10 Mathematics?',
+        answer:
+          'Yes. Both Basic and Standard Mathematics follow the same 14 NCERT Class 10 chapters—tell CONAN AI whether you want core NCERT foundational problems (Basic) or higher-order Exemplar/application numericals (Standard).',
+      },
+    ],
+    relatedSlugs: ['cbse-class-10-ai', 'physics-homework-help', 'ai-quiz-generator'],
+  },
+  {
+    slug: 'physics-homework-help',
+    navLabel: 'Physics Homework Help',
+    ogType: 'article',
+    seoTitle: 'Physics Homework Help — Step-by-Step AI Solver | CONAN AI',
+    seoDescription:
+      'Get step-by-step Physics homework help for Classes 6–12, CBSE, NCERT & JEE/NEET: numericals, SI unit checks, sign conventions, derivations & circuit diagrams.',
+    keywords:
+      'Physics homework help, AI Physics question solver, Class 10 Light Electricity numericals, Class 11 12 Physics derivations AI, CBSE NCERT Physics doubt solver, step by step Physics solver India',
+    heroHeading: 'Physics Homework Help — Step-by-Step Numericals, Derivations & Concepts',
+    heroSubtitle:
+      'Solve Physics numericals, ray optics sign-convention problems, electric circuits, kinematics, and board derivations with explicit SI unit checks, LaTeX equations, and clear conceptual reasoning.',
+    metaTag: 'Physics · Classes 6–12, CBSE & JEE/NEET Foundation',
+    ctaLabel: 'Ask Your First Physics Question',
+    quickAnswerQuestion: 'How do you solve Physics numericals accurately without losing marks on units or signs?',
+    quickAnswerSummary:
+      'Follow a 5-step method for every Physics numerical: (1) list all given values with symbols and signs, (2) convert every quantity to SI units (m, kg, s, A, V, Ω), (3) state the governing NCERT formula before rearranging, (4) substitute values carefully in clean steps, and (5) verify the final magnitude, sign, and SI unit.',
+    introHeading: 'Why Physics Doubts Feel Hard—and How Structured Step-by-Step Help Fixes Them',
+    introParagraphs: [
+      'Most students lose marks in Physics homework and exams not because they forgot the entire chapter, but because of three specific slips: forgetting to convert km/h to m/s or cm to m, misapplying the New Cartesian Sign Convention in mirrors and lenses, or choosing the wrong kinematics or circuit formula. Bare final-answer keys never show where your reasoning diverged.',
+      'CONAN AI’s Physics homework workflow breaks every problem down like an experienced Indian school Physics teacher. Whether you type a word problem, upload a photo of a circuit or ray diagram, or highlight a numerical inside a PDF worksheet in Tutor Display Mode, CONAN AI lists given quantities, checks SI units, shows every intermediate algebraic line in LaTeX, and explains the physical meaning of the result.',
+    ],
+    keyDefinitionsHeading: 'Essential Physics Principles & Sign Conventions Explained Clearly',
+    keyDefinitions: [
+      {
+        term: 'New Cartesian Sign Convention (Optics)',
+        definition:
+          'The standard NCERT convention for spherical mirrors and lenses: the pole or optical centre is the origin, the object is placed to the left (so object distance u is negative), distances along incident light are positive, and heights above the principal axis are positive.',
+      },
+      {
+        term: 'SI Unit Consistency Check',
+        definition:
+          'Converting all inputs into International System base or derived units (metres, kilograms, seconds, amperes, volts, ohms, newtons, joules) before formula substitution so derived results are dimensionally accurate.',
+      },
+      {
+        term: 'Ohm’s Law & Equivalent Resistance',
+        definition:
+          'At constant temperature, potential difference across a metallic conductor is proportional to current (V = IR). In series, Req = R1 + R2 + ... with identical current; in parallel, 1/Req = 1/R1 + 1/R2 + ... with identical potential difference.',
+      },
+      {
+        term: 'Equations of Uniformly Accelerated Motion',
+        definition:
+          'The three core 1D kinematics equations valid only when acceleration (a) is constant: v = u + at, s = ut + ½at², and v² − u² = 2as.',
+      },
+    ],
+    useCasesHeading: 'Physics Topics Covered Across Classes 6–12 & Competitive Exams',
+    useCases: [
+      {
+        title: 'Mechanics, Kinematics & Laws of Motion (Classes 9 & 11)',
+        detail:
+          'Motion graphs (v–t and s–t), free-body diagrams, friction, momentum conservation, work-energy-power, gravitation, and rotational dynamics.',
+      },
+      {
+        title: 'Light, Ray Optics & Wave Optics (Classes 10 & 12)',
+        detail:
+          'Mirror and lens formula numericals, magnification interpretation, Snell’s law refraction, lens maker’s derivation, prism dispersion, and interference.',
+      },
+      {
+        title: 'Electricity, Circuits & Magnetism (Classes 10 & 12)',
+        detail:
+          'Series-parallel resistor networks, Joule’s heating and electric power (kWh billing), Kirchhoff’s laws, Gauss’s law, solenoids, and electromagnetic induction.',
+      },
+      {
+        title: 'Modern Physics, Thermodynamics & Diagram Checks',
+        detail:
+          'Photoelectric effect, Bohr atomic model, nuclear binding energy, semiconductor diodes, plus checking photos of your handwritten numerical steps or circuit sketches.',
+      },
+    ],
+    examplesHeading: 'Real Physics Homework Problems Solved Step by Step',
+    examples: [
+      {
+        label: 'Class 10 Physics — Electricity Series-Parallel Circuit',
+        studentPrompt:
+          'Two resistors of 6 Ω and 3 Ω are connected in parallel, and this combination is connected in series with a 2 Ω resistor across a 12 V battery. Find total resistance and total current.',
+        howConanHelps:
+          'Computes parallel branch first ($1/R_p = 1/6 + 1/3 \\Rightarrow R_p = 2\\,\\Omega$), adds the series resistor ($R_{\\text{eq}} = 2 + 2 = 4\\,\\Omega$), applies $I = V/R_{\\text{eq}} = 12/4 = 3\\text{ A}$, and shows how current splits across the 6 Ω and 3 Ω branches.',
+      },
+      {
+        label: 'Class 10 Physics — Concave Mirror Sign Convention',
+        studentPrompt:
+          'Where should an object be placed in front of a concave mirror of focal length 20 cm to obtain a real image twice the size of the object?',
+        howConanHelps:
+          'Identifies $f = -20\\text{ cm}$ and real inverted magnification $m = -2 = -v/u \\Rightarrow v = 2u$, substitutes into $1/v + 1/u = 1/f$ to get $u = -30\\text{ cm}$ (between F and C), and double-checks the ray-diagram position.',
+      },
+      {
+        label: 'Class 11/12 Physics — Projectile Motion & Formula Trap',
+        studentPrompt:
+          'A ball is projected at 20 m/s at 30° above the horizontal (take g = 10 m/s²). Find time of flight, maximum height, and horizontal range.',
+        howConanHelps:
+          'Resolves $u_x = 20\\cos 30^\\circ$ and $u_y = 20\\sin 30^\\circ = 10\\text{ m/s}$, calculates $T = 2u_y/g = 2\\text{ s}$, $H = u_y^2/(2g) = 5\\text{ m}$, and $R = u_x T = 20\\sqrt{3}\\text{ m} \\approx 34.64\\text{ m}$ with clear SI units.',
+      },
+    ],
+    workflowHeading: 'How to Get Accurate Physics Homework Help in 3 Steps',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Type, Snap a Photo, or Highlight a PDF Numerical',
+        detail:
+          'Share the exact question text, upload a crisp photo of the textbook diagram/circuit, or highlight the numerical inside a PDF in Tutor Display Mode.',
+      },
+      {
+        step: '02',
+        title: 'Inspect Given Data, SI Units & Formula Choice',
+        detail:
+          'Review why the governing formula applies and check sign conventions or vector directions—share your own working if you want CONAN AI to find where your calculation went off track.',
+      },
+      {
+        step: '03',
+        title: 'Solve One Practice Variation Independently',
+        detail:
+          'Ask CONAN AI for a fresh numerical with changed values (for example, switching concave mirror to convex lens) so you lock in the method before exams.',
+      },
+    ],
+    externalReferences: [
+      {
+        label: 'NCERT Physics & Science Textbooks (ncert.nic.in)',
+        url: 'https://ncert.nic.in/textbook.php',
+        note: 'Official NCERT standard sign conventions, physical constants, and chapter exercises.',
+      },
+      {
+        label: 'NCERT Exemplar Problems for Classes 9–12 (ncert.nic.in)',
+        url: 'https://ncert.nic.in/exemplar-problems.php',
+        note: 'Higher-order conceptual MCQs and multi-step Physics numericals.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Can CONAN AI solve Physics numericals from photos of circuits or ray diagrams?',
+        answer:
+          'Yes. You can upload or paste clear photos of textbook Physics problems, resistor circuits, or handwritten attempts directly in chat—or upload a PDF worksheet into Tutor Display Mode (/learn) to select and solve individual questions.',
+      },
+      {
+        question: 'Does CONAN AI follow CBSE & NCERT sign conventions for Light and Optics?',
+        answer:
+          'Yes. When your class is set to CBSE/NCERT (such as Class 10 or Class 12), CONAN AI explicitly states and applies the New Cartesian Sign Convention ($u < 0$, focal length signs for concave vs. convex mirrors and lenses) and verifies magnification signs.',
+      },
+      {
+        question: 'Can CONAN AI help with both school Physics homework and JEE/NEET foundation problems?',
+        answer:
+          'Yes. You can switch between school board presentation (step-marking derivations and 2M–5M answers) and Competitive exam problem-solving (conceptual traps, FBD analysis, and multi-concept numericals).',
+      },
+      {
+        question: 'Is Physics homework help available on the free plan?',
+        answer:
+          'Yes. Every student gets 8 free study turns per day on Free Starter (₹0 forever, including 2 Conan Core deep reasoning turns for multi-step Physics derivations) with no credit card required.',
+      },
+    ],
+    relatedSlugs: ['ai-homework-helper', 'class-10-cbse-study-resources', 'ai-pdf-question-solver'],
+  },
+  {
+    slug: 'ai-pdf-question-solver',
+    navLabel: 'AI PDF Question Solver',
+    ogType: 'article',
+    seoTitle: 'AI PDF Question Solver — Upload PDFs & Solve Step by Step | CONAN AI',
+    seoDescription:
+      'Upload NCERT PDFs, worksheets, or sample papers to CONAN AI’s PDF question solver. Highlight any question for step-by-step LaTeX solutions, mind maps & voice.',
+    keywords:
+      'AI PDF question solver, AI question solver, upload PDF and solve questions AI, NCERT PDF doubt solver, PDF homework solver for students India, Tutor Display Mode PDF AI',
+    heroHeading: 'AI PDF Question Solver — Upload, Highlight & Understand Any Question',
+    heroSubtitle:
+      'Stop retyping long word problems, equations, or diagrams from NCERT PDFs and school worksheets. Open your PDF in CONAN AI’s Tutor Display Mode to select any question region and get step-by-step solutions, interactive mind-map flowcharts, and voice explanations.',
+    metaTag: 'Direct PDF Upload · Region Select · Tutor Display Mode',
+    ctaLabel: 'Try PDF Question Solver Free',
+    quickAnswerQuestion: 'How does an AI PDF question solver work on CONAN AI?',
+    quickAnswerSummary:
+      'On CONAN AI, you can upload an NCERT chapter PDF, sample paper, or worksheet directly into Tutor Display Mode (/learn), draw a selection box around the exact question or diagram you want solved, and receive a step-by-step explanation with visual flowchart steps and voice narration—or paste a PDF page screenshot directly into chat.',
+    introHeading: 'Built for How Indian Students Actually Study From PDFs',
+    introParagraphs: [
+      'From official NCERT chapter PDFs and CBSE sample question papers to coaching assignment sheets and teacher-shared holiday homework, most school study material arrives as a PDF. Retyping trigonometry fractions, chemical equations, physics circuits, or comprehension passages into a chat box wastes time and introduces typos.',
+      'CONAN AI solves this in two complementary ways: open Tutor Display Mode (/learn) to load your PDF directly in the browser, zoom to any page, and drag a highlight box over a single question for a visual mind-map and spoken explanation; or paste a quick screenshot (Ctrl+V / photo upload) of any PDF page directly into the main AI chat workspace for fast LaTeX step-by-step solving.',
+    ],
+    keyDefinitionsHeading: 'Two Ways to Solve PDF Questions Inside CONAN AI',
+    keyDefinitions: [
+      {
+        term: 'Direct PDF Region Selection (Tutor Display Mode)',
+        definition:
+          'Loading a PDF document inside /learn, navigating to the exact page, and cropping just one question, graph, or diagram so the AI focuses 100% on that problem without distraction from surrounding text.',
+      },
+      {
+        term: 'Interactive Mind-Map Flowchart Breakdown',
+        definition:
+          'Tutor Display Mode’s visual teaching board that organizes a PDF question into structured concept nodes—Given Data, Key Concept, Step-by-Step Solution, and Final Check—paired with synced tutor narration.',
+      },
+      {
+        term: 'Chat Screenshot & Text-Note Solving',
+        definition:
+          'Pasting a cropped PDF page screenshot (JPG, PNG, WebP) or attaching TXT/MD/CSV study excerpts inside the main CONAN AI chat for persistent searchable threads and follow-up doubts.',
+      },
+    ],
+    useCasesHeading: 'Best Ways Students Use the AI PDF Question Solver',
+    useCases: [
+      {
+        title: 'NCERT Back-Exercise & Exemplar PDFs',
+        detail:
+          'Load official NCERT chapter PDFs, highlight stuck exercise questions or Assertion–Reason items, and walk through every formula and NCERT justification step by step.',
+      },
+      {
+        title: 'CBSE Sample Papers & Previous-Year Papers',
+        detail:
+          'Work through multi-part 3-mark, 4-mark Case-Based, and 5-mark board sample paper PDFs without retyping lengthy passages or data tables.',
+      },
+      {
+        title: 'Diagrams, Graphs & Circuit Worksheets',
+        detail:
+          'Select ray optics diagrams, resistor networks, velocity–time graphs, or geometry figures directly from a PDF so visual details are preserved accurately.',
+      },
+      {
+        title: 'Voice Narration & Bilingual Follow-Ups',
+        detail:
+          'Listen to step-by-step explanations while viewing the flowchart board, then ask follow-up questions in English, Hindi, or Hinglish if any step needs more clarity.',
+      },
+    ],
+    examplesHeading: 'Real PDF Solving Scenarios on CONAN AI',
+    examples: [
+      {
+        label: 'CBSE Class 10 Sample Paper Case-Study PDF',
+        studentPrompt:
+          '[Highlighted 4-mark Case-Based passage from CBSE Sample Paper PDF] Solve sub-parts (i), (ii), and (iii) step by step following the CBSE marking scheme.',
+        howConanHelps:
+          'Reads the case passage and accompanying figure directly from your selected PDF region, answers each sub-part cleanly with formula statements, and highlights where partial marks are awarded.',
+      },
+      {
+        label: 'NCERT Class 12 Maths Integration Exercise PDF',
+        studentPrompt:
+          '[Selected Exercise 7.4 Q12 from NCERT PDF] Explain which substitution works here and solve the integral step by step without skipping algebra.',
+        howConanHelps:
+          'Identifies the quadratic form under the square root, completes the square cleanly, cites the standard integral identity, and shows every line clearly.',
+      },
+      {
+        label: 'Coaching Physics Assignment PDF',
+        studentPrompt:
+          '[Selected circuit diagram + numerical from worksheet PDF] Simplify this resistor network step by step and explain which resistors are in parallel.',
+        howConanHelps:
+          'Traces equipotential nodes on the circuit, collapses parallel pairs first, computes equivalent resistance and branch currents, and checks SI units.',
+      },
+    ],
+    workflowHeading: 'How to Solve Questions From a PDF in 3 Quick Steps',
+    workflowSteps: [
+      {
+        step: '01',
+        title: 'Upload Your PDF in Tutor Display Mode',
+        detail:
+          'Open Tutor Display Mode (/learn) or launch the main chat workspace, then upload your NCERT chapter PDF, sample paper, or assignment sheet.',
+      },
+      {
+        step: '02',
+        title: 'Select the Exact Question or Diagram',
+        detail:
+          'Scroll to the page and drag a clean selection box around the single question (including any figure or options) so the solver reads every symbol accurately.',
+      },
+      {
+        step: '03',
+        title: 'Study the Step-by-Step Solution & Ask Follow-Ups',
+        detail:
+          'Review the structured LaTeX steps, visual mind-map nodes, or voice explanation—and ask follow-up questions until you can solve a similar problem solo.',
+      },
+    ],
+    externalReferences: [
+      {
+        label: 'Official NCERT Free PDF Textbooks (ncert.nic.in)',
+        url: 'https://ncert.nic.in/textbook.php',
+        note: 'Source official NCERT chapter PDFs for Classes 6–12 to study alongside CONAN AI.',
+      },
+      {
+        label: 'CBSE Academic Sample Paper PDFs (cbseacademic.nic.in)',
+        url: 'https://cbseacademic.nic.in/',
+        note: 'Download official board sample papers and practice questions.',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Can I upload a PDF directly to CONAN AI to solve questions?',
+        answer:
+          'Yes. In CONAN AI’s Tutor Display Mode (/learn), you can upload a PDF directly, navigate to any page, and highlight a specific question or diagram to get a step-by-step explanation, interactive mind-map flowchart, and voice narration. In the main chat workspace, you can also upload or Ctrl+V paste cropped PDF page screenshots and text files.',
+      },
+      {
+        question: 'Does the AI PDF question solver read math equations, fractions, and diagrams?',
+        answer:
+          'Yes. Selecting a clear, zoomed-in region of a PDF question preserves superscripts, square roots, chemical formulas, graphs, and circuit diagrams much more reliably than plain text copy-paste.',
+      },
+      {
+        question: 'Is the AI PDF question solver free for students?',
+        answer:
+          'Yes. You can try CONAN AI free at ₹0 with no credit card required (5 instant guest messages plus 8 daily study turns on Free Starter). Students who need higher daily volume before exams can opt for one-time UPI passes starting at ₹49 for 28 days.',
+      },
+      {
+        question: 'Are my uploaded study PDFs made public or indexed by Google?',
+        answer:
+          'No. Uploaded study materials and private chat workspaces are kept private to your session/account under India DPDP Act 2023 aligned practices and are never published or indexed by search engines.',
+      },
+    ],
+    relatedSlugs: ['ai-pdf-solver', 'physics-homework-help', 'ai-homework-helper'],
   },
 ];
 

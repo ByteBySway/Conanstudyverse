@@ -21,7 +21,7 @@ export function ConanSiteFooter({
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-3">
             <a
               href="/"
               onClick={(e) => {
@@ -34,9 +34,9 @@ export function ConanSiteFooter({
               <span>CONAN AI</span>
             </a>
             <p className="mt-3 max-w-sm text-sm leading-6 text-slate-400">
-              An Indian-first AI assistant and study companion built by{' '}
-              {SITE_LEGAL_CONFIG.legalEntityName} for students, developers, creators, and everyday
-              learners.
+              An Indian educational AI assistant and study companion built by{' '}
+              {SITE_LEGAL_CONFIG.legalEntityName} for students (Classes 6–12), educators, and
+              competitive exam aspirants.
             </p>
             <p className="mt-4 text-xs text-slate-400">
               Support &amp; Grievance Desk:{' '}
@@ -52,230 +52,81 @@ export function ConanSiteFooter({
           {/* AI Study Tools Links */}
           <div className="lg:col-span-3">
             <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
-              AI Tools &amp; Guides
+              AI Study Tools
             </h3>
             <ul className="mt-4 space-y-2.5">
-              <li>
-                <a
-                  href="/best-ai-for-education"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('best-ai-for-education');
-                  }}
-                  className={linkClass}
-                >
-                  Best AI for Education
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-quiz-generator"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-quiz-generator');
-                  }}
-                  className={linkClass}
-                >
-                  AI Quiz Generator (NCERT)
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-tutor-online"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-tutor-online');
-                  }}
-                  className={linkClass}
-                >
-                  Free AI Tutor Online
-                </a>
-              </li>
+              {(
+                [
+                  { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
+                  { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
+                  { view: 'ai-tutor-for-students' as PublicPageView, label: 'AI Tutor for Students' },
+                  { view: 'physics-homework-help' as PublicPageView, label: 'Physics Homework Help' },
+                  { view: 'ai-pdf-question-solver' as PublicPageView, label: 'AI PDF Question Solver' },
+                  { view: 'ai-quiz-generator' as PublicPageView, label: 'AI Quiz Generator (NCERT)' },
+                  { view: 'free-ai-chatbot' as PublicPageView, label: 'Free AI Chatbot' },
+                  { view: 'best-ai-for-education' as PublicPageView, label: 'AI for Education' },
+                  { view: 'cbse-answer-evaluator' as PublicPageView, label: 'CBSE Answer Evaluator' },
+                  { view: 'ai-for-developers' as PublicPageView, label: 'AI for Developers' },
+                ] as const
+              ).map((item) => (
+                <li key={item.view}>
+                  <a
+                    href={`/${item.view}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigatePage(item.view);
+                    }}
+                    className={linkClass}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
               <li>
                 <a href="/learn" className={linkClass}>
-                  Tutor Display Mode
+                  Tutor Display Mode (PDF)
                 </a>
               </li>
-              <li>
-                <a
-                  href="/ai-chat"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-chat');
-                  }}
-                  className={linkClass}
-                >
-                  AI Chat Online
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-for-students"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-for-students');
-                  }}
-                  className={linkClass}
-                >
-                  AI for Students
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-for-developers"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-for-developers');
-                  }}
-                  className={linkClass}
-                >
-                  AI for Developers
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-study-assistant"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-study-assistant');
-                  }}
-                  className={linkClass}
-                >
-                  AI Study Assistant
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/free-ai-chatbot"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('free-ai-chatbot');
-                  }}
-                  className={linkClass}
-                >
-                  Free AI Chatbot
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-homework-helper"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-homework-helper');
-                  }}
-                  className={linkClass}
-                >
-                  AI Homework Helper
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/cbse-class-10-ai"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('cbse-class-10-ai');
-                  }}
-                  className={linkClass}
-                >
-                  CBSE Class 10 AI Tutor
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ai-pdf-solver"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ai-pdf-solver');
-                  }}
-                  className={linkClass}
-                >
-                  AI PDF &amp; Notes Solver
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/cbse-answer-evaluator"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('cbse-answer-evaluator');
-                  }}
-                  className={linkClass}
-                >
-                  CBSE Answer Evaluator
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/ncert-study-assistant"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('ncert-study-assistant');
-                  }}
-                  className={linkClass}
-                >
-                  NCERT Study Assistant
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/board-exam-preparation"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('board-exam-preparation');
-                  }}
-                  className={linkClass}
-                >
-                  Board Exam Preparation
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/cbse-ai-tutor"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('cbse-ai-tutor');
-                  }}
-                  className={linkClass}
-                >
-                  CBSE &amp; NCERT AI Tutor
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/class-9-cbse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('class-9-cbse');
-                  }}
-                  className={linkClass}
-                >
-                  Class 9 CBSE Guide
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/class-10-cbse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('class-10-cbse');
-                  }}
-                  className={linkClass}
-                >
-                  Class 10 CBSE Guide
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/class-12-cbse"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('class-12-cbse');
-                  }}
-                  className={linkClass}
-                >
-                  Class 12 CBSE Guide
-                </a>
-              </li>
+            </ul>
+          </div>
+
+          {/* Class-Wise & Study Resources */}
+          <div className="lg:col-span-2">
+            <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
+              CBSE &amp; NCERT Guides
+            </h3>
+            <ul className="mt-4 space-y-2.5">
+              {(
+                [
+                  {
+                    view: 'class-10-cbse-study-resources' as PublicPageView,
+                    label: 'Class 10 Study Resources',
+                  },
+                  { view: 'cbse-ai-tutor' as PublicPageView, label: 'CBSE Classes 6–12 Hub' },
+                  { view: 'ncert-study-assistant' as PublicPageView, label: 'NCERT Study Assistant' },
+                  { view: 'board-exam-preparation' as PublicPageView, label: 'Board Exam Preparation' },
+                  { view: 'class-12-cbse' as PublicPageView, label: 'Class 12 CBSE Guide' },
+                  { view: 'class-11-cbse' as PublicPageView, label: 'Class 11 CBSE Guide' },
+                  { view: 'class-10-cbse' as PublicPageView, label: 'Class 10 CBSE Guide' },
+                  { view: 'class-9-cbse' as PublicPageView, label: 'Class 9 CBSE Guide' },
+                  { view: 'class-8-cbse' as PublicPageView, label: 'Class 8 CBSE Guide' },
+                  { view: 'class-7-cbse' as PublicPageView, label: 'Class 7 CBSE Guide' },
+                  { view: 'class-6-cbse' as PublicPageView, label: 'Class 6 CBSE Guide' },
+                ] as const
+              ).map((item) => (
+                <li key={item.view}>
+                  <a
+                    href={`/${item.view}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigatePage(item.view);
+                    }}
+                    className={linkClass}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -373,7 +224,7 @@ export function ConanSiteFooter({
           </div>
 
           {/* Student Safety Commitment */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <h3 className="text-xs font-semibold tracking-wider text-slate-200 uppercase">
               Student Safety Standards
             </h3>
@@ -444,7 +295,7 @@ export function ConanVisionFooter({
             </h2>
 
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-300 sm:text-base">
-              Ask your first question by text, voice, or photo.
+              Ask your first question by text, voice, photo, or PDF — free to start.
             </p>
 
             <div className="mt-9 flex flex-wrap justify-center gap-3">
@@ -453,8 +304,18 @@ export function ConanVisionFooter({
                 onClick={onOpenWorkspace}
                 className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-white px-6 py-2.5 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
               >
-                Open CONAN AI
+                Try CONAN AI Free
               </button>
+              <a
+                href="/class-10-cbse-study-resources"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('class-10-cbse-study-resources');
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+              >
+                Explore Study Resources
+              </a>
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
