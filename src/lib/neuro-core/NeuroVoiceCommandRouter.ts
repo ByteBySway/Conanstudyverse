@@ -9,6 +9,9 @@ export type VoiceCommandIntent =
   | 'stop_speech'
   | 'stop_session'
   | 'repeat'
+  | 'mode_guide'
+  | 'mode_dry_run'
+  | 'mode_live'
   | 'general';
 
 export interface ParsedVoiceCommand {
@@ -23,6 +26,9 @@ export interface ParsedVoiceCommand {
 }
 
 const WAKE_WORD_PREFIX_RE = /^(?:hey\s+|ok\s+|okay\s+|hi\s+|sun\s+|suno\s+)?conan(?:\s+neuro)?[,:\s-]*/i;
+const MODE_DRY_RUN_RE = /\b(dry[\s-]?run(?:\s+mode)?|preview\s+mode|safe\s+mode|plan\s+only)\b/i;
+const MODE_GUIDE_RE = /\b(guide\s+mode|teacher\s+mode|explain\s+only)\b/i;
+const MODE_LIVE_RE = /\b(live\s+mode|duplex\s+mode|switch\s+to\s+live)\b/i;
 const STOP_SESSION_RE = /\b(stop session|end session|stop sharing|turn off|band karo|session band)\b/i;
 const STOP_SPEECH_RE = /^(?:stop|wait|pause|hold on|quiet|silence|ruk|ruko|chup)(?:\s+now|\s+please|\s+talking)?[.!?]*$/i;
 const REPEAT_RE = /\b(repeat|say that again|again please|dobara|phir se|fir se|repeat that)\b/i;
@@ -73,6 +79,45 @@ export function parseVoiceCommand(
       wakeWordDetected,
       intent: 'stop_speech',
       actionLabel: 'Interrupt',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (MODE_DRY_RUN_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'mode_dry_run',
+      actionLabel: 'Dry-Run Mode',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (MODE_GUIDE_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'mode_guide',
+      actionLabel: 'Guide Mode',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (MODE_LIVE_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'mode_live',
+      actionLabel: 'Live Mode',
       shouldCaptureFreshFrame: false,
       enrichedPrompt: cleanedCommand,
       ts: now,

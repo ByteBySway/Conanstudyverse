@@ -19,6 +19,36 @@ export type NeuroAgentState =
   | 'INTERRUPTED'
   | 'ERROR';
 
+export type NeuroOperationMode = 'guide' | 'dry_run' | 'live';
+
+export type LivePlanStepStatus = 'pending' | 'preview' | 'active' | 'done' | 'cancelled';
+
+export interface LivePlanStep {
+  stepNumber: number;
+  title: string;
+  voiceDirective: string;
+  status: LivePlanStepStatus;
+}
+
+export interface LivePlanExecution {
+  id: string;
+  goal: string;
+  rawCommand: string;
+  outboundPrompt: string;
+  intentLabel: string;
+  decisionReason: string;
+  confidence: number;
+  visualKind: string;
+  mode: NeuroOperationMode;
+  awaitingApproval: boolean;
+  requiresConfirmation: boolean;
+  hasFreshFrame: boolean;
+  steps: LivePlanStep[];
+  createdAt: number;
+  startedAt?: number;
+  completedAt?: number;
+}
+
 export type LiveLanguageCode = 'hinglish' | 'en-IN' | 'hi-IN';
 
 export type AnnotationShapeType =

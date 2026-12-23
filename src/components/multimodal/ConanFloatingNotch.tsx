@@ -1,15 +1,16 @@
 import {
   AlertCircle,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Command,
+  Compass,
   Eye,
   EyeOff,
   GripVertical,
   Hand,
-  History,
-  Layers,
   Loader2,
   Mic,
   MicOff,
@@ -17,13 +18,13 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  Radio,
   Send,
   ShieldCheck,
   Sparkles,
   Square,
   Trash2,
-  Wifi,
-  WifiOff,
+  X,
 } from 'lucide-react';
 import {
   useEffect,
@@ -36,7 +37,9 @@ import {
 import type { LiveSessionSnapshot } from '../../lib/multimodal/SessionStateManager';
 import type {
   CompletedExplanationRecord,
+  LivePlanExecution,
   NeuroAgentState,
+  NeuroOperationMode,
   OverlayState,
 } from '../../lib/multimodal/types';
 import type {
@@ -48,7 +51,7 @@ import { ConanLogoMark } from '../ConanLogoMark';
 import { AnnotationOverlayCanvas } from './AnnotationOverlayCanvas';
 import { LiveDiagramCard } from './LiveDiagramCard';
 
-type NotchTab = 'live' | 'preview' | 'visuals' | 'history';
+export type NotchTab = 'live' | 'preview' | 'visuals' | 'system';
 
 interface ConanFloatingNotchProps {
   snapshot: LiveSessionSnapshot;
@@ -69,6 +72,8 @@ interface ConanFloatingNotchProps {
   onExpandedChange: (expanded: boolean) => void;
   onTabChange: (tab: NotchTab) => void;
   onPositionChange: (pos: NotchPositionOffset) => void;
+  onModeChange: (mode: NeuroOperationMode) => void;
+  onOpenPalette: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
   onRequestMic: () => void;
@@ -79,6 +84,8 @@ interface ConanFloatingNotchProps {
   onClearAnnotations: () => void;
   onDismissDiagram: () => void;
   onSendCommand: (text: string) => void;
+  onApprovePlan: () => void;
+  onCancelPlan: () => void;
   onReplayRecord: (record: CompletedExplanationRecord) => void;
   onOpenSavedSession: (session: SavedNeuroLiveSession) => void;
   onStepSavedSession: (delta: number) => void;
@@ -87,13 +94,39 @@ interface ConanFloatingNotchProps {
   onUpdatePrivacy: (patch: Partial<NeuroPrivacyPreferences>) => void;
 }
 
-const QUICK_COMMANDS = [
-  'Explain this',
-  'Solve this question',
-  'Summarize this page',
-  'Highlight the important section',
-  'Create a diagram',
-  'Repeat that',
+const QUICK_COMMANDS: Array<{ label: string; command: string }> = [
+  { label: 'Explain', command: 'Explain this' },
+  { label: 'Solve', command: 'Solve this question' },
+  { label: 'Summarize', command: 'Summarize this page' },
+  { label: 'Highlight', command: 'Highlight the important section' },
+  { label: 'Diagram', command: 'Create a diagram' },
+  { label: 'Repeat', command: 'Repeat that' },
+];
+
+export const FREEFALL_MODES: Array<{
+  id: NeuroOperationMode;
+  label: string;
+  shortDesc: string;
+  icon: typeof Compass;
+}> = [
+  {
+    id: 'guide',
+    label: 'Guide',
+    shortDesc: 'Points, highlights, and explains without rushing ahead.',
+    icon: Compass,
+  },
+  {
+    id: 'dry_run',
+    label: 'Dry-Run',
+    shortDesc: 'Builds and previews every step before running it live.',
+    icon: Eye,
+  },
+  {
+    id: 'live',
+    label: 'Live',
+    shortDesc: 'Full-duplex voice & continuous background screen vision.',
+    icon: Radio,
+  },
 ];
 
 function getAgentMeta(state: NeuroAgentState): {
@@ -163,7 +196,7 @@ function formatClock(ts: number): string {
   }
 }
 
-function MicLevelBars({
+function MicLevelRibbon({
   level,
   active,
   barClass,
@@ -174,16 +207,15 @@ function MicLevelBars({
   barClass: string;
   speaking: boolean;
 }) {
-  // Strictly derived from real RMS mic level (or subtle static bar heights when speaking/idle)
   const clamped = Math.max(0, Math.min(1, level));
-  const weights = [0.45, 0.9, 1.0, 0.72, 0.5];
+  const weights = [0.42, 0.78, 1.0, 0.85, 0.56];
   return (
     <span className="inline-flex h-4 items-center gap-[2px]" aria-hidden="true">
       {weights.map((w, idx) => {
         const scale = speaking
-          ? Math.max(0.28, Math.min(1, 0.35 + ((idx + 1) % 3) * 0.25))
+          ? Math.max(0.26, Math.min(1, 0.34 + ((idx + 1) % 3) * 0.24))
           : active
-            ? Math.max(0.18, Math.min(1, 0.16 + clamped * w * 1.15))
+            ? Math.max(0.18, Math.min(1, 0.16 + clamped * w * 1.2))
             : 0.18;
         return (
           <span
@@ -199,6 +231,101 @@ function MicLevelBars({
         );
       })}
     </span>
+  );
+}
+
+export function LivePlanFeedCard({
+  plan,
+  onApprove,
+  onCancel,
+}: {
+  plan: LivePlanExecution;
+  onApprove: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            {plan.intentLabel} · {Math.round(plan.confidence * 100)}% match ·{' '}
+            {plan.awaitingApproval
+              ? 'Dry-Run preview'
+              : plan.completedAt
+                ? 'Finished'
+                : 'Executing'}
+          </p>
+          <p className="mt-0.5 truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+            {plan.goal}
+          </p>
+        </div>
+        {plan.awaitingApproval && (
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Discard planned steps"
+            className="rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
+      <ol className="space-y-1.5">
+        {plan.steps.map((step) => {
+          const isDone = step.status === 'done';
+          const isActive = step.status === 'active';
+          const isCancelled = step.status === 'cancelled';
+          return (
+            <li
+              key={step.stepNumber}
+              className={`flex items-start gap-2 rounded-lg px-2 py-1.5 text-[11px] transition-colors ${
+                isActive
+                  ? 'bg-blue-500/10 text-zinc-900 dark:text-zinc-100'
+                  : isCancelled
+                    ? 'text-zinc-400 line-through'
+                    : 'text-zinc-700 dark:text-zinc-300'
+              }`}
+            >
+              <span
+                className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums ${
+                  isDone
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                    : isActive
+                      ? 'bg-blue-600 text-white'
+                      : isCancelled
+                        ? 'bg-zinc-200 text-zinc-500 dark:bg-zinc-800'
+                        : 'bg-zinc-200/80 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                {isDone ? <Check className="h-2.5 w-2.5" /> : step.stepNumber}
+              </span>
+              <span className="min-w-0 flex-1 leading-snug">{step.title}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {plan.awaitingApproval && (
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-zinc-200 px-3 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onApprove}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-500"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            Run Plan
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -221,6 +348,8 @@ export function ConanFloatingNotch({
   onExpandedChange,
   onTabChange,
   onPositionChange,
+  onModeChange,
+  onOpenPalette,
   onTogglePause,
   onToggleMute,
   onRequestMic,
@@ -231,6 +360,8 @@ export function ConanFloatingNotch({
   onClearAnnotations,
   onDismissDiagram,
   onSendCommand,
+  onApprovePlan,
+  onCancelPlan,
   onReplayRecord,
   onOpenSavedSession,
   onStepSavedSession,
@@ -239,7 +370,7 @@ export function ConanFloatingNotch({
   onUpdatePrivacy,
 }: ConanFloatingNotchProps) {
   const [commandText, setCommandText] = useState('');
-  const [previewSize, setPreviewSize] = useState({ width: 384, height: 216 });
+  const [previewSize, setPreviewSize] = useState({ width: 420, height: 236 });
   const previewBoxRef = useRef<HTMLDivElement | null>(null);
   const dragOriginRef = useRef<{
     pointerX: number;
@@ -249,9 +380,11 @@ export function ConanFloatingNotch({
   } | null>(null);
 
   const meta = getAgentMeta(snapshot.agentState);
-  const isConnected = snapshot.connectionState === 'live' || snapshot.connectionState === 'paused';
+  const activeModeMeta =
+    FREEFALL_MODES.find((m) => m.id === snapshot.operationMode) ?? FREEFALL_MODES[2];
   const isConnecting =
     snapshot.connectionState === 'connecting' || snapshot.connectionState === 'reconnecting';
+  const isConnected = snapshot.connectionState === 'live' || snapshot.connectionState === 'paused';
   const canInterrupt =
     snapshot.agentState === 'SPEAKING' ||
     snapshot.agentState === 'THINKING' ||
@@ -288,8 +421,14 @@ export function ConanFloatingNotch({
     if (!origin) return;
     const maxOffsetX = Math.max(120, Math.round(window.innerWidth * 0.36));
     const maxOffsetY = Math.max(120, Math.round(window.innerHeight * 0.55));
-    const nextX = Math.max(-maxOffsetX, Math.min(maxOffsetX, origin.startX + (e.clientX - origin.pointerX)));
-    const nextY = Math.max(-8, Math.min(maxOffsetY, origin.startY + (e.clientY - origin.pointerY)));
+    const nextX = Math.max(
+      -maxOffsetX,
+      Math.min(maxOffsetX, origin.startX + (e.clientX - origin.pointerX)),
+    );
+    const nextY = Math.max(
+      -8,
+      Math.min(maxOffsetY, origin.startY + (e.clientY - origin.pointerY)),
+    );
     onPositionChange({ x: Math.round(nextX), y: Math.round(nextY) });
   };
 
@@ -309,18 +448,6 @@ export function ConanFloatingNotch({
     onSendCommand(clean);
   };
 
-  const connectionLabel = isConnecting
-    ? snapshot.connectionState === 'reconnecting'
-      ? 'Reconnecting'
-      : 'Connecting'
-    : snapshot.connectionState === 'paused'
-      ? 'Paused'
-      : snapshot.connectionState === 'live'
-        ? 'Connected'
-        : snapshot.connectionState === 'error'
-          ? 'Error'
-          : 'Offline';
-
   return (
     <div
       className="pointer-events-none fixed inset-x-0 top-3 z-40 flex flex-col items-center px-3"
@@ -328,13 +455,15 @@ export function ConanFloatingNotch({
         transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
       }}
     >
-      {/* Compact Pill-Shaped Floating Notch */}
+      {/* Freefall-Inspired Compact Companion Bar */}
       <div
         role="region"
-        aria-label="CONAN NEURO floating assistant notch"
-        className={`pointer-events-auto flex h-12 max-w-full items-center gap-2 rounded-full border bg-white/95 px-2.5 shadow-[0_14px_40px_rgba(0,0,0,0.22)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 dark:bg-[#0B0D14]/95 dark:shadow-[0_16px_46px_rgba(0,0,0,0.62)] ${meta.ringClass}`}
+        aria-label="CONAN NEURO floating companion bar"
+        className={`pointer-events-auto flex h-12 max-w-full items-center gap-1.5 rounded-2xl border bg-white/95 px-2 shadow-[0_14px_40px_rgba(0,0,0,0.18)] backdrop-blur-md transition-[border-color,box-shadow] duration-200 dark:bg-[#0C0D12]/95 dark:shadow-[0_16px_46px_rgba(0,0,0,0.68)] ${
+          snapshot.escArmCount === 1 ? 'border-amber-500/75' : meta.ringClass
+        }`}
       >
-        {/* Drag Handle + CONAN AI Logo */}
+        {/* Drag Handle + CONAN Logo */}
         <button
           type="button"
           onPointerDown={handleDragStart}
@@ -342,61 +471,69 @@ export function ConanFloatingNotch({
           onPointerUp={handleDragEnd}
           onPointerCancel={handleDragEnd}
           onDoubleClick={() => onPositionChange({ x: 0, y: 0 })}
-          title="Drag to reposition · Double-click to center"
-          aria-label="Drag CONAN notch to reposition"
-          className="flex h-8 shrink-0 cursor-grab items-center gap-1.5 rounded-full pr-1 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          title="Drag to move · Double-click to center"
+          aria-label="Drag CONAN companion bar"
+          className="flex h-8 shrink-0 cursor-grab items-center gap-1 rounded-xl pr-1 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <GripVertical className="h-3.5 w-3.5 text-zinc-400" />
-          <ConanLogoMark className="h-7 w-7" framed={false} />
+          <ConanLogoMark className="h-6.5 w-6.5" framed={false} />
         </button>
 
-        {/* Live Backend Agent State Indicator */}
-        <div className="flex min-w-0 items-center gap-2 px-1">
-          <span className={`inline-flex shrink-0 items-center ${meta.textClass}`}>
-            {snapshot.agentState === 'THINKING' || isConnecting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
-            ) : snapshot.agentState === 'WORKING' ? (
-              <Sparkles className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none" />
-            ) : snapshot.agentState === 'ERROR' ? (
-              <AlertCircle className="h-3.5 w-3.5" />
-            ) : snapshot.agentState === 'INTERRUPTED' ? (
-              <Hand className="h-3.5 w-3.5" />
-            ) : (
-              <MicLevelBars
-                level={snapshot.micLevel}
-                active={snapshot.agentState === 'LISTENING' && !snapshot.isMuted}
-                speaking={snapshot.agentState === 'SPEAKING'}
-                barClass={meta.barClass}
-              />
-            )}
-          </span>
-          <span className={`whitespace-nowrap text-xs font-semibold ${meta.textClass}`}>
-            {meta.label}
-          </span>
-          <span className="hidden text-zinc-300 sm:inline dark:text-zinc-700" aria-hidden="true">
-            ·
-          </span>
-          <span
-            className="hidden items-center gap-1 whitespace-nowrap text-[11px] text-zinc-500 sm:inline-flex dark:text-zinc-400"
-            title={snapshot.statusDetail}
-          >
-            {isConnected ? (
-              <Wifi className="h-3 w-3 text-emerald-500" />
-            ) : (
-              <WifiOff className="h-3 w-3 text-zinc-400" />
-            )}
-            {connectionLabel}
-          </span>
-        </div>
+        {/* Authoritative Agent State OR Esc×2 Arm Prompt */}
+        {snapshot.escArmCount === 1 ? (
+          <div className="flex items-center gap-1.5 px-1.5 text-xs font-semibold whitespace-nowrap text-amber-600 dark:text-amber-400">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+            Press Esc again to stop
+          </div>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2 px-1">
+            <span className={`inline-flex shrink-0 items-center ${meta.textClass}`}>
+              {snapshot.agentState === 'THINKING' || isConnecting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
+              ) : snapshot.agentState === 'WORKING' ? (
+                <Sparkles className="h-3.5 w-3.5" />
+              ) : snapshot.agentState === 'ERROR' ? (
+                <AlertCircle className="h-3.5 w-3.5" />
+              ) : snapshot.agentState === 'INTERRUPTED' ? (
+                <Hand className="h-3.5 w-3.5" />
+              ) : (
+                <MicLevelRibbon
+                  level={snapshot.micLevel}
+                  active={snapshot.agentState === 'LISTENING' && !snapshot.isMuted}
+                  speaking={snapshot.agentState === 'SPEAKING'}
+                  barClass={meta.barClass}
+                />
+              )}
+            </span>
+            <span className={`whitespace-nowrap text-xs font-semibold ${meta.textClass}`}>
+              {meta.label}
+            </span>
+            <span className="hidden text-zinc-300 sm:inline dark:text-zinc-700" aria-hidden="true">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onExpandedChange(true);
+                onTabChange('live');
+              }}
+              title="Switch operation mode (Guide / Dry-Run / Live)"
+              className="hidden whitespace-nowrap text-[11px] font-medium text-zinc-600 transition-colors hover:text-zinc-900 sm:inline dark:text-zinc-300 dark:hover:text-white"
+            >
+              {activeModeMeta.label}
+              {!isConnected && !isConnecting ? ' (Offline)' : ''}
+            </button>
+          </div>
+        )}
 
-        {/* Single-line primary controls */}
+        {/* Single-line Controls */}
         <div className="flex shrink-0 items-center gap-1 border-l border-zinc-200 pl-1.5 dark:border-zinc-800">
           {!hasLiveMic && !micPermissionBlocked ? (
             <button
               type="button"
               onClick={onRequestMic}
               aria-label="Allow microphone"
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-blue-600/12 px-2.5 text-[11px] font-semibold whitespace-nowrap text-blue-600 transition-colors hover:bg-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-400"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-blue-600/12 px-2.5 text-[11px] font-semibold whitespace-nowrap text-blue-600 transition-colors hover:bg-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-400"
             >
               <Mic className="h-3.5 w-3.5" />
               Mic
@@ -407,13 +544,17 @@ export function ConanFloatingNotch({
               onClick={onToggleMute}
               aria-label={snapshot.isMuted ? 'Unmute microphone' : 'Mute microphone'}
               title={snapshot.isMuted ? 'Unmute microphone' : 'Mute microphone'}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
                 snapshot.isMuted
                   ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                   : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800'
               }`}
             >
-              {snapshot.isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+              {snapshot.isMuted ? (
+                <MicOff className="h-3.5 w-3.5" />
+              ) : (
+                <Mic className="h-3.5 w-3.5" />
+              )}
             </button>
           )}
 
@@ -422,8 +563,8 @@ export function ConanFloatingNotch({
               type="button"
               onClick={onInterrupt}
               aria-label="Interrupt response"
-              title="Interrupt current response"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-300"
+              title="Interrupt (Esc)"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:text-amber-300"
             >
               <Hand className="h-3.5 w-3.5" />
             </button>
@@ -431,11 +572,21 @@ export function ConanFloatingNotch({
 
           <button
             type="button"
+            onClick={onOpenPalette}
+            aria-label="Open command palette"
+            title="Commands (Ctrl+K)"
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:flex dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
+          >
+            <Command className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => onExpandedChange(!expanded)}
             aria-expanded={expanded}
-            aria-label={expanded ? 'Collapse assistant panel' : 'Expand assistant panel'}
-            title={expanded ? 'Collapse panel' : 'Expand panel & screen preview'}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-700 transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            aria-label={expanded ? 'Collapse command deck' : 'Expand command deck'}
+            title={expanded ? 'Collapse' : 'Open command deck & preview'}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-700 transition-colors hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
@@ -444,8 +595,8 @@ export function ConanFloatingNotch({
             type="button"
             onClick={onStop}
             aria-label="Stop live session"
-            title="Stop screen & voice session"
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-rose-600 px-2.5 text-[11px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            title="Stop session (Esc twice)"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-rose-600 px-2.5 text-[11px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
           >
             <Square className="h-2.5 w-2.5 fill-current" />
             <span className="hidden sm:inline">Stop</span>
@@ -453,17 +604,17 @@ export function ConanFloatingNotch({
         </div>
       </div>
 
-      {/* Live interim voice transcript strip when actively hearing a command (collapsed mode) */}
+      {/* Live Interim Voice Caption when collapsed */}
       {!expanded && snapshot.interimVoiceText && (
-        <div className="pointer-events-none mt-2 max-w-md rounded-xl border border-zinc-200/90 bg-white/95 px-3 py-1.5 text-center text-xs text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-[#0B0D14]/95 dark:text-zinc-200">
+        <div className="pointer-events-none mt-2 max-w-md rounded-xl border border-zinc-200/90 bg-white/95 px-3 py-1.5 text-center text-xs text-zinc-700 shadow-lg dark:border-zinc-800 dark:bg-[#0C0D12]/95 dark:text-zinc-200">
           “{snapshot.interimVoiceText}”
         </div>
       )}
 
-      {/* Expanded Floating Panel (in-window only — never replaces entire screen) */}
+      {/* Expanded Freefall Command Deck */}
       {expanded && (
-        <div className="pointer-events-auto mt-2.5 w-full max-w-[440px] overflow-hidden rounded-2xl border border-zinc-200 bg-white/98 text-zinc-900 shadow-[0_24px_60px_rgba(0,0,0,0.28)] backdrop-blur-md dark:border-zinc-800 dark:bg-[#0B0D14]/98 dark:text-zinc-100 dark:shadow-[0_24px_64px_rgba(0,0,0,0.72)]">
-          {/* Segmented Tabs */}
+        <div className="pointer-events-auto mt-2.5 w-full max-w-[490px] overflow-hidden rounded-2xl border border-zinc-200 bg-white/98 text-zinc-900 shadow-[0_24px_60px_rgba(0,0,0,0.24)] backdrop-blur-md dark:border-zinc-800 dark:bg-[#0C0D12]/98 dark:text-zinc-100 dark:shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
+          {/* Header: Tabs + Frame Count */}
           <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-800">
             <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900">
               {(
@@ -471,7 +622,7 @@ export function ConanFloatingNotch({
                   { id: 'live', label: 'Live' },
                   { id: 'preview', label: 'Preview' },
                   { id: 'visuals', label: `Visuals (${snapshot.timeline.length})` },
-                  { id: 'history', label: `History (${savedSessions.length})` },
+                  { id: 'system', label: 'System' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -489,15 +640,51 @@ export function ConanFloatingNotch({
               ))}
             </div>
 
-            <span className="hidden text-[10px] tabular-nums text-zinc-400 sm:inline">
+            <span className="hidden text-[11px] tabular-nums text-zinc-500 sm:inline dark:text-zinc-400">
               {snapshot.framesSent} frames
             </span>
+          </div>
+
+          {/* Segmented Operation Mode Switcher */}
+          <div className="border-b border-zinc-200/80 px-3.5 py-2.5 dark:border-zinc-800/80">
+            <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900">
+              {FREEFALL_MODES.map(({ id, label, icon: Icon }) => {
+                const active = snapshot.operationMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onModeChange(id)}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white'
+                        : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3 shrink-0" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              {activeModeMeta.shortDesc}
+            </p>
           </div>
 
           {/* Body */}
           <div className="max-h-[340px] overflow-y-auto p-3.5">
             {activeTab === 'live' && (
               <div className="space-y-3">
+                {/* Split-Core Live Plan Feed / Dry-Run Approval */}
+                {snapshot.activePlan && (
+                  <LivePlanFeedCard
+                    plan={snapshot.activePlan}
+                    onApprove={onApprovePlan}
+                    onCancel={onCancelPlan}
+                  />
+                )}
+
                 {/* Real Status Line */}
                 <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <span className="truncate">
@@ -516,18 +703,18 @@ export function ConanFloatingNotch({
                 <div className="space-y-2.5">
                   {recentTranscript.length === 0 ? (
                     <p className="py-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                      Say “CONAN, explain this” or tap a command below. Your shared screen runs in
-                      the background.
+                      Say “CONAN, explain this” or pick an action below. Switch to Dry-Run to
+                      preview plans before they execute.
                     </p>
                   ) : (
                     recentTranscript.map((item) => (
                       <div key={item.id} className="space-y-0.5">
-                        <p className="text-[10px] font-medium text-zinc-400">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                           {item.role === 'user'
                             ? 'You'
                             : item.role === 'system'
                               ? 'Status'
-                              : 'CONAN NEURO'}{' '}
+                              : 'CONAN'}{' '}
                           · <span className="tabular-nums">{formatClock(item.ts)}</span>
                         </p>
                         <p
@@ -535,7 +722,7 @@ export function ConanFloatingNotch({
                             item.role === 'user'
                               ? 'rounded-lg bg-zinc-100 px-2.5 py-1.5 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100'
                               : item.role === 'system'
-                                ? 'italic text-amber-600 dark:text-amber-400'
+                                ? 'text-amber-700 dark:text-amber-400'
                                 : 'text-zinc-800 dark:text-zinc-200'
                           }`}
                         >
@@ -546,16 +733,16 @@ export function ConanFloatingNotch({
                   )}
                 </div>
 
-                {/* Real Command Quick Triggers */}
+                {/* Quick Actions */}
                 <div className="flex flex-wrap gap-1.5 border-t border-zinc-200 pt-2.5 dark:border-zinc-800">
-                  {QUICK_COMMANDS.map((cmd) => (
+                  {QUICK_COMMANDS.map((item) => (
                     <button
-                      key={cmd}
+                      key={item.label}
                       type="button"
-                      onClick={() => submitCommand(cmd)}
-                      className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition-colors hover:border-blue-500/50 hover:text-blue-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:border-blue-500/50 dark:hover:text-blue-400"
+                      onClick={() => submitCommand(item.command)}
+                      className="rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-zinc-700 transition-colors hover:border-blue-500/50 hover:text-blue-600 dark:border-zinc-800 dark:text-zinc-300 dark:hover:border-blue-500/50 dark:hover:text-blue-400"
                     >
-                      {cmd}
+                      {item.label}
                     </button>
                   ))}
                 </div>
@@ -598,23 +785,31 @@ export function ConanFloatingNotch({
                   <button
                     type="button"
                     onClick={onTogglePause}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
-                    {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                    {snapshot.isPaused ? (
+                      <Play className="h-3.5 w-3.5" />
+                    ) : (
+                      <Pause className="h-3.5 w-3.5" />
+                    )}
                     {snapshot.isPaused ? 'Resume' : 'Pause'}
                   </button>
                   <button
                     type="button"
                     onClick={onToggleOverlayVisible}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
-                    {overlayState.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                    {overlayState.visible ? (
+                      <Eye className="h-3.5 w-3.5" />
+                    ) : (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    )}
                     {overlayState.visible ? 'Hide Marks' : 'Show Marks'}
                   </button>
                   <button
                     type="button"
                     onClick={onClearAnnotations}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Clear
@@ -623,7 +818,7 @@ export function ConanFloatingNotch({
                     <button
                       type="button"
                       onClick={onTogglePiP}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                     >
                       <PictureInPicture2 className="h-3.5 w-3.5" />
                       Mini Window
@@ -633,7 +828,7 @@ export function ConanFloatingNotch({
 
                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                   <Monitor className="mr-1 inline h-3 w-3" />
-                  Collapsing this panel hides the preview while background screen capture continues.
+                  Collapsing hides this preview while background screen vision stays active.
                 </p>
               </div>
             )}
@@ -661,7 +856,7 @@ export function ConanFloatingNotch({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-xs font-semibold">{rec.title}</span>
-                          <span className="shrink-0 text-[10px] tabular-nums text-zinc-400">
+                          <span className="shrink-0 text-[11px] tabular-nums text-zinc-400">
                             {formatClock(rec.endedAt)}
                           </span>
                         </div>
@@ -675,9 +870,37 @@ export function ConanFloatingNotch({
               </div>
             )}
 
-            {activeTab === 'history' && (
+            {activeTab === 'system' && (
               <div className="space-y-3">
-                <div className="space-y-2 rounded-xl border border-zinc-200 p-2.5 text-[11px] dark:border-zinc-800">
+                {/* Active Split-Core Runtime Summary */}
+                <div className="space-y-2 rounded-xl border border-zinc-200 p-3 text-xs dark:border-zinc-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-500 dark:text-zinc-400">Live Voice &amp; Vision</span>
+                    <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                      Gemini Live (WebSocket)
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-500 dark:text-zinc-400">Decision Core</span>
+                    <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                      Local Split-Core Router
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-500 dark:text-zinc-400">Emergency Stop</span>
+                    <span className="font-mono-tabular text-[11px] text-zinc-700 dark:text-zinc-300">
+                      Esc × 2
+                    </span>
+                  </div>
+                  <p className="border-t border-zinc-200 pt-2 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                    Browser build runs Guide, Dry-Run, and Live inside this window. Native OS
+                    click/type control and multi-model local providers (Ollama, LM Studio, Claude,
+                    OpenAI) are planned for the desktop companion app.
+                  </p>
+                </div>
+
+                {/* Privacy & Retention */}
+                <div className="space-y-2 rounded-xl border border-zinc-200 p-3 text-[11px] dark:border-zinc-800">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
@@ -748,7 +971,7 @@ export function ConanFloatingNotch({
                 )}
 
                 {savedSessions.length === 0 ? (
-                  <p className="py-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                  <p className="py-2 text-center text-xs text-zinc-500 dark:text-zinc-400">
                     No saved sessions yet.
                   </p>
                 ) : (
@@ -764,7 +987,7 @@ export function ConanFloatingNotch({
                           className="min-w-0 flex-1 text-left"
                         >
                           <p className="truncate text-xs font-medium">{sess.title}</p>
-                          <p className="text-[10px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                          <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
                             {sess.stepCount} steps · {sess.annotationCount} marks ·{' '}
                             {sess.source === 'cloud' ? 'Synced' : 'Local'}
                           </p>
@@ -785,7 +1008,7 @@ export function ConanFloatingNotch({
             )}
           </div>
 
-          {/* Command Input Footer + Honest Browser Scope */}
+          {/* Command Composer Footer */}
           <div className="border-t border-zinc-200 px-3.5 py-2.5 dark:border-zinc-800">
             <form
               onSubmit={(e) => {
@@ -798,7 +1021,11 @@ export function ConanFloatingNotch({
                 type="text"
                 value={commandText}
                 onChange={(e) => setCommandText(e.target.value)}
-                placeholder="Ask CONAN about your screen…"
+                placeholder={
+                  snapshot.operationMode === 'dry_run'
+                    ? 'Draft a plan to preview before running…'
+                    : 'Ask CONAN about your screen…'
+                }
                 className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-zinc-400"
               />
               <button
@@ -810,11 +1037,10 @@ export function ConanFloatingNotch({
                 <Send className="h-3.5 w-3.5" />
               </button>
             </form>
-            <p className="mt-1.5 flex items-center gap-1 text-[10px] text-zinc-500 dark:text-zinc-400">
-              <Layers className="h-3 w-3 shrink-0" />
-              In-window floating notch (browser version) · System-wide overlay planned for native
-              Windows app.
-            </p>
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span>Esc interrupt · Esc×2 stop</span>
+              <span>Ctrl+K commands</span>
+            </div>
           </div>
         </div>
       )}

@@ -3,7 +3,9 @@ import type {
   CompletedExplanationRecord,
   LiveConnectionState,
   LiveDiagramPayload,
+  LivePlanExecution,
   NeuroAgentState,
+  NeuroOperationMode,
   ScreenAnnotation,
   SensitiveActionPrompt,
   TranscriptEntry,
@@ -12,6 +14,7 @@ import type {
 export interface LiveSessionSnapshot {
   connectionState: LiveConnectionState;
   agentState: NeuroAgentState;
+  operationMode: NeuroOperationMode;
   statusDetail: string;
   sourceKind: CaptureSourceKind;
   isSharing: boolean;
@@ -22,6 +25,8 @@ export interface LiveSessionSnapshot {
   framesSent: number;
   interimVoiceText: string;
   lastCommandLabel: string;
+  escArmCount: 0 | 1;
+  activePlan: LivePlanExecution | null;
   activeAnnotations: ScreenAnnotation[];
   activeDiagram: LiveDiagramPayload | null;
   transcript: TranscriptEntry[];
@@ -37,6 +42,7 @@ type StateListener = (snapshot: LiveSessionSnapshot) => void;
 const INITIAL_SNAPSHOT: LiveSessionSnapshot = {
   connectionState: 'idle',
   agentState: 'IDLE',
+  operationMode: 'live',
   statusDetail: 'Ready to share screen or camera',
   sourceKind: 'screen',
   isSharing: false,
@@ -47,6 +53,8 @@ const INITIAL_SNAPSHOT: LiveSessionSnapshot = {
   framesSent: 0,
   interimVoiceText: '',
   lastCommandLabel: '',
+  escArmCount: 0,
+  activePlan: null,
   activeAnnotations: [],
   activeDiagram: null,
   transcript: [],
@@ -114,6 +122,68 @@ export class SessionStateManager {
 
   setLastCommandLabel(lastCommandLabel: string): void {
     this.emit({ lastCommandLabel });
+  }
+
+  setOperationMode(operationMode: NeuroOperationMode): void {
+    const label =
+      operationMode === 'dry_run'
+        ? 'Dry-Run mode — plans wait for approval'
+        : operationMode === 'guide'
+          ? 'Guide mode — highlights and explains'
+          : 'Live mode — full-duplex voice & vision';
+    this.emit({ operationMode, statusDetail: label });
+  }
+
+  setEscArmCount(escArmCount: 0 | 1): void {
+    if (this.state.escArmCount === escArmCount) return;
+    this.emit({ escArmCount });
+  }
+
+  setActivePlan(activePlan: LivePlanExecution | null): void {
+    this.emit({ activePlan });
+  }
+
+  advanceActivePlanStep(): void {
+    const plan = this.state.activePlan;
+    if (!plan || plan.awaitingApproval || plan.completedAt) return;
+    const activeIdx = plan.steps.findIndex((s) => s.status === 'active');
+    if (activeIdx === -1) {
+      const nextPending = plan.steps.findIndex((s) => s.status === 'pending' || s.status === 'preview');
+      if (nextPending === -1) return;
+      const steps = plan.steps.map((s, i) => ({
+        ...s,
+        status: i === nextPending ? ('active' as const) : s.status,
+      }));
+      this.emit({ activePlan: { ...plan, startedAt: plan.startedAt ?? Date.now(), steps } });
+      return;
+    }
+    if (activeIdx >= plan.steps.length - 1) return;
+    const steps = plan.steps.map((s, i) => {
+      if (i <= activeIdx) return { ...s, status: 'done' as const };
+      if (i === activeIdx + 1) return { ...s, status: 'active' as const };
+      return s;
+    });
+    this.emit({ activePlan: { ...plan, steps } });
+  }
+
+  completeActivePlan(): void {
+    const plan = this.state.activePlan;
+    if (!plan || plan.awaitingApproval || plan.completedAt) return;
+    const steps = plan.steps.map((s) =>
+      s.status === 'cancelled' ? s : { ...s, status: 'done' as const },
+    );
+    this.emit({ activePlan: { ...plan, steps, completedAt: Date.now() } });
+  }
+
+  cancelActivePlan(): void {
+    const plan = this.state.activePlan;
+    if (!plan) return;
+    const steps = plan.steps.map((s) =>
+      s.status === 'done' ? s : { ...s, status: 'cancelled' as const },
+    );
+    this.emit({
+      activePlan: { ...plan, awaitingApproval: false, steps, completedAt: Date.now() },
+    });
   }
 
   setSourceKind(sourceKind: CaptureSourceKind): void {
@@ -287,6 +357,8 @@ export class SessionStateManager {
       micLevel: 0,
       interimVoiceText: '',
       lastCommandLabel: '',
+      escArmCount: 0,
+      activePlan: null,
       pendingConfirmations: [],
       startedAt: null,
     });
