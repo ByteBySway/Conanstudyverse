@@ -2,28 +2,14 @@ import {
   AlertTriangle,
   Camera,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Eye,
-  EyeOff,
-  Hand,
   History,
-  Layers,
-  Loader2,
   Lock,
   Mic,
-  MicOff,
   Monitor,
-  Pause,
-  PictureInPicture2,
-  Play,
   RefreshCw,
   RotateCcw,
-  Send,
   ShieldAlert,
-  ShieldCheck,
-  Square,
-  Trash2,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -42,7 +28,12 @@ import { VisionContextEngine } from '../../lib/multimodal/VisionContextEngine';
 import {
   NeuroIntelligence,
   NeuroReplayEngine,
+  NeuroVoiceCommandRouter,
+  WebInWindowNotchAdapter,
+  parseVoiceCommand,
   type NeuroPrivacyPreferences,
+  type NotchPositionOffset,
+  type ParsedVoiceCommand,
   type SavedNeuroLiveSession,
 } from '../../lib/neuro-core';
 import type {
@@ -54,8 +45,8 @@ import type {
   OverlayState,
   ServerToClientWsMessage,
 } from '../../lib/multimodal/types';
-import { GeminiLiveOrbCanvas, type GeminiVoiceState } from '../classroom/GeminiVoiceOverlay';
 import { AnnotationOverlayCanvas } from './AnnotationOverlayCanvas';
+import { ConanFloatingNotch } from './ConanFloatingNotch';
 import { LiveConsentModal } from './LiveConsentModal';
 import { LiveDiagramCard } from './LiveDiagramCard';
 import { SensitiveActionDialog } from './SensitiveActionDialog';
@@ -66,14 +57,6 @@ interface LiveDesktopStudioProps {
   voiceId: string;
   isDark: boolean;
   onLanguageChange?: (language: LiveLanguageCode) => void;
-}
-
-function formatClock(ts: number): string {
-  try {
-    return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
 }
 
 export function LiveDesktopStudio({
@@ -97,8 +80,13 @@ export function LiveDesktopStudio({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastCaptionRef = useRef('');
   const liveReadyRef = useRef(false);
+  const interruptResetTimerRef = useRef<number | null>(null);
+  const commandRouterRef = useRef<NeuroVoiceCommandRouter | null>(null);
+  const notchAdapterRef = useRef<WebInWindowNotchAdapter | null>(null);
+  const handleParsedCommandRef = useRef<(cmd: ParsedVoiceCommand) => void>(() => undefined);
 
   const capabilities = useMemo(() => permissionMgr.detectCapabilities(), [permissionMgr]);
 
@@ -108,8 +96,12 @@ export function LiveDesktopStudio({
   const [consentDefaultSource, setConsentDefaultSource] = useState<CaptureSourceKind>(() =>
     permissionMgr.getRecommendedSource(),
   );
-  const [steerInput, setSteerInput] = useState('');
-  const [deckTab, setDeckTab] = useState<'transcript' | 'timeline' | 'saved'>('transcript');
+  const [notchExpanded, setNotchExpanded] = useState(false);
+  const [notchTab, setNotchTab] = useState<'live' | 'preview' | 'visuals' | 'history'>('live');
+  const [notchPosition, setNotchPosition] = useState<NotchPositionOffset>({ x: 0, y: 0 });
+  const [commandListening, setCommandListening] = useState(false);
+  const [commandStatusDetail, setCommandStatusDetail] = useState('');
+  const [latestSnapshotUrl, setLatestSnapshotUrl] = useState<string | null>(null);
   const [savedSessions, setSavedSessions] = useState<SavedNeuroLiveSession[]>([]);
   const [privacyPrefs, setPrivacyPrefs] = useState<NeuroPrivacyPreferences>(() =>
     replayEngine.getPrivacyPrefs(),
@@ -205,9 +197,19 @@ export function LiveDesktopStudio({
   useEffect(() => stateMgr.subscribe(setSnapshot), [stateMgr]);
 
   // Measure live video stage container for pixel-accurate annotation mapping
+  const stageMountKey =
+    snapshot.replayingRecordId || loadedSavedSession
+      ? `replay:${loadedSavedSession?.id || snapshot.replayingRecordId}:${loadedStepIdx}`
+      : snapshot.isSharing && snapshot.activeAnnotations.length > 0 && latestSnapshotUrl
+        ? 'active_snapshot'
+        : 'none';
+
   useEffect(() => {
     const el = stageRef.current;
-    if (!el) return;
+    if (!el) {
+      setStageSize({ width: 0, height: 0 });
+      return;
+    }
     const measure = () => {
       const rect = el.getBoundingClientRect();
       setStageSize({ width: Math.round(rect.width), height: Math.round(rect.height) });
@@ -216,12 +218,64 @@ export function LiveDesktopStudio({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [stageMountKey]);
 
-  // Re-bind active MediaStream whenever video element mounts
+  // Re-bind active MediaStream to the hidden background video element AND optional compact preview video
   useEffect(() => {
     captureSvc.bindVideoElement(videoRef.current);
   }, [captureSvc, snapshot.isSharing, snapshot.replayingRecordId]);
+
+  useEffect(() => {
+    const el = previewVideoRef.current;
+    if (!el) return;
+    const stream = captureSvc.getStream();
+    if (stream && snapshot.isSharing && notchExpanded && notchTab === 'preview') {
+      if (el.srcObject !== stream) {
+        el.srcObject = stream;
+      }
+      void el.play().catch(() => {});
+    } else if (!stream) {
+      el.srcObject = null;
+    }
+  }, [captureSvc, notchExpanded, notchTab, snapshot.isSharing]);
+
+  // Instantiate modular notch host adapter (Web implementation today; swap for Windows IPC later)
+  useEffect(() => {
+    const adapter = new WebInWindowNotchAdapter({
+      onExpand: setNotchExpanded,
+      onPosition: setNotchPosition,
+      onAnnotations: (anns) => stateMgr.setAnnotations(anns),
+      onDiagram: (diag) => stateMgr.setDiagram(diag),
+    });
+    notchAdapterRef.current = adapter;
+    return () => {
+      adapter.dispose();
+      notchAdapterRef.current = null;
+    };
+  }, [stateMgr]);
+
+  // Keep modular notch adapter synced with authoritative session state
+  useEffect(() => {
+    notchAdapterRef.current?.syncState({
+      agentState: snapshot.agentState,
+      statusText: snapshot.statusDetail,
+      micLevel: snapshot.micLevel,
+      expanded: notchExpanded,
+      position: notchPosition,
+      connected: snapshot.connectionState === 'live',
+      muted: snapshot.isMuted,
+      paused: snapshot.isPaused,
+    });
+  }, [
+    notchExpanded,
+    notchPosition,
+    snapshot.agentState,
+    snapshot.connectionState,
+    snapshot.isMuted,
+    snapshot.isPaused,
+    snapshot.micLevel,
+    snapshot.statusDetail,
+  ]);
 
   // Periodically expire timed-out live annotations and keep floating PiP synced
   useEffect(() => {
@@ -256,6 +310,13 @@ export function LiveDesktopStudio({
   const stopSession = useCallback(
     (reason = 'Stopped by user') => {
       liveReadyRef.current = false;
+      if (interruptResetTimerRef.current !== null) {
+        window.clearTimeout(interruptResetTimerRef.current);
+        interruptResetTimerRef.current = null;
+      }
+      commandRouterRef.current?.stop();
+      setCommandListening(false);
+      setCommandStatusDetail('');
       visionEngine.stop();
       captureSvc.stop();
       voiceRef.current?.stop();
@@ -268,6 +329,9 @@ export function LiveDesktopStudio({
       stateMgr.clearAnnotations('all');
       stateMgr.setDiagram(null);
       stateMgr.exitReplay();
+      setLatestSnapshotUrl(null);
+      setNotchExpanded(false);
+      setNotchPosition({ x: 0, y: 0 });
       // Reset active screen indicator back to idle (keep granted/denied browser mic state accurate)
       setScreenPermission((prev) => (prev === 'granted' ? 'idle' : prev));
     },
@@ -277,6 +341,11 @@ export function LiveDesktopStudio({
   // Clean up tracks & sockets on unmount
   useEffect(() => {
     return () => {
+      if (interruptResetTimerRef.current !== null) {
+        window.clearTimeout(interruptResetTimerRef.current);
+        interruptResetTimerRef.current = null;
+      }
+      commandRouterRef.current?.stop();
       visionEngine.stop();
       captureSvc.stop();
       voiceRef.current?.stop();
@@ -284,36 +353,51 @@ export function LiveDesktopStudio({
     };
   }, [captureSvc, overlaySvc, visionEngine]);
 
-  // Handle server WebSocket messages
+  // Handle server WebSocket messages with real 7-state agent transitions
   const handleServerMessage = useCallback(
     (msg: ServerToClientWsMessage) => {
       switch (msg.type) {
         case 'connected':
           stateMgr.setConnectionState('connecting', 'Starting live Gemini session…');
+          stateMgr.setAgentState('THINKING', 'Starting live session…');
           break;
-        case 'ready':
+        case 'ready': {
           liveReadyRef.current = true;
+          const cur = stateMgr.getSnapshot();
           stateMgr.setConnectionState(
-            stateMgr.getSnapshot().isPaused ? 'paused' : 'live',
-            'Live screen & voice active',
+            cur.isPaused ? 'paused' : 'live',
+            'Screen context running in background',
           );
-          // Immediately send one initial frame so AI sees the screen right away
-          {
-            const first = visionEngine.captureNow(
-              videoRef.current,
-              stateMgr.getSnapshot().sourceKind,
-            );
-            if (first) {
-              voiceRef.current?.sendVideoFrame(first.base64Jpeg);
-            }
+          stateMgr.setAgentState(
+            cur.isPaused || cur.isMuted ? 'IDLE' : 'LISTENING',
+            cur.isPaused
+              ? 'Screen sharing paused'
+              : cur.isMuted
+                ? 'Microphone muted'
+                : 'Listening for voice commands',
+          );
+          // Immediately capture & send one initial frame so AI sees the screen right away
+          const first = visionEngine.captureNow(
+            videoRef.current,
+            stateMgr.getSnapshot().sourceKind,
+          );
+          if (first) {
+            setLatestSnapshotUrl(first.previewDataUrl);
+            voiceRef.current?.sendVideoFrame(first.base64Jpeg);
           }
           break;
+        }
         case 'frame_ack':
           stateMgr.incrementFramesSent(msg.frameCount);
           break;
         case 'input_transcript':
           stateMgr.appendTranscript('user', msg.text, msg.epoch, msg.final);
           syncEngine.beginUserPrompt(msg.text, visionEngine.getLatestSnapshot()?.previewDataUrl);
+          if (msg.final) {
+            stateMgr.setAgentState('THINKING', 'Analyzing screen & question…');
+          } else {
+            stateMgr.setAgentState('LISTENING', 'Hearing you…');
+          }
           break;
         case 'output_transcript': {
           if (msg.epoch < interruptCtrl.getEpoch()) return;
@@ -329,11 +413,18 @@ export function LiveDesktopStudio({
             msg.text,
           );
           stateMgr.setAnnotations(highlighted);
+          if (!stateMgr.getSnapshot().isAiSpeaking) {
+            stateMgr.setAgentState('WORKING', 'Preparing visual explanation…');
+          }
           break;
         }
         case 'annotation_add':
           if (msg.annotation.epoch < interruptCtrl.getEpoch()) return;
           stateMgr.addAnnotation({ ...msg.annotation, active: true });
+          stateMgr.setAgentState(
+            stateMgr.getSnapshot().isAiSpeaking ? 'SPEAKING' : 'WORKING',
+            msg.annotation.label ? `Highlighting: ${msg.annotation.label}` : 'Drawing screen highlight…',
+          );
           syncEngine.registerAnnotation(
             msg.annotation,
             visionEngine.getLatestSnapshot()?.previewDataUrl,
@@ -345,21 +436,46 @@ export function LiveDesktopStudio({
         case 'diagram_show':
           if (msg.diagram.epoch < interruptCtrl.getEpoch()) return;
           stateMgr.setDiagram(msg.diagram);
+          stateMgr.setAgentState(
+            stateMgr.getSnapshot().isAiSpeaking ? 'SPEAKING' : 'WORKING',
+            `Showing ${msg.diagram.kind}: ${msg.diagram.title}`,
+          );
           syncEngine.registerDiagram(msg.diagram);
           break;
         case 'confirmation_request':
           stateMgr.enqueueConfirmation(msg.prompt);
+          stateMgr.setAgentState('WORKING', 'Waiting for your confirmation');
           break;
         case 'interrupted':
           interruptCtrl.interrupt('server_interrupt');
           syncEngine.abortActiveTurn();
           stateMgr.finalizeLastTranscript('assistant');
+          stateMgr.setAgentState('INTERRUPTED', 'Interrupted — ready for next command');
+          if (interruptResetTimerRef.current !== null) {
+            window.clearTimeout(interruptResetTimerRef.current);
+          }
+          interruptResetTimerRef.current = window.setTimeout(() => {
+            const cur = stateMgr.getSnapshot();
+            if (cur.agentState === 'INTERRUPTED' && cur.connectionState === 'live') {
+              stateMgr.setAgentState(
+                cur.isPaused || cur.isMuted ? 'IDLE' : 'LISTENING',
+                cur.isMuted ? 'Microphone muted' : 'Listening for voice commands',
+              );
+            }
+          }, 1600);
           break;
         case 'turn_complete': {
           stateMgr.finalizeLastTranscript('assistant');
           const record = syncEngine.finalizeTurn(msg.epoch);
           if (record) {
             stateMgr.pushCompletedExplanation(record);
+          }
+          const cur = stateMgr.getSnapshot();
+          if (!cur.isAiSpeaking && cur.connectionState === 'live') {
+            stateMgr.setAgentState(
+              cur.isPaused || cur.isMuted ? 'IDLE' : 'LISTENING',
+              cur.isMuted ? 'Microphone muted' : 'Listening for voice commands',
+            );
           }
           break;
         }
@@ -371,6 +487,7 @@ export function LiveDesktopStudio({
           liveReadyRef.current = false;
           if (stateMgr.getSnapshot().isSharing) {
             stateMgr.setConnectionState('stopped', msg.reason || 'Live session ended');
+            stateMgr.setAgentState('IDLE', msg.reason || 'Live session ended');
           }
           break;
         default:
@@ -403,12 +520,32 @@ export function LiveDesktopStudio({
     intelligence.setVoiceProvider(engine);
   }, [handleServerMessage, intelligence, interruptCtrl, stateMgr]);
 
-  // Keep live language synced without reconnecting
+  // Keep live language & voice command router synced without reconnecting
   useEffect(() => {
+    commandRouterRef.current?.setLanguage(language);
     if (liveReadyRef.current && stateMgr.getSnapshot().isSharing) {
       voiceRef.current?.sendContextUpdate({ language });
     }
   }, [language, stateMgr]);
+
+  // Wire genuine SpeechRecognition command router once (only starts after explicit user session start + mic grant)
+  useEffect(() => {
+    const router = new NeuroVoiceCommandRouter({
+      onInterim: (text) => stateMgr.setInterimVoiceText(text),
+      onCommand: (cmd) => handleParsedCommandRef.current(cmd),
+      onStatusChange: (listening, detail) => {
+        setCommandListening(listening);
+        if (detail) setCommandStatusDetail(detail);
+      },
+      getLastAssistantText: () => lastCaptionRef.current,
+      shouldIgnoreSelfEcho: () => stateMgr.getSnapshot().isAiSpeaking,
+    });
+    commandRouterRef.current = router;
+    return () => {
+      router.stop();
+      commandRouterRef.current = null;
+    };
+  }, [stateMgr]);
 
   const handleOpenConsent = (source: CaptureSourceKind) => {
     setConsentDefaultSource(source);
@@ -601,6 +738,7 @@ export function LiveDesktopStudio({
         () => videoRef.current,
         opts.sourceKind,
         (frame) => {
+          setLatestSnapshotUrl(frame.previewDataUrl);
           if (liveReadyRef.current) {
             const transition = intelligence.decisionEngine.assessScreenTransition(frame.diffScore);
             if (transition.majorTabOrWindowSwitch) {
@@ -614,10 +752,17 @@ export function LiveDesktopStudio({
           captureSvc.isPaused() ||
           Boolean(stateMgr.getSnapshot().replayingRecordId),
       );
+
+      // Activate genuine voice command listener alongside the permitted mic stream
+      if (micActive) {
+        commandRouterRef.current?.start(opts.language);
+      }
+      setNotchExpanded(false); // Start in compact floating notch mode — hide large preview by default
     } catch (connErr) {
       const msg =
         connErr instanceof Error ? connErr.message : 'Unable to start live WebSocket session.';
       console.warn('[CONAN NEURO live session start]', msg);
+      commandRouterRef.current?.stop();
       captureSvc.stop();
       voiceRef.current?.stop();
       stateMgr.setSharing(false);
@@ -653,49 +798,103 @@ export function LiveDesktopStudio({
     const next = !stateMgr.getSnapshot().isMuted;
     voiceRef.current?.setMicMuted(next);
     stateMgr.setMuted(next);
+    if (next) {
+      commandRouterRef.current?.stop();
+    } else if (stateMgr.getSnapshot().isSharing && voiceRef.current?.hasLiveMic()) {
+      commandRouterRef.current?.start(language);
+    }
   };
 
-  const handleInterrupt = () => {
+  const handleInterrupt = useCallback(() => {
     interruptCtrl.interrupt('user_barge_in');
     syncEngine.abortActiveTurn();
     voiceRef.current?.sendInterrupt();
     stateMgr.finalizeLastTranscript('assistant');
-    stateMgr.appendTranscript('system', 'Interrupted — listening for your next instruction.', interruptCtrl.getEpoch(), true);
-  };
-
-  const handleSteerSubmit = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const clean = steerInput.trim();
-    if (!clean) return;
-    setSteerInput('');
-
-    // Force an immediate fresh frame so steering uses the latest screen
-    const freshFrame = visionEngine.captureNow(videoRef.current, snapshot.sourceKind);
-    if (freshFrame && liveReadyRef.current) {
-      const transition = intelligence.decisionEngine.assessScreenTransition(freshFrame.diffScore);
-      voiceRef.current?.sendVideoFrame(freshFrame.base64Jpeg, transition.majorTabOrWindowSwitch);
+    stateMgr.setAgentState('INTERRUPTED', 'Interrupted — ready for your next command');
+    stateMgr.appendTranscript(
+      'system',
+      'Interrupted — listening for your next instruction.',
+      interruptCtrl.getEpoch(),
+      true,
+    );
+    if (interruptResetTimerRef.current !== null) {
+      window.clearTimeout(interruptResetTimerRef.current);
     }
+    interruptResetTimerRef.current = window.setTimeout(() => {
+      const cur = stateMgr.getSnapshot();
+      if (cur.agentState === 'INTERRUPTED' && cur.connectionState === 'live') {
+        stateMgr.setAgentState(
+          cur.isPaused || cur.isMuted ? 'IDLE' : 'LISTENING',
+          cur.isMuted ? 'Microphone muted' : 'Listening for voice commands',
+        );
+      }
+    }, 1600);
+  }, [interruptCtrl, stateMgr, syncEngine]);
 
-    // Dual-core routing: fast Decision Engine + structured Planner for visual explanations
-    const dispatched = intelligence.prepareInstruction(clean, {
-      hasActiveScreen: snapshot.isSharing,
-      isAiSpeaking: snapshot.isAiSpeaking,
-    });
+  const dispatchCommandToAi = useCallback(
+    (rawText: string, preParsed?: ParsedVoiceCommand) => {
+      const clean = rawText.trim();
+      if (!clean) return;
 
-    const ev = interruptCtrl.steer(clean);
-    syncEngine.abortActiveTurn();
-    syncEngine.beginUserPrompt(clean, freshFrame?.previewDataUrl);
-    stateMgr.finalizeLastTranscript('assistant');
-    stateMgr.appendTranscript('user', clean, ev.epoch, true);
-    if (dispatched.decision.shouldClearOldAnnotations) {
-      stateMgr.clearAnnotations('all');
-    }
+      const parsed =
+        preParsed ??
+        parseVoiceCommand(clean, {
+          lastAssistantText: lastCaptionRef.current,
+          decisionEngine: intelligence.decisionEngine,
+        });
 
-    if (snapshot.isAiSpeaking) {
-      voiceRef.current?.sendInterrupt(dispatched.outboundPrompt);
-    } else {
-      voiceRef.current?.sendText(dispatched.outboundPrompt);
-    }
+      if (parsed?.intent === 'stop_session') {
+        stopSession('Stopped by voice command');
+        return;
+      }
+
+      if (parsed?.intent === 'stop_speech') {
+        handleInterrupt();
+        return;
+      }
+
+      const cur = stateMgr.getSnapshot();
+      const shouldCapture = parsed ? parsed.shouldCaptureFreshFrame : cur.isSharing;
+      let freshFrame = null;
+      if (shouldCapture && cur.isSharing) {
+        freshFrame = visionEngine.captureNow(videoRef.current, cur.sourceKind);
+        if (freshFrame) {
+          setLatestSnapshotUrl(freshFrame.previewDataUrl);
+          if (liveReadyRef.current) {
+            const transition = intelligence.decisionEngine.assessScreenTransition(freshFrame.diffScore);
+            voiceRef.current?.sendVideoFrame(freshFrame.base64Jpeg, transition.majorTabOrWindowSwitch);
+          }
+        }
+      }
+
+      const commandPrompt = parsed ? parsed.enrichedPrompt : clean;
+      const dispatched = intelligence.prepareInstruction(commandPrompt, {
+        hasActiveScreen: cur.isSharing,
+        isAiSpeaking: cur.isAiSpeaking,
+      });
+
+      const ev = interruptCtrl.steer(clean);
+      syncEngine.abortActiveTurn();
+      syncEngine.beginUserPrompt(clean, freshFrame?.previewDataUrl);
+      stateMgr.finalizeLastTranscript('assistant');
+      stateMgr.setLastCommandLabel(parsed?.actionLabel || 'Ask');
+      stateMgr.setAgentState('THINKING', `Processing: ${parsed?.actionLabel || 'command'}…`);
+      stateMgr.appendTranscript('user', clean, ev.epoch, true);
+      if (dispatched.decision.shouldClearOldAnnotations || parsed?.intent === 'highlight') {
+        stateMgr.clearAnnotations('all');
+      }
+
+      if (cur.isAiSpeaking) {
+        voiceRef.current?.sendInterrupt(dispatched.outboundPrompt);
+      } else {
+        voiceRef.current?.sendText(dispatched.outboundPrompt);
+      }
+    },
+    [handleInterrupt, intelligence, interruptCtrl, stateMgr, stopSession, syncEngine, visionEngine],
+  );
+
+  handleParsedCommandRef.current = (cmd) => {
+    dispatchCommandToAi(cmd.cleanedCommand, cmd);
   };
 
   const handleToggleFloatingOverlay = async () => {
@@ -721,7 +920,7 @@ export function LiveDesktopStudio({
 
   const handleReplayRecord = (record: CompletedExplanationRecord) => {
     stateMgr.enterReplay(record);
-    setDeckTab('timeline');
+    setNotchTab('visuals');
   };
 
   const handleConfirmationDecision = (id: string, approved: boolean) => {
@@ -771,7 +970,7 @@ export function LiveDesktopStudio({
     if (first) {
       stateMgr.enterReplay(first);
     }
-    setDeckTab('saved');
+    setNotchTab('history');
   };
 
   const handleStepSavedSession = (delta: number) => {
@@ -811,14 +1010,6 @@ export function LiveDesktopStudio({
       : null;
   }, [loadedSavedSession, loadedStepIdx, snapshot.replayingRecordId, snapshot.timeline]);
 
-  const orbState: GeminiVoiceState = snapshot.isAiSpeaking
-    ? 'speaking'
-    : snapshot.connectionState === 'connecting' || snapshot.connectionState === 'reconnecting'
-      ? 'thinking'
-      : snapshot.isSharing && !snapshot.isMuted && !snapshot.isPaused
-        ? 'listening'
-        : 'idle';
-
   const isSessionActive =
     snapshot.isSharing ||
     snapshot.connectionState === 'connecting' ||
@@ -827,788 +1018,471 @@ export function LiveDesktopStudio({
     snapshot.connectionState === 'paused';
 
   const activeConfirmPrompt = snapshot.pendingConfirmations[0] || null;
+  const micPolicyBlocked =
+    !capabilities.isSecureContext ||
+    capabilities.micPolicyAllowed === false ||
+    !capabilities.supportsMicrophone;
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-zinc-50 dark:bg-[#09090B]">
-      {/* Visible Live Sharing Bar (always shown while capturing or reconnecting) */}
-      {(isSessionActive || replayingRecord) && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-800 dark:bg-[#0D0D10]">
-          <div className="flex items-center gap-2.5 text-xs">
-            {replayingRecord ? (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-sky-600 dark:text-sky-400">
-                <History className="h-3.5 w-3.5" />
-                Replaying: {replayingRecord.title}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-2 font-semibold text-zinc-900 dark:text-zinc-100">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    snapshot.connectionState === 'live'
-                      ? 'bg-emerald-500 animate-pulse'
-                      : snapshot.connectionState === 'paused'
-                        ? 'bg-amber-500'
-                        : 'bg-sky-500'
-                  }`}
-                />
-                {snapshot.sourceKind === 'screen' ? 'Sharing Screen' : 'Live Camera'}
-              </span>
-            )}
-            {!replayingRecord && (
-              <span className="hidden text-zinc-500 sm:inline dark:text-zinc-400">
-                {snapshot.statusDetail}
-              </span>
-            )}
-          </div>
+    <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-zinc-50 dark:bg-[#09090B]">
+      {/* Hidden background capture element — keeps Chrome decoding live screen frames while large preview is hidden */}
+      {isSessionActive && (
+        <video
+          ref={videoRef}
+          autoPlay
+          muted
+          playsInline
+          aria-hidden="true"
+          onLoadedMetadata={(e) => {
+            const v = e.currentTarget;
+            if (v.videoWidth > 0 && v.videoHeight > 0) {
+              setVideoSize({ width: v.videoWidth, height: v.videoHeight });
+            }
+          }}
+          className="pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px] opacity-0"
+        />
+      )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {replayingRecord ? (
-              <button
-                type="button"
-                onClick={() => stateMgr.exitReplay()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Back to Live
-              </button>
+      {/* Compact Floating CONAN NEURO Notch (active once screen/camera sharing starts) */}
+      {isSessionActive && !replayingRecord && (
+        <ConanFloatingNotch
+          snapshot={snapshot}
+          overlayState={overlayState}
+          hasLiveMic={Boolean(voiceRef.current?.hasLiveMic())}
+          micPermissionBlocked={micPolicyBlocked}
+          commandListening={commandListening}
+          commandStatusDetail={commandStatusDetail}
+          previewVideoRef={previewVideoRef}
+          videoSize={videoSize}
+          savedSessions={savedSessions}
+          privacyPrefs={privacyPrefs}
+          loadedSavedSession={loadedSavedSession}
+          loadedStepIdx={loadedStepIdx}
+          expanded={notchExpanded}
+          activeTab={notchTab}
+          position={notchPosition}
+          onExpandedChange={setNotchExpanded}
+          onTabChange={setNotchTab}
+          onPositionChange={setNotchPosition}
+          onTogglePause={handleTogglePause}
+          onToggleMute={handleToggleMute}
+          onRequestMic={() => void handleRequestMicOnly()}
+          onInterrupt={handleInterrupt}
+          onStop={() => stopSession('Stopped from floating notch')}
+          onToggleOverlayVisible={handleToggleOverlayVisible}
+          onTogglePiP={() => void handleToggleFloatingOverlay()}
+          onClearAnnotations={() => stateMgr.clearAnnotations('all')}
+          onDismissDiagram={() => stateMgr.setDiagram(null)}
+          onSendCommand={(text) => dispatchCommandToAi(text)}
+          onReplayRecord={handleReplayRecord}
+          onOpenSavedSession={handleOpenSavedSession}
+          onStepSavedSession={handleStepSavedSession}
+          onDeleteSavedSession={handleDeleteSavedSession}
+          onClearAllSavedSessions={handleClearAllSavedSessions}
+          onUpdatePrivacy={handleUpdatePrivacy}
+        />
+      )}
+
+      {/* Main Content Area: Replay view, Calm Active Visual Stage (no giant screen preview!), or Launch Screen */}
+      {replayingRecord ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-[#0D0D10]">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+              <History className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Replaying: {replayingRecord.title}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => stateMgr.exitReplay()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Back to Live
+            </button>
+          </div>
+          <div
+            ref={stageRef}
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-zinc-950 p-4"
+          >
+            {replayingRecord.framePreviewDataUrl ? (
+              <img
+                src={replayingRecord.framePreviewDataUrl}
+                alt={`Snapshot from ${replayingRecord.title}`}
+                className="h-full w-full object-contain"
+              />
             ) : (
-              <>
+              <p className="max-w-md text-center text-sm text-zinc-300">
+                No snapshot saved for this turn. Open Visuals in the notch to inspect annotations.
+              </p>
+            )}
+            <AnnotationOverlayCanvas
+              annotations={snapshot.activeAnnotations}
+              containerWidth={stageSize.width}
+              containerHeight={stageSize.height}
+              videoWidth={videoSize.width}
+              videoHeight={videoSize.height}
+              visible={overlayState.visible}
+              opacity={overlayState.opacity}
+              showLabels={overlayState.showLabels}
+            />
+          </div>
+        </div>
+      ) : isSessionActive ? (
+        /* Quiet, spacious canvas underneath the Floating Notch — only surfaces real AI visual outputs */
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pt-24 pb-10">
+          {snapshot.activeDiagram || (snapshot.activeAnnotations.length > 0 && latestSnapshotUrl) ? (
+            <div className="w-full max-w-4xl space-y-5">
+              {snapshot.activeDiagram && (
+                <LiveDiagramCard
+                  diagram={snapshot.activeDiagram}
+                  onDismiss={() => stateMgr.setDiagram(null)}
+                />
+              )}
+              {snapshot.activeAnnotations.length > 0 && latestSnapshotUrl && (
+                <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 dark:border-zinc-800">
+                  <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-950 px-3.5 py-2 text-[11px] text-zinc-300">
+                    <span>
+                      Highlighted screen region · {snapshot.activeAnnotations.length} mark
+                      {snapshot.activeAnnotations.length === 1 ? '' : 's'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotchExpanded(true);
+                          setNotchTab('preview');
+                        }}
+                        className="font-medium text-blue-400 hover:underline"
+                      >
+                        Open live preview
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => stateMgr.clearAnnotations('all')}
+                        className="text-zinc-400 hover:text-zinc-100"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div ref={stageRef} className="relative aspect-video w-full">
+                    <img
+                      src={latestSnapshotUrl}
+                      alt="Highlighted shared screen region"
+                      className="h-full w-full object-contain"
+                    />
+                    <AnnotationOverlayCanvas
+                      annotations={snapshot.activeAnnotations}
+                      containerWidth={stageSize.width}
+                      containerHeight={stageSize.height}
+                      videoWidth={videoSize.width}
+                      videoHeight={videoSize.height}
+                      visible={overlayState.visible}
+                      opacity={overlayState.opacity}
+                      showLabels={overlayState.showLabels}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="max-w-md space-y-4 text-center">
+              <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                {snapshot.isPaused
+                  ? 'Screen sharing paused — resume anytime from the floating notch.'
+                  : snapshot.sourceKind === 'screen'
+                    ? 'Watching your shared screen in the background.'
+                    : 'Live camera active in the background.'}
+              </p>
+              <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                The large preview stays hidden so you can focus. Speak a command such as “CONAN,
+                explain this” or “CONAN, create a diagram”, or open the optional preview inside the
+                floating notch.
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={handleTogglePause}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  onClick={() => {
+                    setNotchExpanded(true);
+                    setNotchTab('live');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-500"
                 >
-                  {snapshot.isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                  <span className="hidden sm:inline">{snapshot.isPaused ? 'Resume' : 'Pause'}</span>
+                  Open Notch Panel
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotchExpanded(true);
+                    setNotchTab('preview');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-medium text-zinc-800 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Show Preview
+                </button>
+              </div>
+              <p className="pt-2 text-[11px] text-zinc-400">
+                In-window browser notch · Always-on-top desktop overlay planned for native Windows
+                app.
+              </p>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Clean Dark Graphite Launch & Permission Status Surface (unchanged pre-share experience) */
+        <div className="flex h-full w-full flex-col items-center justify-center overflow-y-auto bg-zinc-50 px-6 py-10 text-center dark:bg-[#0B0C10]">
+          <div className="max-w-lg space-y-6">
+            <div>
+              <p className="text-xs font-medium tracking-[0.12em] text-blue-600 uppercase dark:text-blue-400">
+                CONAN NEURO
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-100 [text-wrap:balance]">
+                Share your screen. Float the notch. Speak naturally.
+              </h2>
+              <p className="mt-2.5 text-sm text-zinc-600 dark:text-zinc-400">
+                After you grant permission, the large screen preview hides automatically and
+                switches to a compact floating notch with live voice commands and synced visuals.
+              </p>
+            </div>
 
-                {!voiceRef.current?.hasLiveMic() && micPermission !== 'policy_blocked' && micPermission !== 'insecure_context' && (
+            {!capabilities.isSecureContext && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-700 dark:text-rose-200">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-semibold">
+                    Insecure context ({capabilities.protocol || 'HTTP'})
+                  </p>
+                  <p className="mt-0.5 text-[11px] opacity-90">
+                    Chrome blocks microphone, camera, and screen sharing unless served over HTTPS or
+                    localhost.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {capabilities.isSecureContext &&
+              capabilities.isInIframe &&
+              (capabilities.displayCapturePolicyAllowed === false ||
+                capabilities.micPolicyAllowed === false ||
+                capabilities.cameraPolicyAllowed === false) && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-800 dark:text-amber-200">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <div>
+                    <p className="font-semibold">Embedded iframe permission restriction</p>
+                    <p className="mt-0.5 text-[11px] opacity-90">
+                      This preview frame blocks{' '}
+                      {[
+                        capabilities.displayCapturePolicyAllowed === false
+                          ? 'screen sharing (display-capture)'
+                          : null,
+                        capabilities.cameraPolicyAllowed === false ? 'camera' : null,
+                        capabilities.micPolicyAllowed === false ? 'microphone' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                      . Open this app directly in its own Chrome desktop tab to use live
+                      permissions.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+            {/* Explicit Permission Status Panel */}
+            <div className="grid grid-cols-3 gap-2 rounded-xl border border-zinc-200 bg-white/80 p-3 text-left text-[11px] dark:border-zinc-800 dark:bg-zinc-900/60">
+              <div>
+                <p className="text-zinc-500 dark:text-zinc-400">Connection</p>
+                <p
+                  className={`mt-0.5 inline-flex items-center gap-1 font-semibold ${
+                    capabilities.isSecureContext
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {capabilities.isSecureContext ? (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                  )}
+                  {capabilities.isSecureContext ? 'HTTPS / Local' : 'Insecure HTTP'}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500 dark:text-zinc-400">Screen Share</p>
+                <p
+                  className={`mt-0.5 font-semibold ${
+                    screenPermission === 'granted'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : screenPermission === 'denied' ||
+                          screenPermission === 'policy_blocked' ||
+                          screenPermission === 'insecure_context' ||
+                          screenPermission === 'unsupported' ||
+                          screenPermission === 'error'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : screenPermission === 'dismissed' ||
+                            screenPermission === 'in_use' ||
+                            screenPermission === 'unavailable' ||
+                            screenPermission === 'requesting'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-zinc-700 dark:text-zinc-300'
+                  }`}
+                >
+                  {screenPermission === 'granted'
+                    ? 'Allowed'
+                    : screenPermission === 'requesting'
+                      ? 'Waiting…'
+                      : screenPermission === 'denied'
+                        ? 'Denied'
+                        : screenPermission === 'dismissed'
+                          ? 'Dismissed'
+                          : screenPermission === 'unavailable'
+                            ? 'Not Found'
+                            : screenPermission === 'in_use'
+                              ? 'In Use'
+                              : screenPermission === 'policy_blocked'
+                                ? 'Policy Blocked'
+                                : screenPermission === 'insecure_context'
+                                  ? 'Needs HTTPS'
+                                  : screenPermission === 'unsupported'
+                                    ? 'Unsupported'
+                                    : screenPermission === 'error'
+                                      ? 'Error'
+                                      : 'Ready'}
+                </p>
+              </div>
+              <div>
+                <p className="text-zinc-500 dark:text-zinc-400">Microphone</p>
+                <p
+                  className={`mt-0.5 font-semibold ${
+                    micPermission === 'granted'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : micPermission === 'denied' ||
+                          micPermission === 'policy_blocked' ||
+                          micPermission === 'insecure_context' ||
+                          micPermission === 'unsupported' ||
+                          micPermission === 'error'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : micPermission === 'dismissed' ||
+                            micPermission === 'in_use' ||
+                            micPermission === 'unavailable' ||
+                            micPermission === 'requesting'
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-zinc-700 dark:text-zinc-300'
+                  }`}
+                >
+                  {micPermission === 'granted'
+                    ? 'Allowed'
+                    : micPermission === 'requesting'
+                      ? 'Waiting…'
+                      : micPermission === 'denied'
+                        ? 'Denied'
+                        : micPermission === 'dismissed'
+                          ? 'Dismissed'
+                          : micPermission === 'unavailable'
+                            ? 'Not Found'
+                            : micPermission === 'in_use'
+                              ? 'In Use'
+                              : micPermission === 'policy_blocked'
+                                ? 'Policy Blocked'
+                                : micPermission === 'insecure_context'
+                                  ? 'Needs HTTPS'
+                                  : micPermission === 'unsupported'
+                                    ? 'Unsupported'
+                                    : micPermission === 'prompt'
+                                      ? 'Will Prompt'
+                                      : micPermission === 'error'
+                                        ? 'Error'
+                                        : 'Ready'}
+                </p>
+              </div>
+            </div>
+
+            {(snapshot.errorMessage || lastPermissionError) && (
+              <div className="space-y-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-700 dark:text-rose-200">
+                <p className="font-semibold">
+                  {lastPermissionError ? lastPermissionError.userMessage : snapshot.errorMessage}
+                </p>
+                {lastPermissionError && (
+                  <>
+                    <p className="text-[11px] opacity-90">{lastPermissionError.hint}</p>
+                    <p className="font-mono text-[10px] opacity-75">
+                      Browser error: {lastPermissionError.errorName}
+                      {lastPermissionError.rawMessage ? ` — ${lastPermissionError.rawMessage}` : ''}
+                    </p>
+                  </>
+                )}
+                {(!lastPermissionError || lastPermissionError.retryable) && (
+                  <button
+                    type="button"
+                    onClick={handleRetryPermission}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-500"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry Permission
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row">
+              {capabilities.supportsDisplayCapture && (
+                <button
+                  type="button"
+                  disabled={capabilities.displayCapturePolicyAllowed === false}
+                  onClick={() => handleOpenConsent('screen')}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Monitor className="h-4 w-4" />
+                  Start Live Screen
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={!capabilities.supportsCamera || capabilities.cameraPolicyAllowed === false}
+                onClick={() => handleOpenConsent('camera')}
+                className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  capabilities.supportsDisplayCapture
+                    ? 'border border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
+                    : 'bg-blue-600 text-white hover:bg-blue-500'
+                }`}
+              >
+                <Camera className="h-4 w-4" />
+                {capabilities.supportsDisplayCapture ? 'Use Live Camera' : 'Start Live Camera'}
+              </button>
+
+              {capabilities.supportsMicrophone &&
+                capabilities.micPolicyAllowed !== false &&
+                micPermission !== 'granted' && (
                   <button
                     type="button"
                     onClick={() => void handleRequestMicOnly()}
-                    title="Request microphone permission separately"
-                    className="inline-flex items-center gap-1 rounded-lg border border-blue-500/45 bg-blue-500/12 px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-500/20 dark:text-blue-300"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
                   >
-                    <Mic className="h-3.5 w-3.5" />
-                    <span>{micPermission === 'denied' || micPermission === 'dismissed' || micPermission === 'in_use' ? 'Retry Mic' : 'Allow Mic'}</span>
+                    <Mic className="h-4 w-4" />
+                    {micPermission === 'denied' || micPermission === 'dismissed'
+                      ? 'Retry Mic'
+                      : 'Allow Mic'}
                   </button>
                 )}
+            </div>
 
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                    snapshot.isMuted
-                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                      : 'border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  {snapshot.isMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                  <span className="hidden sm:inline">{snapshot.isMuted ? 'Unmute' : 'Mute'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleOverlayVisible}
-                  title="Toggle transparent screen annotations"
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                >
-                  {overlayState.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                  <span className="hidden md:inline">Overlay</span>
-                </button>
-
-                {overlayState.pipSupported && (
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleFloatingOverlay()}
-                    title="Pop out always-on-top floating companion overlay"
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-                      overlayState.pipOpen
-                        ? 'border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                        : 'border-zinc-200 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <PictureInPicture2 className="h-3.5 w-3.5" />
-                    <span className="hidden lg:inline">Float</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => stateMgr.clearAnnotations('all')}
-                  title="Clear drawn annotations"
-                  className="inline-flex items-center rounded-lg border border-zinc-200 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                  aria-label="Clear annotations"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => stopSession('Stopped by user')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
-                >
-                  <Square className="h-3 w-3 fill-current" />
-                  <span>Stop</span>
-                </button>
-              </>
+            {!capabilities.supportsDisplayCapture && (
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                This browser context doesn’t support desktop screen sharing — Live Camera lets you
+                point at notebooks, textbooks, or another screen with the same voice and notch
+                controls.
+              </p>
             )}
+
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+              <span>Explicit click required before capture</span>
+              <span>Compact in-window floating notch</span>
+              <span>No raw video saved</span>
+            </div>
           </div>
         </div>
       )}
-
-      {/* Main Split Workspace */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        {/* Primary Live Screen + Transparent Annotation Stage */}
-        <section className="relative flex min-h-[260px] flex-1 flex-col bg-zinc-950/95 lg:min-h-0">
-          <div ref={stageRef} className="relative flex h-full w-full items-center justify-center overflow-hidden">
-            {replayingRecord ? (
-              replayingRecord.framePreviewDataUrl ? (
-                <img
-                  src={replayingRecord.framePreviewDataUrl}
-                  alt={`Snapshot from ${replayingRecord.title}`}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <div className="max-w-md px-6 text-center text-sm text-zinc-300">
-                  No screen snapshot saved for this turn. Read the transcript and view annotations on the right.
-                </div>
-              )
-            ) : snapshot.isSharing ? (
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                onLoadedMetadata={(e) => {
-                  const v = e.currentTarget;
-                  if (v.videoWidth > 0 && v.videoHeight > 0) {
-                    setVideoSize({ width: v.videoWidth, height: v.videoHeight });
-                  }
-                }}
-                className={`h-full w-full object-contain transition-opacity duration-200 ${
-                  snapshot.isPaused ? 'opacity-35' : 'opacity-100'
-                }`}
-              />
-            ) : (
-              /* Clean Dark Graphite Launch Surface */
-              <div className="flex h-full w-full flex-col items-center justify-center bg-zinc-50 px-6 py-10 text-center dark:bg-[#0B0C10]">
-                <div className="max-w-lg space-y-6">
-                  <div>
-                    <p className="text-xs font-medium tracking-[0.14em] text-blue-600 uppercase dark:text-blue-400">
-                      CONAN NEURO · Phase 1 Web
-                    </p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl dark:text-zinc-100 [text-wrap:balance]">
-                      Share your screen. Speak naturally. Watch live annotations.
-                    </h2>
-                    <p className="mt-2.5 text-sm text-zinc-600 dark:text-zinc-400">
-                      Dual-core Decision + Planner architecture tracks changing screens, draws synced
-                      step markers and pointers directly over your feed, and supports instant barge-in.
-                    </p>
-                  </div>
-
-                  {!capabilities.isSecureContext && (
-                    <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-700 dark:text-rose-200">
-                      <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-                      <div>
-                        <p className="font-semibold">
-                          Insecure context ({capabilities.protocol || 'HTTP'})
-                        </p>
-                        <p className="mt-0.5 text-[11px] opacity-90">
-                          Chrome blocks microphone, camera, and screen sharing unless served over
-                          HTTPS or localhost.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {capabilities.isSecureContext &&
-                    capabilities.isInIframe &&
-                    (capabilities.displayCapturePolicyAllowed === false ||
-                      capabilities.micPolicyAllowed === false ||
-                      capabilities.cameraPolicyAllowed === false) && (
-                      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-left text-xs text-amber-800 dark:text-amber-200">
-                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-                        <div>
-                          <p className="font-semibold">Embedded iframe permission restriction</p>
-                          <p className="mt-0.5 text-[11px] opacity-90">
-                            This preview frame blocks{' '}
-                            {[
-                              capabilities.displayCapturePolicyAllowed === false
-                                ? 'screen sharing (display-capture)'
-                                : null,
-                              capabilities.cameraPolicyAllowed === false ? 'camera' : null,
-                              capabilities.micPolicyAllowed === false ? 'microphone' : null,
-                            ]
-                              .filter(Boolean)
-                              .join(', ')}
-                            . Open this app directly in its own Chrome desktop tab to use live
-                            permissions.
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                  {/* Explicit Permission Status Panel */}
-                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-zinc-200 bg-white/80 p-3 text-left text-[11px] dark:border-zinc-800 dark:bg-zinc-900/60">
-                    <div>
-                      <p className="text-zinc-500 dark:text-zinc-400">Connection</p>
-                      <p
-                        className={`mt-0.5 inline-flex items-center gap-1 font-semibold ${
-                          capabilities.isSecureContext
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {capabilities.isSecureContext ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                        )}
-                        {capabilities.isSecureContext ? 'HTTPS / Local' : 'Insecure HTTP'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-zinc-500 dark:text-zinc-400">Screen Share</p>
-                      <p
-                        className={`mt-0.5 font-semibold ${
-                          screenPermission === 'granted'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : screenPermission === 'denied' ||
-                                screenPermission === 'policy_blocked' ||
-                                screenPermission === 'insecure_context' ||
-                                screenPermission === 'unsupported' ||
-                                screenPermission === 'error'
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : screenPermission === 'dismissed' ||
-                                  screenPermission === 'in_use' ||
-                                  screenPermission === 'unavailable' ||
-                                  screenPermission === 'requesting'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-zinc-700 dark:text-zinc-300'
-                        }`}
-                      >
-                        {screenPermission === 'granted'
-                          ? 'Allowed'
-                          : screenPermission === 'requesting'
-                            ? 'Waiting…'
-                            : screenPermission === 'denied'
-                              ? 'Denied'
-                              : screenPermission === 'dismissed'
-                                ? 'Dismissed'
-                                : screenPermission === 'unavailable'
-                                  ? 'Not Found'
-                                  : screenPermission === 'in_use'
-                                    ? 'In Use'
-                                    : screenPermission === 'policy_blocked'
-                                      ? 'Policy Blocked'
-                                      : screenPermission === 'insecure_context'
-                                        ? 'Needs HTTPS'
-                                        : screenPermission === 'unsupported'
-                                          ? 'Unsupported'
-                                          : screenPermission === 'error'
-                                            ? 'Error'
-                                            : 'Ready'}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-zinc-500 dark:text-zinc-400">Microphone</p>
-                      <p
-                        className={`mt-0.5 font-semibold ${
-                          micPermission === 'granted'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : micPermission === 'denied' ||
-                                micPermission === 'policy_blocked' ||
-                                micPermission === 'insecure_context' ||
-                                micPermission === 'unsupported' ||
-                                micPermission === 'error'
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : micPermission === 'dismissed' ||
-                                  micPermission === 'in_use' ||
-                                  micPermission === 'unavailable' ||
-                                  micPermission === 'requesting'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-zinc-700 dark:text-zinc-300'
-                        }`}
-                      >
-                        {micPermission === 'granted'
-                          ? 'Allowed'
-                          : micPermission === 'requesting'
-                            ? 'Waiting…'
-                            : micPermission === 'denied'
-                              ? 'Denied'
-                              : micPermission === 'dismissed'
-                                ? 'Dismissed'
-                                : micPermission === 'unavailable'
-                                  ? 'Not Found'
-                                  : micPermission === 'in_use'
-                                    ? 'In Use'
-                                    : micPermission === 'policy_blocked'
-                                      ? 'Policy Blocked'
-                                      : micPermission === 'insecure_context'
-                                        ? 'Needs HTTPS'
-                                        : micPermission === 'unsupported'
-                                          ? 'Unsupported'
-                                          : micPermission === 'prompt'
-                                            ? 'Will Prompt'
-                                            : micPermission === 'error'
-                                              ? 'Error'
-                                              : 'Ready'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {(snapshot.errorMessage || lastPermissionError) && (
-                    <div className="space-y-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-left text-xs text-rose-700 dark:text-rose-200">
-                      <p className="font-semibold">
-                        {lastPermissionError ? lastPermissionError.userMessage : snapshot.errorMessage}
-                      </p>
-                      {lastPermissionError && (
-                        <>
-                          <p className="text-[11px] opacity-90">{lastPermissionError.hint}</p>
-                          <p className="font-mono text-[10px] opacity-75">
-                            Browser error: {lastPermissionError.errorName}
-                            {lastPermissionError.rawMessage ? ` — ${lastPermissionError.rawMessage}` : ''}
-                          </p>
-                        </>
-                      )}
-                      {(!lastPermissionError || lastPermissionError.retryable) && (
-                        <button
-                          type="button"
-                          onClick={handleRetryPermission}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-500"
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                          Retry Permission
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row">
-                    {capabilities.supportsDisplayCapture && (
-                      <button
-                        type="button"
-                        disabled={capabilities.displayCapturePolicyAllowed === false}
-                        onClick={() => handleOpenConsent('screen')}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Monitor className="h-4 w-4" />
-                        Start Live Screen
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled={!capabilities.supportsCamera || capabilities.cameraPolicyAllowed === false}
-                      onClick={() => handleOpenConsent('camera')}
-                      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                        capabilities.supportsDisplayCapture
-                          ? 'border border-zinc-200 bg-white text-zinc-900 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
-                          : 'bg-blue-600 text-white hover:bg-blue-500'
-                      }`}
-                    >
-                      <Camera className="h-4 w-4" />
-                      {capabilities.supportsDisplayCapture ? 'Use Live Camera' : 'Start Live Camera'}
-                    </button>
-
-                    {capabilities.supportsMicrophone &&
-                      capabilities.micPolicyAllowed !== false &&
-                      micPermission !== 'granted' && (
-                        <button
-                          type="button"
-                          onClick={() => void handleRequestMicOnly()}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-900 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                        >
-                          <Mic className="h-4 w-4" />
-                          {micPermission === 'denied' || micPermission === 'dismissed'
-                            ? 'Retry Mic'
-                            : 'Allow Mic'}
-                        </button>
-                      )}
-                  </div>
-
-                  {!capabilities.supportsDisplayCapture && (
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      This browser context doesn’t support desktop screen sharing — Live Camera lets
-                      you point at notebooks, textbooks, or another screen with the same voice and
-                      overlay tools.
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span>Explicit click required before capture</span>
-                    <span>Adaptive ≤1 FPS frame analysis</span>
-                    <span>Encrypted server relay · No raw video saved</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Pixel-Locked Transparent SVG Annotation Overlay */}
-            {(snapshot.isSharing || replayingRecord) && (
-              <AnnotationOverlayCanvas
-                annotations={snapshot.activeAnnotations}
-                containerWidth={stageSize.width}
-                containerHeight={stageSize.height}
-                videoWidth={videoSize.width}
-                videoHeight={videoSize.height}
-                visible={overlayState.visible}
-                opacity={overlayState.opacity}
-                showLabels={overlayState.showLabels}
-              />
-            )}
-
-            {snapshot.isPaused && snapshot.isSharing && !replayingRecord && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="rounded-xl border border-amber-500/40 bg-zinc-950/90 px-4 py-2 text-xs font-semibold text-amber-300">
-                  Sharing Paused — Resume when ready
-                </div>
-              </div>
-            )}
-
-            {snapshot.connectionState === 'connecting' && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-                <div className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950/90 px-3.5 py-2 text-xs text-zinc-200">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
-                  Connecting real-time vision &amp; voice…
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Right Companion Deck (Voice Orb + Diagram + Transcript + Interrupt/Steer + Replay Timeline) */}
-        <aside className="flex w-full shrink-0 flex-col border-t border-zinc-200 bg-white lg:w-[390px] lg:border-t-0 lg:border-l dark:border-zinc-800 dark:bg-[#0C0C0F]">
-          {/* Compact Voice Identity + Interrupt Trigger */}
-          <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-            <div className="flex items-center gap-3 min-w-0">
-              <GeminiLiveOrbCanvas
-                state={orbState}
-                audioLevel={snapshot.micLevel}
-                isDark={isDark}
-                size={46}
-                className="shrink-0"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                  {snapshot.isAiSpeaking
-                    ? 'Speaking live…'
-                    : snapshot.connectionState === 'live'
-                      ? 'Watching & listening'
-                      : snapshot.connectionState === 'paused'
-                        ? 'Paused'
-                        : snapshot.connectionState === 'connecting' || snapshot.connectionState === 'reconnecting'
-                          ? 'Connecting…'
-                          : 'Standby'}
-                </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {snapshot.activeAnnotations.length} annotations · {snapshot.framesSent} frames
-                </p>
-              </div>
-            </div>
-
-            {isSessionActive && (
-              <button
-                type="button"
-                onClick={handleInterrupt}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
-                title="Stop current response immediately and keep screen context"
-              >
-                <Hand className="h-3.5 w-3.5" />
-                Interrupt
-              </button>
-            )}
-          </div>
-
-          {/* Synchronized Visual Diagram Card */}
-          {snapshot.activeDiagram && (
-            <div className="border-b border-zinc-200 p-3 dark:border-zinc-800">
-              <LiveDiagramCard
-                diagram={snapshot.activeDiagram}
-                onDismiss={() => stateMgr.setDiagram(null)}
-              />
-            </div>
-          )}
-
-          {/* Deck Tabs */}
-          <div className="flex border-b border-zinc-200 px-2 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setDeckTab('transcript')}
-              className={`flex items-center gap-1 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors ${
-                deckTab === 'transcript'
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              Live
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeckTab('timeline')}
-              className={`flex items-center gap-1 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors ${
-                deckTab === 'timeline'
-                  ? 'border-violet-500 text-violet-600 dark:text-violet-400'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              }`}
-            >
-              <History className="h-3.5 w-3.5" />
-              Steps ({snapshot.timeline.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeckTab('saved')}
-              className={`flex items-center gap-1 border-b-2 px-2.5 py-2 text-xs font-medium transition-colors ${
-                deckTab === 'saved'
-                  ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                  : 'border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              }`}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              History ({savedSessions.length})
-            </button>
-          </div>
-
-          {/* Scrollable Body */}
-          <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
-            {deckTab === 'transcript' ? (
-              snapshot.transcript.length === 0 ? (
-                <p className="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                  Start sharing your screen or camera and ask a question by voice or below.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {snapshot.transcript.map((item) => (
-                    <div key={item.id} className="space-y-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-400">
-                        {item.role === 'user'
-                          ? 'You'
-                          : item.role === 'system'
-                            ? 'Session'
-                            : 'CONAN NEURO'}{' '}
-                        · {formatClock(item.ts)}
-                      </p>
-                      <p
-                        className={`text-xs leading-relaxed ${
-                          item.role === 'user'
-                            ? 'rounded-lg bg-zinc-100 px-3 py-2 text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100'
-                            : item.role === 'system'
-                              ? 'italic text-amber-600 dark:text-amber-400'
-                              : 'text-zinc-800 dark:text-zinc-200'
-                        }`}
-                      >
-                        {item.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )
-            ) : deckTab === 'timeline' ? (
-              snapshot.timeline.length === 0 ? (
-                <p className="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                  Completed explanations appear here so you can replay their screen snapshot,
-                  transcript, and annotations anytime.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {snapshot.timeline.map((rec) => {
-                    const active = snapshot.replayingRecordId === rec.id;
-                    return (
-                      <button
-                        key={rec.id}
-                        type="button"
-                        onClick={() => {
-                          setLoadedSavedSession(null);
-                          handleReplayRecord(rec);
-                        }}
-                        className={`w-full rounded-xl border p-3 text-left transition-colors ${
-                          active
-                            ? 'border-blue-500 bg-blue-500/10'
-                            : 'border-zinc-200 bg-zinc-50/70 hover:border-blue-500/50 dark:border-zinc-800 dark:bg-zinc-900/60'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="line-clamp-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                            {rec.title}
-                          </p>
-                          <span className="shrink-0 text-[10px] text-zinc-400">
-                            {formatClock(rec.endedAt)}
-                          </span>
-                        </div>
-                        {rec.transcriptText && (
-                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
-                            {rec.transcriptText}
-                          </p>
-                        )}
-                        <p className="mt-1.5 text-[10px] font-medium text-blue-600 dark:text-blue-400">
-                          Replay · {rec.annotations.length} annotation
-                          {rec.annotations.length === 1 ? '' : 's'}
-                          {rec.diagram ? ` · ${rec.diagram.kind}` : ''}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              )
-            ) : (
-              <div className="space-y-3">
-                {/* Explicit Privacy & Retention Controls */}
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/70">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                      Save session replay
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={privacyPrefs.saveSessions}
-                      onChange={(e) => handleUpdatePrivacy({ saveSessions: e.target.checked })}
-                      className="h-4 w-4 accent-blue-600"
-                      aria-label="Save session replay history"
-                    />
-                  </div>
-                  <p className="mt-1 text-zinc-500 dark:text-zinc-400">
-                    Saves transcripts, annotations &amp; diagrams only. Raw video frames are never uploaded to storage.
-                  </p>
-                  <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <select
-                      value={privacyPrefs.retention}
-                      onChange={(e) =>
-                        handleUpdatePrivacy({
-                          retention: e.target.value as NeuroPrivacyPreferences['retention'],
-                        })
-                      }
-                      aria-label="Session retention policy"
-                      className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] text-zinc-800 outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
-                    >
-                      <option value="session_only">Session only</option>
-                      <option value="7d">Keep 7 days</option>
-                      <option value="30d">Keep 30 days</option>
-                    </select>
-                    {savedSessions.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleClearAllSavedSessions}
-                        className="rounded-lg border border-rose-500/30 px-2 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
-                      >
-                        Clear all
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Step-by-Step Scrubber for Loaded Saved Session */}
-                {loadedSavedSession && loadedSavedSession.steps.length > 0 && (
-                  <div className="rounded-xl border border-blue-500/35 bg-blue-500/8 p-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-semibold text-zinc-900 dark:text-zinc-100">
-                        Step {loadedStepIdx + 1} / {loadedSavedSession.steps.length}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={loadedStepIdx <= 0}
-                          onClick={() => handleStepSavedSession(-1)}
-                          aria-label="Previous replay step"
-                          className="rounded-md border border-zinc-300 p-1 disabled:opacity-40 dark:border-zinc-700"
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={loadedStepIdx >= loadedSavedSession.steps.length - 1}
-                          onClick={() => handleStepSavedSession(1)}
-                          aria-label="Next replay step"
-                          className="rounded-md border border-zinc-300 p-1 disabled:opacity-40 dark:border-zinc-700"
-                        >
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-700 dark:text-zinc-300">
-                      {loadedSavedSession.steps[loadedStepIdx]?.transcriptText ||
-                        loadedSavedSession.steps[loadedStepIdx]?.title}
-                    </p>
-                  </div>
-                )}
-
-                {savedSessions.length === 0 ? (
-                  <p className="py-5 text-center text-xs text-zinc-500 dark:text-zinc-400">
-                    No saved sessions yet. Completed live explanations save automatically when enabled.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {savedSessions.map((sess) => {
-                      const isLoaded = loadedSavedSession?.id === sess.id;
-                      return (
-                        <div
-                          key={sess.id}
-                          className={`flex items-start justify-between gap-2 rounded-xl border p-2.5 ${
-                            isLoaded
-                              ? 'border-blue-500 bg-blue-500/10'
-                              : 'border-zinc-200 bg-zinc-50/70 dark:border-zinc-800 dark:bg-zinc-900/60'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSavedSession(sess)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                              {sess.title}
-                            </p>
-                            <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
-                              {sess.stepCount} steps · {sess.annotationCount} annotations ·{' '}
-                              {sess.source === 'cloud' ? 'Synced' : 'Local'}
-                            </p>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSavedSession(sess.id)}
-                            aria-label={`Delete session ${sess.title}`}
-                            className="rounded p-1 text-zinc-400 hover:text-rose-500"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Interrupt & Steer Input Bar */}
-          <form
-            onSubmit={handleSteerSubmit}
-            className="border-t border-zinc-200 p-3 dark:border-zinc-800"
-          >
-            <div className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-1.5 focus-within:border-blue-500 dark:border-zinc-800 dark:bg-zinc-900">
-              <input
-                type="text"
-                value={steerInput}
-                onChange={(e) => setSteerInput(e.target.value)}
-                disabled={!isSessionActive}
-                placeholder={
-                  isSessionActive
-                    ? 'Type to steer or interrupt…'
-                    : 'Start live session to type or speak…'
-                }
-                className="min-w-0 flex-1 bg-transparent py-1 text-xs text-zinc-900 placeholder-zinc-400 outline-none disabled:opacity-50 dark:text-zinc-100"
-              />
-              <button
-                type="submit"
-                disabled={!isSessionActive || !steerInput.trim()}
-                aria-label="Send steering instruction"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white hover:bg-blue-500 disabled:bg-zinc-300 disabled:text-zinc-500 dark:disabled:bg-zinc-800"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </form>
-        </aside>
-      </div>
 
       {/* Explicit Consent Modal */}
       <LiveConsentModal

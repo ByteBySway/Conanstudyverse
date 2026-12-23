@@ -10,6 +10,15 @@ export type LiveConnectionState =
   | 'error'
   | 'stopped';
 
+export type NeuroAgentState =
+  | 'IDLE'
+  | 'LISTENING'
+  | 'THINKING'
+  | 'WORKING'
+  | 'SPEAKING'
+  | 'INTERRUPTED'
+  | 'ERROR';
+
 export type LiveLanguageCode = 'hinglish' | 'en-IN' | 'hi-IN';
 
 export type AnnotationShapeType =

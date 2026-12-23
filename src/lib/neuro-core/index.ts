@@ -38,3 +38,16 @@ export {
 export { PermissionManager as NeuroPermissionManager } from '../multimodal/PermissionManager';
 export { SpeechSynchronizationEngine } from '../multimodal/SpeechSynchronizationEngine';
 export { PLATFORM_ROADMAP, type OverlayAdapter, type ScreenCaptureAdapter } from './platformAdapters';
+export {
+  NeuroVoiceCommandRouter,
+  parseVoiceCommand,
+  type ParsedVoiceCommand,
+  type VoiceCommandIntent,
+} from './NeuroVoiceCommandRouter';
+export {
+  WebInWindowNotchAdapter,
+  WINDOWS_OVERLAY_IPC_CHANNELS,
+  type NotchOverlayHostAdapter,
+  type NotchPositionOffset,
+  type NotchSnapshotPayload,
+} from './NeuroOverlayAdapter';

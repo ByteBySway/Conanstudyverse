@@ -3,6 +3,7 @@ import type {
   CompletedExplanationRecord,
   LiveConnectionState,
   LiveDiagramPayload,
+  NeuroAgentState,
   ScreenAnnotation,
   SensitiveActionPrompt,
   TranscriptEntry,
@@ -10,6 +11,7 @@ import type {
 
 export interface LiveSessionSnapshot {
   connectionState: LiveConnectionState;
+  agentState: NeuroAgentState;
   statusDetail: string;
   sourceKind: CaptureSourceKind;
   isSharing: boolean;
@@ -18,6 +20,8 @@ export interface LiveSessionSnapshot {
   isAiSpeaking: boolean;
   micLevel: number;
   framesSent: number;
+  interimVoiceText: string;
+  lastCommandLabel: string;
   activeAnnotations: ScreenAnnotation[];
   activeDiagram: LiveDiagramPayload | null;
   transcript: TranscriptEntry[];
@@ -32,6 +36,7 @@ type StateListener = (snapshot: LiveSessionSnapshot) => void;
 
 const INITIAL_SNAPSHOT: LiveSessionSnapshot = {
   connectionState: 'idle',
+  agentState: 'IDLE',
   statusDetail: 'Ready to share screen or camera',
   sourceKind: 'screen',
   isSharing: false,
@@ -40,6 +45,8 @@ const INITIAL_SNAPSHOT: LiveSessionSnapshot = {
   isAiSpeaking: false,
   micLevel: 0,
   framesSent: 0,
+  interimVoiceText: '',
+  lastCommandLabel: '',
   activeAnnotations: [],
   activeDiagram: null,
   transcript: [],
@@ -93,6 +100,22 @@ export class SessionStateManager {
     });
   }
 
+  setAgentState(agentState: NeuroAgentState, statusDetail?: string): void {
+    this.emit({
+      agentState,
+      statusDetail: statusDetail ?? this.state.statusDetail,
+    });
+  }
+
+  setInterimVoiceText(interimVoiceText: string): void {
+    if (this.state.interimVoiceText === interimVoiceText) return;
+    this.emit({ interimVoiceText });
+  }
+
+  setLastCommandLabel(lastCommandLabel: string): void {
+    this.emit({ lastCommandLabel });
+  }
+
   setSourceKind(sourceKind: CaptureSourceKind): void {
     this.emit({ sourceKind });
   }
@@ -102,19 +125,44 @@ export class SessionStateManager {
   }
 
   setPaused(isPaused: boolean): void {
+    const nextAgent: NeuroAgentState = isPaused
+      ? 'IDLE'
+      : this.state.isAiSpeaking
+        ? 'SPEAKING'
+        : this.state.isSharing && !this.state.isMuted
+          ? 'LISTENING'
+          : 'IDLE';
     this.emit({
       isPaused,
+      agentState: nextAgent,
       connectionState: isPaused ? 'paused' : this.state.isSharing ? 'live' : this.state.connectionState,
-      statusDetail: isPaused ? 'Screen sharing paused' : 'Live screen & voice active',
+      statusDetail: isPaused ? 'Screen sharing paused' : 'Live screen context active',
     });
   }
 
   setMuted(isMuted: boolean): void {
-    this.emit({ isMuted });
+    const nextAgent: NeuroAgentState =
+      this.state.isAiSpeaking
+        ? 'SPEAKING'
+        : this.state.connectionState === 'live' && !this.state.isPaused && !isMuted
+          ? 'LISTENING'
+          : this.state.agentState === 'LISTENING' && isMuted
+            ? 'IDLE'
+            : this.state.agentState;
+    this.emit({ isMuted, agentState: nextAgent });
   }
 
   setAiSpeaking(isAiSpeaking: boolean): void {
-    this.emit({ isAiSpeaking });
+    let nextAgent = this.state.agentState;
+    if (isAiSpeaking) {
+      nextAgent = 'SPEAKING';
+    } else if (this.state.agentState === 'SPEAKING') {
+      nextAgent =
+        this.state.connectionState === 'live' && !this.state.isPaused && !this.state.isMuted
+          ? 'LISTENING'
+          : 'IDLE';
+    }
+    this.emit({ isAiSpeaking, agentState: nextAgent });
   }
 
   setMicLevel(micLevel: number): void {
@@ -222,6 +270,7 @@ export class SessionStateManager {
   setError(message: string): void {
     this.emit({
       connectionState: 'error',
+      agentState: 'ERROR',
       statusDetail: message,
       errorMessage: message,
     });
@@ -230,11 +279,14 @@ export class SessionStateManager {
   resetForStop(): void {
     this.emit({
       connectionState: 'stopped',
+      agentState: 'IDLE',
       statusDetail: 'Session ended',
       isSharing: false,
       isPaused: false,
       isAiSpeaking: false,
       micLevel: 0,
+      interimVoiceText: '',
+      lastCommandLabel: '',
       pendingConfirmations: [],
       startedAt: null,
     });
