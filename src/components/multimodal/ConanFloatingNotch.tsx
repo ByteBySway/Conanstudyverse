@@ -19,6 +19,7 @@ import {
   PictureInPicture2,
   Play,
   Radio,
+  RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
@@ -76,6 +77,8 @@ interface ConanFloatingNotchProps {
   onModeChange: (mode: NeuroOperationMode) => void;
   onPerformanceProfileChange: (profile: NeuroPerformanceProfile) => void;
   onOpenPalette: () => void;
+  transportMode?: 'ws' | 'http';
+  onReconnect?: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
   onRequestMic: () => void;
@@ -353,6 +356,8 @@ export function ConanFloatingNotch({
   onModeChange,
   onPerformanceProfileChange,
   onOpenPalette,
+  transportMode = 'ws',
+  onReconnect,
   onTogglePause,
   onToggleMute,
   onRequestMic,
@@ -524,8 +529,24 @@ export function ConanFloatingNotch({
               className="hidden whitespace-nowrap text-[11px] font-medium text-zinc-600 transition-colors hover:text-zinc-900 sm:inline dark:text-zinc-300 dark:hover:text-white"
             >
               {activeModeMeta.label}
-              {!isConnected && !isConnecting ? ' (Offline)' : ''}
+              {!isConnected && !isConnecting
+                ? ' (Offline)'
+                : isConnected && transportMode === 'http'
+                  ? ' · HTTP'
+                  : ''}
             </button>
+            {(!isConnected || transportMode === 'http') && !isConnecting && onReconnect && (
+              <button
+                type="button"
+                onClick={onReconnect}
+                title="Retry real-time WebSocket stream"
+                aria-label="Reconnect live WebSocket"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-zinc-200 px-2 text-[10px] font-medium whitespace-nowrap text-zinc-600 transition-colors hover:border-blue-500/50 hover:text-blue-600 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-blue-400"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span className="hidden sm:inline">Reconnect</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -930,7 +951,9 @@ export function ConanFloatingNotch({
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-zinc-500 dark:text-zinc-400">Live Voice &amp; Vision</span>
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                      Gemini Live (AudioWorklet)
+                      {transportMode === 'http'
+                        ? 'HTTP Live Bridge + TTS'
+                        : 'Gemini Live (AudioWorklet)'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">

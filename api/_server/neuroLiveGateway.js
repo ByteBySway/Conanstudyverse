@@ -1,4 +1,5 @@
 import { GoogleGenAI, Modality, Type } from '@google/genai';
+import express from 'express';
 import { WebSocketServer } from 'ws';
 import { verifyFirebaseIdToken } from './firebaseAdmin.js';
 import { resolveLiveVoiceId } from './geminiLiveTtsBridge.js';
@@ -908,4 +909,186 @@ export function attachNeuroLiveWebSocket(httpServer) {
 
   console.log(`[CONAN NEURO] Real-time multimodal WebSocket gateway mounted at ${WS_PATH}`);
   return wss;
+}
+
+const HTTP_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
+const HTTP_CMD_WINDOW_MS = 60_000;
+const HTTP_CMD_MAX_PER_MIN = 35;
+const httpCmdBuckets = new Map();
+
+function checkHttpCmdRateLimit(ip) {
+  const key = String(ip || 'unknown').slice(0, 64);
+  const now = Date.now();
+  const list = (httpCmdBuckets.get(key) || []).filter((t) => now - t < HTTP_CMD_WINDOW_MS);
+  if (list.length >= HTTP_CMD_MAX_PER_MIN) {
+    httpCmdBuckets.set(key, list);
+    return false;
+  }
+  list.push(now);
+  httpCmdBuckets.set(key, list);
+  if (httpCmdBuckets.size > 400) {
+    for (const [k, v] of httpCmdBuckets.entries()) {
+      if (v.length === 0 || now - v[v.length - 1] > 120_000) {
+        httpCmdBuckets.delete(k);
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Real HTTP multimodal fallback router (/api/neuro/live-command).
+ * Automatically used whenever a reverse proxy (e.g. preview iframe or serverless host)
+ * blocks or closes the /ws/neuro-live WebSocket upgrade, ensuring live commands,
+ * screen vision, annotations, and diagrams always work reliably.
+ */
+export function createNeuroHttpFallbackRouter() {
+  const router = express.Router();
+
+  router.post('/neuro/live-command', async (req, res) => {
+    const clientIp =
+      req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
+      req.socket?.remoteAddress ||
+      'local';
+    if (!checkHttpCmdRateLimit(clientIp)) {
+      res.status(429).json({
+        ok: false,
+        error: 'Too many live commands in a short window. Please wait a few seconds.',
+      });
+      return;
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 1800) : '';
+    if (!prompt) {
+      res.status(400).json({ ok: false, error: 'Please provide a command prompt.' });
+      return;
+    }
+
+    const language = normalizeLanguageLabel(body.language);
+    const sourceKind = body.sourceKind === 'camera' ? 'camera' : 'screen';
+    const rawImage =
+      typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+    const imageBase64 = rawImage.startsWith('data:')
+      ? rawImage.slice(rawImage.indexOf(',') + 1)
+      : rawImage;
+    const history = Array.isArray(body.history)
+      ? body.history
+          .slice(-6)
+          .map((h) => ({
+            role: h?.role === 'assistant' ? 'CONAN' : 'User',
+            text: String(h?.text || '').trim().slice(0, 300),
+          }))
+          .filter((h) => h.text)
+      : [];
+
+    let ai;
+    try {
+      ai = getLiveAi();
+    } catch (err) {
+      res.status(503).json({
+        ok: false,
+        error: err?.message || 'AI service is not configured on the server.',
+      });
+      return;
+    }
+
+    const startedAt = Date.now();
+    const historyBlock =
+      history.length > 0
+        ? `Recent context:\n${history.map((h) => `${h.role}: ${h.text}`).join('\n')}`
+        : '';
+
+    const systemInstruction = [
+      buildMultimodalSystemInstruction({ language, sourceKind }),
+      'Respond strictly with a single JSON object matching this exact schema:',
+      '{ "reply": string, "annotations": Array<{ "type": "arrow"|"circle"|"rect"|"highlight"|"pointer"|"callout"|"step_marker", "stepNumber"?: number, "x": number, "y": number, "x2"?: number, "y2"?: number, "w"?: number, "h"?: number, "label"?: string, "color"?: "blue"|"violet"|"emerald"|"sky"|"amber"|"rose" }>, "diagram"?: { "kind": "flowchart"|"equation"|"graph"|"concept", "title": string, "summary": string, "latex"?: string, "items"?: string[], "points"?: Array<{ "label": string, "value": number }> } }',
+      'Rules: Keep "reply" natural, crisp, and directly helpful (2-4 spoken sentences). Only include annotations when pointing to a visible screen region. Only include diagram when a visual card genuinely clarifies the concept.',
+    ].join('\n');
+
+    const parts = [];
+    if (imageBase64 && imageBase64.length > 100 && imageBase64.length < 1_800_000) {
+      parts.push({
+        inlineData: {
+          mimeType: 'image/jpeg',
+          data: imageBase64,
+        },
+      });
+    }
+    parts.push({
+      text: [historyBlock, `User command: ${prompt}`].filter(Boolean).join('\n\n'),
+    });
+
+    try {
+      const response = await ai.models.generateContent({
+        model: HTTP_FALLBACK_MODEL,
+        contents: [{ role: 'user', parts }],
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          temperature: 0.4,
+          maxOutputTokens: 900,
+        },
+      });
+
+      const rawText = String(response?.text || '').trim();
+      let parsed = null;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        const startIdx = rawText.indexOf('{');
+        const endIdx = rawText.lastIndexOf('}');
+        if (startIdx >= 0 && endIdx > startIdx) {
+          try {
+            parsed = JSON.parse(rawText.slice(startIdx, endIdx + 1));
+          } catch {
+            parsed = null;
+          }
+        }
+      }
+
+      const reply =
+        parsed && typeof parsed.reply === 'string' && parsed.reply.trim()
+          ? parsed.reply.trim().slice(0, 1400)
+          : rawText.slice(0, 1400) || 'I could not read a clear response. Please try again.';
+
+      const rawAnns = Array.isArray(parsed?.annotations) ? parsed.annotations.slice(0, 4) : [];
+      const annotations = rawAnns.map((a) => ({
+        id: `ann-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        ...sanitizeAnnotationArgs(a),
+        createdAt: Date.now(),
+      }));
+
+      const diagram =
+        parsed?.diagram && typeof parsed.diagram === 'object' && parsed.diagram.title
+          ? {
+              id: `diag-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              ...sanitizeDiagramArgs(parsed.diagram),
+              createdAt: Date.now(),
+            }
+          : null;
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({
+        ok: true,
+        model: HTTP_FALLBACK_MODEL,
+        transport: 'http',
+        reply,
+        annotations,
+        diagram,
+        latencyMs: Math.max(1, Date.now() - startedAt),
+      });
+    } catch (err) {
+      const safeMsg = String(err?.message || err || 'Live command request failed.')
+        .replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]')
+        .slice(0, 220);
+      console.error('[CONAN NEURO HTTP FALLBACK ERROR]', safeMsg);
+      res.status(502).json({
+        ok: false,
+        error: safeMsg,
+      });
+    }
+  });
+
+  return router;
 }

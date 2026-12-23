@@ -484,6 +484,17 @@ export class RealtimeVoiceEngine {
     return this.micMuted;
   }
 
+  isSocketOpen(): boolean {
+    return Boolean(this.ws && this.ws.readyState === WebSocket.OPEN);
+  }
+
+  reconnectSocket(): void {
+    if (!this.lastOptions) return;
+    this.intentionalClose = false;
+    this.reconnectAttempts = 0;
+    this.openSocket();
+  }
+
   sendVideoFrame(
     base64Jpeg: string,
     tabChanged = false,

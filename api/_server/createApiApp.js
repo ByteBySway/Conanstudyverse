@@ -4,6 +4,7 @@ import { createConanAiRouter } from './conanAiRoutes.js';
 import { createConanLearnRouter } from './conanLearnRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
+import { createNeuroHttpFallbackRouter } from './neuroLiveGateway.js';
 
 function isAllowedOrigin(origin, reqHost) {
   const normalized = origin.trim().toLowerCase();
@@ -31,8 +32,10 @@ function isAllowedOrigin(origin, reqHost) {
     }
     if (
       parsed.protocol === 'https:' &&
-      parsed.hostname.endsWith('.vercel.app') &&
-      (parsed.hostname.startsWith('conanstudyverse') || parsed.hostname.startsWith('conanstudy'))
+      (parsed.hostname.endsWith('.run.app') ||
+        (parsed.hostname.endsWith('.vercel.app') &&
+          (parsed.hostname.startsWith('conanstudyverse') ||
+            parsed.hostname.startsWith('conanstudy'))))
     ) {
       return true;
     }
@@ -116,6 +119,7 @@ export function attachApiMiddleware(app) {
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
   app.use('/api', createQuizRouter());
+  app.use('/api', createNeuroHttpFallbackRouter());
 
   app.use('/api', (_req, res) => {
     res.status(404).json({

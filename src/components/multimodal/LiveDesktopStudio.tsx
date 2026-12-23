@@ -101,6 +101,10 @@ export function LiveDesktopStudio({
   const commandRouterRef = useRef<NeuroVoiceCommandRouter | null>(null);
   const notchAdapterRef = useRef<WebInWindowNotchAdapter | null>(null);
   const handleParsedCommandRef = useRef<(cmd: ParsedVoiceCommand) => void>(() => undefined);
+  const transportModeRef = useRef<'ws' | 'http'>('ws');
+  const httpAbortRef = useRef<AbortController | null>(null);
+  const httpAudioRef = useRef<HTMLAudioElement | null>(null);
+  const httpFallbackNotifiedRef = useRef(false);
 
   const capabilities = useMemo(() => permissionMgr.detectCapabilities(), [permissionMgr]);
 
@@ -116,6 +120,7 @@ export function LiveDesktopStudio({
   const [notchPosition, setNotchPosition] = useState<NotchPositionOffset>({ x: 0, y: 0 });
   const [commandListening, setCommandListening] = useState(false);
   const [commandStatusDetail, setCommandStatusDetail] = useState('');
+  const [transportMode, setTransportMode] = useState<'ws' | 'http'>('ws');
   const [latestSnapshotUrl, setLatestSnapshotUrl] = useState<string | null>(null);
   const [savedSessions, setSavedSessions] = useState<SavedNeuroLiveSession[]>([]);
   const [privacyPrefs, setPrivacyPrefs] = useState<NeuroPrivacyPreferences>(() =>
@@ -322,9 +327,30 @@ export function LiveDesktopStudio({
     return () => window.clearInterval(timer);
   }, [overlaySvc, stateMgr]);
 
+  const stopHttpPlayback = useCallback(() => {
+    if (httpAbortRef.current) {
+      httpAbortRef.current.abort();
+      httpAbortRef.current = null;
+    }
+    if (httpAudioRef.current) {
+      try {
+        httpAudioRef.current.pause();
+        httpAudioRef.current.src = '';
+      } catch {
+        // ignore
+      }
+      httpAudioRef.current = null;
+      stateMgr.setAiSpeaking(false);
+    }
+  }, [stateMgr]);
+
   const stopSession = useCallback(
     (reason = 'Stopped by user') => {
       liveReadyRef.current = false;
+      httpFallbackNotifiedRef.current = false;
+      transportModeRef.current = 'ws';
+      setTransportMode('ws');
+      stopHttpPlayback();
       if (interruptResetTimerRef.current !== null) {
         window.clearTimeout(interruptResetTimerRef.current);
         interruptResetTimerRef.current = null;
@@ -355,7 +381,7 @@ export function LiveDesktopStudio({
       // Reset active screen indicator back to idle (keep granted/denied browser mic state accurate)
       setScreenPermission((prev) => (prev === 'granted' ? 'idle' : prev));
     },
-    [captureSvc, interruptCtrl, overlaySvc, permissionMgr, stateMgr, syncEngine, visionEngine],
+    [captureSvc, interruptCtrl, overlaySvc, permissionMgr, stateMgr, stopHttpPlayback, syncEngine, visionEngine],
   );
 
   // Clean up tracks & sockets on unmount
@@ -387,6 +413,9 @@ export function LiveDesktopStudio({
           break;
         case 'ready': {
           liveReadyRef.current = true;
+          httpFallbackNotifiedRef.current = false;
+          transportModeRef.current = 'ws';
+          setTransportMode('ws');
           const cur = stateMgr.getSnapshot();
           stateMgr.setConnectionState(
             cur.isPaused ? 'paused' : 'live',
@@ -538,10 +567,33 @@ export function LiveDesktopStudio({
           stateMgr.setConnectionState('connecting', detail || 'Connecting live stream…');
         } else if (wsState === 'reconnecting') {
           liveReadyRef.current = false;
-          stateMgr.setConnectionState('reconnecting', detail || 'Reconnecting…');
+          if (transportModeRef.current === 'ws') {
+            stateMgr.setConnectionState('reconnecting', detail || 'Reconnecting…');
+          }
         } else if (wsState === 'closed' && stateMgr.getSnapshot().isSharing) {
           liveReadyRef.current = false;
-          stateMgr.setConnectionState('error', detail || 'Connection closed.');
+          transportModeRef.current = 'http';
+          setTransportMode('http');
+          const cur = stateMgr.getSnapshot();
+          stateMgr.setConnectionState(
+            cur.isPaused ? 'paused' : 'live',
+            'HTTP Live Bridge active — commands & screen vision ready',
+          );
+          if (!cur.isAiSpeaking) {
+            stateMgr.setAgentState(
+              cur.isPaused || cur.isMuted ? 'IDLE' : 'LISTENING',
+              'HTTP Live Bridge active — ask by voice or text',
+            );
+          }
+          if (!httpFallbackNotifiedRef.current) {
+            httpFallbackNotifiedRef.current = true;
+            stateMgr.appendTranscript(
+              'system',
+              'Switched to HTTP Live Bridge because the WebSocket stream was unavailable. Commands, screen vision, annotations, and voice replies stay active.',
+              interruptCtrl.getEpoch(),
+              true,
+            );
+          }
         }
       },
       onMicLevel: (level) => stateMgr.setMicLevel(level),
@@ -849,6 +901,7 @@ export function LiveDesktopStudio({
   }, [language, stateMgr]);
 
   const handleInterrupt = useCallback(() => {
+    stopHttpPlayback();
     interruptCtrl.interrupt('user_barge_in');
     syncEngine.abortActiveTurn();
     voiceRef.current?.sendInterrupt();
@@ -872,7 +925,15 @@ export function LiveDesktopStudio({
         );
       }
     }, 1600);
-  }, [interruptCtrl, stateMgr, syncEngine]);
+  }, [interruptCtrl, stateMgr, stopHttpPlayback, syncEngine]);
+
+  const handleReconnectWs = useCallback(() => {
+    httpFallbackNotifiedRef.current = false;
+    transportModeRef.current = 'ws';
+    setTransportMode('ws');
+    stateMgr.setConnectionState('connecting', 'Reconnecting live WebSocket…');
+    voiceRef.current?.reconnectSocket();
+  }, [stateMgr]);
 
   const handleModeChange = useCallback(
     (nextMode: NeuroOperationMode) => {
@@ -950,6 +1011,192 @@ export function LiveDesktopStudio({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [consentOpen, handleInterrupt, paletteOpen, stateMgr, stopSession]);
 
+  const sendHttpLiveCommand = useCallback(
+    async (
+      plan: LivePlanExecution,
+      epoch: number,
+      freshBase64?: string,
+      freshPreviewUrl?: string,
+    ) => {
+      stopHttpPlayback();
+      const controller = new AbortController();
+      httpAbortRef.current = controller;
+
+      const cur = stateMgr.getSnapshot();
+      transportModeRef.current = 'http';
+      setTransportMode('http');
+      if (cur.connectionState !== 'live' && cur.connectionState !== 'paused') {
+        stateMgr.setConnectionState(
+          cur.isPaused ? 'paused' : 'live',
+          'HTTP Live Bridge active — analyzing screen…',
+        );
+      }
+
+      const fallbackSnap = freshBase64
+        ? freshBase64
+        : freshPreviewUrl || latestSnapshotUrl || visionEngine.getLatestSnapshot()?.previewDataUrl || '';
+
+      const history = cur.transcript
+        .filter((t) => (t.role === 'user' || t.role === 'assistant') && t.text.trim())
+        .slice(-6)
+        .map((t) => ({ role: t.role, text: t.text }));
+
+      try {
+        const resp = await fetch('/api/neuro/live-command', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            prompt: plan.outboundPrompt,
+            language,
+            sourceKind: cur.sourceKind,
+            imageBase64: fallbackSnap,
+            history,
+          }),
+        });
+        const data = (await resp.json()) as {
+          ok?: boolean;
+          reply?: string;
+          annotations?: Array<{
+            id: string;
+            type: 'arrow' | 'circle' | 'rect' | 'highlight' | 'pointer' | 'callout' | 'step_marker';
+            stepNumber?: number;
+            x: number;
+            y: number;
+            x2?: number;
+            y2?: number;
+            w?: number;
+            h?: number;
+            label?: string;
+            color: 'blue' | 'violet' | 'emerald' | 'sky' | 'amber' | 'rose';
+            durationMs: number;
+            createdAt: number;
+          }>;
+          diagram?: {
+            id: string;
+            kind: 'flowchart' | 'equation' | 'graph' | 'concept';
+            title: string;
+            summary: string;
+            latex?: string;
+            items?: string[];
+            points?: Array<{ label: string; value: number }>;
+            createdAt: number;
+          } | null;
+          latencyMs?: number;
+          error?: string;
+        };
+
+        if (controller.signal.aborted || epoch !== interruptCtrl.getEpoch()) return;
+
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || `Request failed (${resp.status}).`);
+        }
+
+        if (typeof data.latencyMs === 'number' && data.latencyMs > 0) {
+          stateMgr.recordLatencyMs(data.latencyMs);
+        }
+
+        if (Array.isArray(data.annotations)) {
+          for (const ann of data.annotations) {
+            const fullAnn = { ...ann, epoch, active: true };
+            stateMgr.addAnnotation(fullAnn);
+            syncEngine.registerAnnotation(fullAnn);
+            stateMgr.advanceActivePlanStep();
+          }
+        }
+
+        if (data.diagram) {
+          const fullDiag = { ...data.diagram, epoch };
+          stateMgr.setDiagram(fullDiag);
+          syncEngine.registerDiagram(fullDiag);
+          stateMgr.advanceActivePlanStep();
+        }
+
+        const replyText = (data.reply || '').trim();
+        if (replyText) {
+          lastCaptionRef.current = replyText;
+          stateMgr.appendTranscript('assistant', replyText, epoch, true);
+          syncEngine.registerAssistantText(replyText);
+        }
+
+        stateMgr.completeActivePlan();
+        const record = syncEngine.finalizeTurn(epoch);
+        if (record) {
+          stateMgr.pushCompletedExplanation(record);
+        }
+
+        const latest = stateMgr.getSnapshot();
+        stateMgr.setAgentState(
+          latest.isPaused || latest.isMuted ? 'IDLE' : 'LISTENING',
+          'HTTP Live Bridge ready',
+        );
+
+        // Non-blocking Gemini neural voice synthesis for HTTP Live Bridge
+        if (replyText && !controller.signal.aborted) {
+          void fetch('/api/conan/learn/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              text: replyText.slice(0, 800),
+              language: language === 'hi-IN' ? 'hindi' : language === 'en-IN' ? 'english' : 'hinglish',
+              voiceSource: 'studio_ai',
+              liveVoiceId: voiceId,
+              fastMode: true,
+            }),
+          })
+            .then(async (ttsResp) => {
+              if (!ttsResp.ok || controller.signal.aborted || epoch !== interruptCtrl.getEpoch()) return;
+              const ttsJson = (await ttsResp.json()) as {
+                audioBase64?: string;
+                mimeType?: string;
+              };
+              if (!ttsJson.audioBase64 || controller.signal.aborted) return;
+              const audio = new Audio(
+                `data:${ttsJson.mimeType || 'audio/wav'};base64,${ttsJson.audioBase64}`,
+              );
+              httpAudioRef.current = audio;
+              stateMgr.setAiSpeaking(true);
+              audio.onended = () => {
+                if (httpAudioRef.current === audio) httpAudioRef.current = null;
+                stateMgr.setAiSpeaking(false);
+              };
+              audio.onerror = () => {
+                if (httpAudioRef.current === audio) httpAudioRef.current = null;
+                stateMgr.setAiSpeaking(false);
+              };
+              await audio.play().catch(() => {
+                stateMgr.setAiSpeaking(false);
+              });
+            })
+            .catch(() => {
+              // Silent fallback — reply text & annotations are already displayed
+            });
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : 'Unable to complete command.';
+        stateMgr.cancelActivePlan();
+        stateMgr.appendTranscript('system', msg, epoch, true);
+        const latest = stateMgr.getSnapshot();
+        stateMgr.setAgentState(
+          latest.isPaused || latest.isMuted ? 'IDLE' : 'LISTENING',
+          msg,
+        );
+      }
+    },
+    [
+      interruptCtrl,
+      language,
+      latestSnapshotUrl,
+      stateMgr,
+      stopHttpPlayback,
+      syncEngine,
+      visionEngine,
+      voiceId,
+    ],
+  );
+
   const executeLivePlan = useCallback(
     (plan: LivePlanExecution) => {
       const cur = stateMgr.getSnapshot();
@@ -958,9 +1205,9 @@ export function LiveDesktopStudio({
         freshFrame = visionEngine.captureNow(videoRef.current, cur.sourceKind);
         if (freshFrame) {
           setLatestSnapshotUrl(freshFrame.previewDataUrl);
-          if (liveReadyRef.current) {
+          if (liveReadyRef.current && voiceRef.current?.isSocketOpen()) {
             const transition = intelligence.decisionEngine.assessScreenTransition(freshFrame.diffScore);
-            voiceRef.current?.sendVideoFrame(
+            voiceRef.current.sendVideoFrame(
               freshFrame.base64Jpeg,
               transition.majorTabOrWindowSwitch,
               true,
@@ -987,13 +1234,32 @@ export function LiveDesktopStudio({
       stateMgr.setAgentState('THINKING', `Processing: ${plan.intentLabel}…`);
       stateMgr.appendTranscript('user', plan.rawCommand, ev.epoch, true);
 
-      if (cur.isAiSpeaking) {
-        voiceRef.current?.sendInterrupt(plan.outboundPrompt);
-      } else {
-        voiceRef.current?.sendText(plan.outboundPrompt);
+      // Prefer real-time WebSocket when actually open; otherwise immediately run HTTP Live Bridge!
+      const wsReady = Boolean(liveReadyRef.current && voiceRef.current?.isSocketOpen());
+      if (wsReady) {
+        if (cur.isAiSpeaking) {
+          voiceRef.current?.sendInterrupt(plan.outboundPrompt);
+          return;
+        }
+        const sent = voiceRef.current?.sendText(plan.outboundPrompt);
+        if (sent) return;
       }
+
+      void sendHttpLiveCommand(
+        plan,
+        ev.epoch,
+        freshFrame?.base64Jpeg,
+        freshFrame?.previewDataUrl,
+      );
     },
-    [intelligence.decisionEngine, interruptCtrl, stateMgr, syncEngine, visionEngine],
+    [
+      intelligence.decisionEngine,
+      interruptCtrl,
+      sendHttpLiveCommand,
+      stateMgr,
+      syncEngine,
+      visionEngine,
+    ],
   );
 
   const handleApprovePendingPlan = useCallback(() => {
@@ -1356,6 +1622,8 @@ export function LiveDesktopStudio({
           onModeChange={handleModeChange}
           onPerformanceProfileChange={handlePerformanceProfileChange}
           onOpenPalette={() => setPaletteOpen(true)}
+          transportMode={transportMode}
+          onReconnect={handleReconnectWs}
           onTogglePause={handleTogglePause}
           onToggleMute={handleToggleMute}
           onRequestMic={() => void handleRequestMicOnly()}
