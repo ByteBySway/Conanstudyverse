@@ -1,3 +1,4 @@
+import type { NeuroPerformanceProfile } from './RealtimeVoiceEngine';
 import type {
   CaptureSourceKind,
   CompletedExplanationRecord,
@@ -15,6 +16,9 @@ export interface LiveSessionSnapshot {
   connectionState: LiveConnectionState;
   agentState: NeuroAgentState;
   operationMode: NeuroOperationMode;
+  performanceProfile: NeuroPerformanceProfile;
+  lastLatencyMs: number | null;
+  instantActionsCount: number;
   statusDetail: string;
   sourceKind: CaptureSourceKind;
   isSharing: boolean;
@@ -43,6 +47,9 @@ const INITIAL_SNAPSHOT: LiveSessionSnapshot = {
   connectionState: 'idle',
   agentState: 'IDLE',
   operationMode: 'live',
+  performanceProfile: 'turbo',
+  lastLatencyMs: null,
+  instantActionsCount: 0,
   statusDetail: 'Ready to share screen or camera',
   sourceKind: 'screen',
   isSharing: false,
@@ -132,6 +139,25 @@ export class SessionStateManager {
           ? 'Guide mode — highlights and explains'
           : 'Live mode — full-duplex voice & vision';
     this.emit({ operationMode, statusDetail: label });
+  }
+
+  setPerformanceProfile(performanceProfile: NeuroPerformanceProfile): void {
+    const label =
+      performanceProfile === 'turbo'
+        ? 'Turbo speed profile active'
+        : performanceProfile === 'detail'
+          ? 'High-detail vision profile active'
+          : 'Balanced speed profile active';
+    this.emit({ performanceProfile, statusDetail: label });
+  }
+
+  recordLatencyMs(latencyMs: number): void {
+    if (!Number.isFinite(latencyMs) || latencyMs <= 0) return;
+    this.emit({ lastLatencyMs: Math.round(latencyMs) });
+  }
+
+  incrementInstantActions(): void {
+    this.emit({ instantActionsCount: this.state.instantActionsCount + 1 });
   }
 
   setEscArmCount(escArmCount: 0 | 1): void {

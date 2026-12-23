@@ -12,6 +12,13 @@ export type VoiceCommandIntent =
   | 'mode_guide'
   | 'mode_dry_run'
   | 'mode_live'
+  | 'clear_annotations'
+  | 'pause_session'
+  | 'resume_session'
+  | 'mute_mic'
+  | 'unmute_mic'
+  | 'show_preview'
+  | 'hide_preview'
   | 'general';
 
 export interface ParsedVoiceCommand {
@@ -29,6 +36,13 @@ const WAKE_WORD_PREFIX_RE = /^(?:hey\s+|ok\s+|okay\s+|hi\s+|sun\s+|suno\s+)?cona
 const MODE_DRY_RUN_RE = /\b(dry[\s-]?run(?:\s+mode)?|preview\s+mode|safe\s+mode|plan\s+only)\b/i;
 const MODE_GUIDE_RE = /\b(guide\s+mode|teacher\s+mode|explain\s+only)\b/i;
 const MODE_LIVE_RE = /\b(live\s+mode|duplex\s+mode|switch\s+to\s+live)\b/i;
+const CLEAR_MARKS_RE = /\b(clear\s+(?:screen|marks?|annotations?|highlights?)|saaf\s+karo|hatao)\b/i;
+const PAUSE_SESSION_RE = /\b(pause\s+sharing|pause\s+screen|pause\s+vision)\b/i;
+const RESUME_SESSION_RE = /\b(resume\s+sharing|resume\s+screen|resume\s+vision|continue\s+watching)\b/i;
+const MUTE_MIC_RE = /\b(mute\s+mic(?:rophone)?|mute\s+yourself|mic\s+off)\b/i;
+const UNMUTE_MIC_RE = /\b(unmute\s+mic(?:rophone)?|mic\s+on)\b/i;
+const SHOW_PREVIEW_RE = /\b(show\s+preview|open\s+preview|screen\s+preview)\b/i;
+const HIDE_PREVIEW_RE = /\b(hide\s+preview|close\s+preview|collapse\s+notch)\b/i;
 const STOP_SESSION_RE = /\b(stop session|end session|stop sharing|turn off|band karo|session band)\b/i;
 const STOP_SPEECH_RE = /^(?:stop|wait|pause|hold on|quiet|silence|ruk|ruko|chup)(?:\s+now|\s+please|\s+talking)?[.!?]*$/i;
 const REPEAT_RE = /\b(repeat|say that again|again please|dobara|phir se|fir se|repeat that)\b/i;
@@ -118,6 +132,97 @@ export function parseVoiceCommand(
       wakeWordDetected,
       intent: 'mode_live',
       actionLabel: 'Live Mode',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (CLEAR_MARKS_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'clear_annotations',
+      actionLabel: 'Clear Marks',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (PAUSE_SESSION_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'pause_session',
+      actionLabel: 'Pause Screen',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (RESUME_SESSION_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'resume_session',
+      actionLabel: 'Resume Screen',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (MUTE_MIC_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'mute_mic',
+      actionLabel: 'Mute Mic',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (UNMUTE_MIC_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'unmute_mic',
+      actionLabel: 'Unmute Mic',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (SHOW_PREVIEW_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'show_preview',
+      actionLabel: 'Show Preview',
+      shouldCaptureFreshFrame: false,
+      enrichedPrompt: cleanedCommand,
+      ts: now,
+    };
+  }
+
+  if (HIDE_PREVIEW_RE.test(cleanedCommand)) {
+    return {
+      rawTranscript: trimmed,
+      cleanedCommand,
+      wakeWordDetected,
+      intent: 'hide_preview',
+      actionLabel: 'Hide Preview',
       shouldCaptureFreshFrame: false,
       enrichedPrompt: cleanedCommand,
       ts: now,

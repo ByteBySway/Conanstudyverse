@@ -6,13 +6,14 @@ import { resolveLiveVoiceId } from './geminiLiveTtsBridge.js';
 const LIVE_MODEL = 'gemini-4-live';
 const WS_PATH = '/ws/neuro-live';
 const MAX_PAYLOAD_BYTES = 1_500_000;
-const MIN_VIDEO_FRAME_INTERVAL_MS = 950; // Enforce <= ~1 FPS server-side
+const MIN_VIDEO_FRAME_INTERVAL_MS = 750; // Adaptive background frame cap
+const MIN_FORCED_FRAME_INTERVAL_MS = 220; // Never drop user-command fresh frames
 const MAX_GUEST_SESSION_MS = 12 * 60_000;
 const MAX_AUTH_SESSION_MS = 30 * 60_000;
 const MAX_WS_CONNS_PER_MIN = 14;
-const MAX_TEXT_MSGS_PER_MIN = 30;
-const MAX_AUDIO_CHUNKS_PER_SEC = 28;
-const SAMPLING_MODE = 'adaptive_max_1fps';
+const MAX_TEXT_MSGS_PER_MIN = 40;
+const MAX_AUDIO_CHUNKS_PER_SEC = 65; // Supports low-latency 20ms AudioWorklet chunks
+const SAMPLING_MODE = 'adaptive_turbo_quadrant';
 
 const ipConnectionBuckets = new Map();
 
@@ -377,6 +378,7 @@ export function attachNeuroLiveWebSocket(httpServer) {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_PAYLOAD_BYTES,
+    perMessageDeflate: false, // Zero zlib CPU overhead on PCM audio & JPEG frames
   });
 
   httpServer.on('upgrade', (req, socket, head) => {
@@ -752,8 +754,9 @@ export function attachNeuroLiveWebSocket(httpServer) {
           });
         } else if (msg.type === 'video_frame' && typeof msg.data === 'string' && msg.data.length > 0) {
           const now = Date.now();
-          if (now - lastVideoFrameAt < MIN_VIDEO_FRAME_INTERVAL_MS) {
-            return; // Server-side rate cap <= ~1 FPS
+          const minGap = msg.force === true ? MIN_FORCED_FRAME_INTERVAL_MS : MIN_VIDEO_FRAME_INTERVAL_MS;
+          if (now - lastVideoFrameAt < minGap) {
+            return;
           }
           lastVideoFrameAt = now;
           frameCount += 1;
@@ -797,19 +800,7 @@ export function attachNeuroLiveWebSocket(httpServer) {
           safeSendJson(ws, { type: 'interrupted', epoch: currentEpoch, ts: Date.now() });
           if (typeof msg.steerText === 'string' && msg.steerText.trim()) {
             const steerClean = msg.steerText.trim().slice(0, 800);
-            if (typeof liveSession.sendContextUpdate === 'function') {
-              try {
-                liveSession.sendContextUpdate({
-                  systemInstruction: buildMultimodalSystemInstruction({
-                    language: currentLanguage,
-                    sourceKind: currentSourceKind,
-                    steerNote: steerClean,
-                  }),
-                });
-              } catch {
-                // ignore if unsupported
-              }
-            }
+            // Single atomic upstream steer turn for minimal round-trip delay
             liveSession.sendRealtimeInput({
               text: `[INTERRUPT & STEER] Stop the previous explanation immediately and follow this corrected instruction while keeping current screen context: ${steerClean}`,
             });

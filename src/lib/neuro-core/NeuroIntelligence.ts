@@ -23,7 +23,7 @@ export interface VoiceProviderAdapter {
     idToken?: string | null;
     enableMic: boolean;
   }): Promise<void>;
-  sendVideoFrame(base64Jpeg: string): boolean;
+  sendVideoFrame(base64Jpeg: string, tabChanged?: boolean, force?: boolean): boolean;
   sendText(text: string): boolean;
   sendInterrupt(steerText?: string): void;
   sendContextUpdate(update: {

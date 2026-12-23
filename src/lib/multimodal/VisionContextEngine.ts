@@ -1,3 +1,4 @@
+import type { NeuroPerformanceProfile } from './RealtimeVoiceEngine';
 import type { CaptureSourceKind, VisionContextSnapshot } from './types';
 
 export interface SampledFrame {
@@ -7,6 +8,7 @@ export interface SampledFrame {
   height: number;
   diffScore: number;
   ts: number;
+  highRes: boolean;
 }
 
 /**
@@ -28,14 +30,73 @@ export function computeLuminanceDiff(
 }
 
 /**
- * VisionContextEngine adaptively samples live video frames at <= 1 FPS,
- * uses a lightweight 16x16 perceptual luminance diff gate to skip unchanged screens,
- * and keeps a compact in-memory ring buffer of screen context snapshots for replay/rewind.
+ * Pure quadrant-aware diff helper inspired by Freefall's smart screen delta gate.
+ * Catches localized popups, errors, or notifications in one corner of a 16x16 grid
+ * even when the full-screen global average hardly changes.
+ */
+export function computeQuadrantLuminanceDiff(
+  prev: Uint8Array | null,
+  next: Uint8Array,
+): number {
+  if (!prev || prev.length !== next.length || next.length !== 256) {
+    return computeLuminanceDiff(prev, next);
+  }
+  let totalSum = 0;
+  const quadSum = [0, 0, 0, 0];
+  for (let y = 0; y < 16; y += 1) {
+    const qy = y < 8 ? 0 : 2;
+    for (let x = 0; x < 16; x += 1) {
+      const idx = y * 16 + x;
+      const d = Math.abs(next[idx] - prev[idx]);
+      totalSum += d;
+      quadSum[qy + (x < 8 ? 0 : 1)] += d;
+    }
+  }
+  const globalAvg = totalSum / (256 * 255);
+  const maxQuadAvg = Math.max(...quadSum) / (64 * 255);
+  return Math.max(globalAvg, maxQuadAvg * 0.72);
+}
+
+interface ProfilePreset {
+  bgMaxWidth: number;
+  bgQuality: number;
+  forcedMaxWidth: number;
+  forcedQuality: number;
+  minIntervalMs: number;
+}
+
+const PROFILE_PRESETS: Record<NeuroPerformanceProfile, ProfilePreset> = {
+  turbo: {
+    bgMaxWidth: 768,
+    bgQuality: 0.58,
+    forcedMaxWidth: 1280,
+    forcedQuality: 0.76,
+    minIntervalMs: 850,
+  },
+  balanced: {
+    bgMaxWidth: 896,
+    bgQuality: 0.66,
+    forcedMaxWidth: 1280,
+    forcedQuality: 0.78,
+    minIntervalMs: 1000,
+  },
+  detail: {
+    bgMaxWidth: 1280,
+    bgQuality: 0.8,
+    forcedMaxWidth: 1440,
+    forcedQuality: 0.85,
+    minIntervalMs: 1100,
+  },
+};
+
+/**
+ * VisionContextEngine (Dual-Resolution Quadrant-Diff Upgrade):
+ * - Lightweight background frames (fast upload, zero stall) when watching passively
+ * - Crisp high-res forced frames on explicit user commands (equations, code errors, PDFs)
+ * - 16x16 quadrant-aware luminance delta gate detects corner popups/toasts instantly
  */
 export class VisionContextEngine {
-  private readonly maxWidth: number;
-  private readonly jpegQuality: number;
-  private readonly minIntervalMs: number;
+  private profile: NeuroPerformanceProfile = 'turbo';
   private readonly diffThreshold: number;
   private readonly heartbeatMs: number;
 
@@ -48,19 +109,33 @@ export class VisionContextEngine {
   private timer: number | null = null;
   private history: VisionContextSnapshot[] = [];
   private maxHistory = 18;
+  private activeSourceKind: CaptureSourceKind = 'screen';
+  private activeGetVideo: (() => HTMLVideoElement | null) | null = null;
+  private activeOnFrame: ((frame: SampledFrame) => void) | null = null;
+  private activeShouldSkip: (() => boolean) | undefined;
 
   constructor(options?: {
-    maxWidth?: number;
-    jpegQuality?: number;
-    minIntervalMs?: number;
+    profile?: NeuroPerformanceProfile;
     diffThreshold?: number;
     heartbeatMs?: number;
   }) {
-    this.maxWidth = options?.maxWidth ?? 1024;
-    this.jpegQuality = options?.jpegQuality ?? 0.72;
-    this.minIntervalMs = Math.max(1000, options?.minIntervalMs ?? 1100); // Strictly <= 1 FPS
-    this.diffThreshold = options?.diffThreshold ?? 0.025;
+    this.profile = options?.profile ?? 'turbo';
+    this.diffThreshold = options?.diffThreshold ?? 0.022;
     this.heartbeatMs = options?.heartbeatMs ?? 6000;
+  }
+
+  setPerformanceProfile(profile: NeuroPerformanceProfile): void {
+    this.profile = profile;
+    // If actively running, restart interval with the new cadence cleanly
+    if (this.timer !== null && this.activeGetVideo && this.activeOnFrame) {
+      window.clearInterval(this.timer);
+      const preset = PROFILE_PRESETS[this.profile];
+      this.timer = window.setInterval(() => this.tick(), preset.minIntervalMs);
+    }
+  }
+
+  getPerformanceProfile(): NeuroPerformanceProfile {
+    return this.profile;
   }
 
   start(
@@ -75,22 +150,26 @@ export class VisionContextEngine {
     this.ensureCanvases();
     this.prevSignature = null;
     this.lastSentAt = 0;
+    this.activeSourceKind = sourceKind;
+    this.activeGetVideo = getVideoEl;
+    this.activeOnFrame = onFrame;
+    this.activeShouldSkip = shouldSkip;
 
-    const tick = () => {
-      if (shouldSkip?.()) return;
-      const video = getVideoEl();
-      if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-        return;
-      }
-      const frame = this.sampleVideo(video, sourceKind, false);
-      if (frame) {
-        onFrame(frame);
-      }
-    };
+    const preset = PROFILE_PRESETS[this.profile];
+    window.setTimeout(() => this.tick(), 220);
+    this.timer = window.setInterval(() => this.tick(), preset.minIntervalMs);
+  }
 
-    // Immediate first frame once stream stabilizes
-    window.setTimeout(tick, 350);
-    this.timer = window.setInterval(tick, this.minIntervalMs);
+  private tick(): void {
+    if (this.activeShouldSkip?.()) return;
+    const video = this.activeGetVideo?.() ?? null;
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      return;
+    }
+    const frame = this.sampleVideo(video, this.activeSourceKind, false);
+    if (frame) {
+      this.activeOnFrame?.(frame);
+    }
   }
 
   captureNow(
@@ -110,6 +189,9 @@ export class VisionContextEngine {
       this.timer = null;
     }
     this.prevSignature = null;
+    this.activeGetVideo = null;
+    this.activeOnFrame = null;
+    this.activeShouldSkip = undefined;
   }
 
   getLatestSnapshot(): VisionContextSnapshot | null {
@@ -143,8 +225,9 @@ export class VisionContextEngine {
     sourceKind: CaptureSourceKind,
     force: boolean,
   ): SampledFrame | null {
+    const preset = PROFILE_PRESETS[this.profile];
     const now = Date.now();
-    if (!force && now - this.lastSentAt < this.minIntervalMs) {
+    if (!force && now - this.lastSentAt < preset.minIntervalMs) {
       return null;
     }
 
@@ -152,7 +235,7 @@ export class VisionContextEngine {
       return null;
     }
 
-    // 16x16 perceptual luminance signature
+    // 16x16 perceptual luminance signature with quadrant delta sensitivity
     this.sigCtx.drawImage(video, 0, 0, 16, 16);
     const sigData = this.sigCtx.getImageData(0, 0, 16, 16).data;
     const signature = new Uint8Array(256);
@@ -161,21 +244,23 @@ export class VisionContextEngine {
       signature[i] = Math.round(sigData[o] * 0.299 + sigData[o + 1] * 0.587 + sigData[o + 2] * 0.114);
     }
 
-    const diffScore = computeLuminanceDiff(this.prevSignature, signature);
+    const diffScore = computeQuadrantLuminanceDiff(this.prevSignature, signature);
     const heartbeatDue = now - this.lastSentAt >= this.heartbeatMs;
     if (!force && !heartbeatDue && diffScore < this.diffThreshold) {
       return null;
     }
 
-    const scale = video.videoWidth > this.maxWidth ? this.maxWidth / video.videoWidth : 1;
+    const maxWidth = force ? preset.forcedMaxWidth : preset.bgMaxWidth;
+    const quality = force ? preset.forcedQuality : preset.bgQuality;
+    const scale = video.videoWidth > maxWidth ? maxWidth / video.videoWidth : 1;
     const targetW = Math.max(16, Math.round(video.videoWidth * scale));
     const targetH = Math.max(16, Math.round(video.videoHeight * scale));
 
-    this.canvas.width = targetW;
-    this.canvas.height = targetH;
+    if (this.canvas.width !== targetW) this.canvas.width = targetW;
+    if (this.canvas.height !== targetH) this.canvas.height = targetH;
     this.ctx.drawImage(video, 0, 0, targetW, targetH);
 
-    const previewDataUrl = this.canvas.toDataURL('image/jpeg', this.jpegQuality);
+    const previewDataUrl = this.canvas.toDataURL('image/jpeg', quality);
     const commaIdx = previewDataUrl.indexOf(',');
     const base64Jpeg = commaIdx >= 0 ? previewDataUrl.slice(commaIdx + 1) : previewDataUrl;
 
@@ -202,6 +287,7 @@ export class VisionContextEngine {
       height: targetH,
       diffScore,
       ts: now,
+      highRes: force,
     };
   }
 }

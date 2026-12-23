@@ -19,7 +19,10 @@ import { pruneExpiredAnnotations } from '../../lib/multimodal/AnnotationRenderer
 import { DesktopOverlayService } from '../../lib/multimodal/DesktopOverlayService';
 import { InterruptController } from '../../lib/multimodal/InterruptController';
 import { PermissionManager } from '../../lib/multimodal/PermissionManager';
-import { RealtimeVoiceEngine } from '../../lib/multimodal/RealtimeVoiceEngine';
+import {
+  RealtimeVoiceEngine,
+  type NeuroPerformanceProfile,
+} from '../../lib/multimodal/RealtimeVoiceEngine';
 import { ScreenCaptureService } from '../../lib/multimodal/ScreenCaptureService';
 import {
   SessionStateManager,
@@ -404,7 +407,7 @@ export function LiveDesktopStudio({
           );
           if (first) {
             setLatestSnapshotUrl(first.previewDataUrl);
-            voiceRef.current?.sendVideoFrame(first.base64Jpeg);
+            voiceRef.current?.sendVideoFrame(first.base64Jpeg, false, true);
           }
           break;
         }
@@ -538,6 +541,7 @@ export function LiveDesktopStudio({
       },
       onMicLevel: (level) => stateMgr.setMicLevel(level),
       onSpeakingChange: (speaking) => stateMgr.setAiSpeaking(speaking),
+      onLatencySample: (latencyMs) => stateMgr.recordLatencyMs(latencyMs),
       getEpoch: () => interruptCtrl.getEpoch(),
     });
     voiceRef.current = engine;
@@ -745,6 +749,10 @@ export function LiveDesktopStudio({
     }
 
     stateMgr.setMuted(!micActive);
+    const activeProfile = stateMgr.getSnapshot().performanceProfile;
+    voiceRef.current?.setPerformanceProfile(activeProfile);
+    visionEngine.setPerformanceProfile(activeProfile);
+    voiceRef.current?.prewarmOutputAudio();
 
     try {
       const idToken = await idTokenPromise;
@@ -768,7 +776,11 @@ export function LiveDesktopStudio({
             if (transition.majorTabOrWindowSwitch) {
               stateMgr.clearAnnotations('all');
             }
-            voiceRef.current?.sendVideoFrame(frame.base64Jpeg, transition.majorTabOrWindowSwitch);
+            voiceRef.current?.sendVideoFrame(
+              frame.base64Jpeg,
+              transition.majorTabOrWindowSwitch,
+              transition.majorTabOrWindowSwitch,
+            );
           }
         },
         () =>
@@ -812,13 +824,13 @@ export function LiveDesktopStudio({
     });
   };
 
-  const handleTogglePause = () => {
+  const handleTogglePause = useCallback(() => {
     const next = !stateMgr.getSnapshot().isPaused;
     captureSvc.setPaused(next);
     stateMgr.setPaused(next);
-  };
+  }, [captureSvc, stateMgr]);
 
-  const handleToggleMute = () => {
+  const handleToggleMute = useCallback(() => {
     const next = !stateMgr.getSnapshot().isMuted;
     voiceRef.current?.setMicMuted(next);
     stateMgr.setMuted(next);
@@ -827,7 +839,7 @@ export function LiveDesktopStudio({
     } else if (stateMgr.getSnapshot().isSharing && voiceRef.current?.hasLiveMic()) {
       commandRouterRef.current?.start(language);
     }
-  };
+  }, [language, stateMgr]);
 
   const handleInterrupt = useCallback(() => {
     interruptCtrl.interrupt('user_barge_in');
@@ -869,6 +881,24 @@ export function LiveDesktopStudio({
       }
     },
     [interruptCtrl, stateMgr],
+  );
+
+  const handlePerformanceProfileChange = useCallback(
+    (profile: NeuroPerformanceProfile) => {
+      stateMgr.setPerformanceProfile(profile);
+      voiceRef.current?.setPerformanceProfile(profile);
+      visionEngine.setPerformanceProfile(profile);
+      if (stateMgr.getSnapshot().isSharing) {
+        const label =
+          profile === 'turbo'
+            ? 'Turbo profile active — 20ms AudioWorklet chunks, silence gate, and fast adaptive vision.'
+            : profile === 'balanced'
+              ? 'Balanced profile active — smooth voice responsiveness and crisp screen sampling.'
+              : 'Detail profile active — high-resolution text/code frames and continuous mic stream.';
+        stateMgr.appendTranscript('system', label, interruptCtrl.getEpoch(), true);
+      }
+    },
+    [interruptCtrl, stateMgr, visionEngine],
   );
 
   // Freefall signature keyboard shortcuts: Ctrl/Cmd+K command palette, Esc interrupt, Esc×2 hard stop
@@ -923,7 +953,11 @@ export function LiveDesktopStudio({
           setLatestSnapshotUrl(freshFrame.previewDataUrl);
           if (liveReadyRef.current) {
             const transition = intelligence.decisionEngine.assessScreenTransition(freshFrame.diffScore);
-            voiceRef.current?.sendVideoFrame(freshFrame.base64Jpeg, transition.majorTabOrWindowSwitch);
+            voiceRef.current?.sendVideoFrame(
+              freshFrame.base64Jpeg,
+              transition.majorTabOrWindowSwitch,
+              true,
+            );
           }
         }
       }
@@ -984,27 +1018,96 @@ export function LiveDesktopStudio({
         });
 
       if (parsed?.intent === 'stop_session') {
+        stateMgr.incrementInstantActions();
         stopSession('Stopped by voice command');
         return;
       }
 
       if (parsed?.intent === 'stop_speech') {
+        stateMgr.incrementInstantActions();
         handleInterrupt();
         return;
       }
 
       if (parsed?.intent === 'mode_dry_run') {
+        stateMgr.incrementInstantActions();
         handleModeChange('dry_run');
         return;
       }
 
       if (parsed?.intent === 'mode_guide') {
+        stateMgr.incrementInstantActions();
         handleModeChange('guide');
         return;
       }
 
       if (parsed?.intent === 'mode_live') {
+        stateMgr.incrementInstantActions();
         handleModeChange('live');
+        return;
+      }
+
+      if (parsed?.intent === 'clear_annotations') {
+        stateMgr.incrementInstantActions();
+        stateMgr.clearAnnotations('all');
+        stateMgr.setLastCommandLabel('Clear Marks');
+        stateMgr.appendTranscript(
+          'system',
+          'Cleared screen annotations.',
+          interruptCtrl.getEpoch(),
+          true,
+        );
+        return;
+      }
+
+      if (parsed?.intent === 'pause_session') {
+        stateMgr.incrementInstantActions();
+        if (!stateMgr.getSnapshot().isPaused) {
+          handleTogglePause();
+        }
+        stateMgr.setLastCommandLabel('Paused');
+        return;
+      }
+
+      if (parsed?.intent === 'resume_session') {
+        stateMgr.incrementInstantActions();
+        if (stateMgr.getSnapshot().isPaused) {
+          handleTogglePause();
+        }
+        stateMgr.setLastCommandLabel('Resumed');
+        return;
+      }
+
+      if (parsed?.intent === 'mute_mic') {
+        stateMgr.incrementInstantActions();
+        if (!stateMgr.getSnapshot().isMuted) {
+          handleToggleMute();
+        }
+        stateMgr.setLastCommandLabel('Mic Muted');
+        return;
+      }
+
+      if (parsed?.intent === 'unmute_mic') {
+        stateMgr.incrementInstantActions();
+        if (stateMgr.getSnapshot().isMuted) {
+          handleToggleMute();
+        }
+        stateMgr.setLastCommandLabel('Mic Live');
+        return;
+      }
+
+      if (parsed?.intent === 'show_preview') {
+        stateMgr.incrementInstantActions();
+        setNotchExpanded(true);
+        setNotchTab('preview');
+        stateMgr.setLastCommandLabel('Preview Open');
+        return;
+      }
+
+      if (parsed?.intent === 'hide_preview') {
+        stateMgr.incrementInstantActions();
+        setNotchExpanded(false);
+        stateMgr.setLastCommandLabel('Preview Hidden');
         return;
       }
 
@@ -1062,7 +1165,10 @@ export function LiveDesktopStudio({
       executeLivePlan,
       handleInterrupt,
       handleModeChange,
+      handleToggleMute,
+      handleTogglePause,
       intelligence,
+      interruptCtrl,
       stateMgr,
       stopSession,
     ],
@@ -1240,6 +1346,7 @@ export function LiveDesktopStudio({
           onTabChange={setNotchTab}
           onPositionChange={setNotchPosition}
           onModeChange={handleModeChange}
+          onPerformanceProfileChange={handlePerformanceProfileChange}
           onOpenPalette={() => setPaletteOpen(true)}
           onTogglePause={handleTogglePause}
           onToggleMute={handleToggleMute}

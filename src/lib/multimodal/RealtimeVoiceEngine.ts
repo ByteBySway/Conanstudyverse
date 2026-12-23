@@ -4,6 +4,73 @@ import type {
   ServerToClientWsMessage,
 } from './types';
 
+export type NeuroPerformanceProfile = 'turbo' | 'balanced' | 'detail';
+
+/**
+ * High-speed AudioWorklet processor source running on a dedicated audio thread.
+ * Emits compact PCM buffers (~20ms at 16 kHz) without blocking the React UI thread.
+ */
+const MIC_WORKLET_CODE = `
+class ConanMicCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.targetChunk = 320;
+    this.buffer = new Float32Array(this.targetChunk * 4);
+    this.writeOffset = 0;
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || !input[0] || input[0].length === 0) return true;
+    const ch = input[0];
+    let i = 0;
+    while (i < ch.length) {
+      const remaining = this.targetChunk - this.writeOffset;
+      const take = Math.min(remaining, ch.length - i);
+      this.buffer.set(ch.subarray(i, i + take), this.writeOffset);
+      this.writeOffset += take;
+      i += take;
+      if (this.writeOffset >= this.targetChunk) {
+        const out = new Float32Array(this.targetChunk);
+        out.set(this.buffer.subarray(0, this.targetChunk));
+        this.port.postMessage(out, [out.buffer]);
+        this.writeOffset = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('conan-mic-capture', ConanMicCaptureProcessor);
+`;
+
+const FAST_B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function uint8ToBase64Fast(bytes: Uint8Array): string {
+  const len = bytes.length;
+  let result = '';
+  const extra = len % 3;
+  const mainLen = len - extra;
+  for (let i = 0; i < mainLen; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    result +=
+      FAST_B64_CHARS[(n >> 18) & 63] +
+      FAST_B64_CHARS[(n >> 12) & 63] +
+      FAST_B64_CHARS[(n >> 6) & 63] +
+      FAST_B64_CHARS[n & 63];
+  }
+  if (extra === 1) {
+    const n = bytes[mainLen];
+    result += FAST_B64_CHARS[n >> 2] + FAST_B64_CHARS[(n & 3) << 4] + '==';
+  } else if (extra === 2) {
+    const n = (bytes[mainLen] << 8) | bytes[mainLen + 1];
+    result +=
+      FAST_B64_CHARS[(n >> 10) & 63] +
+      FAST_B64_CHARS[(n >> 4) & 63] +
+      FAST_B64_CHARS[(n & 15) << 2] +
+      '=';
+  }
+  return result;
+}
+
 function downsampleTo16k(input: Float32Array, inputSampleRate: number): Float32Array {
   if (!inputSampleRate || Math.abs(inputSampleRate - 16000) < 100) {
     return input;
@@ -22,19 +89,14 @@ function downsampleTo16k(input: Float32Array, inputSampleRate: number): Float32A
   return result;
 }
 
-function float32ToInt16Base64(input: Float32Array): string {
+export function float32ToInt16Base64(input: Float32Array): string {
   const bytes = new Uint8Array(input.length * 2);
   const view = new DataView(bytes.buffer);
   for (let i = 0; i < input.length; i += 1) {
     const clamped = Math.max(-1, Math.min(1, input[i]));
     view.setInt16(i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
   }
-  let binary = '';
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
+  return uint8ToBase64Fast(bytes);
 }
 
 function base64PcmToFloat32(base64: string): Float32Array<ArrayBuffer> {
@@ -58,6 +120,7 @@ export interface RealtimeVoiceCallbacks {
   onSocketState: (state: 'connecting' | 'open' | 'reconnecting' | 'closed', detail?: string) => void;
   onMicLevel?: (level: number) => void;
   onSpeakingChange?: (speaking: boolean) => void;
+  onLatencySample?: (latencyMs: number) => void;
   getEpoch: () => number;
 }
 
@@ -70,15 +133,20 @@ export interface StartVoiceSessionOptions {
   enableMic: boolean;
 }
 
+const SILENCE_RMS_THRESHOLD = 0.0045;
+const SILENCE_HANGOVER_MS = 380;
+
 /**
- * RealtimeVoiceEngine manages:
- * 1) Real WebSocket transport to /ws/neuro-live with exponential-backoff auto-reconnect
- * 2) 16 kHz PCM microphone streaming input
- * 3) 24 kHz gapless PCM audio playback with click-free instant barge-in flushing
+ * RealtimeVoiceEngine (Freefall-Turbo Upgrade):
+ * 1) Low-latency AudioWorklet mic pipeline (~20ms chunks off main thread) with ScriptProcessor(512) fallback
+ * 2) Smart RMS silence gate with 380ms hangover to eliminate idle dead-air packets
+ * 3) Zero-spread fast base64 encoder & adaptive 12-24ms output jitter buffer
+ * 4) Real end-to-end turn latency tracking (command sent -> first audio/transcript byte)
+ * 5) Force-frame bypass for instant command-grounded screen understanding
  */
 export class RealtimeVoiceEngine {
   readonly id = 'gemini-live-ws' as const;
-  readonly label = 'Gemini 4 Live WebSocket';
+  readonly label = 'Gemini 4 Live WebSocket (Turbo)';
   private ws: WebSocket | null = null;
   private callbacks: RealtimeVoiceCallbacks;
   private lastOptions: StartVoiceSessionOptions | null = null;
@@ -86,13 +154,17 @@ export class RealtimeVoiceEngine {
   private reconnectAttempts = 0;
   private reconnectTimer: number | null = null;
   private pingTimer: number | null = null;
+  private profile: NeuroPerformanceProfile = 'turbo';
 
   // Mic capture (16kHz PCM)
   private micStream: MediaStream | null = null;
   private micCtx: AudioContext | null = null;
   private micSource: MediaStreamAudioSourceNode | null = null;
   private micProcessor: ScriptProcessorNode | null = null;
+  private micWorklet: AudioWorkletNode | null = null;
+  private micWorkletUrl: string | null = null;
   private micMuted = false;
+  private lastVoiceActivityAt = 0;
 
   // Output playback (24kHz PCM)
   private outCtx: AudioContext | null = null;
@@ -103,8 +175,25 @@ export class RealtimeVoiceEngine {
   private speakingDecayTimer: number | null = null;
   private blockedEpochFloor = -1;
 
+  // Real measured turn latency
+  private pendingTurnStartMs: number | null = null;
+
   constructor(callbacks: RealtimeVoiceCallbacks) {
     this.callbacks = callbacks;
+  }
+
+  setPerformanceProfile(profile: NeuroPerformanceProfile): void {
+    this.profile = profile;
+  }
+
+  getPerformanceProfile(): NeuroPerformanceProfile {
+    return this.profile;
+  }
+
+  private getJitterLeadSeconds(): number {
+    if (this.profile === 'turbo') return 0.012;
+    if (this.profile === 'detail') return 0.024;
+    return 0.018;
   }
 
   private getWsUrl(): string {
@@ -112,11 +201,16 @@ export class RealtimeVoiceEngine {
     return `${protocol}//${window.location.host}/ws/neuro-live`;
   }
 
+  prewarmOutputAudio(): void {
+    this.ensureOutputAudio();
+  }
+
   async connectAndStart(options: StartVoiceSessionOptions): Promise<void> {
     this.intentionalClose = false;
     this.lastOptions = options;
     this.reconnectAttempts = 0;
     this.blockedEpochFloor = -1;
+    this.pendingTurnStartMs = null;
 
     this.ensureOutputAudio();
     if (options.enableMic && !this.micStream) {
@@ -145,6 +239,7 @@ export class RealtimeVoiceEngine {
           voiceId: this.lastOptions.voiceId,
           sourceKind: this.lastOptions.sourceKind,
           proactiveVision: this.lastOptions.proactiveVision,
+          performanceProfile: this.profile,
           idToken: this.lastOptions.idToken || undefined,
         });
       }
@@ -161,13 +256,23 @@ export class RealtimeVoiceEngine {
 
       if (msg.type === 'audio') {
         if (msg.epoch <= this.blockedEpochFloor || msg.epoch < this.callbacks.getEpoch()) {
-          return; // Drop obsolete interrupted audio
+          return;
         }
+        this.recordFirstResponseLatency();
         this.enqueuePcm24k(msg.data);
         return;
       }
 
+      if (
+        msg.type === 'output_transcript' ||
+        msg.type === 'annotation_add' ||
+        msg.type === 'diagram_show'
+      ) {
+        this.recordFirstResponseLatency();
+      }
+
       if (msg.type === 'interrupted') {
+        this.pendingTurnStartMs = null;
         this.flushPlayback(msg.epoch);
       }
 
@@ -186,7 +291,7 @@ export class RealtimeVoiceEngine {
       }
       if (this.reconnectAttempts < 3 && this.lastOptions) {
         this.reconnectAttempts += 1;
-        const delayMs = Math.min(8000, 1000 * 2 ** (this.reconnectAttempts - 1));
+        const delayMs = Math.min(4000, 600 * 2 ** (this.reconnectAttempts - 1));
         this.callbacks.onSocketState('reconnecting', `Reconnecting (${this.reconnectAttempts}/3)…`);
         this.reconnectTimer = window.setTimeout(() => {
           if (!this.intentionalClose) {
@@ -200,6 +305,44 @@ export class RealtimeVoiceEngine {
         );
       }
     };
+  }
+
+  private recordFirstResponseLatency(): void {
+    if (this.pendingTurnStartMs === null) return;
+    const elapsed = Math.max(1, Math.round(performance.now() - this.pendingTurnStartMs));
+    this.pendingTurnStartMs = null;
+    this.callbacks.onLatencySample?.(elapsed);
+  }
+
+  private handleMicFrame(channel: Float32Array, sampleRate: number): void {
+    if (this.micMuted) {
+      this.callbacks.onMicLevel?.(0);
+      return;
+    }
+
+    let sumSq = 0;
+    for (let i = 0; i < channel.length; i += 1) {
+      sumSq += channel[i] * channel[i];
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, channel.length));
+    this.callbacks.onMicLevel?.(Math.min(1, rms * 5.0));
+
+    const now = performance.now();
+    if (rms >= SILENCE_RMS_THRESHOLD) {
+      this.lastVoiceActivityAt = now;
+    }
+
+    // Smart silence gate: skip dead-air chunks to reduce WS traffic & boost turn responsiveness
+    const withinHangover = now - this.lastVoiceActivityAt <= SILENCE_HANGOVER_MS;
+    if (!withinHangover && this.profile !== 'detail') {
+      return;
+    }
+
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      const resampled = downsampleTo16k(channel, sampleRate);
+      const base64 = float32ToInt16Base64(resampled);
+      this.sendJson({ type: 'audio', data: base64 });
+    }
   }
 
   async startMic(): Promise<void> {
@@ -253,7 +396,7 @@ export class RealtimeVoiceEngine {
 
       let ctx: AudioContext;
       try {
-        ctx = new AudioCtx({ sampleRate: 16000 });
+        ctx = new AudioCtx({ sampleRate: 16000, latencyHint: 'interactive' });
       } catch {
         ctx = new AudioCtx();
       }
@@ -262,36 +405,46 @@ export class RealtimeVoiceEngine {
       }
 
       const source = ctx.createMediaStreamSource(stream);
-      const processor = ctx.createScriptProcessor(2048, 1, 1);
+      let attachedWorklet = false;
 
-      processor.onaudioprocess = (event) => {
-        const channel = event.inputBuffer.getChannelData(0);
-        if (this.micMuted) {
-          this.callbacks.onMicLevel?.(0);
-          return;
+      if (typeof AudioWorkletNode !== 'undefined' && ctx.audioWorklet) {
+        try {
+          const blob = new Blob([MIC_WORKLET_CODE], { type: 'application/javascript' });
+          const url = URL.createObjectURL(blob);
+          await ctx.audioWorklet.addModule(url);
+          const worklet = new AudioWorkletNode(ctx, 'conan-mic-capture');
+          worklet.port.onmessage = (ev) => {
+            if (ev.data instanceof Float32Array) {
+              this.handleMicFrame(ev.data, ctx.sampleRate);
+            }
+          };
+          source.connect(worklet);
+          worklet.connect(ctx.destination);
+          this.micWorklet = worklet;
+          this.micWorkletUrl = url;
+          attachedWorklet = true;
+        } catch {
+          // Gracefully fall back to low-buffer ScriptProcessorNode below
+          if (this.micWorkletUrl) {
+            URL.revokeObjectURL(this.micWorkletUrl);
+            this.micWorkletUrl = null;
+          }
         }
+      }
 
-        // Live RMS audio level for orb reactivity
-        let sumSq = 0;
-        for (let i = 0; i < channel.length; i += 1) {
-          sumSq += channel[i] * channel[i];
-        }
-        const rms = Math.sqrt(sumSq / channel.length);
-        this.callbacks.onMicLevel?.(Math.min(1, rms * 4.8));
+      if (!attachedWorklet) {
+        const processor = ctx.createScriptProcessor(512, 1, 1);
+        processor.onaudioprocess = (event) => {
+          this.handleMicFrame(event.inputBuffer.getChannelData(0), ctx.sampleRate);
+        };
+        source.connect(processor);
+        processor.connect(ctx.destination);
+        this.micProcessor = processor;
+      }
 
-        if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-          const resampled = downsampleTo16k(channel, ctx.sampleRate);
-          const base64 = float32ToInt16Base64(resampled);
-          this.sendJson({ type: 'audio', data: base64 });
-        }
-      };
-
-      source.connect(processor);
-      processor.connect(ctx.destination);
       this.micStream = stream;
       this.micCtx = ctx;
       this.micSource = source;
-      this.micProcessor = processor;
     } catch (setupErr) {
       for (const track of stream.getTracks()) {
         try {
@@ -331,21 +484,23 @@ export class RealtimeVoiceEngine {
     return this.micMuted;
   }
 
-  sendVideoFrame(base64Jpeg: string, tabChanged = false): boolean {
+  sendVideoFrame(base64Jpeg: string, tabChanged = false, force = false): boolean {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-    this.sendJson({ type: 'video_frame', data: base64Jpeg, tabChanged });
+    this.sendJson({ type: 'video_frame', data: base64Jpeg, tabChanged, force });
     return true;
   }
 
   sendText(text: string): boolean {
     const clean = text.trim();
     if (!clean || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    this.pendingTurnStartMs = performance.now();
     this.sendJson({ type: 'text', text: clean });
     return true;
   }
 
   sendInterrupt(steerText?: string): void {
     this.flushPlayback(this.callbacks.getEpoch());
+    this.pendingTurnStartMs = steerText?.trim() ? performance.now() : null;
     this.sendJson({
       type: 'interrupt',
       steerText: steerText?.trim() || undefined,
@@ -375,10 +530,6 @@ export class RealtimeVoiceEngine {
     });
   }
 
-  /**
-   * Immediately halts all queued 24kHz PCM audio with a quick click-free fade
-   * and blocks stale chunks from earlier epochs.
-   */
   flushPlayback(newEpoch?: number): void {
     if (typeof newEpoch === 'number') {
       this.blockedEpochFloor = Math.max(this.blockedEpochFloor, newEpoch - 1);
@@ -389,8 +540,8 @@ export class RealtimeVoiceEngine {
       try {
         this.outGain.gain.cancelScheduledValues(now);
         this.outGain.gain.setValueAtTime(this.outGain.gain.value, now);
-        this.outGain.gain.linearRampToValueAtTime(0, now + 0.02);
-        this.outGain.gain.setValueAtTime(1, now + 0.03);
+        this.outGain.gain.linearRampToValueAtTime(0, now + 0.015);
+        this.outGain.gain.setValueAtTime(1, now + 0.022);
       } catch {
         // ignore audio param race
       }
@@ -414,6 +565,7 @@ export class RealtimeVoiceEngine {
   stop(): void {
     this.intentionalClose = true;
     this.lastOptions = null;
+    this.pendingTurnStartMs = null;
     this.clearReconnectTimer();
     this.stopHeartbeat();
 
@@ -432,7 +584,7 @@ export class RealtimeVoiceEngine {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
       try {
-        this.outCtx = new AudioCtx({ sampleRate: 24000 });
+        this.outCtx = new AudioCtx({ sampleRate: 24000, latencyHint: 'interactive' });
       } catch {
         this.outCtx = new AudioCtx();
       }
@@ -460,9 +612,10 @@ export class RealtimeVoiceEngine {
     source.buffer = buffer;
     source.connect(this.outGain);
 
+    const lead = this.getJitterLeadSeconds();
     const now = this.outCtx.currentTime;
-    if (this.nextStartTime < now + 0.02) {
-      this.nextStartTime = now + 0.025;
+    if (this.nextStartTime < now + 0.008) {
+      this.nextStartTime = now + lead;
     }
     source.start(this.nextStartTime);
     this.nextStartTime += buffer.duration;
@@ -477,7 +630,7 @@ export class RealtimeVoiceEngine {
           if (this.scheduledSources.size === 0) {
             this.setSpeaking(false);
           }
-        }, 180);
+        }, 120);
       }
     };
   }
@@ -490,11 +643,18 @@ export class RealtimeVoiceEngine {
 
   private stopMic(): void {
     try {
+      this.micWorklet?.port.close();
+      this.micWorklet?.disconnect();
       this.micProcessor?.disconnect();
       this.micSource?.disconnect();
     } catch {
       // ignore
     }
+    if (this.micWorkletUrl) {
+      URL.revokeObjectURL(this.micWorkletUrl);
+      this.micWorkletUrl = null;
+    }
+    this.micWorklet = null;
     this.micProcessor = null;
     this.micSource = null;
 

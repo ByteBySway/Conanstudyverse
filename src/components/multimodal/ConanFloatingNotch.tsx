@@ -34,6 +34,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
+import type { NeuroPerformanceProfile } from '../../lib/multimodal/RealtimeVoiceEngine';
 import type { LiveSessionSnapshot } from '../../lib/multimodal/SessionStateManager';
 import type {
   CompletedExplanationRecord,
@@ -73,6 +74,7 @@ interface ConanFloatingNotchProps {
   onTabChange: (tab: NotchTab) => void;
   onPositionChange: (pos: NotchPositionOffset) => void;
   onModeChange: (mode: NeuroOperationMode) => void;
+  onPerformanceProfileChange: (profile: NeuroPerformanceProfile) => void;
   onOpenPalette: () => void;
   onTogglePause: () => void;
   onToggleMute: () => void;
@@ -349,6 +351,7 @@ export function ConanFloatingNotch({
   onTabChange,
   onPositionChange,
   onModeChange,
+  onPerformanceProfileChange,
   onOpenPalette,
   onTogglePause,
   onToggleMute,
@@ -685,18 +688,25 @@ export function ConanFloatingNotch({
                   />
                 )}
 
-                {/* Real Status Line */}
+                {/* Real Status Line + Actual Measured Response Speed */}
                 <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
                   <span className="truncate">
                     {commandListening
                       ? commandStatusDetail || 'Voice command listener active'
                       : snapshot.statusDetail}
                   </span>
-                  {snapshot.lastCommandLabel && (
-                    <span className="shrink-0 font-medium text-blue-600 dark:text-blue-400">
-                      {snapshot.lastCommandLabel}
-                    </span>
-                  )}
+                  <span className="flex shrink-0 items-center gap-2 tabular-nums">
+                    {snapshot.lastLatencyMs !== null && (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        {snapshot.lastLatencyMs} ms
+                      </span>
+                    )}
+                    {snapshot.lastCommandLabel && (
+                      <span className="font-medium text-blue-600 dark:text-blue-400">
+                        {snapshot.lastCommandLabel}
+                      </span>
+                    )}
+                  </span>
                 </div>
 
                 {/* Live Transcript */}
@@ -872,18 +882,61 @@ export function ConanFloatingNotch({
 
             {activeTab === 'system' && (
               <div className="space-y-3">
+                {/* Speed & Vision Profile Switcher */}
+                <div className="space-y-2 rounded-xl border border-zinc-200 p-3 text-xs dark:border-zinc-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-zinc-900 dark:text-zinc-100">
+                      Speed profile
+                    </span>
+                    <span className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                      {snapshot.lastLatencyMs !== null
+                        ? `${snapshot.lastLatencyMs} ms last turn`
+                        : 'Awaiting first turn'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5 dark:bg-zinc-900">
+                    {(
+                      [
+                        { id: 'turbo', label: 'Turbo' },
+                        { id: 'balanced', label: 'Balanced' },
+                        { id: 'detail', label: 'Detail' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onPerformanceProfileChange(opt.id)}
+                        className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                          snapshot.performanceProfile === opt.id
+                            ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-white'
+                            : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {snapshot.performanceProfile === 'turbo'
+                      ? 'AudioWorklet 20ms chunks, silence gating, 768px background / 1280px command frames.'
+                      : snapshot.performanceProfile === 'detail'
+                        ? 'High-res 1280px background / 1440px command frames for tiny code & equations.'
+                        : 'Balanced 896px background / 1280px command frames with silence gating.'}
+                  </p>
+                </div>
+
                 {/* Active Split-Core Runtime Summary */}
                 <div className="space-y-2 rounded-xl border border-zinc-200 p-3 text-xs dark:border-zinc-800">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-zinc-500 dark:text-zinc-400">Live Voice &amp; Vision</span>
                     <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                      Gemini Live (WebSocket)
+                      Gemini Live (AudioWorklet)
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-zinc-500 dark:text-zinc-400">Decision Core</span>
-                    <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                      Local Split-Core Router
+                    <span className="text-zinc-500 dark:text-zinc-400">Instant local reflexes</span>
+                    <span className="font-mono-tabular text-[11px] text-zinc-900 dark:text-zinc-100">
+                      {snapshot.instantActionsCount}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
