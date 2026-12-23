@@ -1,3 +1,9 @@
+import {
+  QuantumVectorEngine,
+  type QuantumFrameAnalysis,
+  type QuantumVectorTelemetry,
+  type ScreenQuadrant,
+} from './QuantumVectorEngine';
 import type { NeuroPerformanceProfile } from './RealtimeVoiceEngine';
 import type { CaptureSourceKind, VisionContextSnapshot } from './types';
 
@@ -9,6 +15,19 @@ export interface SampledFrame {
   diffScore: number;
   ts: number;
   highRes: boolean;
+  /** Real Quantum Vector Engine metadata for wire deduplication & live diagnostics */
+  vectorMeta?: {
+    hashKey: string;
+    noveltyScore: number;
+    edgeDensity: number;
+    entropyScore: number;
+    activeQuadrant: ScreenQuadrant;
+    cacheHit: boolean;
+    skipRatio: number;
+    avgComputeUs: number;
+    adaptiveIntervalMs: number;
+    reason: QuantumFrameAnalysis['reason'];
+  };
 }
 
 /**
@@ -57,80 +76,56 @@ export function computeQuadrantLuminanceDiff(
   return Math.max(globalAvg, maxQuadAvg * 0.72);
 }
 
-interface ProfilePreset {
-  bgMaxWidth: number;
-  bgQuality: number;
-  forcedMaxWidth: number;
-  forcedQuality: number;
-  minIntervalMs: number;
-}
-
-const PROFILE_PRESETS: Record<NeuroPerformanceProfile, ProfilePreset> = {
-  turbo: {
-    bgMaxWidth: 768,
-    bgQuality: 0.58,
-    forcedMaxWidth: 1280,
-    forcedQuality: 0.76,
-    minIntervalMs: 850,
-  },
-  balanced: {
-    bgMaxWidth: 896,
-    bgQuality: 0.66,
-    forcedMaxWidth: 1280,
-    forcedQuality: 0.78,
-    minIntervalMs: 1000,
-  },
-  detail: {
-    bgMaxWidth: 1280,
-    bgQuality: 0.8,
-    forcedMaxWidth: 1440,
-    forcedQuality: 0.85,
-    minIntervalMs: 1100,
-  },
-};
-
 /**
- * VisionContextEngine (Dual-Resolution Quadrant-Diff Upgrade):
- * - Lightweight background frames (fast upload, zero stall) when watching passively
- * - Crisp high-res forced frames on explicit user commands (equations, code errors, PDFs)
- * - 16x16 quadrant-aware luminance delta gate detects corner popups/toasts instantly
+ * VisionContextEngine (Quantum Vector Engine Upgrade):
+ * - Zero-GC 64-D spatial-frequency embedding & 64-bit dHash ring-buffer gating
+ * - Adaptive self-scheduling timeout (fast 420ms during motion, up to 1850ms when idle)
+ * - Auto-upgrades resolution/quality when dense text/code/equations are detected
+ * - Filters blank/fade frames & recent duplicate tabs to save tokens and bandwidth
+ * - Properly clears all scheduled timers on stop() to eliminate dangling callbacks
  */
 export class VisionContextEngine {
+  readonly vectorEngine: QuantumVectorEngine;
   private profile: NeuroPerformanceProfile = 'turbo';
-  private readonly diffThreshold: number;
-  private readonly heartbeatMs: number;
 
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private sigCanvas: HTMLCanvasElement | null = null;
   private sigCtx: CanvasRenderingContext2D | null = null;
-  private prevSignature: Uint8Array | null = null;
-  private lastSentAt = 0;
   private timer: number | null = null;
+  private firstTickTimer: number | null = null;
+  private running = false;
+  private lastTelemetryEmit: QuantumVectorTelemetry | null = null;
   private history: VisionContextSnapshot[] = [];
   private maxHistory = 18;
   private activeSourceKind: CaptureSourceKind = 'screen';
   private activeGetVideo: (() => HTMLVideoElement | null) | null = null;
   private activeOnFrame: ((frame: SampledFrame) => void) | null = null;
   private activeShouldSkip: (() => boolean) | undefined;
+  private activeOnTelemetry: ((telemetry: QuantumVectorTelemetry) => void) | undefined;
 
   constructor(options?: {
     profile?: NeuroPerformanceProfile;
     diffThreshold?: number;
     heartbeatMs?: number;
+    vectorEngine?: QuantumVectorEngine;
   }) {
     this.profile = options?.profile ?? 'turbo';
-    this.diffThreshold = options?.diffThreshold ?? 0.022;
-    this.heartbeatMs = options?.heartbeatMs ?? 6000;
+    this.vectorEngine =
+      options?.vectorEngine ??
+      new QuantumVectorEngine({
+        profile: this.profile,
+        heartbeatMs: options?.heartbeatMs ?? 6000,
+      });
   }
 
   setPerformanceProfile(profile: NeuroPerformanceProfile): void {
     this.profile = profile;
-    // If actively running, restart interval with the new cadence cleanly
-    if (this.timer !== null && this.activeGetVideo && this.activeOnFrame) {
-      window.clearInterval(this.timer);
-      const preset = PROFILE_PRESETS[this.profile];
-      this.timer = window.setInterval(() => this.tick(), preset.minIntervalMs);
+    this.vectorEngine.setPerformanceProfile(profile);
+    // If actively running, reschedule with the new profile's cadence immediately
+    if (this.running) {
+      this.clearTimers();
+      this.scheduleNextTick(this.vectorEngine.getCurrentIntervalMs());
     }
   }
 
@@ -138,38 +133,69 @@ export class VisionContextEngine {
     return this.profile;
   }
 
+  getVectorTelemetry(): QuantumVectorTelemetry {
+    return this.vectorEngine.getTelemetry();
+  }
+
   start(
     getVideoEl: () => HTMLVideoElement | null,
     sourceKind: CaptureSourceKind,
     onFrame: (frame: SampledFrame) => void,
     shouldSkip?: () => boolean,
+    onTelemetry?: (telemetry: QuantumVectorTelemetry) => void,
   ): void {
     this.stop();
     if (typeof document === 'undefined') return;
 
     this.ensureCanvases();
-    this.prevSignature = null;
-    this.lastSentAt = 0;
+    this.vectorEngine.reset();
     this.activeSourceKind = sourceKind;
     this.activeGetVideo = getVideoEl;
     this.activeOnFrame = onFrame;
     this.activeShouldSkip = shouldSkip;
+    this.activeOnTelemetry = onTelemetry;
+    this.running = true;
 
-    const preset = PROFILE_PRESETS[this.profile];
-    window.setTimeout(() => this.tick(), 220);
-    this.timer = window.setInterval(() => this.tick(), preset.minIntervalMs);
+    // Immediate first frame after brief settle, properly tracked for cleanup
+    this.firstTickTimer = window.setTimeout(() => {
+      this.firstTickTimer = null;
+      if (!this.running) return;
+      this.tick();
+    }, 220);
+  }
+
+  private scheduleNextTick(delayMs: number): void {
+    if (!this.running) return;
+    if (this.timer !== null) {
+      window.clearTimeout(this.timer);
+    }
+    const clamped = Math.max(320, Math.min(2500, Math.round(delayMs)));
+    this.timer = window.setTimeout(() => {
+      this.timer = null;
+      if (!this.running) return;
+      this.tick();
+    }, clamped);
   }
 
   private tick(): void {
-    if (this.activeShouldSkip?.()) return;
-    const video = this.activeGetVideo?.() ?? null;
-    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      return;
+    if (!this.running) return;
+
+    let nextDelay = this.vectorEngine.getCurrentIntervalMs();
+    if (!this.activeShouldSkip?.()) {
+      const video = this.activeGetVideo?.() ?? null;
+      if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        const result = this.sampleVideo(video, this.activeSourceKind, false);
+        nextDelay = result.nextIntervalMs;
+        if (result.frame) {
+          this.activeOnFrame?.(result.frame);
+        }
+        const telemetry = this.vectorEngine.getTelemetry();
+        this.lastTelemetryEmit = telemetry;
+        this.activeOnTelemetry?.(telemetry);
+      }
     }
-    const frame = this.sampleVideo(video, this.activeSourceKind, false);
-    if (frame) {
-      this.activeOnFrame?.(frame);
-    }
+
+    this.scheduleNextTick(nextDelay);
   }
 
   captureNow(
@@ -180,22 +206,40 @@ export class VisionContextEngine {
       return null;
     }
     this.ensureCanvases();
-    return this.sampleVideo(video, sourceKind, true);
+    const result = this.sampleVideo(video, sourceKind, true);
+    const telemetry = this.vectorEngine.getTelemetry();
+    this.lastTelemetryEmit = telemetry;
+    this.activeOnTelemetry?.(telemetry);
+    return result.frame;
+  }
+
+  private clearTimers(): void {
+    if (this.firstTickTimer !== null) {
+      window.clearTimeout(this.firstTickTimer);
+      this.firstTickTimer = null;
+    }
+    if (this.timer !== null) {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+    }
   }
 
   stop(): void {
-    if (this.timer !== null) {
-      window.clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.prevSignature = null;
+    this.running = false;
+    this.clearTimers();
+    this.vectorEngine.reset();
     this.activeGetVideo = null;
     this.activeOnFrame = null;
     this.activeShouldSkip = undefined;
+    this.activeOnTelemetry = undefined;
   }
 
   getLatestSnapshot(): VisionContextSnapshot | null {
     return this.history.length > 0 ? this.history[this.history.length - 1] : null;
+  }
+
+  getLastTelemetry(): QuantumVectorTelemetry | null {
+    return this.lastTelemetryEmit;
   }
 
   getHistory(): VisionContextSnapshot[] {
@@ -204,7 +248,7 @@ export class VisionContextEngine {
 
   clearHistory(): void {
     this.history = [];
-    this.prevSignature = null;
+    this.vectorEngine.reset();
   }
 
   private ensureCanvases(): void {
@@ -224,34 +268,23 @@ export class VisionContextEngine {
     video: HTMLVideoElement,
     sourceKind: CaptureSourceKind,
     force: boolean,
-  ): SampledFrame | null {
-    const preset = PROFILE_PRESETS[this.profile];
-    const now = Date.now();
-    if (!force && now - this.lastSentAt < preset.minIntervalMs) {
-      return null;
-    }
-
+  ): { frame: SampledFrame | null; nextIntervalMs: number } {
     if (!this.canvas || !this.ctx || !this.sigCanvas || !this.sigCtx) {
-      return null;
+      return { frame: null, nextIntervalMs: this.vectorEngine.getCurrentIntervalMs() };
     }
 
-    // 16x16 perceptual luminance signature with quadrant delta sensitivity
+    const now = Date.now();
+    // Draw 16x16 thumbnail and feed RGBA straight into zero-GC QuantumVectorEngine
     this.sigCtx.drawImage(video, 0, 0, 16, 16);
     const sigData = this.sigCtx.getImageData(0, 0, 16, 16).data;
-    const signature = new Uint8Array(256);
-    for (let i = 0; i < 256; i += 1) {
-      const o = i * 4;
-      signature[i] = Math.round(sigData[o] * 0.299 + sigData[o + 1] * 0.587 + sigData[o + 2] * 0.114);
+    const analysis = this.vectorEngine.analyzeRgbaFrame(sigData, { force, ts: now });
+
+    if (!analysis.shouldEmit) {
+      return { frame: null, nextIntervalMs: analysis.recommendedNextIntervalMs };
     }
 
-    const diffScore = computeQuadrantLuminanceDiff(this.prevSignature, signature);
-    const heartbeatDue = now - this.lastSentAt >= this.heartbeatMs;
-    if (!force && !heartbeatDue && diffScore < this.diffThreshold) {
-      return null;
-    }
-
-    const maxWidth = force ? preset.forcedMaxWidth : preset.bgMaxWidth;
-    const quality = force ? preset.forcedQuality : preset.bgQuality;
+    const maxWidth = analysis.recommendedMaxWidth;
+    const quality = analysis.recommendedQuality;
     const scale = video.videoWidth > maxWidth ? maxWidth / video.videoWidth : 1;
     const targetW = Math.max(16, Math.round(video.videoWidth * scale));
     const targetH = Math.max(16, Math.round(video.videoHeight * scale));
@@ -264,13 +297,12 @@ export class VisionContextEngine {
     const commaIdx = previewDataUrl.indexOf(',');
     const base64Jpeg = commaIdx >= 0 ? previewDataUrl.slice(commaIdx + 1) : previewDataUrl;
 
-    this.prevSignature = signature;
-    this.lastSentAt = now;
+    const telemetry = this.vectorEngine.getTelemetry();
 
     this.history.push({
       id: `snap-${now}`,
       ts: now,
-      diffScore,
+      diffScore: analysis.noveltyScore,
       width: targetW,
       height: targetH,
       sourceKind,
@@ -281,13 +313,28 @@ export class VisionContextEngine {
     }
 
     return {
-      base64Jpeg,
-      previewDataUrl,
-      width: targetW,
-      height: targetH,
-      diffScore,
-      ts: now,
-      highRes: force,
+      frame: {
+        base64Jpeg,
+        previewDataUrl,
+        width: targetW,
+        height: targetH,
+        diffScore: analysis.noveltyScore,
+        ts: now,
+        highRes: force || analysis.edgeDensity >= 0.24,
+        vectorMeta: {
+          hashKey: analysis.hashKey,
+          noveltyScore: analysis.noveltyScore,
+          edgeDensity: analysis.edgeDensity,
+          entropyScore: analysis.entropyScore,
+          activeQuadrant: analysis.activeQuadrant,
+          cacheHit: analysis.cacheHit,
+          skipRatio: telemetry.skipRatio,
+          avgComputeUs: telemetry.avgComputeUs,
+          adaptiveIntervalMs: analysis.recommendedNextIntervalMs,
+          reason: analysis.reason,
+        },
+      },
+      nextIntervalMs: analysis.recommendedNextIntervalMs,
     };
   }
 }

@@ -939,6 +939,29 @@ export function ConanFloatingNotch({
                       {snapshot.instantActionsCount}
                     </span>
                   </div>
+                  {snapshot.vectorStats && (
+                    <>
+                      <div className="flex items-center justify-between gap-2 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+                        <span className="text-zinc-500 dark:text-zinc-400">Quantum Vector Gate</span>
+                        <span className="font-mono-tabular text-[11px] text-emerald-600 dark:text-emerald-400">
+                          {Math.round(snapshot.vectorStats.skipRatio * 100)}% skipped
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-500 dark:text-zinc-400">Vector speed · cadence</span>
+                        <span className="font-mono-tabular text-[11px] text-zinc-900 dark:text-zinc-100">
+                          {Math.round(snapshot.vectorStats.avgComputeUs)} µs ·{' '}
+                          {snapshot.vectorStats.adaptiveIntervalMs} ms
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-zinc-500 dark:text-zinc-400">Cache hits · focus</span>
+                        <span className="font-mono-tabular text-[11px] text-zinc-700 dark:text-zinc-300">
+                          {snapshot.vectorStats.cacheHits} · {snapshot.vectorStats.lastActiveQuadrant}
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-zinc-500 dark:text-zinc-400">Emergency Stop</span>
                     <span className="font-mono-tabular text-[11px] text-zinc-700 dark:text-zinc-300">

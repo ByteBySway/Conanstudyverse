@@ -1,8 +1,11 @@
 /**
  * Inspired by Freefall's dual-core architecture (MIT Reference: walidboulanouar/freefall),
  * NeuroDecisionEngine executes fast, zero-latency local micro-decisions BEFORE invoking
- * heavy planning or external model calls.
+ * heavy planning or external model calls, with QuantumVectorEngine cosine fallback for
+ * typo-tolerant ASR voice transcripts.
  */
+
+import { QuantumVectorEngine } from '../multimodal/QuantumVectorEngine';
 
 export type NeuroIntentKind =
   | 'visual_explain'
@@ -57,10 +60,16 @@ const VISUAL_KIND_MAP: Array<{ re: RegExp; kind: NonNullable<NeuroDecision['sugg
 export class NeuroDecisionEngine {
   private readonly majorDiffThreshold: number;
   private readonly minorDiffThreshold: number;
+  private readonly vectorMatcher: QuantumVectorEngine;
 
-  constructor(options?: { minorDiffThreshold?: number; majorDiffThreshold?: number }) {
+  constructor(options?: {
+    minorDiffThreshold?: number;
+    majorDiffThreshold?: number;
+    vectorMatcher?: QuantumVectorEngine;
+  }) {
     this.minorDiffThreshold = options?.minorDiffThreshold ?? 0.025;
     this.majorDiffThreshold = options?.majorDiffThreshold ?? 0.28;
+    this.vectorMatcher = options?.vectorMatcher ?? new QuantumVectorEngine({ ringCapacity: 16 });
   }
 
   classifyUtterance(text: string, hasActiveScreen: boolean, isAiSpeaking: boolean): NeuroDecision {
@@ -138,6 +147,56 @@ export class NeuroDecisionEngine {
         confidence: 0.82,
         reason: 'Question references current visible screen content.',
       };
+    }
+
+    // Second-pass Quantum Vector Engine fuzzy cosine matcher (handles ASR typos like "expln", "hilight", "samjao")
+    const fuzzy = this.vectorMatcher.matchFastIntent(clean, 0.36);
+    if (fuzzy && fuzzy.intent !== 'casual_chat') {
+      if (fuzzy.intent === 'sensitive_action' && fuzzy.similarity >= 0.56) {
+        return {
+          intent: 'sensitive_action',
+          requiresHeavyPlanner: false,
+          requiresConfirmation: true,
+          shouldClearOldAnnotations: false,
+          shouldForceScreenCapture: hasActiveScreen,
+          confidence: Math.min(0.92, Number(fuzzy.similarity.toFixed(2))),
+          reason: `Vector match flagged possible sensitive action (${Math.round(fuzzy.similarity * 100)}%).`,
+        };
+      }
+      if (fuzzy.intent === 'annotate_region' && hasActiveScreen) {
+        return {
+          intent: 'annotate_region',
+          requiresHeavyPlanner: false,
+          requiresConfirmation: false,
+          shouldClearOldAnnotations: true,
+          shouldForceScreenCapture: true,
+          confidence: Math.min(0.88, Number(fuzzy.similarity.toFixed(2))),
+          reason: `Vector match routed to screen annotation (${Math.round(fuzzy.similarity * 100)}%).`,
+        };
+      }
+      if (fuzzy.intent === 'visual_explain') {
+        return {
+          intent: 'visual_explain',
+          requiresHeavyPlanner: true,
+          requiresConfirmation: false,
+          suggestedVisualKind: matchedVisualKind ?? 'diagram',
+          shouldClearOldAnnotations: true,
+          shouldForceScreenCapture: hasActiveScreen,
+          confidence: Math.min(0.86, Number(fuzzy.similarity.toFixed(2))),
+          reason: `Vector match routed to visual explanation (${Math.round(fuzzy.similarity * 100)}%).`,
+        };
+      }
+      if (fuzzy.intent === 'interrupt_steer' && isAiSpeaking) {
+        return {
+          intent: 'interrupt_steer',
+          requiresHeavyPlanner: false,
+          requiresConfirmation: false,
+          shouldClearOldAnnotations: true,
+          shouldForceScreenCapture: hasActiveScreen,
+          confidence: Math.min(0.88, Number(fuzzy.similarity.toFixed(2))),
+          reason: `Vector match routed to interrupt & steer (${Math.round(fuzzy.similarity * 100)}%).`,
+        };
+      }
     }
 
     return {

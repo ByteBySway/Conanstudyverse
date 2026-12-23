@@ -484,9 +484,20 @@ export class RealtimeVoiceEngine {
     return this.micMuted;
   }
 
-  sendVideoFrame(base64Jpeg: string, tabChanged = false, force = false): boolean {
+  sendVideoFrame(
+    base64Jpeg: string,
+    tabChanged = false,
+    force = false,
+    frameHash?: string,
+  ): boolean {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-    this.sendJson({ type: 'video_frame', data: base64Jpeg, tabChanged, force });
+    this.sendJson({
+      type: 'video_frame',
+      data: base64Jpeg,
+      tabChanged,
+      force,
+      frameHash: frameHash || undefined,
+    });
     return true;
   }
 
@@ -554,6 +565,10 @@ export class RealtimeVoiceEngine {
       } catch {
         // ignore already ended source
       }
+    }
+    if (this.speakingDecayTimer !== null) {
+      window.clearTimeout(this.speakingDecayTimer);
+      this.speakingDecayTimer = null;
     }
     this.scheduledSources.clear();
     if (this.outCtx) {
@@ -643,8 +658,11 @@ export class RealtimeVoiceEngine {
 
   private stopMic(): void {
     try {
-      this.micWorklet?.port.close();
-      this.micWorklet?.disconnect();
+      if (this.micWorklet) {
+        this.micWorklet.port.onmessage = null;
+        this.micWorklet.port.close();
+        this.micWorklet.disconnect();
+      }
       this.micProcessor?.disconnect();
       this.micSource?.disconnect();
     } catch {

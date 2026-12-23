@@ -13,7 +13,7 @@ const MAX_AUTH_SESSION_MS = 30 * 60_000;
 const MAX_WS_CONNS_PER_MIN = 14;
 const MAX_TEXT_MSGS_PER_MIN = 40;
 const MAX_AUDIO_CHUNKS_PER_SEC = 65; // Supports low-latency 20ms AudioWorklet chunks
-const SAMPLING_MODE = 'adaptive_turbo_quadrant';
+const SAMPLING_MODE = 'quantum_vector_adaptive';
 
 const ipConnectionBuckets = new Map();
 
@@ -415,7 +415,10 @@ export function attachNeuroLiveWebSocket(httpServer) {
     let currentSourceKind = 'screen';
     let currentEpoch = 0;
     let lastVideoFrameAt = 0;
+    let lastFrameHash = '';
     let frameCount = 0;
+    let framesSkipped = 0;
+    let startGeneration = 0;
     let audioChunksIn = 0;
     let audioChunksOut = 0;
     let textWindowTimestamps = [];
@@ -432,6 +435,7 @@ export function attachNeuroLiveWebSocket(httpServer) {
       }
       pendingConfirmations.clear();
       sessionReady = false;
+      lastFrameHash = '';
       if (liveSession) {
         try {
           liveSession.close();
@@ -581,6 +585,7 @@ export function attachNeuroLiveWebSocket(httpServer) {
 
     const startGeminiLive = async (payload) => {
       cleanupSession();
+      const myGen = ++startGeneration;
 
       currentLanguage = normalizeLanguageLabel(payload.language);
       currentSourceKind = payload.sourceKind === 'camera' ? 'camera' : 'screen';
@@ -594,6 +599,7 @@ export function attachNeuroLiveWebSocket(httpServer) {
           authUser = null;
         }
       }
+      if (isClosing || myGen !== startGeneration) return;
 
       let ai;
       try {
@@ -652,20 +658,39 @@ export function attachNeuroLiveWebSocket(httpServer) {
         const configWithProactivity = proactive
           ? { ...baseConfig, proactivity: { proactiveAudio: true, proactiveVideo: true } }
           : baseConfig;
-        liveSession = await ai.live.connect({
+        const candidateSession = await ai.live.connect({
           model: LIVE_MODEL,
           config: configWithProactivity,
           callbacks,
         });
+        if (isClosing || myGen !== startGeneration) {
+          try {
+            candidateSession.close();
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        liveSession = candidateSession;
       } catch (firstErr) {
+        if (isClosing || myGen !== startGeneration) return;
         // Fallback retry without proactivity if endpoint rejects proactiveVideo
         console.warn('[NeuroLive] Retrying without proactivity:', firstErr?.message || firstErr);
         try {
-          liveSession = await ai.live.connect({
+          const fallbackSession = await ai.live.connect({
             model: LIVE_MODEL,
             config: baseConfig,
             callbacks,
           });
+          if (isClosing || myGen !== startGeneration) {
+            try {
+              fallbackSession.close();
+            } catch {
+              // ignore
+            }
+            return;
+          }
+          liveSession = fallbackSession;
         } catch (secondErr) {
           console.error('[NeuroLive] Failed to open Gemini Live session:', secondErr?.message || secondErr);
           safeSendJson(ws, {
@@ -756,9 +781,21 @@ export function attachNeuroLiveWebSocket(httpServer) {
           const now = Date.now();
           const minGap = msg.force === true ? MIN_FORCED_FRAME_INTERVAL_MS : MIN_VIDEO_FRAME_INTERVAL_MS;
           if (now - lastVideoFrameAt < minGap) {
+            framesSkipped += 1;
+            return;
+          }
+          const incomingHash = typeof msg.frameHash === 'string' ? msg.frameHash.trim().slice(0, 32) : '';
+          if (
+            msg.force !== true &&
+            incomingHash.length === 16 &&
+            incomingHash === lastFrameHash &&
+            now - lastVideoFrameAt < 5000
+          ) {
+            framesSkipped += 1;
             return;
           }
           lastVideoFrameAt = now;
+          lastFrameHash = incomingHash;
           frameCount += 1;
           liveSession.sendRealtimeInput({
             video: {
@@ -779,7 +816,7 @@ export function attachNeuroLiveWebSocket(httpServer) {
               // ignore if unsupported
             }
           }
-          safeSendJson(ws, { type: 'frame_ack', frameCount, ts: now });
+          safeSendJson(ws, { type: 'frame_ack', frameCount, framesSkipped, ts: now });
         } else if (msg.type === 'text' && typeof msg.text === 'string' && msg.text.trim()) {
           const now = Date.now();
           textWindowTimestamps = textWindowTimestamps.filter((t) => now - t < 60_000);

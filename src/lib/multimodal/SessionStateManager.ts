@@ -1,3 +1,4 @@
+import type { QuantumVectorTelemetry } from './QuantumVectorEngine';
 import type { NeuroPerformanceProfile } from './RealtimeVoiceEngine';
 import type {
   CaptureSourceKind,
@@ -19,6 +20,7 @@ export interface LiveSessionSnapshot {
   performanceProfile: NeuroPerformanceProfile;
   lastLatencyMs: number | null;
   instantActionsCount: number;
+  vectorStats: QuantumVectorTelemetry | null;
   statusDetail: string;
   sourceKind: CaptureSourceKind;
   isSharing: boolean;
@@ -50,6 +52,7 @@ const INITIAL_SNAPSHOT: LiveSessionSnapshot = {
   performanceProfile: 'turbo',
   lastLatencyMs: null,
   instantActionsCount: 0,
+  vectorStats: null,
   statusDetail: 'Ready to share screen or camera',
   sourceKind: 'screen',
   isSharing: false,
@@ -158,6 +161,10 @@ export class SessionStateManager {
 
   incrementInstantActions(): void {
     this.emit({ instantActionsCount: this.state.instantActionsCount + 1 });
+  }
+
+  setVectorStats(vectorStats: QuantumVectorTelemetry | null): void {
+    this.emit({ vectorStats });
   }
 
   setEscArmCount(escArmCount: 0 | 1): void {
@@ -385,6 +392,7 @@ export class SessionStateManager {
       lastCommandLabel: '',
       escArmCount: 0,
       activePlan: null,
+      vectorStats: null,
       pendingConfirmations: [],
       startedAt: null,
     });

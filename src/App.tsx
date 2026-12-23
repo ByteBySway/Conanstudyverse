@@ -278,7 +278,10 @@ export default function App() {
     const unsub = subscribeConanProfile(
       authUser.uid,
       (next) => {
-        if (active && next) setProfile(next);
+        if (active && next) {
+          setProfile(next);
+          setProfileError('');
+        }
       },
       (err) => {
         if (active) {

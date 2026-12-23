@@ -407,7 +407,12 @@ export function LiveDesktopStudio({
           );
           if (first) {
             setLatestSnapshotUrl(first.previewDataUrl);
-            voiceRef.current?.sendVideoFrame(first.base64Jpeg, false, true);
+            voiceRef.current?.sendVideoFrame(
+              first.base64Jpeg,
+              false,
+              true,
+              first.vectorMeta?.hashKey,
+            );
           }
           break;
         }
@@ -780,6 +785,7 @@ export function LiveDesktopStudio({
               frame.base64Jpeg,
               transition.majorTabOrWindowSwitch,
               transition.majorTabOrWindowSwitch,
+              frame.vectorMeta?.hashKey,
             );
           }
         },
@@ -787,6 +793,7 @@ export function LiveDesktopStudio({
           !liveReadyRef.current ||
           captureSvc.isPaused() ||
           Boolean(stateMgr.getSnapshot().replayingRecordId),
+        (telemetry) => stateMgr.setVectorStats(telemetry),
       );
 
       // Activate genuine voice command listener alongside the permitted mic stream
@@ -957,6 +964,7 @@ export function LiveDesktopStudio({
               freshFrame.base64Jpeg,
               transition.majorTabOrWindowSwitch,
               true,
+              freshFrame.vectorMeta?.hashKey,
             );
           }
         }

@@ -59,6 +59,11 @@ function normalizeModelId(val: unknown): ConanProfileStoredModelId {
   return 'conan-auto';
 }
 
+function isTransientOfflineError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return msg.includes('client is offline') || msg.includes('unavailable');
+}
+
 export async function ensureConanProfile(
   user: User,
   overrides?: Partial<{
@@ -69,32 +74,44 @@ export async function ensureConanProfile(
 ): Promise<ConanProfile> {
   const profilePath = `${PROFILES_COLLECTION}/${user.uid}`;
   const ref = doc(db, PROFILES_COLLECTION, user.uid);
+  let snap;
   try {
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const data = snap.data() as ConanProfile;
-      return {
-        ...data,
-        preferredModel: normalizeModelId(data.preferredModel),
-      };
+    try {
+      snap = await getDoc(ref);
+    } catch (readErr) {
+      if (!isTransientOfflineError(readErr)) throw readErr;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      snap = await getDoc(ref);
     }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, profilePath);
+  }
 
-    const email = clampString(user.email || `${user.uid}@student.local`, 120);
-    const fallbackName = email.split('@')[0] || 'Student';
-    const profile: ConanProfile = {
-      uid: user.uid,
-      displayName: clampString(
-        overrides?.displayName || user.displayName || fallbackName,
-        80,
-        'Student',
-      ),
-      email,
-      selectedClass: overrides?.selectedClass || 'Class 10',
-      board: overrides?.board || 'CBSE',
-      themePreference: 'midnight',
-      preferredModel: 'conan-auto',
+  if (snap.exists()) {
+    const data = snap.data() as ConanProfile;
+    return {
+      ...data,
+      preferredModel: normalizeModelId(data.preferredModel),
     };
+  }
 
+  const email = clampString(user.email || `${user.uid}@student.local`, 120);
+  const fallbackName = email.split('@')[0] || 'Student';
+  const profile: ConanProfile = {
+    uid: user.uid,
+    displayName: clampString(
+      overrides?.displayName || user.displayName || fallbackName,
+      80,
+      'Student',
+    ),
+    email,
+    selectedClass: overrides?.selectedClass || 'Class 10',
+    board: overrides?.board || 'CBSE',
+    themePreference: 'midnight',
+    preferredModel: 'conan-auto',
+  };
+
+  try {
     await setDoc(ref, {
       ...profile,
       createdAt: serverTimestamp(),

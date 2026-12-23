@@ -28,7 +28,7 @@ export default defineConfig(() => {
         manifestFilename: 'manifest.json',
         injectRegister: 'auto',
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
         includeAssets: [

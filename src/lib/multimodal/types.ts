@@ -232,7 +232,7 @@ export type ServerToClientWsMessage =
   | { type: 'annotation_clear'; scope: 'all' | 'last'; epoch: number }
   | { type: 'diagram_show'; diagram: LiveDiagramPayload }
   | { type: 'confirmation_request'; prompt: SensitiveActionPrompt }
-  | { type: 'frame_ack'; frameCount: number; ts: number }
+  | { type: 'frame_ack'; frameCount: number; framesSkipped?: number; ts: number }
   | { type: 'pong'; ts: number }
   | { type: 'session_closed'; code: number; reason: string }
   | { type: 'error'; code: string; message: string };

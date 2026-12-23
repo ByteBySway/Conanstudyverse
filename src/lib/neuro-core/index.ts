@@ -6,6 +6,18 @@
  */
 
 export { VisionContextEngine as NeuroLiveVision } from '../multimodal/VisionContextEngine';
+export {
+  QuantumVectorEngine,
+  computeFrameVector,
+  cosineDot,
+  embedTextQuery,
+  hammingDistance64,
+  popcount32,
+  type QuantumFrameAnalysis,
+  type QuantumFrameVector,
+  type QuantumVectorTelemetry,
+  type ScreenQuadrant,
+} from '../multimodal/QuantumVectorEngine';
 export { ScreenCaptureService } from '../multimodal/ScreenCaptureService';
 export { RealtimeVoiceEngine as NeuroVoiceStream } from '../multimodal/RealtimeVoiceEngine';
 export { NeuroIntelligence, type VoiceProviderAdapter, type VoiceProviderId } from './NeuroIntelligence';
