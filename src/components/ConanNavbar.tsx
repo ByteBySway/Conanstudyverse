@@ -64,6 +64,21 @@ export function ConanNavbar({
         {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
           <a
+            href="/neuro"
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkPage('neuro');
+            }}
+            className={`min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              activeView === 'neuro'
+                ? 'text-cyan-200 underline underline-offset-8 decoration-cyan-400'
+                : 'text-cyan-300 hover:text-white'
+            }`}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" />
+            <span>NEURO</span>
+          </a>
+          <a
             href="/learn"
             onClick={(e) => {
               e.preventDefault();
@@ -100,18 +115,6 @@ export function ConanNavbar({
             className={navLinkClasses(activeView === 'about')}
           >
             About Us
-          </a>
-          <a
-            href="/privacy-policy"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkPage('privacy-policy');
-            }}
-            className={navLinkClasses(
-              activeView === 'privacy-policy' || activeView === 'dpdp-compliance',
-            )}
-          >
-            Privacy
           </a>
           <a
             href="/contact"
@@ -162,6 +165,16 @@ export function ConanNavbar({
           className="border-t border-white/10 bg-[#010205]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
+            <a
+              href="/neuro"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkPage('neuro');
+              }}
+              className="rounded-lg px-3 py-2.5 font-medium text-cyan-300 hover:bg-white/[0.06] hover:text-white"
+            >
+              CONAN NEURO
+            </a>
             <a
               href="/learn"
               onClick={(e) => {

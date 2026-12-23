@@ -132,6 +132,10 @@ export async function requestConanLearnTeach(
 }
 
 export interface LearnVoiceStatus {
+  elevenLabsConfigured?: boolean;
+  cartesiaConfigured?: boolean;
+  geminiLiveAvailable?: boolean;
+  primaryEngine?: 'owner_clone' | 'elevenlabs' | 'cartesia' | 'gemini_live' | 'browser_tts';
   cloneConfigured: boolean;
   neuralTtsAvailable: boolean;
   ownerVoiceName: string;
@@ -147,9 +151,16 @@ export interface AnalyzedVoiceProfileResult {
 export interface LearnTtsAudioResult {
   audioBase64: string;
   mimeType: string;
-  engine: 'owner_clone' | 'gemini_neural';
+  engine: 'owner_clone' | 'elevenlabs' | 'cartesia' | 'gemini_live' | 'gemini_neural';
   voiceUsed?: string;
 }
+
+export type LearnTtsStreamEvent =
+  | { type: 'meta'; engine: string; model?: string; voiceId?: string; sampleRate?: number; warm?: boolean }
+  | { type: 'audio'; pcm: string }
+  | { type: 'transcript'; text: string }
+  | { type: 'done'; bytes?: number; sampleRate?: number }
+  | { type: 'error'; error?: string; code?: string };
 
 async function getOptionalAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
@@ -176,6 +187,10 @@ export async function fetchLearnVoiceStatus(): Promise<LearnVoiceStatus> {
   });
   if (!res.ok) {
     return {
+      elevenLabsConfigured: false,
+      cartesiaConfigured: false,
+      geminiLiveAvailable: false,
+      primaryEngine: 'browser_tts',
       cloneConfigured: false,
       neuralTtsAvailable: false,
       ownerVoiceName: 'My Voice',
@@ -183,6 +198,10 @@ export async function fetchLearnVoiceStatus(): Promise<LearnVoiceStatus> {
   }
   const data = (await res.json()) as Partial<LearnVoiceStatus> & { ok?: boolean };
   return {
+    elevenLabsConfigured: Boolean(data.elevenLabsConfigured),
+    cartesiaConfigured: Boolean(data.cartesiaConfigured),
+    geminiLiveAvailable: Boolean(data.geminiLiveAvailable),
+    primaryEngine: data.primaryEngine || (data.geminiLiveAvailable ? 'gemini_live' : 'browser_tts'),
     cloneConfigured: Boolean(data.cloneConfigured),
     neuralTtsAvailable: Boolean(data.neuralTtsAvailable),
     ownerVoiceName:
@@ -224,12 +243,49 @@ export async function analyzeLearnVoiceSample(params: {
   return data.profile;
 }
 
+export async function openLearnTtsStream(params: {
+  text: string;
+  language: LearnLanguage;
+  voiceName?: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+  liveVoiceId?: string;
+  stylePrompt?: string;
+  signal?: AbortSignal;
+}): Promise<Response> {
+  const headers = await getOptionalAuthHeaders();
+  const res = await fetch('/api/conan/learn/tts-stream', {
+    method: 'POST',
+    headers,
+    signal: params.signal,
+    body: JSON.stringify({
+      text: params.text,
+      language: params.language,
+      voiceName: params.voiceName,
+      liveVoiceId: params.liveVoiceId,
+      stylePrompt: params.stylePrompt,
+    }),
+  });
+  if (!res.ok) {
+    let message = `Voice stream failed (HTTP ${res.status}).`;
+    try {
+      const errData = (await res.json()) as { error?: string };
+      if (errData?.error) message = errData.error;
+    } catch {
+      // keep default
+    }
+    throw new Error(message);
+  }
+  return res;
+}
+
 export async function requestLearnTts(params: {
   text: string;
   language: LearnLanguage;
   voiceSource: 'owner_clone' | 'my_match' | 'studio_ai';
   voiceName?: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+  liveVoiceId?: string;
   stylePrompt?: string;
+  elevenLabsVoiceId?: string;
+  fastMode?: boolean;
   signal?: AbortSignal;
 }): Promise<LearnTtsAudioResult> {
   const headers = await getOptionalAuthHeaders();
@@ -242,7 +298,10 @@ export async function requestLearnTts(params: {
       language: params.language,
       voiceSource: params.voiceSource,
       voiceName: params.voiceName,
+      liveVoiceId: params.liveVoiceId,
       stylePrompt: params.stylePrompt,
+      elevenLabsVoiceId: params.elevenLabsVoiceId,
+      fastMode: params.fastMode === true ? true : undefined,
     }),
   });
   if (!res.ok) {
@@ -262,7 +321,16 @@ export async function requestLearnTts(params: {
   return {
     audioBase64: data.audioBase64,
     mimeType: data.mimeType || 'audio/wav',
-    engine: data.engine === 'owner_clone' ? 'owner_clone' : 'gemini_neural',
+    engine:
+      data.engine === 'owner_clone'
+        ? 'owner_clone'
+        : data.engine === 'elevenlabs'
+          ? 'elevenlabs'
+          : data.engine === 'cartesia'
+            ? 'cartesia'
+            : data.engine === 'gemini_live'
+              ? 'gemini_live'
+              : 'gemini_neural',
     voiceUsed: data.voiceUsed,
   };
 }

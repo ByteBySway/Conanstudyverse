@@ -5,6 +5,7 @@ import { generateConanLearnLesson } from './conanLearnService.js';
 import {
   analyzeUserVoiceSample,
   getLearnVoiceCapabilities,
+  streamLearnSpeech,
   synthesizeLearnSpeech,
 } from './conanLearnVoiceService.js';
 
@@ -487,6 +488,67 @@ export function createConanLearnRouter() {
     }
   });
 
+  router.post('/conan/learn/tts-stream', optionalFirebaseAuth, voiceRateLimiter, async (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const text = typeof body.text === 'string' ? body.text.trim().slice(0, 1800) : '';
+    const language = ALLOWED_LANGUAGES.has(body.language) ? body.language : 'hinglish';
+    const voiceName = ALLOWED_PREBUILT_VOICES.has(body.voiceName) ? body.voiceName : 'Charon';
+    const liveVoiceId =
+      typeof body.liveVoiceId === 'string' ? body.liveVoiceId.trim().slice(0, 64) : undefined;
+    const stylePrompt =
+      typeof body.stylePrompt === 'string' ? body.stylePrompt.trim().slice(0, 220) : '';
+
+    if (!text) {
+      res.status(400).json({ ok: false, error: 'Please provide text to speak.' });
+      return;
+    }
+
+    const abortController = new AbortController();
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        abortController.abort();
+      }
+    });
+
+    res.status(200);
+    res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+    const writeEvent = (payload) => {
+      if (res.writableEnded || res.destroyed) return;
+      res.write(`${JSON.stringify(payload)}\n`);
+    };
+
+    try {
+      const result = await streamLearnSpeech({
+        text,
+        language,
+        voiceName,
+        liveVoiceId,
+        stylePrompt,
+        signal: abortController.signal,
+        onMeta: (meta) => writeEvent({ type: 'meta', ...meta }),
+        onAudioChunk: (pcm) => writeEvent({ type: 'audio', pcm }),
+        onTranscript: (delta) => writeEvent({ type: 'transcript', text: delta }),
+      });
+      if (!abortController.signal.aborted) {
+        writeEvent({ type: 'done', bytes: result.bytes, sampleRate: result.sampleRate });
+      }
+      if (!res.writableEnded) res.end();
+    } catch (err) {
+      const safeHint = String(err?.message || err || '')
+        .replace(/AIza[0-9A-Za-z_-]+/g, '[REDACTED]')
+        .slice(0, 200);
+      console.error('[CONAN LEARN TTS STREAM ERROR]', safeHint);
+      const mapped = classifyLearnError(err);
+      writeEvent({ type: 'error', error: mapped.error, code: mapped.reasonCode });
+      if (!res.writableEnded) res.end();
+    }
+  });
+
   router.post('/conan/learn/tts', optionalFirebaseAuth, voiceRateLimiter, async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 1800) : '';
@@ -495,8 +557,15 @@ export function createConanLearnRouter() {
       ? body.voiceSource
       : 'studio_ai';
     const voiceName = ALLOWED_PREBUILT_VOICES.has(body.voiceName) ? body.voiceName : 'Charon';
+    const liveVoiceId =
+      typeof body.liveVoiceId === 'string' ? body.liveVoiceId.trim().slice(0, 64) : undefined;
     const stylePrompt =
       typeof body.stylePrompt === 'string' ? body.stylePrompt.trim().slice(0, 220) : '';
+    const elevenLabsVoiceId =
+      typeof body.elevenLabsVoiceId === 'string'
+        ? body.elevenLabsVoiceId.trim().slice(0, 64)
+        : undefined;
+    const fastMode = body.fastMode === true;
 
     if (!text) {
       res.status(400).json({
@@ -512,7 +581,10 @@ export function createConanLearnRouter() {
         language,
         voiceSource,
         voiceName,
+        liveVoiceId,
         stylePrompt,
+        elevenLabsVoiceId,
+        fastMode,
       });
       res.setHeader('Cache-Control', 'no-store');
       res.status(200).json(audio);

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="midnight_black">#02050B</color>
+    <color name="deep_navy">#081224</color>
+    <color name="electric_blue">#2596FF</color>
+    <color name="neuro_violet">#7C5CFF</color>
+    <color name="soft_white">#F3F6FF</color>
+    <color name="cool_grey">#8C99B3</color>
+</resources>

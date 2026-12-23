@@ -142,6 +142,7 @@ interface ConanChatWorkspaceProps {
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
   onOpenLearn?: () => void;
+  onOpenNeuro?: () => void;
   onSignedOut: () => void;
 }
 
@@ -154,6 +155,7 @@ export function ConanChatWorkspace({
   onInitialBillingPlanConsumed,
   onGoHome,
   onOpenLearn,
+  onOpenNeuro,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -1311,6 +1313,17 @@ export function ConanChatWorkspace({
             <span>{isGuest ? 'Start New Chat' : 'New Chat'}</span>
           </button>
 
+          {onOpenNeuro && (
+            <button
+              type="button"
+              onClick={onOpenNeuro}
+              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3.5 py-2 text-sm font-medium text-emerald-100 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/15 hover:text-white"
+            >
+              <Sparkles className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+              <span className="truncate">CONAN NEURO</span>
+            </button>
+          )}
+
           {onOpenLearn && (
             <button
               type="button"
@@ -1782,6 +1795,19 @@ export function ConanChatWorkspace({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {onOpenNeuro && (
+              <button
+                type="button"
+                onClick={onOpenNeuro}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:border-emerald-300/60 hover:bg-emerald-500/20 hover:text-white whitespace-nowrap sm:px-3.5"
+                title="Switch to CONAN NEURO Visual Teaching"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                <span className="hidden sm:inline">CONAN NEURO</span>
+                <span className="sm:hidden">Neuro</span>
+              </button>
+            )}
+
             {onOpenLearn && (
               <button
                 type="button"
@@ -1790,7 +1816,8 @@ export function ConanChatWorkspace({
                 title="Open Tutor Display Mode"
               >
                 <BookOpen className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
-                <span>Tutor Display Mode</span>
+                <span className="hidden md:inline">Tutor Display Mode</span>
+                <span className="md:hidden">Tutor</span>
               </button>
             )}
 

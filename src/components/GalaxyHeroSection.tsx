@@ -58,12 +58,14 @@ interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
   onGoWithConan: () => void;
   onOpenLearn?: () => void;
+  onOpenNeuro?: () => void;
 }
 
 export function GalaxyHeroSection({
   reducedMotion,
   onGoWithConan,
   onOpenLearn,
+  onOpenNeuro,
 }: GalaxyHeroSectionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -140,11 +142,22 @@ export function GalaxyHeroSection({
                 />
               </button>
 
+              {onOpenNeuro && (
+                <button
+                  type="button"
+                  onClick={onOpenNeuro}
+                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-[#2E7DFF]/65 bg-gradient-to-r from-[#2E7DFF]/25 to-[#7C3AED]/25 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md shadow-[0_0_28px_rgba(46,125,255,0.28)] transition-all hover:border-[#60A5FA] hover:brightness-115 sm:text-base whitespace-nowrap"
+                >
+                  <span className="h-2 w-2 rounded-full bg-[#38BDF8] shadow-[0_0_10px_#38BDF8]" />
+                  <span>Try CONAN NEURO</span>
+                </button>
+              )}
+
               {onOpenLearn && (
                 <button
                   type="button"
                   onClick={onOpenLearn}
-                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-blue-300/45 bg-[#070b14]/85 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:border-blue-300 hover:bg-blue-500/20 sm:text-base whitespace-nowrap"
+                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-white/20 bg-[#070b14]/85 px-6 py-3.5 text-sm font-semibold text-slate-100 backdrop-blur-md transition-colors hover:border-blue-300/60 hover:bg-blue-500/15 sm:text-base whitespace-nowrap"
                 >
                   <span>Tutor Display Mode</span>
                 </button>

@@ -25,6 +25,7 @@
 
 ## Core Product & Feature Pages
 - [CONAN AI Homepage](https://conanstudy.co.in/): Overview of CONAN AI, educational capabilities, transparent INR plans, and verified FAQs.
+- [CONAN NEURO](https://conanstudy.co.in/neuro): Cross-device AI screen and voice assistant preview for Windows and Android (currently in development; live web tutoring available at /learn).
 - [Tutor Display Mode](https://conanstudy.co.in/learn): Interactive visual PDF & photo AI tutor with mind-map flowcharts and friendly voice teaching.
 - [AI for Education & Learning](https://conanstudy.co.in/best-ai-for-education): Explore how CONAN AI supports Indian students and educators with syllabus-aligned tutoring, 93+ NCERT quizzes, PDF solving, and Hinglish explanations at ₹0.
 - [AI Quiz Generator (NCERT)](https://conanstudy.co.in/ai-quiz-generator): Generate custom NCERT Class 10 & CBSE multiple-choice quizzes by subject and chapter with CONAN AI. Practice Conceptual, Assertion–Reason & Case-Based MCQs.

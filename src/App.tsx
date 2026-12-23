@@ -117,6 +117,22 @@ const FaqPage = lazyWithRetry(() =>
   import('./components/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
 
+const ConanNeuroPage = lazyWithRetry(() =>
+  import('./components/pages/ConanNeuroPage').then((m) => ({ default: m.ConanNeuroPage })),
+);
+
+const ConanNeuroClassroom = lazyWithRetry(() =>
+  import('./components/classroom/ConanNeuroClassroom').then((m) => ({
+    default: m.ConanNeuroClassroom,
+  })),
+);
+
+const NeuroSpotlightSection = lazyWithRetry(() =>
+  import('./components/NeuroSpotlightSection').then((m) => ({
+    default: m.NeuroSpotlightSection,
+  })),
+);
+
 type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
@@ -141,6 +157,7 @@ export default function App() {
     useState<ConanPaidPlanId | null>(null);
   const [homepageBillingAccount, setHomepageBillingAccount] =
     useState<ConanBillingAccount | null>(null);
+  const [showNeuroOverview, setShowNeuroOverview] = useState(false);
 
   const navigateToView = useCallback(
     (nextView: NavigableView, options?: { replace?: boolean }) => {
@@ -352,6 +369,19 @@ export default function App() {
     navigateToView('learn');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [navigateToView]);
+
+  const handleOpenNeuro = useCallback(
+    (tab?: 'home' | 'voice' | 'board') => {
+      setShowNeuroOverview(false);
+      const targetUrl = tab && tab !== 'home' ? `/neuro?tab=${tab}` : '/neuro';
+      setRoute({ view: 'neuro' });
+      if (typeof window !== 'undefined') {
+        window.history.pushState(null, '', targetUrl);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [],
+  );
 
   const handleSelectHomepagePlan = useCallback((planId: ConanPaidPlanId) => {
     setHomepageBillingPlan(planId);
@@ -680,6 +710,7 @@ export default function App() {
             profile={guestProfile}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenLearn={handleOpenLearn}
+            onOpenNeuro={() => handleOpenNeuro('home')}
             onRequireAuth={handleRequireAuthFromGuest}
             onSignedOut={() => {
               setGuestMode(false);
@@ -711,6 +742,7 @@ export default function App() {
             onInitialBillingPlanConsumed={() => setPendingCheckoutAfterAuth(null)}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenLearn={handleOpenLearn}
+            onOpenNeuro={() => handleOpenNeuro('home')}
             onSignedOut={() => navigateToView('home', { replace: true })}
           />
         </Suspense>
@@ -726,6 +758,7 @@ export default function App() {
   };
 
   if (
+    route.view === 'neuro' ||
     isSeoLandingSlug(route.view) ||
     route.view === 'cbse-ai-tutor' ||
     isCbseClassSlug(route.view) ||
@@ -746,6 +779,30 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
           >
+            {route.view === 'neuro' &&
+              (showNeuroOverview ? (
+                <div>
+                  <div className="sticky top-0 z-40 flex items-center justify-between border-b border-white/10 bg-[#05070E]/95 px-4 py-2.5 backdrop-blur-md">
+                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#60A5FA]">
+                      CONAN NEURO · Overview &amp; Roadmap
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowNeuroOverview(false)}
+                      className="rounded-lg bg-gradient-to-r from-[#2E7DFF] to-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110"
+                    >
+                      Back to PWA App
+                    </button>
+                  </div>
+                  <ConanNeuroPage {...publicPageProps} onOpenLearn={handleOpenLearn} />
+                </div>
+              ) : (
+                <ConanNeuroClassroom
+                  authUser={authUser}
+                  onNavigatePage={navigateToPublicPage}
+                  onOpenChat={handleGoWithConan}
+                />
+              ))}
             {isSeoLandingSlug(route.view) && (
               <SeoLandingPage slug={route.view} {...publicPageProps} />
             )}
@@ -762,7 +819,9 @@ export default function App() {
             {route.view === 'faq' && <FaqPage {...publicPageProps} />}
           </motion.div>
         </Suspense>
-        <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
+        {!(route.view === 'neuro' && !showNeuroOverview) && (
+          <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
+        )}
       </MotionConfig>
     );
   }
@@ -784,7 +843,15 @@ export default function App() {
             reducedMotion={reducedMotion}
             onGoWithConan={handleGoWithConan}
             onOpenLearn={handleOpenLearn}
+            onOpenNeuro={() => handleOpenNeuro('home')}
           />
+
+          <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
+            <NeuroSpotlightSection
+              reducedMotion={reducedMotion}
+              onOpenNeuro={handleOpenNeuro}
+            />
+          </Suspense>
 
           <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
             <ConanVerseSection

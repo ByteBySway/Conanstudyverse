@@ -23,10 +23,8 @@ import {
 } from 'lucide-react';
 import { useVoiceToText } from '../hooks/useVoiceToText';
 import { refineVoiceTranscript } from '../lib/conanChatClient';
-import {
-  formatFileSize,
-  processStudyAttachmentFile,
-} from '../lib/imageUploadOptimizer';
+import { DocumentUnderstandingEngine } from '../lib/engines/DocumentUnderstandingEngine';
+import { formatFileSize } from '../lib/imageUploadOptimizer';
 import type { ConanAttachment } from '../types/conan';
 import { ConanVoiceBubble } from './ConanVoiceBubble';
 
@@ -135,7 +133,7 @@ export const ChatComposer = memo(
         setAttachmentError('');
         setIsProcessingFile(true);
         try {
-          const processed = await processStudyAttachmentFile(file);
+          const processed = await DocumentUnderstandingEngine.processAttachment(file);
           setAttachment(processed);
           textareaRef.current?.focus();
         } catch (err) {
@@ -354,7 +352,7 @@ export const ChatComposer = memo(
           {isProcessingFile && (
             <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3.5 py-2 text-xs text-indigo-100">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-300" aria-hidden="true" />
-              <span>Optimizing photo for fast, clear AI reading…</span>
+              <span>Reading & optimizing your file for fast AI analysis…</span>
             </div>
           )}
 
@@ -389,7 +387,11 @@ export const ChatComposer = memo(
                   {attachment.name}
                 </p>
                 <p className="mt-0.5 text-[11px] text-indigo-200/80">
-                  {attachment.kind === 'image' ? 'Photo ready' : 'Study notes ready'}
+                  {attachment.kind === 'image'
+                    ? 'Photo ready'
+                    : attachment.mimeType === 'application/pdf'
+                      ? 'PDF text extracted & ready'
+                      : 'Study notes ready'}
                   {attachment.sizeBytes ? ` · ${formatFileSize(attachment.sizeBytes)}` : ''}
                   {attachment.width && attachment.height
                     ? ` · ${attachment.width}×${attachment.height}`
@@ -423,7 +425,7 @@ export const ChatComposer = memo(
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,.txt,.md,.csv,.json"
+              accept="image/*,.pdf,.txt,.md,.csv,.json"
               onChange={handleFileInputChange}
               className="hidden"
             />
@@ -439,7 +441,9 @@ export const ChatComposer = memo(
               placeholder={
                 attachment?.kind === 'image'
                   ? 'Ask about this photo, or tap Send to solve...'
-                  : 'Ask anything...'
+                  : attachment?.mimeType === 'application/pdf'
+                    ? 'Ask to summarize, explain, or quiz from this PDF...'
+                    : 'Ask anything...'
               }
               aria-label="Ask CONAN AI anything"
               className="max-h-44 min-h-[40px] w-full resize-none bg-transparent px-1 py-1 text-base leading-relaxed text-white placeholder:text-slate-400 focus:outline-none sm:text-[15px]"
@@ -483,16 +487,16 @@ export const ChatComposer = memo(
                     fileInputRef.current?.click();
                   }}
                   disabled={isStreaming || isProcessingFile || showVoiceBubble}
-                  aria-label="Add file"
-                  title={isGuest ? 'Sign in free to attach files' : 'Attach notes file (TXT, MD, CSV)'}
-                  className={`hidden min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:inline-flex sm:text-[13px] ${
+                  aria-label="Add PDF or file"
+                  title={isGuest ? 'Sign in free to attach PDFs or files' : 'Attach PDF or notes file (PDF, TXT, MD, CSV, JSON)'}
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:px-3 sm:text-[13px] ${
                     isGuest
                       ? 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
                       : 'text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <Paperclip className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  <span>File</span>
+                  <span>PDF / File</span>
                 </button>
               </div>
 

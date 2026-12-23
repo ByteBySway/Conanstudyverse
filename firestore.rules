@@ -931,6 +931,63 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidConanNeuroLesson(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'subtitle', 'mode', 'transcriptPreview', 'lessonJson',
+          'sceneCount', 'totalDurationSec', 'resumeStepIndex', 'resumeProgressRatio',
+          'resumeGlobalSec', 'completed', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'subtitle', 'mode', 'transcriptPreview', 'lessonJson',
+          'sceneCount', 'totalDurationSec', 'resumeStepIndex', 'resumeProgressRatio',
+          'resumeGlobalSec', 'completed', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.subtitle is string && data.subtitle.size() <= 240
+        && data.mode in ['explain', 'board', 'voice', 'document', 'math', 'science']
+        && data.transcriptPreview is string && data.transcriptPreview.size() <= 4000
+        && data.lessonJson is string && data.lessonJson.size() >= 2 && data.lessonJson.size() <= 120000
+        && data.sceneCount is number && data.sceneCount >= 1 && data.sceneCount <= 50
+        && data.totalDurationSec is number && data.totalDurationSec >= 0 && data.totalDurationSec <= 3600
+        && data.resumeStepIndex is number && data.resumeStepIndex >= 0 && data.resumeStepIndex <= 50
+        && data.resumeProgressRatio is number && data.resumeProgressRatio >= 0 && data.resumeProgressRatio <= 1
+        && data.resumeGlobalSec is number && data.resumeGlobalSec >= 0 && data.resumeGlobalSec <= 3600
+        && data.completed is bool
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConanNeuroSession(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'sourceKind', 'transcriptPreview', 'stepsJson',
+          'stepCount', 'annotationCount', 'retentionPolicy', 'expiresAtIso',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'sourceKind', 'transcriptPreview', 'stepsJson',
+          'stepCount', 'annotationCount', 'retentionPolicy', 'expiresAtIso',
+          'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.sourceKind in ['screen', 'camera']
+        && data.transcriptPreview is string && data.transcriptPreview.size() <= 4000
+        && data.stepsJson is string && data.stepsJson.size() >= 2 && data.stepsJson.size() <= 100000
+        && data.stepCount is number && data.stepCount >= 1 && data.stepCount <= 50
+        && data.annotationCount is number && data.annotationCount >= 0 && data.annotationCount <= 500
+        && data.retentionPolicy in ['session_only', '7d', '30d']
+        && data.expiresAtIso is string && data.expiresAtIso.size() >= 10 && data.expiresAtIso.size() <= 40
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- 1. USERS (PII-Isolated Private Student Profiles & DPDP Consent State) ---
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -2897,6 +2954,64 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if isAdmin() && isValidId(ledgerId);
+    }
+
+    match /conan_neuro_lessons/{lessonId} {
+      allow get: if isSignedIn() && isValidId(lessonId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(lessonId)
+        && isValidConanNeuroLesson(incoming())
+        && incoming().id == lessonId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(lessonId)
+        && isValidConanNeuroLesson(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'mode', 'transcriptPreview', 'lessonJson',
+          'sceneCount', 'totalDurationSec', 'resumeStepIndex', 'resumeProgressRatio',
+          'resumeGlobalSec', 'completed', 'updatedAtIso', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(lessonId) && existing().userId == request.auth.uid;
+    }
+
+    match /conan_neuro_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidConanNeuroSession(incoming())
+        && incoming().id == sessionId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidConanNeuroSession(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'sourceKind', 'transcriptPreview', 'stepsJson',
+          'stepCount', 'annotationCount', 'retentionPolicy', 'expiresAtIso',
+          'updatedAtIso', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
     }
   }
 }

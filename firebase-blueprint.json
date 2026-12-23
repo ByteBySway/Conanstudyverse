@@ -925,6 +925,61 @@
         "model", "attachmentName", "createdAtIso", "createdAt"
       ]
     },
+    "ConanNeuroLesson": {
+      "title": "ConanNeuroLesson",
+      "description": "Saved CONAN NEURO visual presentation lesson with full timeline metadata, searchable transcript preview, and resume position owned strictly by userId.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "mode": { "type": "string", "enum": ["explain", "board", "voice", "document", "math", "science"] },
+        "transcriptPreview": { "type": "string", "maxLength": 4000 },
+        "lessonJson": { "type": "string", "minLength": 2, "maxLength": 120000 },
+        "sceneCount": { "type": "number" },
+        "totalDurationSec": { "type": "number" },
+        "resumeStepIndex": { "type": "number" },
+        "resumeProgressRatio": { "type": "number" },
+        "resumeGlobalSec": { "type": "number" },
+        "completed": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "title", "subtitle", "mode", "transcriptPreview", "lessonJson",
+        "sceneCount", "totalDurationSec", "resumeStepIndex", "resumeProgressRatio",
+        "resumeGlobalSec", "completed", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
+    "ConanNeuroSession": {
+      "title": "ConanNeuroSession",
+      "description": "Owner-only saved CONAN NEURO live multimodal session replay record containing metadata, transcript, annotations, and diagram JSON (never raw video frames).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "sourceKind": { "type": "string", "enum": ["screen", "camera"] },
+        "transcriptPreview": { "type": "string", "maxLength": 4000 },
+        "stepsJson": { "type": "string", "minLength": 2, "maxLength": 100000 },
+        "stepCount": { "type": "number" },
+        "annotationCount": { "type": "number" },
+        "retentionPolicy": { "type": "string", "enum": ["session_only", "7d", "30d"] },
+        "expiresAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "title", "sourceKind", "transcriptPreview", "stepsJson",
+        "stepCount", "annotationCount", "retentionPolicy", "expiresAtIso",
+        "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
+    },
     "ConanStudentHub": {
       "title": "ConanStudentHub",
       "description": "Private student hub ledger storing lifetime stars, current IST week stars, quiz/referral history, profile customization counters, and server-verified badge attestation.",
@@ -1620,6 +1675,14 @@
     "/conan_star_ledger/{ledgerId}": {
       "schema": { "$ref": "#/entities/ConanStarLedgerEntry" },
       "description": "Immutable atomic star reward transaction ledger preventing duplicate completion (+15) and perfect-score (+5) rewards."
+    },
+    "/conan_neuro_lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/ConanNeuroLesson" },
+      "description": "Owner-only saved CONAN NEURO visual teaching lessons with synchronized resume positions and searchable transcript previews."
+    },
+    "/conan_neuro_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ConanNeuroSession" },
+      "description": "Owner-only saved CONAN NEURO live multimodal replay sessions (transcript, annotations, diagrams only — no raw screen video frames)."
     }
   }
 }

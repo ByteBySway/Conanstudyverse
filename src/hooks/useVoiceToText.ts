@@ -184,9 +184,11 @@ export function useVoiceToText(): UseVoiceToTextReturn {
   }, []);
 
   const startAudioAnalyser = useCallback(async () => {
+    if (typeof window !== 'undefined' && !window.isSecureContext) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return;
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -222,6 +224,15 @@ export function useVoiceToText(): UseVoiceToTextReturn {
       freqBufferRef.current = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
       timeBufferRef.current = new Uint8Array(new ArrayBuffer(analyser.fftSize));
     } catch {
+      if (stream) {
+        for (const t of stream.getTracks()) {
+          try {
+            t.stop();
+          } catch {
+            // ignore
+          }
+        }
+      }
       // Fallback reactive animation driven by speech events if getUserMedia is unavailable
     }
   }, []);

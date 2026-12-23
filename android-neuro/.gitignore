@@ -1,0 +1,19 @@
+# Local signing credentials and keystores — NEVER commit these!
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# Firebase client configuration (add locally or via CI secret)
+app/google-services.json
+
+# Gradle & Android Studio outputs
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/

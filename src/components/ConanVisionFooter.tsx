@@ -57,6 +57,7 @@ export function ConanSiteFooter({
             <ul className="mt-4 space-y-2.5">
               {(
                 [
+                  { view: 'neuro' as PublicPageView, label: 'CONAN NEURO' },
                   { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
                   { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
                   { view: 'ai-tutor-for-students' as PublicPageView, label: 'AI Tutor for Students' },

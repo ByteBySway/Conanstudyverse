@@ -16,6 +16,7 @@ export const OG_IMAGE_PATH = '/og-card.jpg';
 
 export type PublicPageView =
   | 'home'
+  | 'neuro'
   | SeoLandingSlug
   | 'cbse-ai-tutor'
   | CbseClassSlug
@@ -334,6 +335,7 @@ export function generateLlmsTxt(origin = PRODUCTION_SITE_ORIGIN): string {
     '',
     '## Core Product & Feature Pages',
     `- [CONAN AI Homepage](${cleanOrigin}/): Overview of CONAN AI, educational capabilities, transparent INR plans, and verified FAQs.`,
+    `- [CONAN NEURO](${cleanOrigin}/neuro): Cross-device AI screen and voice assistant preview for Windows and Android (currently in development; live web tutoring available at /learn).`,
     `- [Tutor Display Mode](${cleanOrigin}/learn): Interactive visual PDF & photo AI tutor with mind-map flowcharts and friendly voice teaching.`,
     ...landingBullets,
     `- [CBSE & NCERT AI Tutor Hub](${cleanOrigin}/cbse-ai-tutor): Dedicated hub for Classes 6–12 CBSE & NCERT exam preparation.`,
@@ -530,6 +532,7 @@ export function generateAiInfoJson(origin = PRODUCTION_SITE_ORIGIN): string {
       },
       keyPages: {
         home: `${cleanOrigin}/`,
+        neuro: `${cleanOrigin}/neuro`,
         aiStudyAssistant: `${cleanOrigin}/ai-study-assistant`,
         aiHomeworkHelper: `${cleanOrigin}/ai-homework-helper`,
         aiTutorForStudents: `${cleanOrigin}/ai-tutor-for-students`,
@@ -565,6 +568,8 @@ export function routeToPath(route: RouteState): string {
   switch (route.view) {
     case 'home':
       return '/';
+    case 'neuro':
+      return '/neuro';
     case 'best-ai-for-education':
     case 'ai-quiz-generator':
     case 'ai-tutor-online':
@@ -620,6 +625,7 @@ export function routeToPath(route: RouteState): string {
 export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
+    { view: 'neuro' },
     { view: 'learn' },
     ...SEO_LANDING_PAGES.map((p) => ({ view: p.slug }) as RouteState),
     { view: 'cbse-ai-tutor' },
@@ -642,6 +648,16 @@ export function parseLocationRoute(pathname: string): RouteState {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   if (normalized === '/' || normalized === '/index.html') {
     return { view: 'home' };
+  }
+  if (
+    normalized === '/neuro' ||
+    normalized === '/neuro.html' ||
+    normalized === '/neuro-app' ||
+    normalized === '/neuro-app.html' ||
+    normalized === '/conan-neuro' ||
+    normalized === '/conan-neuro.html'
+  ) {
+    return { view: 'neuro' };
   }
   for (const page of SEO_LANDING_PAGES) {
     if (normalized === `/${page.slug}` || normalized === `/${page.slug}.html`) {
@@ -1611,6 +1627,93 @@ export function getSeoMetadata(
       };
     }
 
+    case 'neuro': {
+      const canonicalUrl = `${cleanOrigin}/neuro`;
+      const description =
+        'Meet CONAN NEURO — the upcoming cross-device AI screen and voice assistant by CONAN AI for Windows and Android. Explore the interactive interface preview and roadmap.';
+      const neuroFaqs = [
+        {
+          question: 'Is CONAN NEURO available to download right now?',
+          answer:
+            'No. Native Windows and Android apps are currently in development. You can explore the interactive interface preview on /neuro or use live PDF and voice tutoring in Tutor Display Mode (/learn).',
+        },
+        {
+          question: 'Does CONAN NEURO continuously record my screen or microphone?',
+          answer:
+            'No. Screen context and microphone access are strictly permission-based and off by default until explicitly activated.',
+        },
+        {
+          question: 'What languages will CONAN NEURO support?',
+          answer:
+            'CONAN NEURO is designed for English (including Indian English), Hindi, and Hinglish across voice and text.',
+        },
+      ];
+      return {
+        title: 'CONAN NEURO — Cross-Device AI Screen & Voice Assistant | CONAN AI',
+        description,
+        keywords:
+          'CONAN NEURO, cross-device AI assistant, AI screen assistant, voice AI assistant India, Windows AI companion, Android floating AI assistant, Hinglish AI assistant, CONAN AI',
+        canonicalUrl,
+        ogImageUrl,
+        ogImageAlt: 'CONAN NEURO — Intelligence That Moves With You',
+        robots: publicRobots,
+        ogType: 'website',
+        bootHeading: 'CONAN NEURO — Intelligence That Moves With You',
+        bootSubtitle:
+          'Upcoming cross-device AI screen and voice assistant for Windows and Android by CONAN AI.',
+        schemaJson: {
+          '@context': 'https://schema.org',
+          '@graph': [
+            organizationNode,
+            webSiteNode,
+            {
+              '@type': 'BreadcrumbList',
+              '@id': `${canonicalUrl}#breadcrumb`,
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+                { '@type': 'ListItem', position: 2, name: 'CONAN NEURO', item: canonicalUrl },
+              ],
+            },
+            {
+              '@type': 'WebPage',
+              '@id': `${canonicalUrl}#webpage`,
+              name: 'CONAN NEURO — Cross-Device AI Screen & Voice Assistant',
+              url: canonicalUrl,
+              description,
+              dateModified: lastModifiedDate,
+              inLanguage: 'en-IN',
+              isPartOf: { '@id': `${cleanOrigin}/#website` },
+              about: { '@id': `${cleanOrigin}/#organization` },
+              breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
+            },
+            {
+              '@type': 'SoftwareApplication',
+              '@id': `${canonicalUrl}#software`,
+              name: 'CONAN NEURO',
+              url: canonicalUrl,
+              applicationCategory: 'EducationalApplication',
+              applicationSubCategory: 'Cross-Device AI Screen & Voice Assistant',
+              operatingSystem: 'Windows 10/11, Android 10+ (In Development)',
+              description,
+              publisher: { '@id': `${cleanOrigin}/#organization` },
+            },
+            {
+              '@type': 'FAQPage',
+              '@id': `${canonicalUrl}#faq`,
+              mainEntity: neuroFaqs.map((item) => ({
+                '@type': 'Question',
+                name: item.question,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: item.answer,
+                },
+              })),
+            },
+          ],
+        },
+      };
+    }
+
     case 'faq': {
       const canonicalUrl = `${cleanOrigin}/faq`;
       const description =
@@ -1873,6 +1976,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const lastmod = '2026-12-14';
   const priorityByView: Record<PublicPageView | 'learn', { priority: string; freq: string }> = {
     home: { priority: '1.0', freq: 'weekly' },
+    neuro: { priority: '0.96', freq: 'weekly' },
     'ai-study-assistant': { priority: '0.98', freq: 'weekly' },
     'ai-homework-helper': { priority: '0.98', freq: 'weekly' },
     'ai-tutor-for-students': { priority: '0.98', freq: 'weekly' },
@@ -2036,6 +2140,7 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
           <h2>Explore CONAN AI</h2>
           <ul>
             <li><a href="/" style="color:#a5b4fc;">Home</a></li>
+            <li><a href="/neuro" style="color:#a5b4fc;">CONAN NEURO — Cross-Device AI Screen &amp; Voice Assistant</a></li>
             <li><a href="/learn" style="color:#a5b4fc;">Tutor Display Mode (Visual PDF &amp; Voice AI Tutor)</a></li>
             ${seoLandingLinks}
             <li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor</a></li>

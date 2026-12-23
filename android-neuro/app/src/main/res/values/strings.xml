@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CONAN NEURO</string>
+    <string name="app_tagline">Intelligence Without Boundaries</string>
+    <string name="overlay_channel_name">Floating Assistant</string>
+    <string name="overlay_channel_desc">Shows when the CONAN NEURO floating bubble is active.</string>
+    <string name="vision_channel_name">Screen Context Sharing</string>
+    <string name="vision_channel_desc">Shows whenever you authorise CONAN NEURO to inspect your screen.</string>
+    <string name="overlay_notification_title">CONAN NEURO Floating Assistant active</string>
+    <string name="overlay_notification_text">Tap to return or Stop to disable the floating bubble.</string>
+    <string name="vision_notification_title">CONAN NEURO Screen Context active</string>
+    <string name="vision_notification_text">Frames are only captured when you tap Analyse. Tap Stop to end sharing.</string>
+</resources>

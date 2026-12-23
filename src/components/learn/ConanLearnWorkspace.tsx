@@ -28,6 +28,7 @@ import {
   getLessonVoiceBlob,
   saveLessonVoiceBlob,
 } from '../../lib/customVoiceStore';
+import { classifyMediaError } from '../../lib/multimodal/PermissionManager';
 import type { ConanBoard, ConanClassLevel } from '../../types/conan';
 import type {
   CapturedDocumentSelection,
@@ -230,6 +231,11 @@ export function ConanLearnWorkspace({
       speech.stop();
       setLearnError('');
 
+      if (typeof window !== 'undefined' && !window.isSecureContext) {
+        setLearnError('Microphone recording requires a secure connection (HTTPS or localhost).');
+        return;
+      }
+
       if (
         typeof navigator === 'undefined' ||
         !navigator.mediaDevices?.getUserMedia ||
@@ -239,8 +245,9 @@ export function ConanLearnWorkspace({
         return;
       }
 
+      let stream: MediaStream | null = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true },
         });
         turnStreamRef.current = stream;
@@ -283,8 +290,16 @@ export function ConanLearnWorkspace({
 
         recorder.start(250);
         setRecordingTurnId(turnId);
-      } catch {
-        setLearnError('Microphone permission denied. Please allow mic access to record your voice.');
+      } catch (err) {
+        if (stream) {
+          for (const track of stream.getTracks()) {
+            track.stop();
+          }
+          turnStreamRef.current = null;
+        }
+        const classified = classifyMediaError(err, 'microphone');
+        console.warn('[CONAN Learn mic record]', classified.errorName, classified.rawMessage);
+        setLearnError(`${classified.userMessage} ${classified.hint}`);
       }
     },
     [recordingTurnId, speech, stopTurnVoiceRecorder],
