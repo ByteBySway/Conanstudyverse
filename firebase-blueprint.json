@@ -1493,6 +1493,31 @@
         "id", "uid", "quizId", "quizTitle", "attemptId", "classLevel", "subject",
         "rewardType", "starsDelta", "rewardSignature", "createdAtIso", "createdAt"
       ]
+    },
+    "ConanMemory": {
+      "title": "ConanMemory",
+      "description": "Owner-scoped persistent CONAN MEMORY items (user preferences, study/project goals, facts, and response style controls).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "category": {
+          "type": "string",
+          "enum": ["preference", "goal", "project", "fact", "style"]
+        },
+        "content": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "pinned": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["manual", "profile"] },
+        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "userId", "category", "content", "pinned", "enabled",
+        "source", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1683,6 +1708,10 @@
     "/conan_neuro_sessions/{sessionId}": {
       "schema": { "$ref": "#/entities/ConanNeuroSession" },
       "description": "Owner-only saved CONAN NEURO live multimodal replay sessions (transcript, annotations, diagrams only — no raw screen video frames)."
+    },
+    "/conan_memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/ConanMemory" },
+      "description": "Owner-only persistent CONAN MEMORY entries (preferences, goals, projects, facts, and response style)."
     }
   }
 }

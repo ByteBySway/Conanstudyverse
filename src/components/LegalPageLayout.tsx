@@ -92,7 +92,7 @@ export function LegalPageLayout({
       gridCards.forEach((card, cardIdx) => {
         card.classList.add('astra-card');
         card.classList.remove('is-revealed');
-        card.style.setProperty('--astra-delay', `${Math.min(cardIdx, 7) * 55}ms`);
+        card.style.setProperty('--astra-delay', `${Math.min(cardIdx, 5) * 24}ms`);
         revealTargets.push(card);
       });
 
@@ -118,8 +118,8 @@ export function LegalPageLayout({
         }
       },
       {
-        rootMargin: '0px 0px -6% 0px',
-        threshold: 0.04,
+        rootMargin: '0px 0px -2% 0px',
+        threshold: 0.01,
       },
     );
 

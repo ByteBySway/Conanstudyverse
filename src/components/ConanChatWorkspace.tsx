@@ -10,9 +10,12 @@ import type { User } from 'firebase/auth';
 import {
   ArrowDown,
   BookOpen,
+  Brain,
   Calculator,
   Check,
+  ChevronDown,
   Clock,
+  CreditCard,
   GraduationCap,
   Home,
   ImagePlus,
@@ -20,6 +23,7 @@ import {
   LogIn,
   Menu,
   MessageSquare,
+  Moon,
   Pencil,
   Plus,
   Search,
@@ -27,6 +31,7 @@ import {
   ShieldAlert,
   Sparkles,
   Star,
+  Sun,
   Trash2,
   Trophy,
   Wand2,
@@ -52,6 +57,7 @@ import {
   recordAiUsageLog,
   renameConversation,
   replaceAssistantMessage,
+  replaceMessagesFromEdit,
   subscribeConanBillingAccount,
   subscribeConversationMessages,
   subscribeUserConversations,
@@ -64,6 +70,8 @@ import type {
   ConanAttachment,
   ConanBillingAccount,
   ConanConversation,
+  ConanCoreMode,
+  ConanMemoryItem,
   ConanMessage,
   ConanModelId,
   ConanModelOption,
@@ -74,6 +82,7 @@ import type {
   PlanTierId,
   SubscriptionBadgeTier,
 } from '../types/conan';
+import { ConanMemory } from '../lib/conanCore';
 import {
   awardStarsOnServer,
   deriveStarBadgeTier,
@@ -92,9 +101,12 @@ import { ChatComposer, type ChatComposerHandle } from './ChatComposer';
 import { ChatMessageRow } from './ChatMessageRow';
 import { ConanLogoMark } from './ConanLogoMark';
 import { ConanMarkdownRenderer } from './ConanMarkdownRenderer';
+import { ConanMemoryModal } from './ConanMemoryModal';
+import { ConanToastStack, type ConanToastItem, type ConanToastKind } from './ConanToast';
 import { StudentHubModal } from './StudentHubModal';
 import { StudentAvatar, SubscriptionBadge } from './SubscriptionBadge';
 import { VisualNotesModal } from './VisualNotesModal';
+import { useThemeMode } from '../hooks/useThemeMode';
 
 const WELCOME_SUGGESTIONS = [
   {
@@ -142,7 +154,6 @@ interface ConanChatWorkspaceProps {
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
   onOpenLearn?: () => void;
-  onOpenNeuro?: () => void;
   onSignedOut: () => void;
 }
 
@@ -155,7 +166,6 @@ export function ConanChatWorkspace({
   onInitialBillingPlanConsumed,
   onGoHome,
   onOpenLearn,
-  onOpenNeuro,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -222,6 +232,35 @@ export function ConanChatWorkspace({
   const [sentImagePreviews, setSentImagePreviews] = useState<Record<string, string>>({});
   const [visualNotesOpen, setVisualNotesOpen] = useState(false);
   const [visualNotesTopic, setVisualNotesTopic] = useState('');
+  const [coreMode] = useState<ConanCoreMode>('auto');
+  const [memoryModalOpen, setMemoryModalOpen] = useState(false);
+  const [toolsExpanded, setToolsExpanded] = useState(false);
+  const [conversationsLoading, setConversationsLoading] = useState(!isGuest && Boolean(user));
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [toasts, setToasts] = useState<ConanToastItem[]>([]);
+  const [memories, setMemories] = useState<ConanMemoryItem[]>([]);
+  const [memoryEnabled, setMemoryEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('conan_memory_enabled_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [mobileViewportHeight, setMobileViewportHeight] = useState<number | null>(null);
+  const { themeMode, isDark, setThemeMode, toggleThemeMode } = useThemeMode();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const pushToast = useCallback((message: string, kind: ConanToastKind = 'info') => {
+    const id = `toast_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, message, kind }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 2800);
+  }, []);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastFailedAttachmentRef = useRef<ConanAttachment | null>(null);
@@ -253,6 +292,14 @@ export function ConanChatWorkspace({
   studentHubRef.current = studentHub;
   const selectedModelRef = useRef<ConanModelId>(selectedModel);
   selectedModelRef.current = selectedModel;
+  const coreModeRef = useRef<ConanCoreMode>(coreMode);
+  coreModeRef.current = coreMode;
+  const memoriesRef = useRef<ConanMemoryItem[]>(memories);
+  memoriesRef.current = memories;
+  const memoryEnabledRef = useRef<boolean>(memoryEnabled);
+  memoryEnabledRef.current = memoryEnabled;
+  const conversationsRef = useRef<ConanConversation[]>(conversations);
+  conversationsRef.current = conversations;
 
   const isAdminUser =
     !isGuest &&
@@ -313,6 +360,80 @@ export function ConanChatWorkspace({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxImage]);
 
+  // Global keyboard shortcut: Cmd/Ctrl + K opens sidebar & focuses conversation search
+  useEffect(() => {
+    const onShortcut = (e: globalThis.KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        if (isGuest) return;
+        e.preventDefault();
+        setSidebarOpen(true);
+        window.setTimeout(() => searchInputRef.current?.focus(), 60);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, [isGuest]);
+
+  // Prevent background scrolling when mobile sidebar drawer is open
+  useEffect(() => {
+    if (!sidebarOpen || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const syncLock = () => {
+      if (mq.matches) {
+        document.body.style.overflow = 'hidden';
+      } else {
+        document.body.style.overflow = '';
+      }
+    };
+    syncLock();
+    mq.addEventListener('change', syncLock);
+    return () => {
+      mq.removeEventListener('change', syncLock);
+      document.body.style.overflow = '';
+    };
+  }, [sidebarOpen]);
+
+  // Close mobile sidebar drawer on Escape key
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onEsc = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape' && window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [sidebarOpen]);
+
+  // Keep chat composer pinned cleanly above Android/iOS virtual keyboards
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+
+    const updateHeight = () => {
+      const nextHeight = Math.round(vv.height);
+      const layoutHeight = window.innerHeight;
+      // Only override 100dvh when virtual keyboard materially shrinks the visual viewport
+      if (layoutHeight - nextHeight > 80) {
+        setMobileViewportHeight(nextHeight);
+        if (isNearBottomRef.current) {
+          const el = scrollContainerRef.current;
+          if (el) el.scrollTop = el.scrollHeight;
+        }
+      } else {
+        setMobileViewportHeight(null);
+      }
+    };
+
+    vv.addEventListener('resize', updateHeight);
+    vv.addEventListener('scroll', updateHeight);
+    return () => {
+      vv.removeEventListener('resize', updateHeight);
+      vv.removeEventListener('scroll', updateHeight);
+    };
+  }, []);
+
   useEffect(() => {
     setSelectedModel(isGuest ? 'gemini-3.1-flash-lite' : profile.preferredModel || 'conan-auto');
   }, [isGuest, profile.preferredModel]);
@@ -332,6 +453,28 @@ export function ConanChatWorkspace({
     void fetchAvailableModels().then((res) => {
       setModels(res.models);
     });
+  }, []);
+
+  useEffect(() => {
+    if (isGuest || !user) {
+      setMemories([]);
+      return;
+    }
+    const unsub = ConanMemory.subscribe(
+      user.uid,
+      (items) => setMemories(items),
+      () => undefined,
+    );
+    return () => unsub();
+  }, [isGuest, user]);
+
+  const handleToggleMemoryEnabled = useCallback((next: boolean) => {
+    setMemoryEnabled(next);
+    try {
+      window.localStorage.setItem('conan_memory_enabled_v1', String(next));
+    } catch {
+      // Ignore storage quota / privacy mode failures
+    }
   }, []);
 
   useEffect(() => {
@@ -510,14 +653,18 @@ export function ConanChatWorkspace({
   useEffect(() => {
     if (isGuest || !user) {
       setConversations([]);
+      setConversationsLoading(false);
       return;
     }
+    setConversationsLoading(true);
     const unsub = subscribeUserConversations(
       user.uid,
       (list) => {
         setConversations(list);
+        setConversationsLoading(false);
       },
       (err) => {
+        setConversationsLoading(false);
         setChatError(formatFirestoreErrorForUi(err, 'Unable to load conversation history.'));
       },
     );
@@ -577,25 +724,33 @@ export function ConanChatWorkspace({
   useEffect(() => {
     if (!activeConversationId) {
       setMessages([]);
+      setMessagesLoading(false);
       return;
     }
     if (isGuest || !user) {
+      setMessagesLoading(false);
       return;
     }
     const pendingForConv = pendingLocalMessagesRef.current.get(activeConversationId);
-    if (pendingForConv && pendingForConv.length > 0) {
+    const hasPending = Boolean(pendingForConv && pendingForConv.length > 0);
+    if (hasPending) {
       setMessages((prev) => {
         const sameConv = prev.filter((m) => m.conversationId === activeConversationId);
         return mergeMessagesWithPending(activeConversationId, sameConv);
       });
+      setMessagesLoading(false);
+    } else {
+      setMessagesLoading(true);
     }
     const unsub = subscribeConversationMessages(
       user.uid,
       activeConversationId,
       (list) => {
         setMessages(mergeMessagesWithPending(activeConversationId, list));
+        setMessagesLoading(false);
       },
       (err) => {
+        setMessagesLoading(false);
         setChatError(formatFirestoreErrorForUi(err, 'Unable to load messages for this chat.'));
       },
     );
@@ -653,29 +808,6 @@ export function ConanChatWorkspace({
         c.lastMessagePreview.toLowerCase().includes(q),
     );
   }, [conversations, searchQuery]);
-
-  const themeClasses = useMemo(() => {
-    switch (profile.themePreference) {
-      case 'obsidian':
-        return {
-          root: 'bg-[#040406]',
-          sidebar: 'bg-[#09090d]',
-          surface: 'bg-[#101116]',
-        };
-      case 'graphite':
-        return {
-          root: 'bg-[#0c0e14]',
-          sidebar: 'bg-[#11141d]',
-          surface: 'bg-[#171b26]',
-        };
-      default:
-        return {
-          root: 'bg-[#060810]',
-          sidebar: 'bg-[#090c16]',
-          surface: 'bg-[#0f1320]',
-        };
-    }
-  }, [profile.themePreference]);
 
   const handleStopStreaming = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -751,11 +883,31 @@ export function ConanChatWorkspace({
 
       try {
         const currentBilling = billingAccountRef.current;
+        const latestPromptText =
+          params.historyForAi[params.historyForAi.length - 1]?.content || '';
+        const selectedMemories = isGuest
+          ? []
+          : ConanMemory.selectRelevant(
+              memoriesRef.current,
+              latestPromptText,
+              memoryEnabledRef.current,
+            );
+        const priorContext = isGuest
+          ? []
+          : ConanMemory.retrievePriorConversations({
+              conversations: conversationsRef.current,
+              activeConversationId: params.conversationId,
+              prompt: latestPromptText,
+              memoryEnabled: memoryEnabledRef.current,
+            });
         const result = await streamConanChatReply({
           messages: params.historyForAi,
           selectedClass: profile.selectedClass,
           board: profile.board,
           model: isGuest ? 'gemini-3.1-flash-lite' : selectedModelRef.current,
+          mode: isGuest ? 'auto' : coreModeRef.current,
+          memories: selectedMemories,
+          priorContext,
           entitlementToken: isGuest ? undefined : currentBilling?.entitlementToken,
           attachment: isGuest ? null : params.currentAttachment,
           regenerate: Boolean(params.replaceMessageId),
@@ -783,6 +935,8 @@ export function ConanChatWorkspace({
           model: result.model,
           attachmentName: '',
           createdAtIso: assistantCreatedAtIso,
+          sources: result.sources,
+          intelligence: result.intelligence,
         };
         upsertLocalMessage(params.conversationId, optimisticAssistantMsg, params.replaceMessageId);
 
@@ -1151,6 +1305,78 @@ export function ConanChatWorkspace({
     [runAssistantTurn],
   );
 
+  const handleEditUserMessage = useCallback(
+    async (userMessage: ConanMessage, editedText: string) => {
+      const convId = activeConversationIdRef.current;
+      if (isStreamingRef.current || !convId) return;
+      const clean = editedText.trim();
+      if (!clean) return;
+
+      const currentMessages = messagesRef.current;
+      const msgIdx = currentMessages.findIndex((m) => m.id === userMessage.id);
+      if (msgIdx < 0) return;
+
+      const keptPrefix = currentMessages.slice(0, msgIdx);
+      const removedIds = currentMessages.slice(msgIdx).map((m) => m.id);
+      const newUserMsgId = createOptimisticId('msg');
+      const newCreatedAtIso = new Date().toISOString();
+      const actorUid = isGuest || !user ? 'guest' : user.uid;
+
+      const updatedUserMsg: ConanMessage = {
+        id: newUserMsgId,
+        conversationId: convId,
+        userId: actorUid,
+        role: 'user',
+        content: clean,
+        model: isGuest ? 'gemini-3.1-flash-lite' : selectedModelRef.current,
+        attachmentName: '',
+        createdAtIso: newCreatedAtIso,
+      };
+
+      const nextBranch = [...keptPrefix, updatedUserMsg];
+      pendingLocalMessagesRef.current.set(convId, [updatedUserMsg]);
+      setMessages(nextBranch);
+      setChatError('');
+      isNearBottomRef.current = true;
+      pushToast('Message updated — regenerating reply', 'info');
+
+      const historyForAi = nextBranch.map((m) => ({ role: m.role, content: m.content }));
+
+      if (isGuest || !user) {
+        await runAssistantTurn({
+          conversationId: convId,
+          historyForAi,
+          nextCount: nextBranch.length + 1,
+        });
+        return;
+      }
+
+      const persistPromise = replaceMessagesFromEdit({
+        uid: user.uid,
+        conversationId: convId,
+        messageIdsToDelete: removedIds,
+        editedText: clean,
+        model: selectedModelRef.current,
+        selectedClass: profile.selectedClass,
+        nextMessageCount: nextBranch.length,
+        messageId: newUserMsgId,
+        createdAtIso: newCreatedAtIso,
+      })
+        .then(() => undefined)
+        .catch((err) => {
+          setChatError(formatFirestoreErrorForUi(err, 'Could not sync edited message.'));
+        });
+
+      await runAssistantTurn({
+        conversationId: convId,
+        historyForAi,
+        nextCount: nextBranch.length + 1,
+        waitForUserPersist: persistPromise,
+      });
+    },
+    [isGuest, profile.selectedClass, pushToast, runAssistantTurn, user],
+  );
+
   const handleSaveRename = async (convId: string) => {
     if (isGuest || !user) return;
     const clean = editingTitle.trim();
@@ -1158,6 +1384,7 @@ export function ConanChatWorkspace({
     if (!clean) return;
     try {
       await renameConversation(convId, clean);
+      pushToast('Conversation renamed', 'success');
     } catch (err) {
       setChatError(formatFirestoreErrorForUi(err, 'Could not rename conversation.'));
     }
@@ -1173,6 +1400,7 @@ export function ConanChatWorkspace({
         setActiveConversationId(null);
         setMessages([]);
       }
+      pushToast('Conversation deleted', 'info');
     } catch (err) {
       setChatError(formatFirestoreErrorForUi(err, 'Could not delete conversation.'));
     }
@@ -1266,138 +1494,249 @@ export function ConanChatWorkspace({
   const currentWeeklyStars =
     studentHub && studentHub.currentWeekKey === weekInfo.weekKey ? studentHub.weeklyStars : 0;
 
+  const isEmptyHome = messages.length === 0 && !isStreaming && !messagesLoading;
+
   return (
-    <div className={`flex h-dvh w-full overflow-hidden text-[#f5f7ff] ${themeClasses.root}`}>
+    <div
+      style={mobileViewportHeight ? { height: `${mobileViewportHeight}px` } : undefined}
+      className="conan-ambient-bg flex h-dvh w-full max-w-full overflow-hidden text-slate-900 dark:text-[#f3f5f8]"
+    >
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
-          className="fixed inset-0 z-30 bg-black/70 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/55 lg:hidden"
         />
       )}
 
-      {/* LEFT SIDEBAR */}
+      {/* COLLAPSIBLE RESPONSIVE SIDEBAR */}
       <aside
-        aria-label="Chat history sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col border-r border-white/10 transition-transform duration-150 will-change-transform lg:static lg:transition-[width] ${themeClasses.sidebar} ${
+        aria-label="Conversation sidebar"
+        aria-hidden={!sidebarOpen}
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(84vw,288px)] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden border-r border-slate-900/10 bg-[#eef0f4] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] transition-transform duration-200 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:translate-x-0 lg:pt-0 lg:pb-0 lg:pl-0 lg:transition-[width] lg:duration-200 dark:border-white/8 dark:bg-[#0d0f14] ${
           sidebarOpen
-            ? 'translate-x-0 lg:w-72'
-            : '-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0'
+            ? 'translate-x-0 lg:w-[272px] lg:shrink-0'
+            : 'pointer-events-none -translate-x-full lg:invisible lg:w-0 lg:shrink-0 lg:border-r-0'
         }`}
       >
-        <div className="flex h-14 items-center justify-between border-b border-white/8 px-4">
-          <div className="flex items-center gap-2.5">
-            <ConanLogoMark className="h-7 w-7" />
-            <span className="font-display text-sm font-semibold tracking-[0.2em] text-white">
-              CONAN AI
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close sidebar"
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/8 hover:text-white lg:hidden"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="space-y-2 p-3">
-          <button
-            type="button"
-            onClick={handleNewChat}
-            className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
-          >
-            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{isGuest ? 'Start New Chat' : 'New Chat'}</span>
-          </button>
-
-          {onOpenNeuro && (
+        <div className="flex h-full min-h-0 w-full min-w-0 flex-col lg:w-[272px]">
+          {/* Sidebar Brand Header (fixed top) */}
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-900/8 px-3.5 dark:border-white/8">
             <button
               type="button"
-              onClick={onOpenNeuro}
-              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3.5 py-2 text-sm font-medium text-emerald-100 transition-colors hover:border-emerald-400/50 hover:bg-emerald-500/15 hover:text-white"
+              onClick={handleNewChat}
+              className="flex min-w-0 items-center gap-2.5 text-left"
             >
-              <Sparkles className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
-              <span className="truncate">CONAN NEURO</span>
-            </button>
-          )}
-
-          {onOpenLearn && (
-            <button
-              type="button"
-              onClick={onOpenLearn}
-              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-blue-400/45 hover:bg-blue-500/12 hover:text-white"
-            >
-              <BookOpen className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
-              <span className="truncate">Tutor Display Mode</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              setVisualNotesTopic('');
-              setVisualNotesOpen(true);
-            }}
-            className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:border-indigo-400/45 hover:bg-indigo-500/12 hover:text-white"
-          >
-            <span className="flex items-center gap-2.5">
-              <Sparkles className="h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
-              <span>Notes Image</span>
-            </span>
-            {isGuest && (
-              <span className="font-mono-tabular text-xs text-indigo-200">
-                {guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit}
+              <ConanLogoMark className="h-7 w-7 shrink-0" />
+              <span className="truncate font-display text-sm font-semibold tracking-[0.2em] text-slate-950 dark:text-white">
+                CONAN
               </span>
-            )}
-          </button>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-900/8 hover:text-slate-950 lg:hidden dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
 
-          {/* Search chat history (Signed-in users only) */}
-          {!isGuest && (
-            <div className="pt-1">
+          {/* Primary Sidebar Actions (fixed below header, never squished) */}
+          <div className="shrink-0 space-y-2 border-b border-slate-900/8 p-3 dark:border-white/8">
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="flex h-10 w-full items-center gap-2.5 rounded-xl bg-slate-900 px-3.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+            >
+              <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{isGuest ? 'Start New Chat' : 'New Chat'}</span>
+            </button>
+
+            {!isGuest && (
               <div className="relative">
                 <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
                   aria-hidden="true"
                 />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search past chats..."
-                  aria-label="Search past chats"
-                  className="min-h-[42px] w-full rounded-xl border border-white/10 bg-black/25 py-2 pr-3 pl-9 text-sm text-slate-100 placeholder:text-slate-400 focus:border-indigo-400/60 focus:outline-none"
+                  placeholder="Search chats…"
+                  aria-label="Search conversations"
+                  className="h-9 w-full rounded-xl border border-slate-900/10 bg-white pr-3 pl-8.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500/60 focus:outline-none dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </div>
-            </div>
-          )}
+            )}
+
+            {/* Collapsible Explore Tools (scrolls internally so history stays visible) */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setToolsExpanded((prev) => !prev)}
+                aria-expanded={toolsExpanded}
+                className="flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                  <span className="truncate">Explore tools</span>
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${
+                    toolsExpanded ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {toolsExpanded && (
+                <div className="mt-1 max-h-[34dvh] space-y-0.5 overflow-y-auto overscroll-y-contain pl-1">
+                  {onOpenLearn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.innerWidth < 1024) setSidebarOpen(false);
+                        onOpenLearn();
+                      }}
+                      className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                    >
+                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                      <span className="min-w-0 truncate">Tutor Display Mode</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.innerWidth < 1024) setSidebarOpen(false);
+                      setVisualNotesTopic('');
+                      setVisualNotesOpen(true);
+                    }}
+                    className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <ImagePlus className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                      <span className="truncate">Notes Image Studio</span>
+                    </span>
+                    {isGuest && (
+                      <span className="shrink-0 font-mono-tabular text-[11px] text-slate-500">
+                        {guestQuota.imageGensRemaining}/{guestQuota.imageGenLimit}
+                      </span>
+                    )}
+                  </button>
+
+                  {!isGuest && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) setSidebarOpen(false);
+                          setMemoryModalOpen(true);
+                        }}
+                        className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Brain className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                          <span className="truncate">Memory</span>
+                        </span>
+                        <span className="shrink-0 font-mono-tabular text-[11px] text-slate-500">
+                          {memories.filter((m) => m.enabled).length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) setSidebarOpen(false);
+                          setStudentHubInitialTab('quizzes');
+                          setStudentHubInitialQuizView('library');
+                          setStudentHubOpen(true);
+                        }}
+                        className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <GraduationCap className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                        <span className="min-w-0 truncate">Quizzes &amp; Practice</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) setSidebarOpen(false);
+                          setStudentHubInitialTab('quizzes');
+                          setStudentHubInitialQuizView('ai-generator');
+                          setStudentHubOpen(true);
+                        }}
+                        className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <Wand2 className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                        <span className="min-w-0 truncate">AI Quiz Generator</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) setSidebarOpen(false);
+                          setStudentHubInitialTab('leaderboard');
+                          setStudentHubOpen(true);
+                        }}
+                        className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <Trophy className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                          <span className="truncate">Student Hub</span>
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono-tabular text-[11px] text-amber-600 dark:text-amber-400">
+                          <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                          {currentWeeklyStars}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) setSidebarOpen(false);
+                          setBillingModalOpen(true);
+                        }}
+                        className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <CreditCard className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                          <span className="truncate">Plans &amp; Billing</span>
+                        </span>
+                        <span className="shrink-0 text-[11px] text-slate-500">{activePlanMeta.shortName}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+          </div>
         </div>
 
-        {/* Recent Conversations (Signed-in) OR Guest Resource Limits Panel (Guest Mode) */}
+        {/* Recent Conversations OR Guest Info (independent scroll) */}
         {isGuest ? (
-          <div className="flex-1 overflow-y-auto px-3 py-2">
-            <div className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.06] p-3.5">
-              <div className="flex items-center gap-2 text-amber-200">
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 py-2.5">
+            <div className="rounded-xl border border-slate-900/10 bg-white p-3.5 dark:border-white/10 dark:bg-[#13161e]">
+              <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300">
                 <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <p className="text-xs font-semibold">Guest Mode · Free Trial</p>
+                <p className="text-xs font-semibold">Guest Trial</p>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                Your chats are not saved in Guest Mode. Sign in free anytime to keep your history
-                and upload photos.
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Chats are temporary in Guest Mode. Sign in free to save history and upload files.
               </p>
 
-              <div className="mt-3.5 space-y-2 border-t border-white/10 pt-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300">Free Chats</span>
-                  <span className="font-mono-tabular font-semibold text-white">
-                    {guestQuota.chatTurnsRemaining} / {guestQuota.chatTurnLimit} left
+              <div className="mt-3 space-y-2 border-t border-slate-900/8 pt-3 text-xs dark:border-white/8">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 dark:text-slate-400">Free chats left</span>
+                  <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
+                    {guestQuota.chatTurnsRemaining} / {guestQuota.chatTurnLimit}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
                   <div
-                    className="h-full rounded-full bg-indigo-400 transition-all"
+                    className="h-full rounded-full bg-blue-600 transition-all dark:bg-blue-400"
                     style={{
                       width: `${Math.max(
                         0,
@@ -1412,51 +1751,36 @@ export function ConanChatWorkspace({
                     }}
                   />
                 </div>
-
-                <div className="flex items-center justify-between pt-1 text-[11px]">
-                  <span className="text-slate-400">Image Generations</span>
-                  <span className="font-mono-tabular font-semibold text-white">
-                    {guestQuota.imageGensRemaining} / {guestQuota.imageGenLimit} left
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-slate-500 dark:text-slate-400">Notes images left</span>
+                  <span className="font-mono-tabular font-semibold text-slate-900 dark:text-white">
+                    {guestQuota.imageGensRemaining} / {guestQuota.imageGenLimit}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-emerald-400 transition-all"
-                    style={{
-                      width: `${Math.max(
-                        0,
-                        Math.min(
-                          100,
-                          Math.round(
-                            (guestQuota.imageGensRemaining / Math.max(1, guestQuota.imageGenLimit)) *
-                              100,
-                          ),
-                        ),
-                      )}%`,
-                    }}
-                  />
-                </div>
               </div>
-
-              <ul className="mt-3 space-y-1 text-[11px] text-slate-400">
-                <li>• Conan Swift fast model only</li>
-                <li>• Photo &amp; file uploads locked</li>
-                <li>• Zero saved chat history</li>
-              </ul>
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto px-2.5 py-1">
-            <p className="px-2 pb-2 text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
-              Recent Conversations
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-2.5 py-2">
+            <p className="px-2.5 pb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Recent
             </p>
 
-            {filteredConversations.length === 0 ? (
-              <p className="px-2 py-4 text-xs text-slate-500">
-                {searchQuery ? 'No matching chats found.' : 'Your study chats will appear here.'}
+            {conversationsLoading ? (
+              <div className="space-y-2 px-2" aria-label="Loading conversations">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-8 animate-pulse rounded-lg bg-slate-900/6 dark:bg-white/[0.05]"
+                  />
+                ))}
+              </div>
+            ) : filteredConversations.length === 0 ? (
+              <p className="px-2.5 py-4 text-xs text-slate-500 dark:text-slate-400">
+                {searchQuery ? 'No matching conversations.' : 'Your conversations will appear here.'}
               </p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-0.5">
                 {filteredConversations.map((conv) => {
                   const isActive = conv.id === activeConversationId;
                   const isEditing = editingConvId === conv.id;
@@ -1465,7 +1789,7 @@ export function ConanChatWorkspace({
                   return (
                     <li key={conv.id} className="group relative">
                       {isEditing ? (
-                        <div className="flex items-center gap-1 rounded-xl border border-indigo-400/50 bg-white/[0.06] px-2 py-1.5">
+                        <div className="flex items-center gap-1 rounded-lg border border-blue-500/50 bg-white px-2 py-1.5 dark:bg-[#161a24]">
                           <input
                             type="text"
                             autoFocus
@@ -1476,32 +1800,32 @@ export function ConanChatWorkspace({
                               if (e.key === 'Enter') void handleSaveRename(conv.id);
                               if (e.key === 'Escape') setEditingConvId(null);
                             }}
-                            className="w-full bg-transparent text-xs text-white focus:outline-none"
+                            className="w-full bg-transparent text-xs text-slate-900 focus:outline-none dark:text-white"
                           />
                           <button
                             type="button"
                             onClick={() => void handleSaveRename(conv.id)}
                             aria-label="Save conversation name"
-                            className="rounded p-1 text-indigo-300 hover:bg-white/10"
+                            className="rounded p-1 text-blue-600 hover:bg-blue-500/10 dark:text-blue-400"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       ) : isConfirmDelete ? (
-                        <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-2 text-[11px] text-rose-100">
+                        <div className="rounded-lg border border-rose-500/35 bg-rose-50 p-2 text-[11px] text-rose-900 dark:bg-rose-500/10 dark:text-rose-100">
                           <p className="truncate">Delete "{conv.title}"?</p>
                           <div className="mt-1.5 flex gap-1.5">
                             <button
                               type="button"
                               onClick={() => void handleConfirmDeleteConversation(conv.id)}
-                              className="rounded bg-rose-400 px-2 py-1 font-semibold text-black hover:bg-rose-300"
+                              className="rounded bg-rose-600 px-2 py-1 font-semibold text-white hover:bg-rose-500"
                             >
                               Delete
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteConvId(null)}
-                              className="rounded border border-white/15 px-2 py-1 text-slate-200 hover:bg-white/10"
+                              className="rounded border border-slate-900/15 px-2 py-1 text-slate-700 hover:bg-white dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
                             >
                               Cancel
                             </button>
@@ -1509,24 +1833,26 @@ export function ConanChatWorkspace({
                         </div>
                       ) : (
                         <div
-                          className={`flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${
+                          className={`flex items-center justify-between rounded-lg px-2.5 py-2 transition-colors ${
                             isActive
-                              ? 'bg-white/10 text-white'
-                              : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                              ? 'bg-slate-900/10 text-slate-950 dark:bg-white/10 dark:text-white'
+                              : 'text-slate-700 hover:bg-slate-900/5 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.05] dark:hover:text-white'
                           }`}
                         >
                           <button
                             type="button"
                             onClick={() => handleSelectConversation(conv.id)}
-                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left"
                           >
                             <MessageSquare
-                              className={`h-4 w-4 shrink-0 ${
-                                isActive ? 'text-indigo-300' : 'text-slate-400'
+                              className={`h-3.5 w-3.5 shrink-0 ${
+                                isActive
+                                  ? 'text-blue-600 dark:text-blue-400'
+                                  : 'text-slate-400 dark:text-slate-500'
                               }`}
                               aria-hidden="true"
                             />
-                            <span className="truncate text-[13px] font-medium">{conv.title}</span>
+                            <span className="truncate text-[13px]">{conv.title}</span>
                           </button>
 
                           <div className="ml-1 flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100">
@@ -1537,17 +1863,17 @@ export function ConanChatWorkspace({
                                 setEditingTitle(conv.title);
                               }}
                               aria-label={`Rename ${conv.title}`}
-                              className="rounded p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                              className="rounded p-1 text-slate-500 hover:bg-slate-900/8 hover:text-slate-950 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                             >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Pencil className="h-3 w-3" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteConvId(conv.id)}
                               aria-label={`Delete ${conv.title}`}
-                              className="rounded p-1.5 text-slate-400 hover:bg-rose-500/20 hover:text-rose-200"
+                              className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-500/20 dark:hover:text-rose-200"
                             >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <Trash2 className="h-3 w-3" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
@@ -1560,233 +1886,135 @@ export function ConanChatWorkspace({
           </div>
         )}
 
-        {/* Bottom Sidebar Area: Sign-In CTA for Guests OR Student Hub + Plan + Account for Signed-In Users */}
+        {/* Sidebar Footer: Guest Sign-In OR Clean Profile + Settings (fixed bottom) */}
         {isGuest ? (
-          <div className="space-y-2 border-t border-white/10 p-3">
+          <div className="shrink-0 space-y-2 border-t border-slate-900/8 p-3 dark:border-white/8">
             <button
               type="button"
               onClick={() => onRequireAuth?.()}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-indigo-100"
+              className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
             >
-              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Sign In Free</span>
             </button>
             <button
               type="button"
               onClick={onGoHome}
-              className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+              className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-900/10 px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-900/5 hover:text-slate-950 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
             >
-              <Home className="h-3.5 w-3.5" aria-hidden="true" />
+              <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Back to Home</span>
             </button>
           </div>
         ) : (
-          <>
-            {/* Quizzes, Student Hub Quick Entry + Live Plan Card */}
-            <div className="space-y-2 border-t border-white/8 px-3 pt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setStudentHubInitialTab('quizzes');
-                  setStudentHubInitialQuizView('library');
-                  setStudentHubOpen(true);
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/[0.09] px-3 py-2.5 text-left transition-colors hover:border-emerald-300/50 hover:bg-emerald-500/[0.15]"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Sparkles className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
-                  <span className="truncate text-xs font-semibold text-white">Quizzes &amp; Stars</span>
-                </span>
-                <span className="shrink-0 rounded-md border border-amber-300/30 bg-amber-400/15 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-amber-200">
-                  5 Free
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStudentHubInitialTab('quizzes');
-                  setStudentHubInitialQuizView('ai-generator');
-                  setStudentHubOpen(true);
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-300/25 bg-gradient-to-r from-emerald-500/[0.12] via-teal-500/[0.07] to-amber-500/[0.08] px-3 py-2.5 text-left transition-colors hover:border-emerald-300/50 hover:from-emerald-500/[0.18] hover:to-amber-500/[0.14]"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Wand2 className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
-                  <span className="truncate text-xs font-semibold text-white">AI Quiz Generator</span>
-                </span>
-                <span className="shrink-0 rounded-md border border-emerald-300/30 bg-emerald-500/15 px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-emerald-200">
-                  Class 10
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setStudentHubInitialTab('leaderboard');
-                  setStudentHubOpen(true);
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2.5 text-left transition-colors hover:border-amber-300/45 hover:bg-amber-400/[0.13]"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Trophy className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
-                  <span className="truncate text-xs font-semibold text-white">Student Hub</span>
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-1 font-mono-tabular text-[11px] font-semibold text-amber-200">
-                  <Star className="h-3 w-3 fill-amber-300 text-amber-300" aria-hidden="true" />
-                  {currentWeeklyStars}
-                </span>
-              </button>
-
+          <div className="shrink-0 border-t border-slate-900/8 p-3 dark:border-white/8">
+            {latestPendingTx && (
               <button
                 type="button"
                 onClick={() => setBillingModalOpen(true)}
-                className="w-full rounded-xl border border-indigo-400/25 bg-indigo-500/[0.08] p-3 text-left transition-colors hover:border-indigo-300/45 hover:bg-indigo-500/[0.14]"
+                className="mb-2 flex w-full items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-200"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-white">
-                    {activePlanMeta.shortName}
-                  </span>
-                  {latestPendingTx ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                      <Clock className="h-2.5 w-2.5" aria-hidden="true" />
-                      UPI Pending
-                    </span>
-                  ) : activeValidityTrack ? (
-                    <span className="font-mono-tabular text-[11px] font-semibold text-emerald-300">
-                      {activeValidityTrack.daysLeft}d left
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-semibold text-indigo-300">₹49 / 28d</span>
-                  )}
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">UPI Pending</span>
+                </span>
+                <span className="shrink-0 font-mono-tabular">₹{latestPendingTx.amountInr}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 1024) setSidebarOpen(false);
+                setAccountModalOpen(true);
+              }}
+              aria-label="Open profile and settings"
+              className="flex h-12 w-full items-center gap-2.5 rounded-xl px-2 text-left transition-colors hover:bg-slate-900/6 dark:hover:bg-white/[0.06]"
+            >
+              <StudentAvatar
+                photoUrl={activePhotoUrl}
+                displayName={profile.displayName}
+                size="sm"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                    {profile.displayName}
+                  </p>
+                  <SubscriptionBadge tier={badgeTier} size="xs" showLabel={false} />
                 </div>
-
-                {latestPendingTx ? (
-                  <p className="mt-1.5 truncate font-mono-tabular text-[10px] text-amber-100/90">
-                    ₹{latestPendingTx.amountInr} · UTR {latestPendingTx.upiReferenceId}
-                  </p>
-                ) : activeValidityTrack ? (
-                  <div className="mt-2">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full bg-emerald-400"
-                        style={{ width: `${activeValidityTrack.pct}%` }}
-                      />
-                    </div>
-                    <p className="mt-1.5 font-mono-tabular text-[10px] text-slate-400">
-                      {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns today · Track plan
-                    </p>
-                  </div>
-                ) : (
-                  <p className="mt-1 font-mono-tabular text-[10px] text-slate-400">
-                    {dailyTurnsRemaining}/{activePlanMeta.dailyTurnLimit} turns left today · View plans
-                  </p>
-                )}
-              </button>
-            </div>
-
-            {/* Account Section at Bottom */}
-            <div className="border-t border-white/10 p-3">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAccountModalOpen(true)}
-                  className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-2 text-left transition-colors hover:border-white/10 hover:bg-white/[0.05]"
-                >
-                  <StudentAvatar
-                    photoUrl={activePhotoUrl}
-                    displayName={profile.displayName}
-                    size="sm"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-xs font-semibold text-white">{profile.displayName}</p>
-                      <SubscriptionBadge tier={badgeTier} size="xs" showLabel={false} />
-                    </div>
-                    <p className="truncate text-[11px] text-slate-400">
-                      {profile.selectedClass} · {profile.board}
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAccountModalOpen(true)}
-                  aria-label="Open settings"
-                  title="Account & Settings"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
-                >
-                  <Settings className="h-4 w-4" aria-hidden="true" />
-                </button>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {activePlanMeta.shortName} ·{' '}
+                  {activeValidityTrack
+                    ? `${activeValidityTrack.daysLeft}d left`
+                    : `${dailyTurnsRemaining} left today`}
+                </p>
               </div>
-              <button
-                type="button"
-                onClick={onGoHome}
-                className="mt-2 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-white/8 text-xs font-medium text-slate-400 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
-              >
-                <Home className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Back to Home</span>
-              </button>
-            </div>
-          </>
+              <Settings className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+            </button>
+          </div>
         )}
+        </div>
       </aside>
 
-      {/* MAIN CHAT PANEL (supports drag-and-drop photo upload anywhere) */}
+      {/* MAIN CHAT PANEL (supports drag-and-drop file/photo upload anywhere) */}
       <div
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       >
         {isDraggingFile && (
-          <div className="pointer-events-none absolute inset-3 z-30 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-indigo-400 bg-[#070a14]/92 text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-400/40 bg-indigo-500/15 text-indigo-300">
-              <ImagePlus className="h-7 w-7" aria-hidden="true" />
+          <div className="pointer-events-none absolute inset-3 z-30 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-500 bg-white/92 text-center dark:bg-[#090a0d]/92">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400">
+              <ImagePlus className="h-6 w-6" aria-hidden="true" />
             </div>
-            <p className="font-display text-lg font-semibold text-white">
-              Drop your photo or study notes
+            <p className="font-display text-lg font-semibold text-slate-950 dark:text-white">
+              Drop image or document
             </p>
-            <p className="mt-1 text-xs text-slate-300">
-              Auto-optimized for clear textbook, handwriting, and formula reading
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              PNG, JPEG, WebP, PDF, or study notes
             </p>
           </div>
         )}
 
-        {/* Clean, Uncluttered Top Bar (ChatGPT / Gemini Style) */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/8 px-3 sm:h-16 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        {/* Minimal Single-Row Header (zero duplicate controls) */}
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-900/8 bg-[#f6f7f9] px-3 pt-[env(safe-area-inset-top)] sm:px-4 dark:border-white/8 dark:bg-[#090a0d]">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             <button
               type="button"
               onClick={() => setSidebarOpen((prev) => !prev)}
-              aria-label={sidebarOpen ? 'Close menu' : 'Open menu'}
-              title={sidebarOpen ? 'Close menu' : 'Open menu'}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 text-slate-200 transition-colors hover:border-white/25 hover:bg-white/[0.06] hover:text-white"
+              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
             >
-              <Menu className="h-4 w-4" aria-hidden="true" />
+              <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <ConanLogoMark className="h-7 w-7 lg:hidden" />
-              <span className="font-display text-sm font-semibold tracking-[0.14em] text-white sm:text-base">
-                CONAN AI
-              </span>
-            </div>
+            <span
+              className={`font-display text-sm font-semibold tracking-[0.18em] text-slate-950 dark:text-white ${
+                isGuest
+                  ? sidebarOpen
+                    ? 'lg:hidden'
+                    : 'inline'
+                  : sidebarOpen
+                    ? 'hidden'
+                    : 'hidden sm:inline'
+              }`}
+            >
+              CONAN
+            </span>
 
-            {isGuest ? (
-              <span className="hidden text-xs font-medium text-amber-200/90 sm:inline">
-                · Guest Trial
-              </span>
-            ) : (
+            {!isGuest && (
               <select
-                aria-label="Choose AI speed or depth"
+                aria-label="Choose AI model"
                 value={selectedModel}
                 onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
-                className="min-h-[38px] min-w-0 max-w-[132px] truncate rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:border-indigo-400/60 focus:outline-none sm:max-w-none sm:px-3"
+                className="h-8 min-w-0 max-w-[148px] truncate rounded-lg border border-slate-900/10 bg-white px-2 text-xs font-medium text-slate-800 focus:border-blue-500/60 focus:outline-none sm:max-w-[190px] sm:px-2.5 dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100"
               >
                 {models.map((m) => (
-                  <option key={m.id} value={m.id} className="bg-[#0b0e17] text-white">
+                  <option key={m.id} value={m.id} className="bg-white text-slate-900 dark:bg-[#14171f] dark:text-white">
                     {m.label}
                   </option>
                 ))}
@@ -1794,38 +2022,29 @@ export function ConanChatWorkspace({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            {onOpenNeuro && (
-              <button
-                type="button"
-                onClick={onOpenNeuro}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition-colors hover:border-emerald-300/60 hover:bg-emerald-500/20 hover:text-white whitespace-nowrap sm:px-3.5"
-                title="Switch to CONAN NEURO Visual Teaching"
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
-                <span className="hidden sm:inline">CONAN NEURO</span>
-                <span className="sm:hidden">Neuro</span>
-              </button>
-            )}
-
-            {onOpenLearn && (
-              <button
-                type="button"
-                onClick={onOpenLearn}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-400/35 bg-blue-500/12 px-3 py-1.5 text-xs font-semibold text-blue-100 transition-colors hover:border-blue-300/60 hover:bg-blue-500/20 hover:text-white whitespace-nowrap sm:px-3.5"
-                title="Open Tutor Display Mode"
-              >
-                <BookOpen className="h-4 w-4 shrink-0 text-blue-300" aria-hidden="true" />
-                <span className="hidden md:inline">Tutor Display Mode</span>
-                <span className="md:hidden">Tutor</span>
-              </button>
-            )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                toggleThemeMode();
+                pushToast(isDark ? 'Switched to Light mode' : 'Switched to Dark mode', 'info');
+              }}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={isDark ? 'Light mode' : 'Dark mode'}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
+            >
+              {isDark ? (
+                <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
+              ) : (
+                <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
+              )}
+            </button>
 
             {isGuest ? (
               <button
                 type="button"
                 onClick={() => onRequireAuth?.()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-indigo-100 whitespace-nowrap sm:px-4"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Sign In</span>
@@ -1834,23 +2053,26 @@ export function ConanChatWorkspace({
               <button
                 type="button"
                 onClick={handleNewChat}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-white/30 hover:bg-white/[0.1] whitespace-nowrap sm:px-3.5"
+                aria-label="New chat"
+                title="New chat"
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white ${
+                  sidebarOpen ? 'lg:hidden' : ''
+                }`}
               >
-                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">New Chat</span>
+                <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
             )}
           </div>
         </header>
 
         {expiryNotice && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 bg-amber-500/10 px-4 py-2 text-xs text-amber-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
             <span>{expiryNotice}</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setBillingModalOpen(true)}
-                className="rounded-lg bg-amber-300 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-amber-200"
+                className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-600"
               >
                 View Plans
               </button>
@@ -1858,7 +2080,7 @@ export function ConanChatWorkspace({
                 type="button"
                 onClick={() => setExpiryNotice('')}
                 aria-label="Dismiss notice"
-                className="rounded p-1 text-amber-200 hover:bg-white/10"
+                className="rounded p-1 hover:bg-amber-500/15"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1866,7 +2088,7 @@ export function ConanChatWorkspace({
           </div>
         )}
 
-        {/* Scrollable Conversation Area */}
+        {/* Scrollable Conversation Area / Clean Empty State */}
         <main
           ref={scrollContainerRef}
           onScroll={handleMainScroll}
@@ -1878,23 +2100,42 @@ export function ConanChatWorkspace({
               }
             }
           }}
-          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 sm:px-6"
+          className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 sm:px-5"
         >
-          <div className="mx-auto flex w-full max-w-3xl flex-col">
-            {messages.length === 0 && !isStreaming ? (
-              <div className="my-auto flex flex-col items-center py-8 text-center sm:py-14">
-                <ConanLogoMark className="mb-5 h-14 w-14 rounded-2xl shadow-[0_0_28px_rgba(124,107,242,0.25)]" />
-
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-4xl">
-                  How can I help you today?
+          <div
+            className={`mx-auto flex w-full max-w-3xl min-w-0 flex-col ${
+              isEmptyHome ? 'min-h-full justify-center py-6' : 'pt-4 pb-6'
+            }`}
+          >
+            {messagesLoading ? (
+              <div className="space-y-6 py-4" aria-label="Loading conversation">
+                <div className="ml-auto h-12 w-2/3 animate-pulse rounded-2xl bg-slate-900/6 dark:bg-white/[0.06]" />
+                <div className="flex items-start gap-3.5">
+                  <div className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-slate-900/8 dark:bg-white/[0.07]" />
+                  <div className="flex-1 space-y-2.5 pt-1">
+                    <div className="h-3.5 w-5/6 animate-pulse rounded bg-slate-900/6 dark:bg-white/[0.06]" />
+                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-slate-900/6 dark:bg-white/[0.05]" />
+                    <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-900/6 dark:bg-white/[0.04]" />
+                  </div>
+                </div>
+              </div>
+            ) : isEmptyHome ? (
+              <div className="flex flex-col items-center py-2 text-center">
+                <ConanLogoMark className="mb-4 h-10 w-10" />
+                <h1
+                  className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white"
+                  style={{ textWrap: 'balance' }}
+                >
+                  What can I help you with?
                 </h1>
-                <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">
+                <p className="mt-2 max-w-md text-xs text-slate-600 sm:text-sm dark:text-slate-400">
                   {isGuest
-                    ? `Free Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images left.`
-                    : 'Type any question below, tap Speak to talk, or add a photo.'}
+                    ? `Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images remaining`
+                    : 'Ask a question, upload notes, or start a new study session.'}
                 </p>
 
-                <div className="mt-8 grid w-full grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2">
+                {/* Clean Suggested Prompt Cards */}
+                <div className="mt-6 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
                   {WELCOME_SUGGESTIONS.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -1902,14 +2143,19 @@ export function ConanChatWorkspace({
                         key={item.title}
                         type="button"
                         onClick={() => composerRef.current?.setTextAndFocus(item.prompt)}
-                        className={`flex min-h-[76px] items-center gap-3.5 rounded-2xl border border-white/10 p-4 text-left transition-colors hover:border-indigo-300/40 hover:bg-white/[0.06] ${themeClasses.surface}`}
+                        className="flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-900/10 bg-white px-3.5 py-3 text-left transition-colors hover:border-blue-500/45 dark:border-white/8 dark:bg-[#12151c] dark:hover:border-blue-400/40"
                       >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-indigo-300">
-                          <Icon className="h-5 w-5" aria-hidden="true" />
-                        </span>
+                        <Icon
+                          className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                          aria-hidden="true"
+                        />
                         <div className="min-w-0">
-                          <p className="text-[15px] font-medium text-white">{item.title}</p>
-                          <p className="mt-0.5 text-xs text-slate-400">{item.subtitle}</p>
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                            {item.subtitle}
+                          </p>
                         </div>
                       </button>
                     );
@@ -1917,7 +2163,7 @@ export function ConanChatWorkspace({
                 </div>
               </div>
             ) : (
-              <div className="space-y-6 pb-4">
+              <div className="space-y-6 pb-2">
                 {messages.map((msg, idx) => {
                   if (msg.id === regeneratingMsgId) {
                     return null;
@@ -1936,29 +2182,29 @@ export function ConanChatWorkspace({
                       key={msg.id}
                       message={msg}
                       isLastAssistant={isLastAssistant}
+                      isStreaming={isStreaming}
                       localImagePreviewUrl={localPreview}
                       onRegenerate={handleRegenerate}
+                      onEditUserMessage={handleEditUserMessage}
                       onPreviewImage={handlePreviewImage}
                       onCreateVisualNotes={handleOpenVisualNotesFromMessage}
+                      onCopied={() => pushToast('Copied to clipboard', 'success')}
                     />
                   );
                 })}
 
                 {isStreaming && (
                   <div className="flex items-start gap-3.5">
-                    <ConanLogoMark
-                      framed={false}
-                      className="mt-1 h-8 w-8 rounded-full border border-indigo-300/40 shadow-[0_0_16px_rgba(124,107,242,0.25)]"
-                    />
+                    <ConanLogoMark className="mt-0.5 h-8 w-8 shrink-0" />
                     <div className="min-w-0 flex-1">
                       {streamingContent ? (
                         <ConanMarkdownRenderer content={streamingContent} />
                       ) : (
-                        <div className="flex items-center gap-2 py-2 text-xs text-slate-400">
-                          <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-300" />
-                          <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-300 [animation-delay:120ms]" />
-                          <span className="h-2 w-2 animate-bounce rounded-full bg-indigo-300 [animation-delay:240ms]" />
-                          <span className="ml-1">CONAN AI is thinking...</span>
+                        <div className="flex items-center gap-2 py-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600 dark:bg-blue-400" />
+                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600 [animation-delay:120ms] dark:bg-blue-400" />
+                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600 [animation-delay:240ms] dark:bg-blue-400" />
+                          <span className="ml-1">Thinking…</span>
                         </div>
                       )}
                     </div>
@@ -1968,7 +2214,7 @@ export function ConanChatWorkspace({
                 {chatError && (
                   <div
                     role="alert"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-100"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:bg-rose-500/10 dark:text-rose-100"
                   >
                     <span>{chatError}</span>
                     {messages.length > 0 && messages[messages.length - 1]?.role === 'user' && (
@@ -1986,7 +2232,7 @@ export function ConanChatWorkspace({
                             currentAttachment: lastFailedAttachmentRef.current,
                           });
                         }}
-                        className="rounded-lg border border-rose-300/40 bg-rose-400/15 px-3 py-1.5 font-semibold text-white hover:bg-rose-400/25"
+                        className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-500"
                       >
                         Retry
                       </button>
@@ -1998,26 +2244,25 @@ export function ConanChatWorkspace({
           </div>
         </main>
 
-        {/* Floating Jump-to-Latest Button (only appears when user scrolls up) */}
-        {showScrollToBottom && (
-          <div className="pointer-events-none absolute right-0 bottom-28 left-0 z-20 flex justify-center">
+        {/* Jump-to-Latest anchored cleanly above the composer */}
+        {showScrollToBottom && !isEmptyHome && (
+          <div className="pointer-events-none relative z-20 flex h-0 justify-center">
             <button
               type="button"
               onClick={() => scrollToBottom('smooth')}
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#0e1322]/95 px-3.5 py-1.5 text-xs font-medium text-slate-100 shadow-lg transition-colors hover:border-indigo-400/50 hover:text-white"
+              className="pointer-events-auto inline-flex h-8 -translate-y-10 items-center gap-1.5 rounded-full border border-slate-900/12 bg-white px-3 text-xs font-medium text-slate-800 shadow-md transition-colors hover:border-blue-500/45 dark:border-white/15 dark:bg-[#141822] dark:text-slate-100"
             >
-              <ArrowDown className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-              <span>Jump to latest</span>
+              <ArrowDown className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>Latest</span>
             </button>
           </div>
         )}
 
-        {/* Isolated Bottom Chat Input Composer (typing never re-renders chat history) */}
+        {/* Single Persistent Bottom Composer */}
         <ChatComposer
           ref={composerRef}
           selectedClass={profile.selectedClass}
           board={profile.board}
-          surfaceClass={themeClasses.surface}
           isStreaming={isStreaming}
           isGuest={isGuest}
           onSend={handleSend}
@@ -2101,6 +2346,11 @@ export function ConanChatWorkspace({
             badgeTier={badgeTier}
             models={models}
             activePlanLabel={activePlanMeta.name}
+            uiThemeMode={themeMode}
+            onChangeUiThemeMode={(next) => {
+              setThemeMode(next);
+              pushToast(`Switched to ${next === 'dark' ? 'Dark' : 'Light'} mode`, 'info');
+            }}
             onOpenBilling={() => setBillingModalOpen(true)}
             onOpenCustomizeProfile={() => {
               setStudentHubInitialTab('customize');
@@ -2155,8 +2405,21 @@ export function ConanChatWorkspace({
               }
             }}
           />
+
+          {/* CONAN MEMORY Persistent Context Manager */}
+          <ConanMemoryModal
+            open={memoryModalOpen}
+            uid={user.uid}
+            memories={memories}
+            memoryEnabled={memoryEnabled}
+            onToggleMemoryEnabled={handleToggleMemoryEnabled}
+            onClose={() => setMemoryModalOpen(false)}
+          />
         </>
       )}
+
+      {/* Global Accessible Toast Notifications */}
+      <ConanToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

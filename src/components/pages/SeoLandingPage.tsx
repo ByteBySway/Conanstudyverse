@@ -122,6 +122,12 @@ export function SeoLandingPage({
             slug === 'ai-tutor-for-students') && (
             <a
               href="/learn"
+              onClick={(e) => {
+                e.preventDefault();
+                window.history.pushState(null, '', '/learn');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+                window.scrollTo({ top: 0, behavior: 'auto' });
+              }}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2.5 text-sm font-medium text-indigo-200 transition-colors hover:border-indigo-300/50 hover:text-white"
             >
               <span>Open PDF Tutor Display Mode</span>

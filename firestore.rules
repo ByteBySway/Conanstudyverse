@@ -931,6 +931,28 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidConanMemory(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'category', 'content', 'pinned', 'enabled',
+          'source', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'category', 'content', 'pinned', 'enabled',
+          'source', 'createdAtIso', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.category in ['preference', 'goal', 'project', 'fact', 'style']
+        && data.content is string && data.content.size() >= 3 && data.content.size() <= 300
+        && data.pinned is bool
+        && data.enabled is bool
+        && data.source in ['manual', 'profile']
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 10 && data.updatedAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidConanNeuroLesson(data) {
       return data.keys().hasAll([
           'id', 'userId', 'title', 'subtitle', 'mode', 'transcriptPreview', 'lessonJson',
@@ -3012,6 +3034,34 @@ service cloud.firestore {
         ]);
 
       allow delete: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+    }
+
+    // --- CONAN CORE 1.0: OWNER-SCOPED PERSISTENT MEMORY ---
+    match /conan_memories/{memoryId} {
+      allow get: if isSignedIn() && isValidId(memoryId) && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn()
+        && isValidId(memoryId)
+        && isValidConanMemory(incoming())
+        && incoming().id == memoryId
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(memoryId)
+        && isValidConanMemory(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'content', 'pinned', 'enabled', 'updatedAtIso', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(memoryId) && existing().userId == request.auth.uid;
     }
   }
 }

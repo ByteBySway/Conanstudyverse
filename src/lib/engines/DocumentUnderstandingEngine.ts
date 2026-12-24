@@ -25,8 +25,7 @@ const MAX_CHAT_PDF_CHARS = 18_000;
 const MAX_CHAT_PDF_PAGES = 25;
 
 /**
- * Shared DocumentUnderstandingEngine powering both CONAN AI (chat PDF/image/text uploads)
- * and CONAN NEURO (interactive PDF region explanation).
+ * Shared DocumentUnderstandingEngine powering CONAN AI chat PDF/image/text uploads.
  */
 export async function extractTextFromPdfFile(file: File): Promise<PdfExtractionSummary> {
   if (file.size > MAX_PDF_FILE_BYTES) {

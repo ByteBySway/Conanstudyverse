@@ -48,6 +48,43 @@ export interface ConanConversation {
   updatedAtIso: string;
 }
 
+export type ConanCoreMode = 'auto' | 'reason' | 'research' | 'vision';
+
+export type ConanResponseDepth = 'concise' | 'balanced' | 'deep';
+
+export interface ConanSourceCitation {
+  title: string;
+  url: string;
+}
+
+export interface ConanIntelligenceMeta {
+  intent: string;
+  mode: ConanCoreMode;
+  depth: ConanResponseDepth;
+  language: 'english' | 'hindi' | 'hinglish';
+  capabilitiesUsed: string[];
+  memoryUsedCount: number;
+  reasoningTier?: string;
+  sourceCount: number;
+  researchFallback?: boolean;
+}
+
+export type ConanMemoryCategory = 'preference' | 'goal' | 'project' | 'fact' | 'style';
+
+export type ConanMemorySource = 'manual' | 'profile';
+
+export interface ConanMemoryItem {
+  id: string;
+  userId: string;
+  category: ConanMemoryCategory;
+  content: string;
+  pinned: boolean;
+  enabled: boolean;
+  source: ConanMemorySource;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
 export interface ConanMessage {
   id: string;
   conversationId: string;
@@ -57,6 +94,8 @@ export interface ConanMessage {
   model: string;
   attachmentName: string;
   createdAtIso: string;
+  sources?: ConanSourceCitation[];
+  intelligence?: ConanIntelligenceMeta;
 }
 
 export interface ConanAttachment {

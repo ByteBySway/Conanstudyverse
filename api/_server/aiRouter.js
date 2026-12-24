@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { calculateGeminiRequestCost, MODEL_RATE_CARD } from './pricingAndModels.js';
 import { estimateTokens } from './contextOptimizer.js';
+import { extractGroundedSources, shouldRunResearch } from './conanCore/index.js';
 
 let cachedGenAiModule = undefined;
 let genAiLoadPromise = null;
@@ -259,10 +260,8 @@ export function classifyTask(prompt) {
   return classifyTaskAndComplexity(prompt).taskCategory;
 }
 
-export function needsWebSearch(prompt) {
-  return /\b(latest|recent|current|currently|today|yesterday|news|2025|2026|live|score|weather|price|update|updates|announced|who is the prime minister|who is the president)\b/i.test(
-    String(prompt || ''),
-  );
+export function needsWebSearch(prompt, coreMode = 'auto') {
+  return shouldRunResearch(prompt, coreMode);
 }
 
 function coerceThinkingTierForModel(modelId, desired) {
@@ -307,22 +306,30 @@ export function resolveRoutingPlan(params) {
     hasAttachment: params.hasAttachment,
     turnsCount: params.turnsCount,
   });
-  const enableSearch = needsWebSearch(params.prompt);
+  const coreMode =
+    params.coreMode === 'reason' ||
+    params.coreMode === 'research' ||
+    params.coreMode === 'vision'
+      ? params.coreMode
+      : 'auto';
+  const enableSearch = needsWebSearch(params.prompt, coreMode);
   const lowerPrompt = String(params.prompt || '').toLowerCase();
   const requiresDeepProof =
-    complexity === 'high' &&
-    /\b(jee|neet|olympiad|derive|derivation|prove|proof|prove that|show that|first principles|integration|differential equation|kirchhoff|biot[\s-]*savart|lensmaker|nernst)\b/.test(
-      lowerPrompt,
-    );
+    coreMode === 'reason' ||
+    (complexity === 'high' &&
+      /\b(jee|neet|olympiad|derive|derivation|prove|proof|prove that|show that|first principles|integration|differential equation|kirchhoff|biot[\s-]*savart|lensmaker|nernst)\b/.test(
+        lowerPrompt,
+      ));
 
   let targetModel;
   if (requestedMode === 'gemini-3.1-flash-lite' || requestedMode === 'gemini-4-hydrogen') {
     targetModel = requestedMode;
   } else {
-    if (params.hasAttachment) {
+    if (params.hasAttachment || coreMode === 'reason') {
       targetModel = 'gemini-4-hydrogen';
     } else if (
       complexity === 'low' &&
+      coreMode !== 'research' &&
       (taskCategory === 'SIMPLE_QUESTION' ||
         taskCategory === 'GENERAL_CONVERSATION' ||
         taskCategory === 'WRITING_AND_LANGUAGE' ||
@@ -332,6 +339,7 @@ export function resolveRoutingPlan(params) {
       targetModel = 'gemini-3.1-flash-lite';
     } else if (
       params.preferEconomy &&
+      coreMode !== 'research' &&
       complexity !== 'high' &&
       taskCategory !== 'MATH_PROBLEM' &&
       taskCategory !== 'CODING_ASSISTANCE'
@@ -345,11 +353,11 @@ export function resolveRoutingPlan(params) {
   // Latency-tuned thinking tiers: keep first-token time crisp while preserving rigor on proofs/derivations
   let desiredThinking = 'LOW';
   if (targetModel === 'gemini-3.1-flash-lite') {
-    desiredThinking = complexity === 'high' ? 'LOW' : 'MINIMAL';
+    desiredThinking = complexity === 'high' || coreMode === 'reason' ? 'LOW' : 'MINIMAL';
   } else {
     desiredThinking = requiresDeepProof
       ? 'HIGH'
-      : complexity === 'high'
+      : complexity === 'high' || coreMode === 'research'
         ? 'MEDIUM'
         : 'LOW';
   }
@@ -461,6 +469,8 @@ export class GeminiProviderAdapter {
     let cachedInputTokens = 0;
     let candidatesTokens = 0;
     let thoughtsTokens = 0;
+    const seenSourceUrls = new Set();
+    const sources = [];
 
     try {
       try {
@@ -490,6 +500,12 @@ export class GeminiProviderAdapter {
             const candidate = chunk.candidates?.[0];
             if (candidate?.finishReason) {
               finishReason = String(candidate.finishReason);
+            }
+            if (candidate?.groundingMetadata) {
+              const extracted = extractGroundedSources(candidate.groundingMetadata, seenSourceUrls);
+              for (const s of extracted) {
+                if (sources.length < 10) sources.push(s);
+              }
             }
 
             if (chunk.usageMetadata) {
@@ -578,6 +594,12 @@ export class GeminiProviderAdapter {
             const candidate = parsed.candidates?.[0];
             if (candidate?.finishReason) {
               finishReason = String(candidate.finishReason);
+            }
+            if (candidate?.groundingMetadata) {
+              const extracted = extractGroundedSources(candidate.groundingMetadata, seenSourceUrls);
+              for (const s of extracted) {
+                if (sources.length < 10) sources.push(s);
+              }
             }
 
             if (parsed.usageMetadata) {
@@ -668,6 +690,8 @@ export class GeminiProviderAdapter {
         cachedInputTokens,
         candidatesTokens,
         thoughtsTokens,
+        sources,
+        searchFallback: false,
       };
     } finally {
       clearTimeout(overallTimer);
@@ -763,7 +787,11 @@ export class GeminiProviderAdapter {
               },
             });
             clearModelCooldown(candidateModel);
-            return withoutToolResult;
+            return {
+              ...withoutToolResult,
+              sources: [],
+              searchFallback: useTools,
+            };
           } catch (toolRetryErr) {
             lastError = toolRetryErr;
           }
@@ -890,6 +918,8 @@ export class MultiModelRouter {
           finishReason: streamRes.finishReason,
           usage,
           latencyMs,
+          sources: Array.isArray(streamRes.sources) ? streamRes.sources : [],
+          searchFallback: Boolean(streamRes.searchFallback),
         };
       } catch (err) {
         lastError = err;

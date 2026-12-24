@@ -33,13 +33,13 @@ export function ConanNavbar({
   };
 
   const navLinkClasses = (isActive: boolean) =>
-    `min-h-[44px] inline-flex items-center text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+    `min-h-[44px] inline-flex items-center text-[13px] lg:text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
       isActive ? 'text-white underline underline-offset-8 decoration-indigo-400' : 'text-slate-300 hover:text-white'
     }`;
 
   return (
     <header className="fixed top-0 right-0 left-0 z-40 border-b border-white/8 bg-[#010205]/88 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
           href="/"
@@ -62,22 +62,7 @@ export function ConanNavbar({
         </a>
 
         {/* Zone 2: Clean Single-Line Navigation Links */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
-          <a
-            href="/neuro"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkPage('neuro');
-            }}
-            className={`min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              activeView === 'neuro'
-                ? 'text-cyan-200 underline underline-offset-8 decoration-cyan-400'
-                : 'text-cyan-300 hover:text-white'
-            }`}
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" />
-            <span>NEURO</span>
-          </a>
+        <nav aria-label="Primary navigation" className="hidden items-center gap-4 md:flex lg:gap-7">
           <a
             href="/learn"
             onClick={(e) => {
@@ -90,7 +75,7 @@ export function ConanNavbar({
                 window.dispatchEvent(new PopStateEvent('popstate'));
               }
             }}
-            className="min-h-[44px] inline-flex items-center text-sm font-medium text-blue-300 transition-colors hover:text-white whitespace-nowrap shrink-0"
+            className="min-h-[44px] inline-flex items-center text-[13px] font-medium text-blue-300 transition-colors hover:text-white whitespace-nowrap shrink-0 lg:text-sm"
           >
             Tutor Display Mode
           </a>
@@ -165,16 +150,6 @@ export function ConanNavbar({
           className="border-t border-white/10 bg-[#010205]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
-            <a
-              href="/neuro"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLinkPage('neuro');
-              }}
-              className="rounded-lg px-3 py-2.5 font-medium text-cyan-300 hover:bg-white/[0.06] hover:text-white"
-            >
-              CONAN NEURO
-            </a>
             <a
               href="/learn"
               onClick={(e) => {

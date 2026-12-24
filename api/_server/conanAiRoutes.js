@@ -32,6 +32,12 @@ import {
 import { retrieveCurriculumContext } from './curriculumKnowledgeBase.js';
 import { generateVisualNotesSheet } from './visualNotesService.js';
 import { refineVoiceWording } from './voiceRefinerService.js';
+import {
+  getCoreCapabilitiesManifest,
+  normalizeCoreMode,
+  normalizeResponseDepth,
+  orchestrateCoreTurn,
+} from './conanCore/index.js';
 
 const ADMIN_OWNER_EMAIL = 'mallickhimanshusekhar1@gmail.com';
 
@@ -203,6 +209,9 @@ function buildStudentSystemInstruction(
       'Respond fluently in the student’s language (English, Hindi, or Hinglish). Skip filler greetings and give a crisp, NCERT-accurate, easy-to-scan answer.',
       'Use `$...$` for inline math and `$$...$$` for display math. Verify facts, formulas, and SI units carefully.',
     ];
+    if (options.coreDirective) {
+      fast.push('', options.coreDirective);
+    }
     if (rollingSummary) {
       fast.push('', 'CONVERSATION MEMORY CONTEXT', rollingSummary);
     }
@@ -256,6 +265,10 @@ function buildStudentSystemInstruction(
     '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Conan Plus ₹49/28 Days, 3-Month, and Pro Annual plans) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
     '- When a student asks to make notes on an image, revision poster, or mind-map image, provide clean, structured exam notes immediately AND invite them to click the "Notes Image" button in the top bar (or "Make Notes Image" under your reply) to download the HD visual notes PNG.',
   ];
+
+  if (options.coreDirective) {
+    base.push('', options.coreDirective);
+  }
 
   if (curriculumGroundingText) {
     base.push('', curriculumGroundingText);
@@ -332,6 +345,14 @@ export function createConanAiRouter() {
       defaultModel,
       models: PUBLIC_SELECTABLE_MODELS,
       activeProvider: DEFAULT_CONFIG.activeProvider,
+    });
+  });
+
+  router.get('/conan/core/capabilities', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...getCoreCapabilitiesManifest({ isConfigured: globalRouter.isConfigured() }),
     });
   });
 
@@ -487,6 +508,12 @@ export function createConanAiRouter() {
               data: att.data,
             };
           }
+        } else {
+          res.status(400).json({
+            ok: false,
+            error: 'Invalid attachment format. Please attach a valid PNG/JPEG/WebP image or PDF/text file.',
+          });
+          return;
         }
       }
 
@@ -494,6 +521,9 @@ export function createConanAiRouter() {
       const latestPrompt = validMessages[validMessages.length - 1].content;
       const hasAttachment = Boolean(validatedAttachment);
       const isRegenerate = body.regenerate === true;
+      const requestedCoreMode = isGuest ? 'auto' : normalizeCoreMode(body.mode);
+      const requestedDepth = normalizeResponseDepth(body.depth);
+      const voiceMode = body.voiceMode === true;
 
       const lockResult = duplicateGuard.acquire(
         userId,
@@ -544,6 +574,7 @@ export function createConanAiRouter() {
           routingPlan = resolveRoutingPlan({
             prompt: latestPrompt,
             requestedModel: 'gemini-3.1-flash-lite',
+            coreMode: 'auto',
             hasAttachment: false,
             turnsCount: validMessages.length,
             preferEconomy: true,
@@ -556,6 +587,7 @@ export function createConanAiRouter() {
           const initialRoutingPlan = resolveRoutingPlan({
             prompt: latestPrompt,
             requestedModel: chosenModel,
+            coreMode: requestedCoreMode,
             hasAttachment,
             turnsCount: validMessages.length,
             preferEconomy: entitlement.planId === 'free',
@@ -588,6 +620,7 @@ export function createConanAiRouter() {
             ? resolveRoutingPlan({
                 prompt: latestPrompt,
                 requestedModel: effectiveRequestedModel,
+                coreMode: requestedCoreMode,
                 hasAttachment,
                 turnsCount: validMessages.length,
                 preferEconomy: entitlement.planId === 'free',
@@ -597,6 +630,21 @@ export function createConanAiRouter() {
           maxContextTurns = entitlement.plan.maxContextTurns;
           maxHistoryTokenBudget = entitlement.plan.maxHistoryTokenBudget;
         }
+
+        const corePlan = orchestrateCoreTurn({
+          prompt: latestPrompt,
+          mode: requestedCoreMode,
+          depth: requestedDepth,
+          hasAttachment,
+          attachmentKind: validatedAttachment?.kind || null,
+          attachmentMime: validatedAttachment?.mimeType || '',
+          taskCategory: routingPlan.taskCategory,
+          complexity: routingPlan.complexity,
+          voiceMode,
+          isGuest,
+          memories: body.memories,
+          priorContext: body.priorContext,
+        });
 
         const optimizedContext = optimizeConversationContext(validMessages, {
           maxContextTurns,
@@ -610,12 +658,16 @@ export function createConanAiRouter() {
             ? normalizedTurns
             : [{ role: 'user', content: latestPrompt }];
 
-        const cacheEligible = responseCache.isCacheEligible({
-          turnsCount: validMessages.length,
-          hasAttachment,
-          needsWebSearch: routingPlan.enableSearch,
-          prompt: latestPrompt,
-        });
+        const cacheEligible =
+          !corePlan.useMemory &&
+          requestedCoreMode === 'auto' &&
+          !voiceMode &&
+          responseCache.isCacheEligible({
+            turnsCount: validMessages.length,
+            hasAttachment,
+            needsWebSearch: routingPlan.enableSearch || corePlan.useResearch,
+            prompt: latestPrompt,
+          });
 
         const cacheKey = cacheEligible
           ? responseCache.buildKey({
@@ -773,12 +825,14 @@ export function createConanAiRouter() {
         let emittedAnyDelta = false;
         try {
           const useFastPrompt =
-            isGuest ||
-            (routingPlan.complexity === 'low' &&
-              !hasAttachment &&
-              (routingPlan.taskCategory === 'SIMPLE_QUESTION' ||
-                routingPlan.taskCategory === 'GENERAL_CONVERSATION' ||
-                routingPlan.taskCategory === 'WRITING_AND_LANGUAGE'));
+            (isGuest ||
+              (routingPlan.complexity === 'low' &&
+                !hasAttachment &&
+                !corePlan.useReason &&
+                !corePlan.useResearch &&
+                (routingPlan.taskCategory === 'SIMPLE_QUESTION' ||
+                  routingPlan.taskCategory === 'GENERAL_CONVERSATION' ||
+                  routingPlan.taskCategory === 'WRITING_AND_LANGUAGE')));
 
           const routingResult = await globalRouter.routeAndGenerate({
             requestId,
@@ -798,7 +852,7 @@ export function createConanAiRouter() {
               board,
               optimizedContext.summaryPrefix,
               curriculumGrounding.text,
-              { fastMode: useFastPrompt },
+              { fastMode: useFastPrompt, coreDirective: corePlan.directiveText },
             ),
             signal: upstreamAbort.signal,
             onDelta: (delta) => {
@@ -817,6 +871,9 @@ export function createConanAiRouter() {
           }
 
           if (!clientClosed && !res.writableEnded) {
+            const verifiedSources = Array.isArray(routingResult.sources)
+              ? routingResult.sources
+              : [];
             sendEvent({
               done: true,
               requestId: routingResult.requestId,
@@ -829,6 +886,18 @@ export function createConanAiRouter() {
               dailyTurnsUsed: quotaStatus.dailyTurnsUsed,
               dailyTurnLimit: quotaStatus.dailyTurnLimit,
               dailyTurnsRemaining: quotaStatus.dailyTurnsRemaining,
+              sources: verifiedSources,
+              intelligence: {
+                intent: corePlan.intent,
+                mode: corePlan.requestedMode,
+                depth: corePlan.effectiveDepth,
+                language: corePlan.language,
+                capabilitiesUsed: corePlan.capabilitiesUsed,
+                memoryUsedCount: corePlan.memoryUsedCount,
+                reasoningTier: routingResult.thinkingTier,
+                sourceCount: verifiedSources.length,
+                researchFallback: Boolean(routingResult.searchFallback),
+              },
               usage: {
                 promptTokens: routingResult.usage.promptTokens,
                 cachedInputTokens: routingResult.usage.cachedInputTokens,

@@ -13,7 +13,6 @@ import {
 import {
   ArrowUp,
   FileText,
-  ImagePlus,
   Loader2,
   Maximize2,
   Mic,
@@ -46,7 +45,6 @@ export interface ChatComposerHandle {
 interface ChatComposerProps {
   selectedClass: string;
   board?: string;
-  surfaceClass: string;
   isStreaming: boolean;
   isGuest?: boolean;
   onSend: (text: string, attachment: ConanAttachment | null) => Promise<void> | void;
@@ -59,7 +57,6 @@ export const ChatComposer = memo(
     {
       selectedClass,
       board = 'CBSE',
-      surfaceClass,
       isStreaming,
       isGuest = false,
       onSend,
@@ -75,7 +72,6 @@ export const ChatComposer = memo(
     const [isAnalyzingVoice, setIsAnalyzingVoice] = useState(false);
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const photoInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const resizeRafRef = useRef<number | null>(null);
 
@@ -103,7 +99,7 @@ export const ChatComposer = memo(
         const el = textareaRef.current;
         if (!el) return;
         el.style.height = 'auto';
-        el.style.height = `${Math.min(el.scrollHeight, 176)}px`;
+        el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
       });
     }, []);
 
@@ -314,7 +310,7 @@ export const ChatComposer = memo(
     const showVoiceBubble = isListening || isAnalyzingVoice;
 
     return (
-      <div className="shrink-0 px-3 pt-2 pb-4 sm:px-6 sm:pb-6">
+      <div className="w-full shrink-0 border-t border-slate-900/6 bg-[#f6f7f9] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 dark:border-white/[0.06] dark:bg-[#090a0d]">
         {showVoiceBubble && (
           <ConanVoiceBubble
             phase={isAnalyzingVoice ? 'analyzing' : 'listening'}
@@ -328,13 +324,13 @@ export const ChatComposer = memo(
           />
         )}
 
-        <div className="mx-auto max-w-3xl">
+        <div className="mx-auto w-full max-w-3xl">
           {activeError && (
             <div
               role="alert"
-              className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+              className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-500/10 dark:text-rose-200"
             >
-              <span>{activeError}</span>
+              <span className="min-w-0 break-words">{activeError}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -342,7 +338,7 @@ export const ChatComposer = memo(
                   clearVoiceError();
                 }}
                 aria-label="Dismiss message"
-                className="rounded p-0.5 text-rose-200 hover:bg-white/10"
+                className="shrink-0 rounded p-0.5 text-rose-700 hover:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-white/10"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -350,19 +346,19 @@ export const ChatComposer = memo(
           )}
 
           {isProcessingFile && (
-            <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3.5 py-2 text-xs text-indigo-100">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-300" aria-hidden="true" />
-              <span>Reading & optimizing your file for fast AI analysis…</span>
+            <div className="mb-2 inline-flex items-center gap-2 rounded-xl border border-blue-500/25 bg-blue-50 px-3 py-1.5 text-xs text-blue-900 dark:bg-blue-500/10 dark:text-blue-100">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>Preparing file…</span>
             </div>
           )}
 
           {attachment && !isProcessingFile && (
-            <div className="mb-2.5 inline-flex max-w-full items-center gap-3 rounded-2xl border border-indigo-300/30 bg-indigo-500/10 p-2 pr-3 text-xs text-indigo-100">
+            <div className="mb-2 inline-flex max-w-full items-center gap-2.5 rounded-xl border border-slate-900/12 bg-white p-1.5 pr-2.5 text-xs text-slate-800 dark:border-white/12 dark:bg-[#14171f] dark:text-slate-100">
               {attachment.kind === 'image' && attachment.previewUrl ? (
                 <button
                   type="button"
                   onClick={() => onPreviewImage(attachment.previewUrl!, attachment.name)}
-                  className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/50 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  className="group relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-900/10 bg-black/10 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-white/15 dark:bg-black/50"
                   aria-label={`Preview ${attachment.name}`}
                 >
                   <img
@@ -370,32 +366,29 @@ export const ChatComposer = memo(
                     alt={attachment.name}
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    className="h-full w-full object-cover"
                   />
                   <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
-                    <Maximize2 className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+                    <Maximize2 className="h-3 w-3 text-white" aria-hidden="true" />
                   </span>
                 </button>
               ) : (
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06]">
-                  <FileText className="h-5 w-5 text-indigo-300" aria-hidden="true" />
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-900/10 bg-slate-100 dark:border-white/12 dark:bg-white/[0.06]">
+                  <FileText className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                 </div>
               )}
 
               <div className="min-w-0">
-                <p className="max-w-[200px] truncate font-medium text-white sm:max-w-[300px]">
+                <p className="max-w-[180px] truncate font-medium text-slate-900 sm:max-w-[280px] dark:text-white">
                   {attachment.name}
                 </p>
-                <p className="mt-0.5 text-[11px] text-indigo-200/80">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   {attachment.kind === 'image'
-                    ? 'Photo ready'
+                    ? 'Photo'
                     : attachment.mimeType === 'application/pdf'
-                      ? 'PDF text extracted & ready'
-                      : 'Study notes ready'}
+                      ? 'PDF'
+                      : 'Document'}
                   {attachment.sizeBytes ? ` · ${formatFileSize(attachment.sizeBytes)}` : ''}
-                  {attachment.width && attachment.height
-                    ? ` · ${attachment.width}×${attachment.height}`
-                    : ''}
                 </p>
               </div>
 
@@ -403,25 +396,15 @@ export const ChatComposer = memo(
                 type="button"
                 onClick={() => setAttachment(null)}
                 aria-label="Remove attachment"
-                className="ml-1 rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-900/6 hover:text-slate-900 dark:hover:bg-white/10 dark:hover:text-white"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          <div
-            className={`rounded-3xl border border-white/15 px-3.5 pt-3 pb-2.5 shadow-[0_10px_32px_rgba(0,0,0,0.4)] transition-colors focus-within:border-indigo-400/60 sm:px-4 ${surfaceClass}`}
-          >
-            {/* Dedicated Photo / Camera picker */}
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFileInputChange}
-              className="hidden"
-            />
-            {/* General Study Notes / File picker */}
+          {/* Single-row minimal composer with Attach, Voice & Send inside */}
+          <div className="flex items-end gap-1.5 rounded-2xl border border-slate-900/14 bg-white p-1.5 transition-colors focus-within:border-blue-500/60 dark:border-white/12 dark:bg-[#12151c] dark:focus-within:border-blue-400/55">
             <input
               ref={fileInputRef}
               type="file"
@@ -429,6 +412,25 @@ export const ChatComposer = memo(
               onChange={handleFileInputChange}
               className="hidden"
             />
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isGuest) {
+                  setAttachmentError(
+                    'File and photo uploads need a free account. Sign in free to attach files.',
+                  );
+                  return;
+                }
+                fileInputRef.current?.click();
+              }}
+              disabled={isStreaming || isProcessingFile || showVoiceBubble}
+              aria-label="Attach photo, PDF, or file"
+              title={isGuest ? 'Sign in free to attach files' : 'Attach photo, PDF, or notes'}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-900/6 hover:text-slate-950 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
+            >
+              <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
 
             <textarea
               ref={textareaRef}
@@ -440,117 +442,56 @@ export const ChatComposer = memo(
               onPaste={handlePaste}
               placeholder={
                 attachment?.kind === 'image'
-                  ? 'Ask about this photo, or tap Send to solve...'
+                  ? 'Ask about this image…'
                   : attachment?.mimeType === 'application/pdf'
-                    ? 'Ask to summarize, explain, or quiz from this PDF...'
-                    : 'Ask anything...'
+                    ? 'Ask about this PDF…'
+                    : 'Message CONAN…'
               }
-              aria-label="Ask CONAN AI anything"
-              className="max-h-44 min-h-[40px] w-full resize-none bg-transparent px-1 py-1 text-base leading-relaxed text-white placeholder:text-slate-400 focus:outline-none sm:text-[15px]"
+              aria-label="Message CONAN AI"
+              className="max-h-36 min-h-[40px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 px-1 text-base leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-slate-100 dark:placeholder:text-slate-500"
             />
 
-            <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/8 pt-2">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isGuest) {
-                      setAttachmentError(
-                        'Photo uploads need a free account. Sign in free to upload photos.',
-                      );
-                      return;
-                    }
-                    photoInputRef.current?.click();
-                  }}
-                  disabled={isStreaming || isProcessingFile || showVoiceBubble}
-                  aria-label="Add photo"
-                  title={isGuest ? 'Sign in free to add photos' : 'Add a photo from camera or gallery'}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:text-[13px] ${
-                    isGuest
-                      ? 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
-                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <ImagePlus className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-                  <span>Photo</span>
-                </button>
+            <button
+              type="button"
+              onClick={handleOpenVoiceBubble}
+              disabled={isStreaming || isProcessingFile || showVoiceBubble}
+              aria-label="Voice input"
+              title={
+                !isVoiceSupported
+                  ? 'Voice typing works in Chrome, Edge, or Safari'
+                  : 'Speak your question'
+              }
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-900/6 hover:text-slate-950 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
+            >
+              <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isGuest) {
-                      setAttachmentError(
-                        'File uploads need a free account. Sign in free to attach files.',
-                      );
-                      return;
-                    }
-                    fileInputRef.current?.click();
-                  }}
-                  disabled={isStreaming || isProcessingFile || showVoiceBubble}
-                  aria-label="Add PDF or file"
-                  title={isGuest ? 'Sign in free to attach PDFs or files' : 'Attach PDF or notes file (PDF, TXT, MD, CSV, JSON)'}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:px-3 sm:text-[13px] ${
-                    isGuest
-                      ? 'text-slate-500 hover:bg-white/5 hover:text-slate-300'
-                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <Paperclip className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  <span>PDF / File</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenVoiceBubble}
-                  disabled={isStreaming || isProcessingFile || showVoiceBubble}
-                  aria-label="Speak your question"
-                  title={
-                    !isVoiceSupported
-                      ? 'Voice typing works in Chrome, Edge, or Safari'
-                      : 'Tap and speak your question out loud'
-                  }
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 sm:text-[13px] ${
-                    isVoiceSupported
-                      ? 'border-white/12 bg-white/[0.04] text-slate-100 hover:border-indigo-400/45 hover:bg-indigo-500/15 hover:text-white'
-                      : 'border-white/8 text-slate-500 opacity-60 hover:bg-white/5'
-                  }`}
-                >
-                  <Mic className="h-4 w-4 text-indigo-300" aria-hidden="true" />
-                  <span>Speak</span>
-                </button>
-
-                {isStreaming ? (
-                  <button
-                    type="button"
-                    onClick={onStop}
-                    aria-label="Stop reply"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-slate-200 sm:text-[13px]"
-                  >
-                    <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                    <span>Stop</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={triggerSend}
-                    disabled={!canSend}
-                    aria-label="Send message"
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-4 py-1.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 disabled:bg-white/15 disabled:text-slate-500 sm:text-[13px]"
-                  >
-                    <span>Send</span>
-                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </div>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={onStop}
+                aria-label="Stop response"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={triggerSend}
+                disabled={!canSend}
+                aria-label="Send message"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition-colors hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10 dark:disabled:text-slate-500"
+              >
+                <ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <p className="mt-2 text-center text-xs text-slate-400">
+          <p className="mt-1.5 hidden text-center text-[11px] text-slate-500 sm:block dark:text-slate-500">
             {isGuest
               ? 'Guest Trial: 5 free chats & 3 study images · Sign in free to save your chats.'
-              : 'Press Enter to send, or tap Speak to talk naturally.'}
+              : 'Enter to send · Shift + Enter for new line'}
           </p>
         </div>
       </div>

@@ -1,5 +1,24 @@
-import type { ConanAttachment, ConanModelId, ConanModelOption } from '../types/conan';
+import type {
+  ConanAttachment,
+  ConanCoreMode,
+  ConanIntelligenceMeta,
+  ConanMemoryCategory,
+  ConanModelId,
+  ConanModelOption,
+  ConanResponseDepth,
+  ConanSourceCitation,
+} from '../types/conan';
 import { auth } from './firebaseClient';
+
+function sanitizeClientCitationUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
 
 export const DEFAULT_MODEL_OPTIONS: ConanModelOption[] = [
   {
@@ -66,6 +85,8 @@ export interface ChatStreamDoneResult {
   };
   estimatedCostUsd?: number;
   estimatedCostInr?: number;
+  sources?: ConanSourceCitation[];
+  intelligence?: ConanIntelligenceMeta;
 }
 
 export interface GuestQuotaStatus {
@@ -118,6 +139,11 @@ export async function streamConanChatReply(params: {
   attachment?: ConanAttachment | null;
   regenerate?: boolean;
   isGuest?: boolean;
+  mode?: ConanCoreMode;
+  depth?: ConanResponseDepth;
+  memories?: Array<{ category: ConanMemoryCategory; content: string; pinned: boolean }>;
+  priorContext?: Array<{ title: string; snippet: string }>;
+  voiceMode?: boolean;
   signal?: AbortSignal;
   onDelta: (deltaText: string, accumulated: string) => void;
 }): Promise<ChatStreamDoneResult> {
@@ -145,6 +171,17 @@ export async function streamConanChatReply(params: {
       model: params.isGuest ? 'gemini-3.1-flash-lite' : params.model,
       entitlementToken: params.isGuest ? undefined : params.entitlementToken || undefined,
       regenerate: params.regenerate ? true : undefined,
+      mode: params.isGuest ? 'auto' : params.mode || 'auto',
+      depth: params.depth || 'balanced',
+      voiceMode: params.voiceMode ? true : undefined,
+      memories:
+        !params.isGuest && params.memories && params.memories.length > 0
+          ? params.memories
+          : undefined,
+      priorContext:
+        !params.isGuest && params.priorContext && params.priorContext.length > 0
+          ? params.priorContext
+          : undefined,
       attachment:
         !params.isGuest && params.attachment
           ? {
@@ -219,6 +256,8 @@ export async function streamConanChatReply(params: {
         usage?: ChatStreamDoneResult['usage'];
         estimatedCostUsd?: number;
         estimatedCostInr?: number;
+        sources?: Array<{ title?: unknown; url?: unknown }>;
+        intelligence?: ConanIntelligenceMeta;
       };
       try {
         parsed = JSON.parse(payloadRaw);
@@ -235,6 +274,18 @@ export async function streamConanChatReply(params: {
       }
       if (parsed.done) {
         if (parsed.model) resolvedModel = parsed.model;
+        const verifiedSources: ConanSourceCitation[] = [];
+        if (Array.isArray(parsed.sources)) {
+          for (const rawSrc of parsed.sources) {
+            const safeUrl = sanitizeClientCitationUrl(rawSrc?.url);
+            if (!safeUrl) continue;
+            const title =
+              typeof rawSrc?.title === 'string' && rawSrc.title.trim()
+                ? rawSrc.title.trim().slice(0, 140)
+                : safeUrl;
+            verifiedSources.push({ title, url: safeUrl });
+          }
+        }
         doneMeta = {
           requestId: parsed.requestId,
           task: parsed.task,
@@ -248,6 +299,8 @@ export async function streamConanChatReply(params: {
           usage: parsed.usage,
           estimatedCostUsd: parsed.estimatedCostUsd,
           estimatedCostInr: parsed.estimatedCostInr,
+          sources: verifiedSources,
+          intelligence: parsed.intelligence,
         };
       }
     }

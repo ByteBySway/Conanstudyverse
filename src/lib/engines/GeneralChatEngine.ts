@@ -18,8 +18,7 @@ import {
 } from '../conanFirestore';
 
 /**
- * System 1 — CONAN AI (General Intelligence) modular chat & context engine.
- * Maintains completely isolated conversation history and model routing from CONAN NEURO.
+ * CONAN AI modular chat & context engine.
  */
 export const GeneralChatEngine = {
   defaultModels: DEFAULT_MODEL_OPTIONS,

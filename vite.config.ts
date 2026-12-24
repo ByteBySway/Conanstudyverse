@@ -34,18 +34,17 @@ export default defineConfig(() => {
         includeAssets: [
           'favicon.ico',
           'apple-touch-icon.png',
-          'neuro-icon.svg',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/neuro',
-          name: 'CONAN NEURO — AI Voice & Study Assistant',
-          short_name: 'CONAN NEURO',
+          id: '/',
+          name: 'CONAN AI — Free AI Study Assistant & Tutor',
+          short_name: 'CONAN AI',
           description:
-            'Voice-first Hinglish/Hindi/English AI assistant and interactive visual tutor board by CONAN AI.',
-          start_url: '/neuro',
+            'Free AI study assistant and tutor for Indian students (Classes 6–12 & JEE/NEET) with chat, PDF solving, and NCERT quizzes.',
+          start_url: '/',
           scope: '/',
           display: 'standalone',
           orientation: 'portrait-primary',
@@ -74,21 +73,15 @@ export default defineConfig(() => {
           ],
           shortcuts: [
             {
-              name: 'Neuro Voice',
-              short_name: 'Voice',
-              url: '/neuro?tab=voice',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
-            },
-            {
-              name: 'Live Tutor Board',
-              short_name: 'Board',
-              url: '/neuro?tab=board',
-              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
-            },
-            {
-              name: 'Neuro Chat',
+              name: 'AI Chat',
               short_name: 'Chat',
-              url: '/neuro?tab=chat',
+              url: '/chat',
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+            },
+            {
+              name: 'Tutor Display Mode',
+              short_name: 'Learn',
+              url: '/learn',
               icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
             },
           ],

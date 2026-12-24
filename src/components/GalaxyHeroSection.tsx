@@ -58,14 +58,12 @@ interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
   onGoWithConan: () => void;
   onOpenLearn?: () => void;
-  onOpenNeuro?: () => void;
 }
 
 export function GalaxyHeroSection({
   reducedMotion,
   onGoWithConan,
   onOpenLearn,
-  onOpenNeuro,
 }: GalaxyHeroSectionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -106,7 +104,7 @@ export function GalaxyHeroSection({
         />
 
         {/* Minimal, Clean Hero Copy & Single Prominent CTA */}
-        <div className="pointer-events-none relative z-30 mx-auto flex h-full max-w-7xl flex-col items-center justify-between px-4 pt-24 pb-10 text-center sm:px-6 lg:px-8 lg:pt-28 lg:pb-12">
+        <div className="pointer-events-none relative z-30 mx-auto flex h-full max-w-7xl flex-col items-center justify-between px-4 pt-24 pb-12 text-center sm:px-6 lg:px-8 lg:pt-28 lg:pb-14">
           <motion.div
             style={reducedMotion ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
             className="flex max-w-xl flex-col items-center"
@@ -141,17 +139,6 @@ export function GalaxyHeroSection({
                   aria-hidden="true"
                 />
               </button>
-
-              {onOpenNeuro && (
-                <button
-                  type="button"
-                  onClick={onOpenNeuro}
-                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-[#2E7DFF]/65 bg-gradient-to-r from-[#2E7DFF]/25 to-[#7C3AED]/25 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md shadow-[0_0_28px_rgba(46,125,255,0.28)] transition-all hover:border-[#60A5FA] hover:brightness-115 sm:text-base whitespace-nowrap"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#38BDF8] shadow-[0_0_10px_#38BDF8]" />
-                  <span>Try CONAN NEURO</span>
-                </button>
-              )}
 
               {onOpenLearn && (
                 <button

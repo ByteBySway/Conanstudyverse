@@ -114,10 +114,10 @@ export function AcademicTrustSection({
         {/* How CONAN AI Works */}
         <div>
           <motion.p
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.12 }}
-            transition={{ duration: 0.22, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.16, ease: ASTRA_EASE }}
             className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase"
           >
             How It Works
@@ -126,10 +126,10 @@ export function AcademicTrustSection({
           <div className="overflow-hidden">
             <motion.h2
               id="how-it-works-heading"
-              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.12 }}
-              transition={{ duration: 0.28, delay: 0.02, ease: ASTRA_EASE }}
+              viewport={{ once: true, amount: 0.05 }}
+              transition={{ duration: 0.18, ease: ASTRA_EASE }}
               className="font-display mt-3 text-2xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-4xl"
             >
               How CONAN AI works
@@ -140,8 +140,8 @@ export function AcademicTrustSection({
             aria-hidden="true"
             initial={reducedMotion ? false : { scaleX: 0, opacity: 0 }}
             whileInView={{ scaleX: 1, opacity: 1 }}
-            viewport={{ once: true, amount: 0.12 }}
-            transition={{ duration: 0.34, delay: 0.04, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.22, ease: ASTRA_EASE }}
             style={{ transformOrigin: '0% 50%' }}
             className="mt-6 h-px w-full bg-gradient-to-r from-indigo-400/45 via-white/12 to-transparent"
           />
@@ -150,15 +150,15 @@ export function AcademicTrustSection({
             {HOW_IT_WORKS_STEPS.map((item, idx) => (
               <motion.div
                 key={item.step}
-                initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+                initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.985 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.1 }}
+                viewport={{ once: true, amount: 0.05 }}
                 transition={{
-                  duration: 0.26,
-                  delay: idx * 0.035,
+                  duration: 0.18,
+                  delay: idx * 0.02,
                   ease: ASTRA_EASE,
                 }}
-                whileHover={reducedMotion ? undefined : { y: -4 }}
+                whileHover={reducedMotion ? undefined : { y: -3 }}
                 className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#05070e] p-6 transition-colors duration-150 hover:border-indigo-400/40"
               >
                 <div
@@ -187,8 +187,8 @@ export function AcademicTrustSection({
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.12 }}
-            transition={{ duration: 0.26, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.18, ease: ASTRA_EASE }}
             className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
           >
             <div>
@@ -208,15 +208,15 @@ export function AcademicTrustSection({
             {PLANS.map((plan, idx) => (
               <motion.div
                 key={plan.name}
-                initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }}
+                initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.985 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.08 }}
+                viewport={{ once: true, amount: 0.05 }}
                 transition={{
-                  duration: 0.26,
-                  delay: idx * 0.035,
+                  duration: 0.18,
+                  delay: idx * 0.02,
                   ease: ASTRA_EASE,
                 }}
-                whileHover={reducedMotion ? undefined : { y: -4 }}
+                whileHover={reducedMotion ? undefined : { y: -3 }}
                 className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors duration-150 ${
                   plan.highlight
                     ? 'border-indigo-400/50 bg-indigo-500/[0.08] hover:border-indigo-300/75'
@@ -355,8 +355,8 @@ export function AcademicTrustSection({
           id="faqs"
           initial={reducedMotion ? false : { opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.1 }}
-          transition={{ duration: 0.26, ease: ASTRA_EASE }}
+          viewport={{ once: true, amount: 0.05 }}
+          transition={{ duration: 0.18, ease: ASTRA_EASE }}
           className="mt-20 border-t border-white/10 pt-16"
         >
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">

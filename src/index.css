@@ -7,7 +7,37 @@
     --space-black: #010205;
     --space-midnight: #05070e;
     --space-indigo: #6f62f5;
-    --space-blue: #4f8cff;
+    --space-blue: #3b82f6;
+
+    /* Dual-Theme UI Tokens — Light Mode Default (:root) */
+    --conan-canvas: #f6f7f9;
+    --conan-sidebar: #eef0f4;
+    --conan-surface: #ffffff;
+    --conan-surface-muted: #f1f3f7;
+    --conan-surface-hover: #e8ecf2;
+    --conan-border: rgba(15, 23, 42, 0.1);
+    --conan-border-strong: rgba(15, 23, 42, 0.18);
+    --conan-text: #0d1117;
+    --conan-text-secondary: #374151;
+    --conan-text-muted: #64748b;
+    --conan-accent: #2563eb;
+    --conan-accent-soft: rgba(37, 99, 235, 0.1);
+  }
+
+  .dark {
+    /* Dual-Theme UI Tokens — Deep Obsidian Dark Mode */
+    --conan-canvas: #090a0d;
+    --conan-sidebar: #0d0f14;
+    --conan-surface: #12151c;
+    --conan-surface-muted: #171b24;
+    --conan-surface-hover: #1d222d;
+    --conan-border: rgba(255, 255, 255, 0.08);
+    --conan-border-strong: rgba(255, 255, 255, 0.16);
+    --conan-text: #f3f5f8;
+    --conan-text-secondary: #cbd5e1;
+    --conan-text-muted: #8b95a7;
+    --conan-accent: #3b82f6;
+    --conan-accent-soft: rgba(59, 130, 246, 0.14);
   }
 
   html,
@@ -15,9 +45,17 @@
     margin: 0;
     padding: 0;
     min-height: 100%;
-    background-color: #010205;
-    color: #f5f7ff;
+    width: 100%;
+    background-color: var(--conan-canvas);
+    color: var(--conan-text);
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    overflow-x: clip;
+  }
+
+  #root {
+    min-height: 100%;
+    width: 100%;
+    max-width: 100%;
     overflow-x: clip;
   }
 }
@@ -29,6 +67,47 @@
 .font-mono-tabular {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+/* Minimal flat canvas for CONAN AI chat workspace */
+.conan-ambient-bg {
+  background-color: var(--conan-canvas);
+}
+
+/* Strict mobile overflow containment for rendered markdown, code, tables, and KaTeX */
+.conan-markdown {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.conan-markdown .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 0.25rem;
+}
+
+.conan-markdown pre,
+.conan-markdown table {
+  max-width: 100%;
+}
+
+/* Compositor-only smooth entrance */
+@keyframes conan-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.conan-fade-up {
+  animation: conan-fade-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* 3D Flashcard perspective and flip utilities */
@@ -65,32 +144,36 @@
   );
 }
 
-/* Subtle dark scrollbar */
+/* Subtle adaptive scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #010205;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 148, 255, 0.25);
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 9999px;
 }
 
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 148, 255, 0.48);
+  background: rgba(59, 130, 246, 0.45);
 }
 
 /* Hardware-accelerated Astra-style scroll choreography (transform + opacity only: 60fps on every device) */
 .astra-motion-ready .astra-section {
   opacity: 0;
-  transform: translate3d(0, 18px, 0) scale(0.99);
+  transform: translate3d(0, 14px, 0) scale(0.992);
   transition:
-    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
   will-change: transform, opacity;
 }
 
@@ -102,12 +185,12 @@
 
 .astra-motion-ready .astra-card {
   opacity: 0;
-  transform: translate3d(0, 14px, 0) scale(0.985);
+  transform: translate3d(0, 10px, 0) scale(0.99);
   transition:
-    transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) var(--astra-delay, 0ms),
-    opacity 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) var(--astra-delay, 0ms),
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) var(--astra-delay, 0ms),
+    opacity 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) var(--astra-delay, 0ms),
+    border-color 0.14s ease,
+    background-color 0.14s ease;
   will-change: transform, opacity;
 }
 

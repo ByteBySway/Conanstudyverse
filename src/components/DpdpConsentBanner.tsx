@@ -44,19 +44,19 @@ export function DpdpConsentBanner({ onNavigatePage }: DpdpConsentBannerProps) {
   return (
     <aside
       aria-label="Privacy and DPDP Act consent notice"
-      className="fixed right-3 bottom-3 left-3 z-50 mx-auto max-w-4xl rounded-2xl border border-white/14 bg-[#070b18]/95 px-4 py-3 text-xs text-slate-200 shadow-2xl backdrop-blur-md sm:px-5 sm:py-3.5"
+      className="fixed right-3 bottom-3 left-3 z-50 rounded-2xl border border-white/14 bg-[#070b18]/95 px-4 py-3 text-xs text-slate-200 shadow-2xl backdrop-blur-md sm:left-auto sm:right-4 sm:bottom-4 sm:max-w-sm sm:px-4 sm:py-3.5"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5">
         <p className="leading-relaxed text-slate-300">
-          We use essential cookies for sign-in security and follow India’s{' '}
+          Essential cookies keep sign-in secure under India’s{' '}
           <button
             type="button"
             onClick={() => onNavigatePage('dpdp-compliance')}
             className="font-medium text-indigo-300 underline underline-offset-2 hover:text-indigo-200"
           >
             DPDP Act, 2023
-          </button>{' '}
-          with child-safe, non-personalized advertising standards.{' '}
+          </button>
+          .{' '}
           <button
             type="button"
             onClick={() => onNavigatePage('privacy-policy')}
@@ -65,18 +65,18 @@ export function DpdpConsentBanner({ onNavigatePage }: DpdpConsentBannerProps) {
             Privacy Policy
           </button>
         </p>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={() => savePreference('essential')}
-            className="min-h-[38px] rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+            className="min-h-[36px] rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
           >
             Essential Only
           </button>
           <button
             type="button"
             onClick={() => savePreference('accepted')}
-            className="min-h-[38px] rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
+            className="min-h-[36px] rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 whitespace-nowrap"
           >
             Accept
           </button>

@@ -5,6 +5,8 @@ import {
   CreditCard,
   Loader2,
   LogOut,
+  Moon,
+  Sun,
   Trash2,
   User as UserIcon,
   X,
@@ -53,6 +55,8 @@ interface AccountMenuModalProps {
   badgeTier: SubscriptionBadgeTier;
   models: ConanModelOption[];
   activePlanLabel?: string;
+  uiThemeMode?: 'dark' | 'light';
+  onChangeUiThemeMode?: (mode: 'dark' | 'light') => void;
   onOpenBilling?: () => void;
   onOpenCustomizeProfile?: () => void;
   onClose: () => void;
@@ -68,6 +72,8 @@ export function AccountMenuModal({
   badgeTier,
   models,
   activePlanLabel,
+  uiThemeMode,
+  onChangeUiThemeMode,
   onOpenBilling,
   onOpenCustomizeProfile,
   onClose,
@@ -208,10 +214,10 @@ export function AccountMenuModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm dark:bg-black/75"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/12 bg-[#0b0e17] p-6 text-slate-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-white/12 dark:bg-[#0d0f14] dark:text-slate-100">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/10">
           <div className="flex min-w-0 items-center gap-3">
             <StudentAvatar
               photoUrl={photoUrl || profile.photoUrl}
@@ -220,12 +226,12 @@ export function AccountMenuModal({
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 id="account-modal-title" className="truncate font-display text-lg font-semibold text-white">
+                <h2 id="account-modal-title" className="truncate font-display text-lg font-semibold text-slate-900 dark:text-white">
                   {profile.displayName}
                 </h2>
                 <SubscriptionBadge tier={badgeTier} size="sm" />
               </div>
-              <p className="truncate text-xs text-slate-400">{profile.email}</p>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">{profile.email}</p>
             </div>
           </div>
 
@@ -233,7 +239,7 @@ export function AccountMenuModal({
             type="button"
             onClick={onClose}
             aria-label="Close account settings"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-colors hover:border-white/25 hover:text-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:border-white/25 dark:hover:bg-white/5 dark:hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -241,10 +247,10 @@ export function AccountMenuModal({
 
         <div className="mt-5 space-y-5">
           {/* Profile Identity & Customization Link */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#06080f] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#12151c]">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-300">Display Name &amp; Profile Picture</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">
+              <p className="text-xs font-medium text-slate-800 dark:text-slate-200">Display Name &amp; Profile Picture</p>
+              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 1st name change &amp; 1st picture change are free · ₹5 per additional change.
               </p>
             </div>
@@ -255,7 +261,7 @@ export function AccountMenuModal({
                   onClose();
                   onOpenCustomizeProfile();
                 }}
-                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-400/35 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:bg-blue-500/25"
               >
                 <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Customize Profile</span>
@@ -266,17 +272,17 @@ export function AccountMenuModal({
           {/* Class & Board */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="settings-class" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="settings-class" className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Selected Class
               </label>
               <select
                 id="settings-class"
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value as ConanClassLevel)}
-                className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-white/12 dark:bg-[#12151c] dark:text-white dark:focus:border-blue-400/70"
               >
                 {CLASS_LEVELS.map((cls) => (
-                  <option key={cls} value={cls} className="bg-[#0b0e17]">
+                  <option key={cls} value={cls} className="bg-white text-slate-900 dark:bg-[#0d0f14] dark:text-white">
                     {cls}
                   </option>
                 ))}
@@ -284,17 +290,17 @@ export function AccountMenuModal({
             </div>
 
             <div>
-              <label htmlFor="settings-board" className="mb-1.5 block text-xs font-medium text-slate-300">
+              <label htmlFor="settings-board" className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
                 Curriculum / Focus
               </label>
               <select
                 id="settings-board"
                 value={board}
                 onChange={(e) => setBoard(e.target.value as ConanBoard)}
-                className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-white/12 dark:bg-[#12151c] dark:text-white dark:focus:border-blue-400/70"
               >
                 {BOARDS.map((b) => (
-                  <option key={b} value={b} className="bg-[#0b0e17]">
+                  <option key={b} value={b} className="bg-white text-slate-900 dark:bg-[#0d0f14] dark:text-white">
                     {b}
                   </option>
                 ))}
@@ -304,17 +310,17 @@ export function AccountMenuModal({
 
           {/* Default AI Model */}
           <div>
-            <label htmlFor="settings-model" className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label htmlFor="settings-model" className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
               Default AI Model
             </label>
             <select
               id="settings-model"
               value={preferredModel}
               onChange={(e) => setPreferredModel(e.target.value as ConanProfileStoredModelId)}
-              className="w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-white/12 dark:bg-[#12151c] dark:text-white dark:focus:border-blue-400/70"
             >
               {models.map((m) => (
-                <option key={m.id} value={m.id} className="bg-[#0b0e17]">
+                <option key={m.id} value={m.id} className="bg-white text-slate-900 dark:bg-[#0d0f14] dark:text-white">
                   {m.label} — {m.tagline}
                 </option>
               ))}
@@ -328,19 +334,52 @@ export function AccountMenuModal({
                 onClose();
                 onOpenBilling();
               }}
-              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3.5 py-2.5 text-xs font-medium text-indigo-100 transition-colors hover:border-indigo-300/50 hover:bg-indigo-500/15"
+              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-blue-500/25 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-blue-900 transition-colors hover:border-blue-500/40 hover:bg-blue-50 dark:border-blue-400/25 dark:bg-blue-500/10 dark:text-blue-100 dark:hover:border-blue-300/45 dark:hover:bg-blue-500/15"
             >
               <span className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-indigo-300" aria-hidden="true" />
+                <CreditCard className="h-4 w-4 text-blue-600 dark:text-blue-300" aria-hidden="true" />
                 <span>Plan &amp; Google Pay Billing ({activePlanLabel || 'Free Starter'})</span>
               </span>
-              <span className="text-[11px] text-indigo-300">Manage →</span>
+              <span className="text-[11px] text-blue-600 dark:text-blue-300">Manage →</span>
             </button>
+          )}
+
+          {/* Appearance (Light / Dark) */}
+          {uiThemeMode && onChangeUiThemeMode && (
+            <div>
+              <span className="mb-2 block text-xs font-medium text-slate-700 dark:text-slate-300">Appearance</span>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeUiThemeMode('dark')}
+                  className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                    uiThemeMode === 'dark'
+                      ? 'border-blue-500/60 bg-blue-50 text-blue-700 dark:border-blue-400/60 dark:bg-blue-500/15 dark:text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-[#12151c] dark:text-slate-400 dark:hover:border-white/25 dark:hover:text-white'
+                  }`}
+                >
+                  <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Dark</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeUiThemeMode('light')}
+                  className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                    uiThemeMode === 'light'
+                      ? 'border-blue-500/60 bg-blue-50 text-blue-700 dark:border-blue-400/60 dark:bg-blue-500/15 dark:text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-[#12151c] dark:text-slate-400 dark:hover:border-white/25 dark:hover:text-white'
+                  }`}
+                >
+                  <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Light</span>
+                </button>
+              </div>
+            </div>
           )}
 
           {/* Theme Preference */}
           <div>
-            <span className="mb-2 block text-xs font-medium text-slate-300">Theme Preference</span>
+            <span className="mb-2 block text-xs font-medium text-slate-700 dark:text-slate-300">Dark Tone Preset</span>
             <div className="grid grid-cols-3 gap-2.5">
               {THEMES.map((t) => {
                 const active = themePreference === t.id;
@@ -351,11 +390,11 @@ export function AccountMenuModal({
                     onClick={() => setThemePreference(t.id)}
                     className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
                       active
-                        ? 'border-indigo-400/70 bg-indigo-500/15 text-white'
-                        : 'border-white/10 bg-[#06080f] text-slate-400 hover:border-white/25 hover:text-white'
+                        ? 'border-blue-500/60 bg-blue-50 text-blue-800 dark:border-blue-400/60 dark:bg-blue-500/15 dark:text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-[#12151c] dark:text-slate-400 dark:hover:border-white/25 dark:hover:text-white'
                     }`}
                   >
-                    <span className={`h-3.5 w-3.5 rounded-full border border-white/25 ${t.swatch}`} />
+                    <span className={`h-3.5 w-3.5 rounded-full border border-black/15 dark:border-white/25 ${t.swatch}`} />
                     <span>{t.label}</span>
                   </button>
                 );
@@ -364,7 +403,7 @@ export function AccountMenuModal({
           </div>
 
           {errorText && (
-            <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+            <div className="rounded-xl border border-rose-500/30 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-400/30 dark:bg-rose-500/10 dark:text-rose-200">
               {errorText}
             </div>
           )}
@@ -373,7 +412,7 @@ export function AccountMenuModal({
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-4 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-white/12 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sign Out</span>
@@ -383,7 +422,7 @@ export function AccountMenuModal({
               type="button"
               onClick={handleSave}
               disabled={isSaving}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-white px-5 py-2 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 disabled:opacity-50"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-600 disabled:opacity-50 dark:bg-white dark:text-[#090a0d] dark:hover:bg-blue-100"
             >
               {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               <span>{saveSuccess ? 'Saved' : 'Save Preferences'}</span>
@@ -391,8 +430,8 @@ export function AccountMenuModal({
           </div>
 
           {/* Data & Account Deletion */}
-          <div className="border-t border-white/10 pt-5">
-            <p className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
+          <div className="border-t border-slate-200 pt-5 dark:border-white/10">
+            <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
               Privacy &amp; Data Control
             </p>
             <div className="mt-3 space-y-2.5">
@@ -400,27 +439,27 @@ export function AccountMenuModal({
                 <button
                   type="button"
                   onClick={() => setConfirmClearChats(true)}
-                  className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-white/10 bg-[#06080f] px-3.5 py-2 text-xs text-slate-300 hover:border-white/25 hover:text-white"
+                  className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-[#12151c] dark:text-slate-300 dark:hover:border-white/25 dark:hover:text-white"
                 >
                   <span>Clear all saved conversations</span>
                   <Trash2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 </button>
               ) : (
-                <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+                <div className="rounded-xl border border-amber-500/30 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-100">
                   <p>Permanently delete every conversation in your history?</p>
                   <div className="mt-2.5 flex gap-2">
                     <button
                       type="button"
                       disabled={isProcessingDanger}
                       onClick={handleClearChats}
-                      className="rounded-lg bg-amber-300 px-3 py-1.5 font-semibold text-black hover:bg-amber-200 disabled:opacity-50"
+                      className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-white hover:bg-amber-400 disabled:opacity-50 dark:bg-amber-300 dark:text-black dark:hover:bg-amber-200"
                     >
                       Confirm Clear
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmClearChats(false)}
-                      className="rounded-lg border border-white/15 px-3 py-1.5 text-slate-200 hover:bg-white/10"
+                      className="rounded-lg border border-amber-500/30 px-3 py-1.5 text-amber-900 hover:bg-amber-100 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
                     >
                       Cancel
                     </button>
@@ -432,13 +471,13 @@ export function AccountMenuModal({
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteAccount(true)}
-                  className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-rose-500/25 bg-rose-500/5 px-3.5 py-2 text-xs text-rose-200 hover:border-rose-400/45 hover:bg-rose-500/10"
+                  className="flex min-h-[40px] w-full items-center justify-between rounded-xl border border-rose-500/25 bg-rose-50 px-3.5 py-2 text-xs text-rose-700 hover:border-rose-500/45 hover:bg-rose-100/70 dark:border-rose-500/25 dark:bg-rose-500/5 dark:text-rose-200 dark:hover:border-rose-400/45 dark:hover:bg-rose-500/10"
                 >
                   <span>Delete account and all data</span>
                   <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               ) : (
-                <div className="rounded-xl border border-rose-400/40 bg-rose-500/12 p-3 text-xs text-rose-100">
+                <div className="rounded-xl border border-rose-500/35 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-400/40 dark:bg-rose-500/12 dark:text-rose-100">
                   <p>
                     This permanently deletes your CONAN AI profile, all conversations, and your authentication account.
                   </p>
@@ -447,14 +486,14 @@ export function AccountMenuModal({
                       type="button"
                       disabled={isProcessingDanger}
                       onClick={handleDeleteAccount}
-                      className="rounded-lg bg-rose-400 px-3 py-1.5 font-semibold text-black hover:bg-rose-300 disabled:opacity-50"
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-500 disabled:opacity-50 dark:bg-rose-400 dark:text-black dark:hover:bg-rose-300"
                     >
                       Delete Permanently
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteAccount(false)}
-                      className="rounded-lg border border-white/15 px-3 py-1.5 text-slate-200 hover:bg-white/10"
+                      className="rounded-lg border border-rose-500/30 px-3 py-1.5 text-rose-900 hover:bg-rose-100 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
                     >
                       Cancel
                     </button>

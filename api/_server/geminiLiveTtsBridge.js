@@ -74,7 +74,7 @@ function buildNarratorSystemInstruction(language, stylePrompt) {
     : 'Vocal character: Warm, friendly, intelligent Indian tutor sitting beside the student.';
 
   return [
-    'You are the dedicated live neural voice narrator for CONAN NEURO, an interactive visual classroom.',
+    'You are the dedicated live neural voice narrator for CONAN AI, an interactive visual classroom.',
     'Your ONLY job is to read aloud verbatim the EXACT script given by the user.',
     'Strict rules:',
     '- Read every word exactly as written. Do NOT answer, agree, comment, greet, summarize, or add extra words.',

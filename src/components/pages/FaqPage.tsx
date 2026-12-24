@@ -58,6 +58,12 @@ export function FaqPage(props: FaqPageProps) {
           </button>
           <a
             href="/learn"
+            onClick={(e) => {
+              e.preventDefault();
+              window.history.pushState(null, '', '/learn');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
           >
             <span>Try Tutor Display Mode</span>

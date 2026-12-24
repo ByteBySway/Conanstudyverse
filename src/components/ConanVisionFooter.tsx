@@ -57,7 +57,6 @@ export function ConanSiteFooter({
             <ul className="mt-4 space-y-2.5">
               {(
                 [
-                  { view: 'neuro' as PublicPageView, label: 'CONAN NEURO' },
                   { view: 'ai-study-assistant' as PublicPageView, label: 'AI Study Assistant' },
                   { view: 'ai-homework-helper' as PublicPageView, label: 'AI Homework Helper' },
                   { view: 'ai-tutor-for-students' as PublicPageView, label: 'AI Tutor for Students' },
@@ -84,7 +83,16 @@ export function ConanSiteFooter({
                 </li>
               ))}
               <li>
-                <a href="/learn" className={linkClass}>
+                <a
+                  href="/learn"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.history.pushState(null, '', '/learn');
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
+                  className={linkClass}
+                >
                   Tutor Display Mode (PDF)
                 </a>
               </li>
@@ -285,8 +293,8 @@ export function ConanVisionFooter({
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
           >
             <h2
               id="vision-heading"

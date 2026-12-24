@@ -45,7 +45,16 @@ export function AboutPage(props: PageCommonProps) {
         </p>
         <p>
           Alongside conversational AI chat, CONAN AI includes{' '}
-          <a href="/learn" className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200">
+          <a
+            href="/learn"
+            onClick={(e) => {
+              e.preventDefault();
+              window.history.pushState(null, '', '/learn');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
             Tutor Display Mode
           </a>{' '}
           for uploading PDFs or textbook photos and learning with interactive mind-map flowcharts

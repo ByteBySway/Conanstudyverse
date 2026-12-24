@@ -18,17 +18,17 @@ export function ConanVerseSection({
   // Scroll-linked Astra-style kinetic scale & depth rise (GPU transform/opacity only, zero re-renders)
   const { scrollYProgress } = useScroll({
     target: sectionRef,
-    offset: ['start end', 'center center'],
+    offset: ['start 95%', 'start 55%'],
   });
   const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 260,
-    damping: 28,
-    restDelta: 0.002,
+    stiffness: 420,
+    damping: 36,
+    restDelta: 0.004,
   });
-  const cardScale = useTransform(smoothProgress, [0, 1], [0.96, 1]);
-  const cardY = useTransform(smoothProgress, [0, 1], [28, 0]);
-  const cardOpacity = useTransform(smoothProgress, [0, 0.55, 1], [0.55, 0.96, 1]);
-  const glowScale = useTransform(smoothProgress, [0, 1], [0.82, 1.08]);
+  const cardScale = useTransform(smoothProgress, [0, 1], [0.975, 1]);
+  const cardY = useTransform(smoothProgress, [0, 1], [16, 0]);
+  const cardOpacity = useTransform(smoothProgress, [0, 1], [0.85, 1]);
+  const glowScale = useTransform(smoothProgress, [0, 1], [0.9, 1.04]);
 
   return (
     <section
@@ -58,16 +58,16 @@ export function ConanVerseSection({
             aria-hidden="true"
             initial={reducedMotion ? false : { scaleX: 0, opacity: 0 }}
             whileInView={{ scaleX: 1, opacity: 1 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.34, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.22, ease: ASTRA_EASE }}
             className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300/60 to-transparent"
           />
 
           <motion.p
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 6 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.24, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.16, ease: ASTRA_EASE }}
             className="font-mono-tabular inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.24em] text-indigo-300 uppercase"
           >
             <Sparkles className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
@@ -77,10 +77,10 @@ export function ConanVerseSection({
           <div className="overflow-hidden">
             <motion.h2
               id="conan-verse-heading"
-              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 12 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.28, delay: 0.02, ease: ASTRA_EASE }}
+              viewport={{ once: true, amount: 0.05 }}
+              transition={{ duration: 0.18, ease: ASTRA_EASE }}
               className="font-display mx-auto mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-5xl"
             >
               A platform for creativity.
@@ -88,20 +88,20 @@ export function ConanVerseSection({
           </div>
 
           <motion.p
-            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.26, delay: 0.04, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.18, ease: ASTRA_EASE }}
             className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-300/90 sm:text-base"
           >
             Explore ideas, create freely, and turn curiosity into original work.
           </motion.p>
 
           <motion.div
-            initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.26, delay: 0.06, ease: ASTRA_EASE }}
+            viewport={{ once: true, amount: 0.05 }}
+            transition={{ duration: 0.18, ease: ASTRA_EASE }}
             className="mt-8 flex flex-wrap justify-center gap-3.5"
           >
             <button

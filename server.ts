@@ -17,7 +17,6 @@ import {
   routeToPath,
 } from './src/lib/seo.ts';
 import { attachApiMiddleware } from './api/_server/createApiApp.js';
-import { attachNeuroLiveWebSocket } from './api/_server/neuroLiveGateway.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -209,7 +208,6 @@ async function startServer() {
       `CONAN AI server listening on http://0.0.0.0:${PORT} (${isProduction ? 'production' : 'development'})`,
     );
   });
-  attachNeuroLiveWebSocket(server);
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}, shutting down CONAN AI server...`);

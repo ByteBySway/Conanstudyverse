@@ -436,6 +436,68 @@ export async function replaceAssistantMessage(params: {
   }
 }
 
+export async function replaceMessagesFromEdit(params: {
+  uid: string;
+  conversationId: string;
+  messageIdsToDelete: string[];
+  editedText: string;
+  model: string;
+  selectedClass: string;
+  nextMessageCount: number;
+  messageId: string;
+  createdAtIso: string;
+}): Promise<ConanMessage> {
+  const cleanContent = clampString(params.editedText, 25000, 'Question');
+  const preview = clampString(cleanContent.replace(/\s+/g, ' '), 220, 'Question');
+
+  const message: ConanMessage = {
+    id: params.messageId,
+    conversationId: params.conversationId,
+    userId: params.uid,
+    role: 'user',
+    content: cleanContent,
+    model: clampString(params.model, 64),
+    attachmentName: '',
+    createdAtIso: params.createdAtIso,
+  };
+
+  const convRef = doc(db, CONVERSATIONS_COLLECTION, params.conversationId);
+  const newMsgRef = doc(
+    db,
+    CONVERSATIONS_COLLECTION,
+    params.conversationId,
+    'messages',
+    params.messageId,
+  );
+
+  try {
+    const batch = writeBatch(db);
+    for (const oldId of params.messageIdsToDelete) {
+      batch.delete(doc(db, CONVERSATIONS_COLLECTION, params.conversationId, 'messages', oldId));
+    }
+    batch.set(newMsgRef, {
+      ...message,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(convRef, {
+      lastMessagePreview: preview,
+      messageCount: Math.min(Math.max(params.nextMessageCount, 1), 1000),
+      selectedClass: clampString(params.selectedClass, 40, 'Class 10'),
+      model: clampString(params.model, 64, 'gemini-4-hydrogen'),
+      updatedAtIso: params.createdAtIso,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return message;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.WRITE,
+      `${CONVERSATIONS_COLLECTION}/${params.conversationId}/messages/${params.messageId}`,
+    );
+  }
+}
+
 export async function renameConversation(
   conversationId: string,
   nextTitle: string,
