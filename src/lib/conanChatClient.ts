@@ -23,18 +23,18 @@ function sanitizeClientCitationUrl(raw: unknown): string {
 export const DEFAULT_MODEL_OPTIONS: ConanModelOption[] = [
   {
     id: 'conan-auto',
-    label: 'Conan Auto',
-    tagline: 'Smart routing: Swift for quick doubts, Core for Maths, Science & exam prep',
+    label: 'CONAN Auto',
+    tagline: 'Best balance: automatically picks fast Swift or deep Core for every prompt',
   },
   {
     id: 'gemini-4-hydrogen',
-    label: 'Conan Core',
-    tagline: 'Balanced reasoning for step-by-step Maths, Science & NCERT clarity',
+    label: 'CONAN Core',
+    tagline: 'Deep reasoning for coding, complex Maths, Science, strategy & board prep',
   },
   {
     id: 'gemini-3.1-flash-lite',
-    label: 'Conan Swift',
-    tagline: 'Low-latency answers for quick doubts and rapid revision',
+    label: 'CONAN Swift',
+    tagline: 'Fast everyday answers, sharp writing, summaries & quick revision',
   },
 ];
 

@@ -223,6 +223,24 @@ export interface LearnQuotaInfo {
   dailyRemaining: number;
 }
 
+export type LearnAnimationStyle =
+  | 'pulse'
+  | 'flow'
+  | 'solve'
+  | 'trace'
+  | 'scan'
+  | 'compare'
+  | 'chronicle'
+  | 'formula';
+
+export interface LearnDemandProfile {
+  id: string;
+  label: string;
+  animationStyle: LearnAnimationStyle;
+  recommendedVisual: Exclude<LearnBoardVisual['kind'], 'none'>;
+  scriptStrategy: string;
+}
+
 export interface LearnTeachResponse {
   ok: true;
   detectedSubject: LearnSubject;
@@ -234,6 +252,7 @@ export interface LearnTeachResponse {
   boardVisual: LearnBoardVisual;
   understandingPrompt: string;
   quickQuiz?: LearnQuickQuiz | null;
+  demandProfile?: LearnDemandProfile;
   modelUsed: string;
   quota?: LearnQuotaInfo;
 }
@@ -250,6 +269,7 @@ export interface LearnConversationTurn {
   boardVisual?: LearnBoardVisual;
   understandingPrompt?: string;
   quickQuiz?: LearnQuickQuiz | null;
+  demandProfile?: LearnDemandProfile;
   selectionPreviewUrl?: string;
   pageNumber?: number;
   createdAtIso: string;

@@ -893,6 +893,7 @@ export function createConanAiRouter() {
                 depth: corePlan.effectiveDepth,
                 language: corePlan.language,
                 capabilitiesUsed: corePlan.capabilitiesUsed,
+                playbooksUsed: corePlan.playbooksUsed || [],
                 memoryUsedCount: corePlan.memoryUsedCount,
                 reasoningTier: routingResult.thinkingTier,
                 sourceCount: verifiedSources.length,

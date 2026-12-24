@@ -58,12 +58,14 @@ interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
   onGoWithConan: () => void;
   onOpenLearn?: () => void;
+  onOpenMotion?: () => void;
 }
 
 export function GalaxyHeroSection({
   reducedMotion,
   onGoWithConan,
   onOpenLearn,
+  onOpenMotion,
 }: GalaxyHeroSectionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -147,6 +149,16 @@ export function GalaxyHeroSection({
                   className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-white/20 bg-[#070b14]/85 px-6 py-3.5 text-sm font-semibold text-slate-100 backdrop-blur-md transition-colors hover:border-blue-300/60 hover:bg-blue-500/15 sm:text-base whitespace-nowrap"
                 >
                   <span>Tutor Display Mode</span>
+                </button>
+              )}
+
+              {onOpenMotion && (
+                <button
+                  type="button"
+                  onClick={onOpenMotion}
+                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-indigo-400/35 bg-indigo-500/15 px-6 py-3.5 text-sm font-semibold text-indigo-100 backdrop-blur-md transition-colors hover:border-indigo-300/70 hover:bg-indigo-500/25 sm:text-base whitespace-nowrap"
+                >
+                  <span>Motion</span>
                 </button>
               )}
             </div>

@@ -32,6 +32,7 @@ export type RouteState =
   | { view: 'auth' }
   | { view: 'chat' }
   | { view: 'learn' }
+  | { view: 'motion' }
   | { view: 'not-found'; path: string };
 
 export interface SeoMetadata {
@@ -612,6 +613,8 @@ export function routeToPath(route: RouteState): string {
       return '/chat';
     case 'learn':
       return '/learn';
+    case 'motion':
+      return '/motion';
     case 'not-found':
       return route.path || '/';
   }
@@ -621,6 +624,7 @@ export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
     { view: 'learn' },
+    { view: 'motion' },
     ...SEO_LANDING_PAGES.map((p) => ({ view: p.slug }) as RouteState),
     { view: 'cbse-ai-tutor' },
     ...CBSE_CLASS_GUIDES.map((g) => ({ view: g.slug }) as RouteState),
@@ -766,6 +770,13 @@ export function parseLocationRoute(pathname: string): RouteState {
     normalized === '/tutor-display-mode.html'
   ) {
     return { view: 'learn' };
+  }
+  if (
+    normalized === '/motion' ||
+    normalized === '/motion.html' ||
+    normalized === '/conan-motion'
+  ) {
+    return { view: 'motion' };
   }
   return { view: 'not-found', path: pathname };
 }
@@ -1778,6 +1789,35 @@ export function getSeoMetadata(
       };
     }
 
+    case 'motion': {
+      const canonicalUrl = `${cleanOrigin}/motion`;
+      const description =
+        'Turn prompts into educational diagrams, animated stories, and brand intros with CONAN MOTION — AI Animation Director inside CONAN AI.';
+      return {
+        title: 'CONAN MOTION — AI Animation Director | CONAN AI',
+        description,
+        keywords:
+          'CONAN MOTION, AI animation director, educational animation maker, animated storyboard AI, WebM video export, CONAN AI motion',
+        canonicalUrl,
+        ogImageUrl,
+        ogImageAlt: 'CONAN MOTION — AI Animation Director by CONAN AI',
+        robots: publicRobots,
+        ogType: 'website',
+        bootHeading: 'CONAN MOTION — AI Animation Director',
+        bootSubtitle: 'Create animated lessons, stories, and intros inside CONAN AI.',
+        schemaJson: {
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'CONAN MOTION',
+          url: canonicalUrl,
+          applicationCategory: 'MultimediaApplication',
+          operatingSystem: 'Web',
+          isAccessibleForFree: true,
+          description,
+        },
+      };
+    }
+
     case 'not-found':
       return {
         title: 'Page Not Found — CONAN AI',
@@ -1871,7 +1911,7 @@ export function applySeoToDocument(route: RouteState, origin?: string): void {
 export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const cleanOrigin = resolveSiteOrigin(origin);
   const lastmod = '2026-12-14';
-  const priorityByView: Record<PublicPageView | 'learn', { priority: string; freq: string }> = {
+  const priorityByView: Record<PublicPageView | 'learn' | 'motion', { priority: string; freq: string }> = {
     home: { priority: '1.0', freq: 'weekly' },
     'ai-study-assistant': { priority: '0.98', freq: 'weekly' },
     'ai-homework-helper': { priority: '0.98', freq: 'weekly' },
@@ -1883,6 +1923,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
     'ai-quiz-generator': { priority: '0.96', freq: 'weekly' },
     'ai-tutor-online': { priority: '0.96', freq: 'weekly' },
     learn: { priority: '0.96', freq: 'weekly' },
+    motion: { priority: '0.95', freq: 'weekly' },
     'cbse-class-10-ai': { priority: '0.95', freq: 'weekly' },
     'ncert-study-assistant': { priority: '0.95', freq: 'weekly' },
     'board-exam-preparation': { priority: '0.95', freq: 'weekly' },
@@ -1910,7 +1951,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   };
 
   const urls = getAllIndexableRoutes().map((r) => {
-    const view = r.view as PublicPageView | 'learn';
+    const view = r.view as PublicPageView | 'learn' | 'motion';
     const meta = priorityByView[view];
     const loc = `${cleanOrigin}${routeToPath(r)}`;
     return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${meta.freq}</changefreq>\n    <priority>${meta.priority}</priority>\n  </url>`;

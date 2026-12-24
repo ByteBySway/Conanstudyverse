@@ -315,6 +315,116 @@
   );
 }
 
+/* CONAN Neuro — Fast 60fps Teaching Board Animations */
+@keyframes neuro-board-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes neuro-node-pop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes neuro-stroke-draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes neuro-flow-dash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes neuro-pulse-ring {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.45);
+    opacity: 0.12;
+  }
+}
+
+@keyframes neuro-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.neuro-board-enter {
+  animation: neuro-board-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.neuro-node-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: neuro-node-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) var(--neuro-delay, 0ms) both;
+}
+
+.neuro-stroke-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: neuro-stroke-draw 0.4s cubic-bezier(0.22, 1, 0.36, 1) var(--neuro-delay, 0ms) forwards;
+}
+
+.neuro-flow-dash {
+  stroke-dasharray: 6 6;
+  animation: neuro-flow-dash 0.75s linear infinite;
+}
+
+.neuro-pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: neuro-pulse-ring 1.6s ease-in-out infinite;
+}
+
+.neuro-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.neuro-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(96, 165, 250, 0.16) 50%,
+    transparent 100%
+  );
+  animation: neuro-shimmer 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
@@ -330,11 +440,23 @@
 
   .conan-badge-gold,
   .conan-badge-platinum,
-  .conan-badge-sheen {
+  .conan-badge-sheen,
+  .neuro-board-enter,
+  .neuro-node-pop,
+  .neuro-stroke-draw,
+  .neuro-flow-dash,
+  .neuro-pulse-ring,
+  .neuro-shimmer::after {
     animation: none !important;
   }
 
-  .conan-badge-sheen {
+  .neuro-stroke-draw {
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+  }
+
+  .conan-badge-sheen,
+  .neuro-shimmer::after {
     display: none;
   }
 }

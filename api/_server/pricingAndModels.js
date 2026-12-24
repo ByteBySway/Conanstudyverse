@@ -29,8 +29,8 @@ export function getBillingSupportEmail() {
 export const MODEL_RATE_CARD = {
   'gemini-3.1-flash-lite': {
     id: 'gemini-3.1-flash-lite',
-    displayName: 'Conan Swift',
-    tagline: 'Low-latency answers for quick doubts and rapid revision',
+    displayName: 'CONAN Swift',
+    tagline: 'Instant, crisp answers for quick questions, drafts & rapid revision',
     inputUsdPer1M: 0.25,
     cachedInputUsdPer1M: 0.025,
     outputUsdPer1M: 1.5,
@@ -39,8 +39,8 @@ export const MODEL_RATE_CARD = {
   },
   'gemini-4-hydrogen': {
     id: 'gemini-4-hydrogen',
-    displayName: 'Conan Core',
-    tagline: 'Deep reasoning for step-by-step Maths, Science, coding & board prep',
+    displayName: 'CONAN Core',
+    tagline: 'Deep professional reasoning for coding, Maths, Science, strategy & architecture',
     inputUsdPer1M: 0.75,
     cachedInputUsdPer1M: 0.075,
     outputUsdPer1M: 3.75,
@@ -52,18 +52,18 @@ export const MODEL_RATE_CARD = {
 export const PUBLIC_SELECTABLE_MODELS = [
   {
     id: 'conan-auto',
-    label: 'Conan Auto',
-    tagline: 'Smart routing: Swift for quick doubts, Core for Maths, Science & exam prep',
+    label: 'CONAN Auto',
+    tagline: 'Best balance: automatically picks fast Swift or deep Core for every prompt',
   },
   {
     id: 'gemini-4-hydrogen',
-    label: 'Conan Core',
-    tagline: 'Balanced deep reasoning for step-by-step Maths, Science & NCERT clarity',
+    label: 'CONAN Core',
+    tagline: 'Deep reasoning for coding, complex Maths, Science, strategy & board prep',
   },
   {
     id: 'gemini-3.1-flash-lite',
-    label: 'Conan Swift',
-    tagline: 'Fast responses for quick definitions, flashcards & rapid revision',
+    label: 'CONAN Swift',
+    tagline: 'Fast everyday answers, sharp writing, summaries & quick revision',
   },
 ];
 

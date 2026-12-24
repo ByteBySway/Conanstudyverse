@@ -1,0 +1,823 @@
+import crypto from 'node:crypto';
+import { getSharedGenAiClient } from './aiRouter.js';
+
+const MOTION_MODEL = 'gemini-3.5-flash-lite';
+const MOTION_TIMEOUT_MS = 35_000;
+
+export const ALLOWED_CATEGORIES = new Set(['cartoon', 'educational', 'creative']);
+export const ALLOWED_ASPECT_RATIOS = new Set(['16:9', '9:16', '1:1']);
+export const ALLOWED_DURATION_PREFS = new Set(['short', 'standard', 'detailed']);
+
+export const ALLOWED_EXPRESSIONS = new Set([
+  'happy',
+  'thinking',
+  'explaining',
+  'surprised',
+  'excited',
+  'confused',
+  'curious',
+  'serious',
+  'celebrating',
+  'speaking',
+]);
+
+export const ALLOWED_ACTIONS = new Set([
+  'idle',
+  'enter_left',
+  'enter_right',
+  'exit_left',
+  'exit_right',
+  'wave',
+  'point',
+  'explain',
+  'think',
+  'walk',
+  'jump',
+  'celebrate',
+  'react_shock',
+  'speak',
+]);
+
+export const ALLOWED_SUPPORTING = new Set([
+  'none',
+  'student_boy',
+  'student_girl',
+  'teacher',
+  'friend_bot',
+]);
+
+export const ALLOWED_POSITIONS = new Set(['left', 'center', 'right', 'hidden']);
+
+export const ALLOWED_BACKGROUNDS = new Set([
+  'studio_dark',
+  'studio_light',
+  'classroom',
+  'classroom_mysterious',
+  'science_lab',
+  'nature_park',
+  'space_orbit',
+  'anatomy_stage',
+  'math_grid',
+  'history_hall',
+  'city_sunset',
+  'brand_stage',
+]);
+
+export const ALLOWED_ASSETS = new Set([
+  'none',
+  'heart_pump',
+  'photosynthesis',
+  'gravity_orbits',
+  'math_graph',
+  'atom_model',
+  'circuit_flow',
+  'history_timeline',
+  'mysterious_book',
+  'chalkboard_mystery',
+  'comic_burst',
+  'conan_brand_logo',
+  'product_showcase',
+  'sound_waves',
+  'rocket_launch',
+]);
+
+export const ALLOWED_CAMERA_MOVES = new Set([
+  'static',
+  'zoom_in',
+  'zoom_out',
+  'pan_left',
+  'pan_right',
+  'follow_mascot',
+  'hero_push',
+]);
+
+export const ALLOWED_TRANSITIONS = new Set(['fade', 'slide_left', 'slide_up', 'zoom', 'wipe']);
+export const ALLOWED_SPEAKERS = new Set(['narrator', 'conan', 'supporting']);
+export const ALLOWED_EMOTIONS = new Set([
+  'warm',
+  'curious',
+  'excited',
+  'mysterious',
+  'serious',
+  'funny',
+  'inspiring',
+]);
+export const ALLOWED_ROLES = new Set([
+  'hook',
+  'setup',
+  'explanation',
+  'demonstration',
+  'dialogue',
+  'twist',
+  'recap',
+  'outro',
+]);
+
+export const MOTION_PIPELINE_STAGES = [
+  { id: 'understanding', label: 'Understanding prompt' },
+  { id: 'planning', label: 'Planning scenes' },
+  { id: 'characters', label: 'Preparing characters' },
+  { id: 'animating', label: 'Creating animation' },
+  { id: 'voice', label: 'Synchronizing voice' },
+  { id: 'rendering', label: 'Validating storyboard' },
+  { id: 'finalizing', label: 'Finalizing production' },
+];
+
+function getGeminiApiKey() {
+  return String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+}
+
+function sanitizeText(raw, maxLen = 240) {
+  return String(raw ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<\/?[^>]+>/g, '')
+    .replace(/javascript:/gi, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function sanitizeHexColor(raw, fallback) {
+  const str = String(raw || '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(str)) return str;
+  return fallback;
+}
+
+function pickEnum(raw, allowed, fallback) {
+  const val = String(raw || '')
+    .trim()
+    .toLowerCase();
+  return allowed.has(val) ? val : fallback;
+}
+
+function clampNumber(raw, min, max, fallback) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function extractJsonObject(raw) {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim();
+
+  const tryParse = (s) => {
+    try {
+      return JSON.parse(s);
+    } catch {
+      // 1. Strip trailing commas before } or ] and control characters
+      const pass1 = s
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/^\s*\/\/.*$/gm, '');
+      try {
+        return JSON.parse(pass1);
+      } catch {
+        // 2. Quote bare JS-style object keys on line starts / after { or ,
+        const pass2 = pass1.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
+        return JSON.parse(pass2);
+      }
+    }
+  };
+
+  try {
+    return tryParse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return tryParse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('AI Motion Director returned malformed JSON.');
+  }
+}
+
+const SCENE_SCHEMA = {
+  type: 'object',
+  required: [
+    'role',
+    'title',
+    'headline',
+    'visualFocus',
+    'durationSec',
+    'backgroundId',
+    'assetId',
+    'assetLabels',
+    'mascotPresent',
+    'mascotPosition',
+    'mascotExpression',
+    'mascotAction',
+    'supportingCharacter',
+    'supportingPosition',
+    'supportingName',
+    'cameraMove',
+    'transition',
+    'accentColor',
+    'narration',
+    'subtitle',
+    'dialogue',
+    'sfxCue',
+  ],
+  properties: {
+    role: { type: 'string', enum: Array.from(ALLOWED_ROLES) },
+    title: { type: 'string' },
+    headline: { type: 'string' },
+    visualFocus: { type: 'string' },
+    durationSec: { type: 'number' },
+    backgroundId: { type: 'string', enum: Array.from(ALLOWED_BACKGROUNDS) },
+    assetId: { type: 'string', enum: Array.from(ALLOWED_ASSETS) },
+    assetLabels: {
+      type: 'array',
+      items: { type: 'string' },
+    },
+    mascotPresent: { type: 'boolean' },
+    mascotPosition: { type: 'string', enum: Array.from(ALLOWED_POSITIONS) },
+    mascotExpression: { type: 'string', enum: Array.from(ALLOWED_EXPRESSIONS) },
+    mascotAction: { type: 'string', enum: Array.from(ALLOWED_ACTIONS) },
+    mascotScale: { type: 'number' },
+    supportingCharacter: { type: 'string', enum: Array.from(ALLOWED_SUPPORTING) },
+    supportingPosition: { type: 'string', enum: Array.from(ALLOWED_POSITIONS) },
+    supportingName: { type: 'string' },
+    cameraMove: { type: 'string', enum: Array.from(ALLOWED_CAMERA_MOVES) },
+    transition: { type: 'string', enum: Array.from(ALLOWED_TRANSITIONS) },
+    accentColor: { type: 'string' },
+    narration: { type: 'string' },
+    subtitle: { type: 'string' },
+    dialogue: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['speaker', 'text', 'emotion', 'delaySec'],
+        properties: {
+          speaker: { type: 'string', enum: Array.from(ALLOWED_SPEAKERS) },
+          text: { type: 'string' },
+          emotion: { type: 'string', enum: Array.from(ALLOWED_EMOTIONS) },
+          delaySec: { type: 'number' },
+        },
+      },
+    },
+    sfxCue: { type: 'string' },
+  },
+};
+
+const FULL_MOTION_SCHEMA = {
+  type: 'object',
+  required: ['brief', 'scenes'],
+  properties: {
+    brief: {
+      type: 'object',
+      required: [
+        'title',
+        'subtitle',
+        'category',
+        'targetAudience',
+        'tone',
+        'visualTheme',
+        'primaryColor',
+        'secondaryColor',
+        'coreMessage',
+        'mascotRole',
+        'soundDirection',
+      ],
+      properties: {
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        category: { type: 'string', enum: Array.from(ALLOWED_CATEGORIES) },
+        targetAudience: { type: 'string' },
+        tone: { type: 'string' },
+        visualTheme: { type: 'string' },
+        primaryColor: { type: 'string' },
+        secondaryColor: { type: 'string' },
+        coreMessage: { type: 'string' },
+        mascotRole: { type: 'string' },
+        soundDirection: { type: 'string' },
+      },
+    },
+    scenes: {
+      type: 'array',
+      items: SCENE_SCHEMA,
+    },
+  },
+};
+
+const DIRECTOR_SYSTEM_INSTRUCTION = `You are CONAN MOTION, an award-winning AI Animation Director inside CONAN AI.
+You turn a user's prompt into a structured, cohesive, visually intelligent 2D animated production featuring the official CONAN mascot (black hair, purple glasses, blue hoodie, yellow collar, red bow).
+
+CRITICAL CREATIVE RULES:
+1. Understand the prompt deeply BEFORE choosing category, theme, backgrounds, assets, camera, and pacing. Never output a generic template.
+2. Categories:
+   - "educational": Accurate scientific/math/history concepts with matching diagrams!
+     * Heart / blood / circulation -> backgroundId "anatomy_stage", assetId "heart_pump", labels like ["Right Atrium", "Right Ventricle", "Lungs", "Left Atrium", "Left Ventricle", "Aorta"]
+     * Photosynthesis / plants / leaf -> backgroundId "nature_park", assetId "photosynthesis", labels like ["Sunlight", "CO₂", "Water", "Chloroplast", "O₂", "Glucose"]
+     * Gravity / orbits / planets / physics -> backgroundId "space_orbit", assetId "gravity_orbits"
+     * Math / graphs / algebra / functions -> backgroundId "math_grid", assetId "math_graph"
+     * Atoms / chemistry / molecules -> backgroundId "science_lab", assetId "atom_model"
+     * Electricity / circuits / current -> backgroundId "science_lab", assetId "circuit_flow"
+     * History / timeline / eras -> backgroundId "history_hall", assetId "history_timeline"
+   - "cartoon": Comedy, mystery, emotional or character-driven storytelling!
+     * Mysterious / haunted / funny classroom -> backgroundId "classroom_mysterious" or "classroom", assets "mysterious_book", "chalkboard_mystery", "comic_burst", supportingCharacter ("student_girl", "student_boy", "teacher", or "friend_bot").
+     * Use playful pacing, expressive reactions ("surprised", "confused", "excited", "celebrating"), and natural dialogue!
+     * IMPORTANT: If a scene uses "enter_left" or "enter_right", set dialogue[0].delaySec to at least 1.0 so the character never speaks before entering!
+   - "creative": Brand promos, CONAN AI intros, social motion graphics, product showcases!
+     * CONAN AI intro/promo -> backgroundId "brand_stage", assetId "conan_brand_logo" in hero/outro scenes, "product_showcase" and "sound_waves" for feature beats, "rocket_launch" for finale.
+     * Crisp kinetic headlines, inspiring tone, smooth hero_push/zoom_in camera moves.
+3. Structure & Timing:
+   - Produce 4 to 7 cohesive scenes matching the requested duration preference (short: 4 scenes ~22-28s, standard: 5 scenes ~30-38s, detailed: 6-7 scenes ~40-52s).
+   - Flow cleanly: hook -> setup/context -> demonstration/development/twist -> explanation/dialogue -> recap/outro.
+   - Each scene durationSec: between 4.5 and 8.5 seconds.
+   - Keep headlines punchy (3-7 words). Keep subtitle concise (max 110 chars) and natural for reading.
+   - Keep narration engaging, clear, and speakable within the scene duration (10-24 words).
+   - Include at least 1 dialogue line in character scenes with accurate speaker ("conan", "supporting", or "narrator") and emotion.
+   - Ensure CONAN mascot is present in the first and last scenes, positioned so it does NOT block the main visual asset (e.g., if assetId != "none", place mascotPosition "left" or "right"; if assetId == "none", "center" works nicely).
+   - Use ONLY the exact enum values listed below. Never output code, HTML, or script tags.
+
+ALLOWED ENUMS:
+- brief.category: "cartoon", "educational", "creative"
+- scene.role: "hook", "setup", "explanation", "demonstration", "dialogue", "twist", "recap", "outro"
+- scene.backgroundId: "studio_dark", "studio_light", "classroom", "classroom_mysterious", "science_lab", "nature_park", "space_orbit", "anatomy_stage", "math_grid", "history_hall", "city_sunset", "brand_stage"
+- scene.assetId: "none", "heart_pump", "photosynthesis", "gravity_orbits", "math_graph", "atom_model", "circuit_flow", "history_timeline", "mysterious_book", "chalkboard_mystery", "comic_burst", "conan_brand_logo", "product_showcase", "sound_waves", "rocket_launch"
+- scene.mascotPosition / supportingPosition: "left", "center", "right", "hidden"
+- scene.mascotExpression: "happy", "thinking", "explaining", "surprised", "excited", "confused", "curious", "serious", "celebrating", "speaking"
+- scene.mascotAction: "idle", "enter_left", "enter_right", "exit_left", "exit_right", "wave", "point", "explain", "think", "walk", "jump", "celebrate", "react_shock", "speak"
+- scene.supportingCharacter: "none", "student_boy", "student_girl", "teacher", "friend_bot"
+- scene.cameraMove: "static", "zoom_in", "zoom_out", "pan_left", "pan_right", "follow_mascot", "hero_push"
+- scene.transition: "fade", "slide_left", "slide_up", "zoom", "wipe"
+- dialogue[].speaker: "narrator", "conan", "supporting"
+- dialogue[].emotion: "warm", "curious", "excited", "mysterious", "serious", "funny", "inspiring"
+
+Return STRICT valid RFC 8259 JSON ONLY (double-quoted keys, no trailing commas) matching:
+{
+  "brief": { "title": "str", "subtitle": "str", "category": "educational", "targetAudience": "str", "tone": "str", "visualTheme": "str", "primaryColor": "#3b82f6", "secondaryColor": "#06b6d4", "coreMessage": "str", "mascotRole": "str", "soundDirection": "str" },
+  "scenes": [ { "role": "hook", "title": "str", "headline": "str", "visualFocus": "str", "durationSec": 6, "backgroundId": "studio_dark", "assetId": "none", "assetLabels": ["str"], "mascotPresent": true, "mascotPosition": "left", "mascotExpression": "happy", "mascotAction": "wave", "mascotScale": 1, "supportingCharacter": "none", "supportingPosition": "hidden", "supportingName": "", "cameraMove": "zoom_in", "transition": "fade", "accentColor": "#3b82f6", "narration": "str", "subtitle": "str", "dialogue": [{ "speaker": "conan", "text": "str", "emotion": "warm", "delaySec": 0.4 }], "sfxCue": "soft whoosh" } ]
+}`;
+
+function inferFallbackAssetFromPrompt(prompt, category) {
+  const p = String(prompt || '').toLowerCase();
+  if (/heart|blood|circulat|arter|vein|ventric|atrium|pump/.test(p)) {
+    return { bg: 'anatomy_stage', asset: 'heart_pump' };
+  }
+  if (/photosynth|plant|leaf|chlorophyll|chloroplast|glucose|sunlight/.test(p)) {
+    return { bg: 'nature_park', asset: 'photosynthesis' };
+  }
+  if (/gravity|orbit|planet|newton|earth|moon|solar|space/.test(p)) {
+    return { bg: 'space_orbit', asset: 'gravity_orbits' };
+  }
+  if (/math|graph|parabola|equation|quadratic|sine|algebra|function/.test(p)) {
+    return { bg: 'math_grid', asset: 'math_graph' };
+  }
+  if (/atom|electron|proton|chemistry|molecule|periodic/.test(p)) {
+    return { bg: 'science_lab', asset: 'atom_model' };
+  }
+  if (/circuit|electric|voltage|current|resistor|ohm/.test(p)) {
+    return { bg: 'science_lab', asset: 'circuit_flow' };
+  }
+  if (/history|timeline|empire|century|war|ancient|india/.test(p)) {
+    return { bg: 'history_hall', asset: 'history_timeline' };
+  }
+  if (/conan ai|brand|intro|launch|promo|logo|ad\b|showcase/.test(p)) {
+    return { bg: 'brand_stage', asset: 'conan_brand_logo' };
+  }
+  if (/mysterious|mystery|classroom|spooky|ghost|funny|comedy|magic/.test(p)) {
+    return { bg: 'classroom_mysterious', asset: 'chalkboard_mystery' };
+  }
+  if (category === 'creative') return { bg: 'brand_stage', asset: 'product_showcase' };
+  if (category === 'cartoon') return { bg: 'classroom', asset: 'comic_burst' };
+  return { bg: 'studio_dark', asset: 'product_showcase' };
+}
+
+function normalizeScene(rawScene, index, defaultCategory, promptHint) {
+  const inferred = inferFallbackAssetFromPrompt(promptHint, defaultCategory);
+  const mascotPresent = typeof rawScene?.mascotPresent === 'boolean' ? rawScene.mascotPresent : true;
+  const assetId = pickEnum(rawScene?.assetId, ALLOWED_ASSETS, inferred.asset);
+  const supportingCharacter = pickEnum(rawScene?.supportingCharacter, ALLOWED_SUPPORTING, 'none');
+
+  let mascotPosition = pickEnum(
+    rawScene?.mascotPosition,
+    ALLOWED_POSITIONS,
+    assetId !== 'none' ? 'left' : 'center',
+  );
+  if (!mascotPresent) mascotPosition = 'hidden';
+  if (mascotPresent && mascotPosition === 'hidden') {
+    mascotPosition = assetId !== 'none' ? 'left' : 'center';
+  }
+  if (mascotPresent && assetId !== 'none' && mascotPosition === 'center') {
+    // Keep hero asset legible beside mascot
+    mascotPosition = index % 2 === 0 ? 'left' : 'right';
+  }
+
+  let supportingPosition = pickEnum(
+    rawScene?.supportingPosition,
+    ALLOWED_POSITIONS,
+    supportingCharacter !== 'none' ? (mascotPosition === 'left' ? 'right' : 'left') : 'hidden',
+  );
+  if (supportingCharacter === 'none') {
+    supportingPosition = 'hidden';
+  } else if (supportingPosition === 'hidden' || supportingPosition === mascotPosition) {
+    supportingPosition = mascotPosition === 'left' ? 'right' : 'left';
+  }
+
+  const mascotAction = pickEnum(rawScene?.mascotAction, ALLOWED_ACTIONS, 'explain');
+  const durationSec = Math.round(clampNumber(rawScene?.durationSec, 4, 9.5, 6) * 10) / 10;
+  const minDialogueDelay =
+    mascotAction === 'enter_left' || mascotAction === 'enter_right' ? 1.0 : 0.25;
+
+  const rawDialogue = Array.isArray(rawScene?.dialogue) ? rawScene.dialogue : [];
+  const dialogue = rawDialogue
+    .slice(0, 3)
+    .map((line, i) => {
+      const speaker = pickEnum(line?.speaker, ALLOWED_SPEAKERS, i === 0 ? 'conan' : 'narrator');
+      const finalSpeaker =
+        speaker === 'supporting' && supportingCharacter === 'none' ? 'conan' : speaker;
+      const text = sanitizeText(line?.text, 160);
+      if (!text) return null;
+      const defaultDelay = Math.min(
+        Math.max(minDialogueDelay, minDialogueDelay + i * 2.1),
+        Math.max(0.4, durationSec - 1.5),
+      );
+      const delaySec =
+        Math.round(
+          clampNumber(line?.delaySec, minDialogueDelay, Math.max(minDialogueDelay, durationSec - 1.2), defaultDelay) *
+            10,
+        ) / 10;
+      return {
+        speaker: finalSpeaker,
+        text,
+        emotion: pickEnum(line?.emotion, ALLOWED_EMOTIONS, 'warm'),
+        delaySec,
+      };
+    })
+    .filter(Boolean);
+
+  const narration = sanitizeText(
+    rawScene?.narration || (dialogue[0]?.text ?? rawScene?.subtitle ?? rawScene?.headline),
+    260,
+  );
+  const subtitle = sanitizeText(
+    rawScene?.subtitle || (dialogue[0]?.text ?? narration),
+    125,
+  );
+  const assetLabels = Array.isArray(rawScene?.assetLabels)
+    ? rawScene.assetLabels
+        .map((l) => sanitizeText(l, 28))
+        .filter(Boolean)
+        .slice(0, 6)
+    : [];
+
+  return {
+    id: `scene_${index + 1}_${crypto.randomBytes(2).toString('hex')}`,
+    index,
+    role: pickEnum(rawScene?.role, ALLOWED_ROLES, index === 0 ? 'hook' : 'explanation'),
+    title: sanitizeText(rawScene?.title || `Scene ${index + 1}`, 48),
+    headline: sanitizeText(rawScene?.headline || rawScene?.title || `Scene ${index + 1}`, 60),
+    visualFocus: sanitizeText(rawScene?.visualFocus || '', 120),
+    durationSec,
+    startSec: 0,
+    backgroundId: pickEnum(rawScene?.backgroundId, ALLOWED_BACKGROUNDS, inferred.bg),
+    assetId,
+    assetLabels,
+    mascotPresent,
+    mascotPosition,
+    mascotExpression: pickEnum(rawScene?.mascotExpression, ALLOWED_EXPRESSIONS, 'explaining'),
+    mascotAction,
+    mascotScale: Math.round(clampNumber(rawScene?.mascotScale, 0.78, 1.22, 1) * 100) / 100,
+    supportingCharacter,
+    supportingPosition,
+    supportingName: sanitizeText(
+      rawScene?.supportingName ||
+        (supportingCharacter === 'student_girl'
+          ? 'Maya'
+          : supportingCharacter === 'student_boy'
+            ? 'Rohan'
+            : supportingCharacter === 'teacher'
+              ? 'Prof. Rao'
+              : supportingCharacter === 'friend_bot'
+                ? 'Spark'
+                : ''),
+      24,
+    ),
+    cameraMove: pickEnum(rawScene?.cameraMove, ALLOWED_CAMERA_MOVES, 'zoom_in'),
+    transition: pickEnum(rawScene?.transition, ALLOWED_TRANSITIONS, index === 0 ? 'fade' : 'slide_left'),
+    accentColor: sanitizeHexColor(rawScene?.accentColor, '#3b82f6'),
+    narration,
+    subtitle,
+    dialogue,
+    sfxCue: sanitizeText(rawScene?.sfxCue || 'soft whoosh', 40),
+  };
+}
+
+function recomputeTimeline(scenes) {
+  let cursor = 0;
+  const timed = scenes.map((s, idx) => {
+    const startSec = Math.round(cursor * 10) / 10;
+    const durationSec = Math.round(clampNumber(s.durationSec, 4, 9.5, 6) * 10) / 10;
+    cursor += durationSec;
+    return { ...s, index: idx, startSec, durationSec };
+  });
+  return {
+    scenes: timed,
+    totalDurationSec: Math.round(cursor * 10) / 10,
+  };
+}
+
+export function runMotionQualityControl(project) {
+  const checks = [];
+  const scenes = Array.isArray(project?.scenes) ? project.scenes : [];
+  const hasScenes = scenes.length >= 3 && scenes.length <= 8;
+  checks.push({
+    name: 'Scene structure',
+    passed: hasScenes,
+    detail: `${scenes.length} storyboard scenes (${project.totalDurationSec}s total)`,
+  });
+
+  const mascotInBookends =
+    scenes.length > 0 && Boolean(scenes[0].mascotPresent) && Boolean(scenes[scenes.length - 1].mascotPresent);
+  checks.push({
+    name: 'CONAN mascot continuity',
+    passed: mascotInBookends,
+    detail: mascotInBookends
+      ? 'Mascot anchors opening and closing scenes'
+      : 'Ensure mascot appears in intro and outro',
+  });
+
+  const allTextSafe = scenes.every(
+    (s) =>
+      !/<script|javascript:|eval\(|new Function/i.test(
+        `${s.title} ${s.headline} ${s.narration} ${s.subtitle}`,
+      ),
+  );
+  checks.push({
+    name: 'Safety validation',
+    passed: allTextSafe,
+    detail: allTextSafe ? 'Structured enums & sanitized text only' : 'Unsafe text detected',
+  });
+
+  const dialogueSynced = scenes.every((s) =>
+    (s.dialogue || []).every((d) =>
+      s.mascotAction === 'enter_left' || s.mascotAction === 'enter_right'
+        ? d.delaySec >= 0.9
+        : d.delaySec >= 0,
+    ),
+  );
+  checks.push({
+    name: 'Dialogue entry timing',
+    passed: dialogueSynced,
+    detail: dialogueSynced ? 'Dialogue waits for character entrances' : 'Tight entry timing detected',
+  });
+
+  const relevantAssets = scenes.some((s) => s.assetId && s.assetId !== 'none');
+  checks.push({
+    name: 'Visual intelligence',
+    passed: relevantAssets,
+    detail: relevantAssets ? 'Subject-specific animated assets assigned' : 'No diagram or prop assets assigned',
+  });
+
+  const passedCount = checks.filter((c) => c.passed).length;
+  return {
+    passed: passedCount >= 4 && allTextSafe,
+    score: Math.round((passedCount / checks.length) * 100),
+    checks,
+  };
+}
+
+async function callGeminiMotionJson(inputPrompt) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    const err = new Error('GEMINI_API_KEY is not configured on the server.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const { ai } = await getSharedGenAiClient(apiKey);
+  if (!ai) {
+    const err = new Error('Gemini SDK client could not be initialized on the server.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const attemptCall = async (promptText) => {
+    let timer;
+    const timeoutPromise = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const e = new Error('AI Motion Director timed out. Please try again.');
+        e.statusCode = 504;
+        reject(e);
+      }, MOTION_TIMEOUT_MS);
+    });
+
+    try {
+      const callPromise = ai.interactions.create({
+        model: MOTION_MODEL,
+        input: promptText,
+        system_instruction: DIRECTOR_SYSTEM_INSTRUCTION,
+        generation_config: {
+          thinking_level: 'minimal',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+        },
+        store: false,
+      });
+
+      const interaction = await Promise.race([callPromise, timeoutPromise]);
+      const rawText = interaction?.output_text || '';
+      if (!rawText.trim()) {
+        const err = new Error('AI Motion Director returned an empty response.');
+        err.statusCode = 502;
+        throw err;
+      }
+      return extractJsonObject(rawText);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
+  try {
+    return await attemptCall(inputPrompt);
+  } catch (err) {
+    if (err?.statusCode === 504 || err?.statusCode === 503) {
+      throw err;
+    }
+    // Single clean retry if Gemini emitted malformed JSON on the first attempt
+    return await attemptCall(
+      `${inputPrompt}\n\nIMPORTANT: Return strictly valid RFC 8259 JSON with double-quoted property names, escaped quotes inside strings, and no trailing commas.`,
+    );
+  }
+}
+
+export async function generateMotionProject({
+  prompt,
+  categoryHint = 'auto',
+  aspectRatio = '16:9',
+  durationPref = 'standard',
+  audience = 'students and general viewers',
+}) {
+  const cleanPrompt = sanitizeText(prompt, 600);
+  if (cleanPrompt.length < 6) {
+    const err = new Error('Please describe your animation in at least a short sentence.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const safeRatio = pickEnum(aspectRatio, ALLOWED_ASPECT_RATIOS, '16:9');
+  const safeDuration = pickEnum(durationPref, ALLOWED_DURATION_PREFS, 'standard');
+  const safeCategoryHint =
+    categoryHint && categoryHint !== 'auto'
+      ? pickEnum(categoryHint, ALLOWED_CATEGORIES, 'educational')
+      : 'auto';
+
+  const targetSceneGuide =
+    safeDuration === 'short'
+      ? '4 scenes (~22-28 seconds total)'
+      : safeDuration === 'detailed'
+        ? '6 to 7 scenes (~40-52 seconds total)'
+        : '5 scenes (~30-38 seconds total)';
+
+  const userPrompt = [
+    `USER ANIMATION PROMPT: "${cleanPrompt}"`,
+    `CATEGORY PREFERENCE: ${safeCategoryHint === 'auto' ? 'Auto-detect best fit (educational, cartoon, or creative)' : safeCategoryHint}`,
+    `ASPECT RATIO: ${safeRatio}`,
+    `TARGET PACING: ${targetSceneGuide}`,
+    `TARGET AUDIENCE: ${sanitizeText(audience, 80) || 'students and curious viewers'}`,
+    '',
+    'Design the complete creative brief and scene-by-scene storyboard JSON. Ensure every visual background, asset, mascot expression, action, and dialogue line genuinely serves the user prompt.',
+  ].join('\n');
+
+  const rawResult = await callGeminiMotionJson(userPrompt);
+  const rawBrief = rawResult?.brief || {};
+  const category =
+    safeCategoryHint !== 'auto'
+      ? safeCategoryHint
+      : pickEnum(rawBrief.category, ALLOWED_CATEGORIES, 'educational');
+
+  const defaultPrimary =
+    category === 'creative' ? '#6366f1' : category === 'cartoon' ? '#f59e0b' : '#3b82f6';
+  const defaultSecondary =
+    category === 'creative' ? '#a855f7' : category === 'cartoon' ? '#ef4444' : '#06b6d4';
+
+  const brief = {
+    title: sanitizeText(rawBrief.title || cleanPrompt.slice(0, 52), 68),
+    subtitle: sanitizeText(rawBrief.subtitle || `A CONAN MOTION ${category} production`, 110),
+    category,
+    targetAudience: sanitizeText(rawBrief.targetAudience || audience, 60),
+    tone: sanitizeText(
+      rawBrief.tone || (category === 'cartoon' ? 'playful & expressive' : category === 'creative' ? 'bold & cinematic' : 'clear & curious'),
+      50,
+    ),
+    visualTheme: sanitizeText(rawBrief.visualTheme || `${category} motion graphics`, 60),
+    primaryColor: sanitizeHexColor(rawBrief.primaryColor, defaultPrimary),
+    secondaryColor: sanitizeHexColor(rawBrief.secondaryColor, defaultSecondary),
+    coreMessage: sanitizeText(rawBrief.coreMessage || cleanPrompt, 150),
+    mascotRole: sanitizeText(
+      rawBrief.mascotRole ||
+        (category === 'cartoon' ? 'Curious lead character' : category === 'creative' ? 'Brand host & guide' : 'Friendly visual guide'),
+      70,
+    ),
+    soundDirection: sanitizeText(rawBrief.soundDirection || 'Warm narration with crisp cue accents', 90),
+  };
+
+  const rawScenes = Array.isArray(rawResult?.scenes) ? rawResult.scenes.slice(0, 8) : [];
+  if (rawScenes.length === 0) {
+    const err = new Error('AI Motion Director did not return any storyboard scenes.');
+    err.statusCode = 502;
+    throw err;
+  }
+
+  let normalizedScenes = rawScenes.map((s, idx) => normalizeScene(s, idx, category, cleanPrompt));
+  // Guarantee mascot anchors intro and outro
+  if (!normalizedScenes[0].mascotPresent) {
+    normalizedScenes[0].mascotPresent = true;
+    normalizedScenes[0].mascotPosition = normalizedScenes[0].assetId !== 'none' ? 'left' : 'center';
+  }
+  const lastIdx = normalizedScenes.length - 1;
+  if (!normalizedScenes[lastIdx].mascotPresent) {
+    normalizedScenes[lastIdx].mascotPresent = true;
+    normalizedScenes[lastIdx].mascotPosition =
+      normalizedScenes[lastIdx].assetId !== 'none' ? 'left' : 'center';
+  }
+
+  const { scenes, totalDurationSec } = recomputeTimeline(normalizedScenes);
+  const nowIso = new Date().toISOString();
+  const project = {
+    id: `motion_${crypto.randomBytes(6).toString('hex')}`,
+    prompt: cleanPrompt,
+    aspectRatio: safeRatio,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    brief,
+    scenes,
+    totalDurationSec,
+    model: 'CONAN Motion Director',
+  };
+
+  const qcReport = runMotionQualityControl(project);
+  project.qcReport = qcReport;
+
+  return {
+    jobId: `job_${crypto.randomBytes(6).toString('hex')}`,
+    project,
+    qcReport,
+    pipelineStages: MOTION_PIPELINE_STAGES,
+    model: 'CONAN Motion Director',
+  };
+}
+
+export async function regenerateMotionScene({ project, sceneIndex, instruction = '' }) {
+  const scenes = Array.isArray(project?.scenes) ? project.scenes : [];
+  const idx = Number(sceneIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= scenes.length) {
+    const err = new Error('Invalid scene index for regeneration.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const currentScene = scenes[idx];
+  const prevScene = idx > 0 ? scenes[idx - 1] : null;
+  const nextScene = idx < scenes.length - 1 ? scenes[idx + 1] : null;
+  const category = pickEnum(project?.brief?.category, ALLOWED_CATEGORIES, 'educational');
+  const cleanInstruction = sanitizeText(instruction, 280);
+
+  const regenPrompt = [
+    `PRODUCTION TITLE: "${sanitizeText(project?.brief?.title || project?.prompt, 80)}"`,
+    `ORIGINAL PROMPT: "${sanitizeText(project?.prompt, 400)}"`,
+    `CATEGORY: ${category}`,
+    `REGENERATE SCENE #${idx + 1} OF ${scenes.length} (role: ${currentScene.role}).`,
+    prevScene ? `PREVIOUS SCENE: "${prevScene.title}" — ${prevScene.narration}` : 'PREVIOUS SCENE: None (this is the opening scene).',
+    `CURRENT SCENE TO REPLACE: "${currentScene.title}" — asset: ${currentScene.assetId}, bg: ${currentScene.backgroundId}, action: ${currentScene.mascotAction}, narration: ${currentScene.narration}`,
+    nextScene ? `NEXT SCENE: "${nextScene.title}" — ${nextScene.narration}` : 'NEXT SCENE: None (this is the closing scene).',
+    cleanInstruction ? `USER ADJUSTMENT REQUEST: "${cleanInstruction}"` : 'Make this scene fresher, clearer, and more visually expressive while preserving continuity.',
+    'Return ONLY the JSON object for the single replacement scene.',
+  ].join('\n');
+
+  const rawScene = await callGeminiMotionJson(regenPrompt);
+  const replacement = normalizeScene(rawScene, idx, category, project?.prompt || '');
+  replacement.id = `scene_${idx + 1}_${crypto.randomBytes(2).toString('hex')}`;
+  if ((idx === 0 || idx === scenes.length - 1) && !replacement.mascotPresent) {
+    replacement.mascotPresent = true;
+    replacement.mascotPosition = replacement.assetId !== 'none' ? 'left' : 'center';
+  }
+
+  const updatedRawScenes = scenes.map((s, i) => (i === idx ? replacement : s));
+  const { scenes: timedScenes, totalDurationSec } = recomputeTimeline(updatedRawScenes);
+
+  const updatedProject = {
+    ...project,
+    scenes: timedScenes,
+    totalDurationSec,
+    updatedAt: new Date().toISOString(),
+  };
+  const qcReport = runMotionQualityControl(updatedProject);
+  updatedProject.qcReport = qcReport;
+
+  return {
+    scene: timedScenes[idx],
+    project: updatedProject,
+    qcReport,
+    model: 'CONAN Motion Director',
+  };
+}

@@ -14,6 +14,7 @@ import {
   Calculator,
   Check,
   ChevronDown,
+  Clapperboard,
   Clock,
   CreditCard,
   GraduationCap,
@@ -110,34 +111,46 @@ import { useThemeMode } from '../hooks/useThemeMode';
 
 const WELCOME_SUGGESTIONS = [
   {
-    title: 'Explain something simply',
-    subtitle: 'Easy words & everyday examples',
+    title: 'Solve step by step',
+    subtitle: 'Maths, Physics, logic & verified answers',
     prompt:
-      'Explain this topic in very simple, easy-to-understand words with a real-life example: ',
-    icon: Lightbulb,
-  },
-  {
-    title: 'Solve a question step by step',
-    subtitle: 'Maths, science, or homework help',
-    prompt:
-      'Solve this question step by step and explain each step clearly: ',
+      'Solve this problem step by step, verify the result, and explain each step clearly: ',
     icon: Calculator,
   },
   {
-    title: 'Make quick study notes',
-    subtitle: 'Key points & formulas in seconds',
+    title: 'Write & debug code',
+    subtitle: 'Clean solutions, fixes & explanations',
     prompt:
-      'Make short, easy-to-read study notes with the most important points for: ',
-    icon: BookOpen,
+      'Help me write or debug this code with a clear root cause and clean working fix: ',
+    icon: Brain,
   },
   {
-    title: 'Quiz me with 5 questions',
-    subtitle: 'Quick practice with simple answers',
+    title: 'Draft emails or plans',
+    subtitle: 'Sharp, ready-to-send writing & strategy',
     prompt:
-      'Give me 5 easy-to-medium practice questions with answers to test my understanding of: ',
-    icon: GraduationCap,
+      'Draft a clear, natural, ready-to-use version of this (keep it concise and impactful): ',
+    icon: Pencil,
+  },
+  {
+    title: 'Explain simply',
+    subtitle: 'Easy words, visuals & real examples',
+    prompt:
+      'Explain this topic simply like a smart friend, with a concrete real-life example: ',
+    icon: Lightbulb,
   },
 ];
+
+function getHumanGreeting(displayName?: string | null, isGuest?: boolean): string {
+  const hour = new Date().getHours();
+  const timeGreeting =
+    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  if (isGuest || !displayName) return `${timeGreeting}. What are we working on?`;
+  const firstName = displayName.trim().split(/\s+/)[0];
+  if (!firstName || firstName.toLowerCase() === 'guest') {
+    return `${timeGreeting}. What are we working on?`;
+  }
+  return `${timeGreeting}, ${firstName}. What are we working on?`;
+}
 
 const STREAM_FLUSH_INTERVAL_MS = 20;
 
@@ -154,6 +167,7 @@ interface ConanChatWorkspaceProps {
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
   onOpenLearn?: () => void;
+  onOpenMotion?: () => void;
   onSignedOut: () => void;
 }
 
@@ -166,6 +180,7 @@ export function ConanChatWorkspace({
   onInitialBillingPlanConsumed,
   onGoHome,
   onOpenLearn,
+  onOpenMotion,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -1608,6 +1623,20 @@ export function ConanChatWorkspace({
                     </button>
                   )}
 
+                  {onOpenMotion && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.innerWidth < 1024) setSidebarOpen(false);
+                        onOpenMotion();
+                      }}
+                      className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                    >
+                      <Clapperboard className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                      <span className="min-w-0 truncate">CONAN Motion</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -2126,12 +2155,12 @@ export function ConanChatWorkspace({
                   className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white"
                   style={{ textWrap: 'balance' }}
                 >
-                  What can I help you with?
+                  {getHumanGreeting(profile.displayName, isGuest)}
                 </h1>
                 <p className="mt-2 max-w-md text-xs text-slate-600 sm:text-sm dark:text-slate-400">
                   {isGuest
                     ? `Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images remaining`
-                    : 'Ask a question, upload notes, or start a new study session.'}
+                    : 'Fast, clear answers for study, coding, writing, and everyday thinking.'}
                 </p>
 
                 {/* Clean Suggested Prompt Cards */}

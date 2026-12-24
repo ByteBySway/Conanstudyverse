@@ -7,8 +7,9 @@ import {
   orderCandidateModels,
 } from './aiRouter.js';
 
-const LEARN_PRIMARY_MODEL = 'gemini-4-hydrogen';
-const LEARN_REQUEST_TIMEOUT_MS = 42_000;
+const LEARN_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const LEARN_FALLBACK_MODELS = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
+const LEARN_REQUEST_TIMEOUT_MS = 28_000;
 
 const VALID_SUBJECTS = new Set([
   'physics',
@@ -81,7 +82,10 @@ function extractJsonPayload(rawText) {
     try {
       return JSON.parse(candidate);
     } catch {
-      return JSON.parse(repairJsonBackslashes(candidate));
+      const repaired = repairJsonBackslashes(candidate)
+        .replace(/,\s*([}\]])/g, '$1')
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ');
+      return JSON.parse(repaired);
     }
   };
 
@@ -385,6 +389,153 @@ function sanitizeQuickQuiz(raw) {
   return { question, options, correctIndex, explanation };
 }
 
+function classifyLearningDemand({ studentQuestion, extractedText, action, mode }) {
+  const combined = `${studentQuestion || ''} ${extractedText || ''}`.toLowerCase();
+
+  if (
+    /\b(difference between|diff between|\bvs\b|versus|compare|comparison|distinguish|similarities|pros and cons|table|tabular|antar|farak|bhed)\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'comparison',
+      label: 'Contrast Table',
+      animationStyle: 'compare',
+      recommendedVisual: 'table',
+      scriptStrategy:
+        'Open by naming the core confusion between the two ideas. Walk row-by-row contrasting each key feature side by side. Share one quick memory trick so the student never mixes them up in exams.',
+    };
+  }
+
+  if (
+    /\b(graph|plot|curve|parabola|slope|intercept|sin\b|cos\b|tan\b|v-t|s-t|velocity.?time|distance.?time|coordinate|quadratic.*graph|linear equation.*plot|roots on)\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'visual_graph',
+      label: 'Live Graph Trace',
+      animationStyle: 'trace',
+      recommendedVisual: 'graph',
+      scriptStrategy:
+        'Tell the student what the x-axis and y-axis represent first. Trace the curve shape smoothly from left to right, pointing out exact intercepts, vertex, or peak values. Explain what rising/falling slope means physically or mathematically.',
+    };
+  }
+
+  if (
+    /\b(circuit|ray diagram|optics|concave mirror|convex lens|concave lens|convex mirror|resistor|battery|ammeter|voltmeter|schematic|apparatus|labelled diagram|label diagram)\b/i.test(
+      combined,
+    ) &&
+    !/\b(find|calculate|numerical|cm\b|ohm\b|volt\b|ampere\b|focal length\s+\d)/i.test(combined)
+  ) {
+    return {
+      id: 'circuit_diagram',
+      label: 'Blueprint Diagram',
+      animationStyle: 'scan',
+      recommendedVisual: 'diagram',
+      scriptStrategy:
+        'Start at the power source or light source and guide the student’s eyes component-by-component along the arrows. Name what each part does in one crisp line, then highlight the common diagram-drawing mistake to avoid.',
+    };
+  }
+
+  if (
+    /\b(timeline|history|chronology|revolution|independence|world war|movement|treaty|empire|dynasty|century|era|when did|\b1[5-9]\d{2}\b|\b20\d{2}\b|kab hua|itihas)\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'history_timeline',
+      label: 'Story Timeline',
+      animationStyle: 'chronicle',
+      recommendedVisual: 'timeline',
+      scriptStrategy:
+        'Narrate like a gripping documentary storyteller: set the scene in one line, move chronologically through each turning point on the timeline (year + event + trigger), and finish with the lasting impact.',
+    };
+  }
+
+  if (
+    /\b(solve|calculate|find the|find value|numerical|compute|evaluate|derive|prove that|how many|how much|distance|velocity|acceleration|resistance|current|force|work done|area of|volume of|equation.*=|step by step|\d+\s*(cm|m|km|kg|g|s|sec|v|a|w|j|n|ohm|hz))\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'numerical_solver',
+      label: 'Step-by-Step Solver',
+      animationStyle: 'solve',
+      recommendedVisual: 'steps',
+      scriptStrategy:
+        'Teach like a sharp exam coach: list the Given values and any sign/unit trap first, state why the chosen formula fits, walk through each algebraic step cleanly without skipping signs, then verify the Final Answer with units.',
+    };
+  }
+
+  if (
+    /\b(formula sheet|all formulas|list of formulas|key equations|formulas for|si unit|units and|what is the formula|formulae|sutra)\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'formula_sheet',
+      label: 'Formula Breakdown',
+      animationStyle: 'formula',
+      recommendedVisual: 'equations',
+      scriptStrategy:
+        'Introduce each core law in plain speech first (zero raw symbols/LaTeX), explain what every variable stands for with its SI unit, mention one exact condition when the formula applies, and flag the classic unit mistake.',
+    };
+  }
+
+  if (
+    /\b(how does|how do|mechanism|working of|process of|cycle|pathway|stages of|steps of|flowchart|algorithm|digestion|respiration|blood flow|circulation|cell division|mitosis|meiosis|photosynthesis|water cycle|carbon cycle|kaise kaam|kaise hota)\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'process_mechanism',
+      label: 'Animated Process Flow',
+      animationStyle: 'flow',
+      recommendedVisual: 'flowchart',
+      scriptStrategy:
+        'Follow a clear cause-and-effect chain from Stage 1 to the final stage on the flowchart. For each stage say what enters, what changes, and what triggers the next arrow — include one memorable real-life analogy.',
+    };
+  }
+
+  if (
+    action === 'make_simpler' ||
+    action === 'give_example' ||
+    /\b(story|funny|joke|simple|beginner|easy way|like i.?m 5|eli5|cartoon|analogy|real life example|daily life|kahani|aasaan|asaan|bacche)\b/i.test(
+      combined,
+    )
+  ) {
+    return {
+      id: 'story_analogy',
+      label: 'Analogy Mind Map',
+      animationStyle: 'pulse',
+      recommendedVisual: 'mindmap',
+      scriptStrategy:
+        'Lead with a vivid, relatable everyday story or analogy (kitchen, cricket, phone, traffic, gaming) that feels fun and effortless. Connect each piece of the story directly to a branch on the mind map, ending with a one-line sticky takeaway.',
+    };
+  }
+
+  if (mode === 'topper') {
+    return {
+      id: 'concept_mastery',
+      label: 'Exam Mind Map',
+      animationStyle: 'pulse',
+      recommendedVisual: 'mindmap',
+      scriptStrategy:
+        'Give a crisp board-exam-ready concept tour: big-picture core idea at the center, high-scoring NCERT keywords across each branch, exact marking-scheme trap to avoid, and a quick recall check-in.',
+    };
+  }
+
+  return {
+    id: 'concept_mastery',
+    label: 'Concept Mind Map',
+    animationStyle: 'pulse',
+    recommendedVisual: 'mindmap',
+    scriptStrategy:
+      'Start with a warm, engaging hook answering the exact question. Tour the center hub and each colored branch of the mind map in sequence, add one crisp everyday analogy so it clicks immediately, and end with a friendly check-in.',
+  };
+}
+
 function buildTeachingSystemInstruction({
   mode,
   language,
@@ -392,6 +543,7 @@ function buildTeachingSystemInstruction({
   board,
   action,
   curriculumContext,
+  demandProfile,
 }) {
   const modeGuidance =
     mode === 'topper'
@@ -435,13 +587,16 @@ function buildTeachingSystemInstruction({
     '- Objective is genuine UNDERSTANDING, not dumping long paragraphs.',
     '- Keep explanationMarkdown tight, scannable, and warm (typically 60–170 words unless DEEP MODE or a multi-step numerical requires slightly more).',
     '- Use LaTeX ($...$ and $$...$$) inside explanationMarkdown when writing math or chemistry equations.',
-    '- Write spokenScript as REAL, natural friend-beside-you voice teaching (55–140 words) meant to be spoken aloud while the student looks at the Teaching Board:',
-    '  * Open warmly like a friend right beside them (e.g. "Dekh yaar, bilkul easy hai — board pe jo mind map bana hai uska center dekho..." or "Hey, look right here at the mind map on the board — it breaks this down in seconds...").',
-    '  * Walk naturally through the branches/steps shown on the board ("Pehli branch dekho...", "Next step mein...", "Aur yaad rakhna...").',
-    '  * Use short, natural, spoken phrases with gentle pauses (commas/periods) so neural TTS sounds genuinely human and friendly — NEVER stiff or robotic.',
-    '  * NEVER put raw LaTeX backslashes (\\frac, \\sqrt, $), markdown asterisks (**), or bullet characters inside spokenScript — speak formulas naturally (e.g., "V equals I times R", "x squared minus 4").',
+    '- Write spokenScript as a HIGH-QUALITY, demand-matched voice teaching script (75–185 words) structured smoothly to play alongside the animated Teaching Board:',
+    '  1. HOOK (1 punchy sentence): Directly address what the student asked and why this concept is easy/cool to crack.',
+    '  2. BOARD WALKTHROUGH: Explicitly guide the student’s eyes through the exact board visual in sequence — name the actual branch labels (mindmap), step titles (flowchart/steps), curve & key point (graph), component labels (diagram), table comparison points, timeline eras, or equation symbols ("Pehle center dekho…", "Ab step 2 pe aate hain…", "Notice the peak point on the graph…").',
+    '  3. AHA! ANALOGY: Give one sharp, memorable everyday analogy or mental shortcut tailored to the topic.',
+    '  4. TAKEAWAY & CHECK-IN: Highlight one classic exam mistake or real-world use, then end with a warm friendly check-in.',
+    '  * Adapt tone and pacing directly to the user’s demand (story/fun for cartoon-like curiosity, crisp exam-scoring precision for topper/board prep, clear first-principles derivation for deep/why questions, ultra-short 3-beat breakdown for "make it simpler").',
+    '  * Use short, natural, spoken sentences with gentle commas/periods so neural TTS sounds expressive and genuinely human — zero robotic stiffness.',
+    '  * NEVER put raw LaTeX backslashes (\\frac, \\sqrt, $), markdown asterisks (**), JSON braces, or bullet symbols inside spokenScript — speak formulas naturally (e.g., "V equals I times R", "one by f equals one by v plus one by u", "x squared minus 4").',
     '- NEVER invent facts, wrong SI units, or fake textbook citations. If an uploaded crop is blurry or cut off, politely say what is visible and ask the student to re-select a slightly wider area.',
-    '- VISUAL-FIRST TEACHING BOARD RULE (ALWAYS prefer crisp visual flowcharts & mind maps!):',
+    '- VISUAL-FIRST TEACHING BOARD RULE (ALWAYS match the best visual to the user’s exact demand!):',
     '  * Concepts, chapter overviews, definitions, properties, types, Biology/Chemistry/Physics/History/Geography ideas -> STRONGLY PREFER kind: "mindmap" with 1 crisp centerLabel + 4–6 color-coded branches, each with a concise summary and 2–3 short leaf children keywords!',
     '  * Processes, mechanisms, reaction pathways, algorithms, step chains, cause-and-effect -> PREFER kind: "flowchart" with 4–6 crisp visual flow stages (and optional branch conditions).',
     '  * Mathematics / Physics curves, functions, quadratics, trig, motion graphs -> kind: "graph" with valid JS-free math expressions using x (e.g., "x^2 - 4*x + 3", "sin(x)", "2*x + 1", "1/x"). Always set clean xMin, xMax, yMin, yMax and key points.',
@@ -450,10 +605,19 @@ function buildTeachingSystemInstruction({
     '  * Direct A-vs-B comparisons -> kind: "table".',
     '  * Chronological historical events -> kind: "timeline".',
     '  * Pure formula sheets with SI units -> kind: "equations".',
-    '  * Avoid kind: "none" on concept explanations — almost every lesson is clearer with a visual mind map or flowchart!',
+    '  * Avoid kind: "none" on explanations — almost every single demand is clearer and faster to grasp with an animated board visual!',
     '',
     'CURRENT STUDENT INTENT',
     actionGuidance,
+    '',
+    'ADAPTIVE DEMAND PLAN (FOLLOW CLOSELY FOR THIS SPECIFIC USER ASK)',
+    demandProfile
+      ? [
+          `- Detected Learning Goal: ${demandProfile.label} (${demandProfile.id})`,
+          `- Preferred boardVisual.kind: "${demandProfile.recommendedVisual}" (use this exact visual kind unless the uploaded image clearly requires another exact type)`,
+          `- Tailored Script Blueprint: ${demandProfile.scriptStrategy}`,
+        ].join('\n')
+      : '- Choose the clearest visual kind and a tailored narration script.',
     '',
     'STRICT JSON OUTPUT FORMAT',
     'Respond with ONLY a valid JSON object matching this exact structure (no markdown fences outside JSON):',
@@ -524,6 +688,13 @@ export async function generateConanLearnLesson({
     board,
   });
 
+  const demandProfile = classifyLearningDemand({
+    studentQuestion,
+    extractedText,
+    action,
+    mode,
+  });
+
   const systemInstruction = buildTeachingSystemInstruction({
     mode,
     language,
@@ -531,6 +702,7 @@ export async function generateConanLearnLesson({
     board,
     action,
     curriculumContext: curriculum?.text || '',
+    demandProfile,
   });
 
   const userParts = [];
@@ -576,18 +748,21 @@ export async function generateConanLearnLesson({
   userParts.push({ text: contextLines.join('\n\n') });
 
   const contents = [{ role: 'user', parts: userParts }];
-  const baseCandidates = orderCandidateModels(LEARN_PRIMARY_MODEL);
-  // Up to 3 attempts alternating primary & fallback with short backoff for transient 503 high-demand spikes
+  const baseCandidates = [
+    ...orderCandidateModels(LEARN_PRIMARY_MODEL).filter((m) => m !== 'gemini-4-hydrogen'),
+    ...LEARN_FALLBACK_MODELS,
+  ];
+  const uniqueCandidates = Array.from(new Set(baseCandidates));
   const attemptSchedule =
-    baseCandidates.length >= 2
-      ? [baseCandidates[0], baseCandidates[1], baseCandidates[0]]
-      : [baseCandidates[0], baseCandidates[0]];
+    uniqueCandidates.length >= 2
+      ? [uniqueCandidates[0], uniqueCandidates[1], uniqueCandidates[2] || uniqueCandidates[0]]
+      : [uniqueCandidates[0], uniqueCandidates[0]];
   let lastError = null;
 
   for (let attemptIdx = 0; attemptIdx < attemptSchedule.length; attemptIdx++) {
     const modelId = attemptSchedule[attemptIdx];
     if (attemptIdx > 0) {
-      await new Promise((resolve) => setTimeout(resolve, attemptIdx === 1 ? 650 : 1400));
+      await new Promise((resolve) => setTimeout(resolve, attemptIdx === 1 ? 350 : 750));
     }
     try {
       let rawText = '';
@@ -597,12 +772,16 @@ export async function generateConanLearnLesson({
           responseMimeType: 'application/json',
           abortSignal: AbortSignal.timeout(LEARN_REQUEST_TIMEOUT_MS),
         };
-        if (modelId === 'gemini-4-hydrogen') {
+        if (modelId === 'gemini-3.5-flash-lite') {
           config.thinkingConfig = {
             thinkingLevel:
-              mode === 'friend'
+              mode === 'deep'
                 ? (sdk?.ThinkingLevel?.LOW ?? 'LOW')
-                : (sdk?.ThinkingLevel?.MEDIUM ?? 'MEDIUM'),
+                : (sdk?.ThinkingLevel?.MINIMAL ?? 'MINIMAL'),
+          };
+        } else if (modelId === 'gemini-4-hydrogen') {
+          config.thinkingConfig = {
+            thinkingLevel: sdk?.ThinkingLevel?.LOW ?? 'LOW',
           };
         }
 
@@ -617,9 +796,13 @@ export async function generateConanLearnLesson({
         const generationConfig = {
           responseMimeType: 'application/json',
         };
-        if (modelId === 'gemini-4-hydrogen') {
+        if (modelId === 'gemini-3.5-flash-lite') {
           generationConfig.thinkingConfig = {
-            thinkingLevel: mode === 'friend' ? 'LOW' : 'MEDIUM',
+            thinkingLevel: mode === 'deep' ? 'LOW' : 'MINIMAL',
+          };
+        } else if (modelId === 'gemini-4-hydrogen') {
+          generationConfig.thinkingConfig = {
+            thinkingLevel: 'LOW',
           };
         }
         const restRes = await fetch(restUrl, {
@@ -669,7 +852,7 @@ export async function generateConanLearnLesson({
       );
       const spokenScript = cleanText(
         parsed?.spokenScript,
-        2400,
+        3200,
         explanationMarkdown.replace(/[$*_#`]/g, ''),
       );
       const keyTakeaways = (Array.isArray(parsed?.keyTakeaways) ? parsed.keyTakeaways : [])
@@ -679,10 +862,15 @@ export async function generateConanLearnLesson({
 
       let boardVisual = sanitizeBoardVisual(parsed?.boardVisual);
       const detectedTopic = cleanSingleLine(parsed?.detectedTopic, 72, 'Selected Study Concept');
-      // Ensure board display always gets a crisp Mind Map visual on teaching/diagram turns if the model returned none
+      // Ensure board display always gets a crisp Mind Map visual on teaching turns if the model returned none
       if (
         boardVisual.kind === 'none' &&
-        (action === 'teach_selection' || action === 'show_diagram' || action === 'explain_again') &&
+        (action === 'teach_selection' ||
+          action === 'show_diagram' ||
+          action === 'explain_again' ||
+          action === 'make_simpler' ||
+          action === 'give_example' ||
+          action === 'follow_up') &&
         keyTakeaways.length > 0
       ) {
         boardVisual = {
@@ -707,6 +895,27 @@ export async function generateConanLearnLesson({
         language === 'english' ? 'Makes sense so far?' : 'Samajh aaya yaar?',
       );
 
+      const visualToAnimationStyle = {
+        mindmap: 'pulse',
+        flowchart: 'flow',
+        steps: 'solve',
+        graph: 'trace',
+        diagram: 'scan',
+        table: 'compare',
+        timeline: 'chronicle',
+        equations: 'formula',
+      };
+      const resolvedVisualKind =
+        boardVisual.kind && boardVisual.kind !== 'none'
+          ? boardVisual.kind
+          : demandProfile.recommendedVisual;
+      const finalDemandProfile = {
+        ...demandProfile,
+        animationStyle:
+          visualToAnimationStyle[resolvedVisualKind] || demandProfile.animationStyle,
+        recommendedVisual: resolvedVisualKind,
+      };
+
       return {
         ok: true,
         detectedSubject,
@@ -718,6 +927,7 @@ export async function generateConanLearnLesson({
         boardVisual,
         understandingPrompt,
         quickQuiz,
+        demandProfile: finalDemandProfile,
         modelUsed: modelId,
       };
     } catch (err) {

@@ -9,6 +9,7 @@ interface ConanNavbarProps {
   onNavigateToSection: (sectionId: string) => void;
   onOpenWorkspace?: () => void;
   onOpenLearn?: () => void;
+  onOpenMotion?: () => void;
   isSignedIn?: boolean;
 }
 
@@ -18,6 +19,7 @@ export function ConanNavbar({
   onNavigateToSection,
   onOpenWorkspace,
   onOpenLearn,
+  onOpenMotion,
   isSignedIn = false,
 }: ConanNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -78,6 +80,22 @@ export function ConanNavbar({
             className="min-h-[44px] inline-flex items-center text-[13px] font-medium text-blue-300 transition-colors hover:text-white whitespace-nowrap shrink-0 lg:text-sm"
           >
             Tutor Display Mode
+          </a>
+          <a
+            href="/motion"
+            onClick={(e) => {
+              e.preventDefault();
+              setMobileMenuOpen(false);
+              if (onOpenMotion) {
+                onOpenMotion();
+              } else {
+                window.history.pushState(null, '', '/motion');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }
+            }}
+            className="min-h-[44px] inline-flex items-center text-[13px] font-medium text-indigo-300 transition-colors hover:text-white whitespace-nowrap shrink-0 lg:text-sm"
+          >
+            Motion
           </a>
           <a
             href="/cbse-ai-tutor"
@@ -165,6 +183,22 @@ export function ConanNavbar({
               className="rounded-lg px-3 py-2.5 font-medium text-blue-300 hover:bg-white/[0.06] hover:text-white"
             >
               Tutor Display Mode
+            </a>
+            <a
+              href="/motion"
+              onClick={(e) => {
+                e.preventDefault();
+                setMobileMenuOpen(false);
+                if (onOpenMotion) {
+                  onOpenMotion();
+                } else {
+                  window.history.pushState(null, '', '/motion');
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                }
+              }}
+              className="rounded-lg px-3 py-2.5 font-medium text-indigo-300 hover:bg-white/[0.06] hover:text-white"
+            >
+              CONAN Motion (AI Animation)
             </a>
             <a
               href="/cbse-ai-tutor"

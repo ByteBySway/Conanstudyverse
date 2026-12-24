@@ -74,9 +74,15 @@ const loadConanLearnWorkspace = () =>
     default: m.ConanLearnWorkspace,
   }));
 
+const loadConanMotionWorkspace = () =>
+  import('./components/motion/ConanMotionWorkspace').then((m) => ({
+    default: m.ConanMotionWorkspace,
+  }));
+
 const AuthScreen = lazyWithRetry(loadAuthScreen);
 const ConanChatWorkspace = lazyWithRetry(loadConanChatWorkspace);
 const ConanLearnWorkspace = lazyWithRetry(loadConanLearnWorkspace);
+const ConanMotionWorkspace = lazyWithRetry(loadConanMotionWorkspace);
 const ConanVerseSection = lazyWithRetry(loadConanVerseSection);
 const AcademicTrustSection = lazyWithRetry(loadAcademicTrustSection);
 const ConanVisionFooter = lazyWithRetry(loadConanVisionFooter);
@@ -117,7 +123,7 @@ const FaqPage = lazyWithRetry(() =>
   import('./components/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
 
-type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn';
+type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn' | 'motion';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
   return <div aria-hidden="true" className={`w-full bg-[#010205] ${heightClass}`} />;
@@ -151,7 +157,9 @@ export default function App() {
             ? { view: 'chat' }
             : nextView === 'learn'
               ? { view: 'learn' }
-              : { view: nextView };
+              : nextView === 'motion'
+                ? { view: 'motion' }
+                : { view: nextView };
       const targetPath = routeToPath(nextRoute);
       setRoute(nextRoute);
       if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
@@ -353,6 +361,11 @@ export default function App() {
 
   const handleOpenLearn = useCallback(() => {
     navigateToView('learn');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [navigateToView]);
+
+  const handleOpenMotion = useCallback(() => {
+    navigateToView('motion');
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [navigateToView]);
 
@@ -647,7 +660,33 @@ export default function App() {
             isGuest={!authUser}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenChat={handleGoWithConan}
+            onOpenMotion={handleOpenMotion}
             onRequireAuth={() => navigateToView('auth')}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
+  if (route.view === 'motion') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense
+          fallback={
+            <div className="flex min-h-screen flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-400" />
+              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
+                Opening CONAN MOTION...
+              </p>
+            </div>
+          }
+        >
+          <ConanMotionWorkspace
+            userId={authUser?.uid || null}
+            isGuest={!authUser}
+            onGoHome={() => navigateToPublicPage('home')}
+            onOpenChat={handleGoWithConan}
+            onOpenLearn={handleOpenLearn}
           />
         </Suspense>
       </MotionConfig>
@@ -683,6 +722,7 @@ export default function App() {
             profile={guestProfile}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenLearn={handleOpenLearn}
+            onOpenMotion={handleOpenMotion}
             onRequireAuth={handleRequireAuthFromGuest}
             onSignedOut={() => {
               setGuestMode(false);
@@ -714,6 +754,7 @@ export default function App() {
             onInitialBillingPlanConsumed={() => setPendingCheckoutAfterAuth(null)}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenLearn={handleOpenLearn}
+            onOpenMotion={handleOpenMotion}
             onSignedOut={() => navigateToView('home', { replace: true })}
           />
         </Suspense>
@@ -779,6 +820,7 @@ export default function App() {
           onNavigateToSection={navigateToHomeSection}
           onOpenWorkspace={handleGoWithConan}
           onOpenLearn={handleOpenLearn}
+          onOpenMotion={handleOpenMotion}
           isSignedIn={Boolean(authUser)}
         />
 
@@ -787,6 +829,7 @@ export default function App() {
             reducedMotion={reducedMotion}
             onGoWithConan={handleGoWithConan}
             onOpenLearn={handleOpenLearn}
+            onOpenMotion={handleOpenMotion}
           />
 
           <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>

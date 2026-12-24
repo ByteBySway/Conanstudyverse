@@ -2,6 +2,7 @@ import express from 'express';
 import { createBillingRouter } from './billingRoutes.js';
 import { createConanAiRouter } from './conanAiRoutes.js';
 import { createConanLearnRouter } from './conanLearnRoutes.js';
+import { createConanMotionRouter } from './conanMotionRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
 
@@ -115,6 +116,7 @@ export function attachApiMiddleware(app) {
 
   app.use('/api', createConanAiRouter());
   app.use('/api', createConanLearnRouter());
+  app.use('/api', createConanMotionRouter());
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
   app.use('/api', createQuizRouter());

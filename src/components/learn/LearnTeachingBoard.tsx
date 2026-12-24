@@ -5,6 +5,8 @@ import {
   Eye,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   RotateCcw,
   Volume2,
   ZoomIn,
@@ -113,6 +115,133 @@ function buildBranchSpokenLine(
   return `Dekh yaar, ${branch.label} ka main idea yeh hai: ${branch.summary || branch.label}.${childrenPart ? ` Bas yeh points yaad rakhna: ${childrenPart}.` : ''}`;
 }
 
+function useBoardWalkthrough(
+  totalSteps: number,
+  onFocusStep: (index: number) => void,
+  resetKey: unknown,
+  intervalMs = 2600,
+) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [tourIndex, setTourIndex] = useState<number>(-1);
+  const focusRef = useRef(onFocusStep);
+  focusRef.current = onFocusStep;
+
+  useEffect(() => {
+    setIsPlaying(false);
+    setTourIndex(-1);
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (!isPlaying || totalSteps <= 0) return;
+    if (tourIndex < 0) {
+      setTourIndex(0);
+      focusRef.current(0);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (tourIndex + 1 >= totalSteps) {
+        setIsPlaying(false);
+        return;
+      }
+      const next = tourIndex + 1;
+      setTourIndex(next);
+      focusRef.current(next);
+    }, intervalMs);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, tourIndex, totalSteps, intervalMs]);
+
+  const toggle = () => {
+    if (totalSteps <= 0) return;
+    if (isPlaying) {
+      setIsPlaying(false);
+      return;
+    }
+    const startIdx = tourIndex >= 0 && tourIndex + 1 < totalSteps ? tourIndex : 0;
+    setTourIndex(startIdx);
+    setIsPlaying(true);
+    focusRef.current(startIdx);
+  };
+
+  const stop = () => {
+    setIsPlaying(false);
+  };
+
+  const progressPct =
+    totalSteps > 0 && tourIndex >= 0 ? Math.round(((tourIndex + 1) / totalSteps) * 100) : 0;
+
+  return { isPlaying, tourIndex, progressPct, toggle, stop };
+}
+
+function BoardSketchingSkeleton({ topic }: { topic?: string }) {
+  return (
+    <div
+      className="neuro-board-enter flex h-full min-h-[220px] flex-col justify-center gap-4 px-4 py-6"
+      aria-live="polite"
+      aria-label="Preparing visual teaching board"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="space-y-1.5">
+          <div className="neuro-shimmer h-3.5 w-44 rounded-md bg-white/[0.08]" />
+          <div className="neuro-shimmer h-2.5 w-28 rounded-md bg-white/[0.05]" />
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/10 px-2.5 py-1 text-[10px] font-semibold text-blue-200">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-400" />
+          <span>{topic ? `Sketching ${topic}…` : 'Sketching board…'}</span>
+        </span>
+      </div>
+
+      <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#06080d] p-4">
+        <svg viewBox="0 0 600 220" className="h-auto w-full opacity-90" aria-hidden="true">
+          <path
+            d="M 300 110 C 210 110, 200 52, 136 52"
+            fill="none"
+            stroke="#60a5fa"
+            strokeOpacity="0.45"
+            strokeWidth="2"
+            pathLength="1"
+            className="neuro-stroke-draw"
+          />
+          <path
+            d="M 300 110 C 210 110, 200 168, 136 168"
+            fill="none"
+            stroke="#34d399"
+            strokeOpacity="0.45"
+            strokeWidth="2"
+            pathLength="1"
+            style={{ ['--neuro-delay' as string]: '60ms' }}
+            className="neuro-stroke-draw"
+          />
+          <path
+            d="M 300 110 C 390 110, 400 52, 464 52"
+            fill="none"
+            stroke="#a78bfa"
+            strokeOpacity="0.45"
+            strokeWidth="2"
+            pathLength="1"
+            style={{ ['--neuro-delay' as string]: '110ms' }}
+            className="neuro-stroke-draw"
+          />
+          <path
+            d="M 300 110 C 390 110, 400 168, 464 168"
+            fill="none"
+            stroke="#fbbf24"
+            strokeOpacity="0.45"
+            strokeWidth="2"
+            pathLength="1"
+            style={{ ['--neuro-delay' as string]: '160ms' }}
+            className="neuro-stroke-draw"
+          />
+          <rect x="234" y="84" width="132" height="52" rx="12" fill="#0f172a" stroke="#60a5fa" strokeOpacity="0.7" strokeWidth="1.8" className="neuro-node-pop" />
+          <rect x="24" y="28" width="118" height="48" rx="10" fill="#0b0f19" stroke="rgba(96,165,250,0.45)" strokeWidth="1.3" style={{ ['--neuro-delay' as string]: '70ms' }} className="neuro-node-pop" />
+          <rect x="24" y="144" width="118" height="48" rx="10" fill="#0b0f19" stroke="rgba(52,211,153,0.45)" strokeWidth="1.3" style={{ ['--neuro-delay' as string]: '120ms' }} className="neuro-node-pop" />
+          <rect x="458" y="28" width="118" height="48" rx="10" fill="#0b0f19" stroke="rgba(167,139,250,0.45)" strokeWidth="1.3" style={{ ['--neuro-delay' as string]: '170ms' }} className="neuro-node-pop" />
+          <rect x="458" y="144" width="118" height="48" rx="10" fill="#0b0f19" stroke="rgba(251,191,36,0.45)" strokeWidth="1.3" style={{ ['--neuro-delay' as string]: '220ms' }} className="neuro-node-pop" />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 function MindMapBoard({
   visual,
   language,
@@ -185,7 +314,27 @@ function MindMapBoard({
     onSpeakText?.(buildBranchSpokenLine(branch, language));
   };
 
+  const orderedTourBranches = useMemo(
+    () => [...placedBranches].sort((a, b) => a.index - b.index),
+    [placedBranches],
+  );
+
+  const walkthrough = useBoardWalkthrough(
+    orderedTourBranches.length,
+    (idx) => {
+      const target = orderedTourBranches[idx]?.branch;
+      if (!target) return;
+      setActiveBranchId(target.id);
+      if (onSpeakText) {
+        onSpeakText(buildBranchSpokenLine(target, language));
+      }
+    },
+    visual,
+    3100,
+  );
+
   const handleSpeakFullMap = () => {
+    walkthrough.stop();
     const intro =
       language === 'english'
         ? `Hey, look at this ${visual.centerLabel} mind map on the board. `
@@ -204,7 +353,26 @@ function MindMapBoard({
           <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
           {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {orderedTourBranches.length > 1 && (
+            <button
+              type="button"
+              onClick={walkthrough.toggle}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+            >
+              {walkthrough.isPlaying ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>Pause Tour</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>Play Tour</span>
+                </>
+              )}
+            </button>
+          )}
           {onSpeakText && (
             <button
               type="button"
@@ -226,6 +394,15 @@ function MindMapBoard({
           </button>
         </div>
       </div>
+
+      {walkthrough.progressPct > 0 && (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blue-400 to-indigo-400 transition-[width] duration-300 ease-out"
+            style={{ width: `${walkthrough.progressPct}%` }}
+          />
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-xl border border-white/10 bg-[#06080d] p-2">
         <svg
@@ -249,7 +426,7 @@ function MindMapBoard({
           <circle cx={cx} cy={cy} r={165} fill={`url(#${glowId})`} />
 
           {/* Curved Mind-Map Connector Splines */}
-          {placedBranches.map(({ branch, side, x, y }) => {
+          {placedBranches.map(({ branch, side, x, y, index }) => {
             const palette = MINDMAP_PALETTE[branch.color || 'blue'] || MINDMAP_PALETTE.blue;
             const isSelected = activeBranchId === branch.id;
             const startX = side === 'left' ? cx - centerW / 2 : cx + centerW / 2;
@@ -257,23 +434,49 @@ function MindMapBoard({
             const endX = side === 'left' ? x + cardW : x;
             const endY = y;
             const midX = (startX + endX) / 2;
+            const dPath = `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`;
 
             return (
               <g key={`conn-${branch.id}`}>
                 <path
-                  d={`M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`}
+                  d={dPath}
                   fill="none"
+                  pathLength="1"
                   stroke={palette.stroke}
-                  strokeOpacity={isSelected ? 1 : 0.65}
-                  strokeWidth={isSelected ? 3 : 2.1}
+                  strokeOpacity={isSelected ? 1 : 0.6}
+                  strokeWidth={isSelected ? 3.2 : 2}
                   strokeLinecap="round"
+                  style={{ ['--neuro-delay' as string]: `${index * 45}ms` }}
+                  className="neuro-stroke-draw"
                 />
+                {isSelected && (
+                  <path
+                    d={dPath}
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeOpacity={0.75}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    className="neuro-flow-dash"
+                  />
+                )}
                 <circle
                   cx={endX}
                   cy={endY}
-                  r={isSelected ? 4.5 : 3.5}
+                  r={isSelected ? 5 : 3.5}
                   fill={palette.stroke}
                 />
+                {isSelected && (
+                  <circle
+                    cx={endX}
+                    cy={endY}
+                    r={6}
+                    fill="none"
+                    stroke={palette.stroke}
+                    strokeWidth={1.6}
+                    className="neuro-pulse-ring"
+                  />
+                )}
               </g>
             );
           })}
@@ -291,8 +494,12 @@ function MindMapBoard({
             return (
               <g
                 key={branch.id}
-                onClick={() => handleSelectBranch(branch)}
-                className="cursor-pointer"
+                onClick={() => {
+                  walkthrough.stop();
+                  handleSelectBranch(branch);
+                }}
+                style={{ ['--neuro-delay' as string]: `${index * 55 + 40}ms` }}
+                className="neuro-node-pop cursor-pointer"
               >
                 <rect
                   x={x}
@@ -394,7 +601,7 @@ function MindMapBoard({
           {/* Central Core Concept Hub */}
           <g
             onClick={handleSpeakFullMap}
-            className="cursor-pointer"
+            className="neuro-node-pop cursor-pointer"
           >
             <rect
               x={cx - centerW / 2}
@@ -696,11 +903,14 @@ function InteractiveGraphBoard({ visual }: { visual: LearnGraphVisual }) {
                   key={`${curve.expression}-${idx}`}
                   d={curve.d}
                   fill="none"
+                  pathLength={curve.dashed ? undefined : '1'}
                   stroke={curve.color || '#3b82f6'}
-                  strokeWidth={2.4}
+                  strokeWidth={2.5}
                   strokeDasharray={curve.dashed ? '6 5' : undefined}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  style={{ ['--neuro-delay' as string]: `${idx * 120}ms` }}
+                  className={curve.dashed ? undefined : 'neuro-stroke-draw'}
                 />
               ) : null,
             )}
@@ -711,7 +921,20 @@ function InteractiveGraphBoard({ visual }: { visual: LearnGraphVisual }) {
               const sy = toSvgY(pt.y);
               if (sx < PAD - 4 || sx > W - PAD + 4 || sy < PAD - 4 || sy > H - PAD + 4) return null;
               return (
-                <g key={`pt-${idx}`}>
+                <g
+                  key={`pt-${idx}`}
+                  style={{ ['--neuro-delay' as string]: `${180 + idx * 70}ms` }}
+                  className="neuro-node-pop"
+                >
+                  <circle
+                    cx={sx}
+                    cy={sy}
+                    r={6}
+                    fill="none"
+                    stroke="#60a5fa"
+                    strokeWidth={1.4}
+                    className="neuro-pulse-ring"
+                  />
                   <circle cx={sx} cy={sy} r={5} fill="#06080d" stroke="#60a5fa" strokeWidth={2.2} />
                   {pt.label && (
                     <text
@@ -883,7 +1106,13 @@ function renderDiagramNodeShape(node: LearnDiagramNode, isFocused: boolean) {
   }
 }
 
-function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
+function InteractiveDiagramBoard({
+  visual,
+  onSpeakText,
+}: {
+  visual: LearnDiagramVisual;
+  onSpeakText?: (text: string) => void;
+}) {
   const rawUid = useId();
   const arrowId = `conan-arrow-${rawUid}`;
   const gridId = `conan-grid-${rawUid}`;
@@ -895,12 +1124,56 @@ function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
     setFocusedNodeId(null);
   }, [visual]);
 
+  const walkthrough = useBoardWalkthrough(
+    visual.nodes.length,
+    (idx) => {
+      const node = visual.nodes[idx];
+      if (!node) return;
+      setFocusedNodeId(node.id);
+      if (onSpeakText) {
+        onSpeakText(`${node.label}${node.sublabel ? `. ${node.sublabel}` : ''}`);
+      }
+    },
+    visual,
+    2500,
+  );
+
   return (
     <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
-        {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
+          {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
+        </div>
+        {visual.nodes.length > 1 && (
+          <button
+            type="button"
+            onClick={walkthrough.toggle}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+          >
+            {walkthrough.isPlaying ? (
+              <>
+                <Pause className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                <span>Pause Tour</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                <span>Play Tour</span>
+              </>
+            )}
+          </button>
+        )}
       </div>
+
+      {walkthrough.progressPct > 0 && (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-[width] duration-300 ease-out"
+            style={{ width: `${walkthrough.progressPct}%` }}
+          />
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-xl border border-white/10 bg-[#06080d] p-2">
         <svg viewBox="0 0 600 380" className="h-auto w-full select-none" role="img" aria-label={visual.title}>
@@ -951,8 +1224,9 @@ function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
                   y1={y1}
                   x2={x2}
                   y2={y2}
+                  pathLength={edge.style === 'dashed' ? undefined : '1'}
                   stroke={highlighted ? '#60a5fa' : 'rgba(148,163,184,0.65)'}
-                  strokeWidth={highlighted ? 2.2 : 1.6}
+                  strokeWidth={highlighted ? 2.4 : 1.6}
                   strokeDasharray={edge.style === 'dashed' ? '5 4' : undefined}
                   markerEnd={
                     edge.style === 'arrow' || edge.style === 'double-arrow'
@@ -960,6 +1234,10 @@ function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
                       : undefined
                   }
                   markerStart={edge.style === 'double-arrow' ? `url(#${arrowId})` : undefined}
+                  style={{ ['--neuro-delay' as string]: `${idx * 40}ms` }}
+                  className={
+                    highlighted ? 'neuro-flow-dash' : edge.style === 'dashed' ? undefined : 'neuro-stroke-draw'
+                  }
                 />
                 {edge.label && (
                   <g>
@@ -989,7 +1267,7 @@ function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
           })}
 
           {/* Nodes */}
-          {visual.nodes.map((node) => {
+          {visual.nodes.map((node, nIdx) => {
             const isFocused = focusedNodeId === node.id;
             const isSymbolic =
               node.shape === 'battery' ||
@@ -1004,7 +1282,8 @@ function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
                 onMouseEnter={() => setFocusedNodeId(node.id)}
                 onMouseLeave={() => setFocusedNodeId(null)}
                 onClick={() => setFocusedNodeId((cur) => (cur === node.id ? null : node.id))}
-                className="cursor-pointer"
+                style={{ ['--neuro-delay' as string]: `${nIdx * 50}ms` }}
+                className="neuro-node-pop cursor-pointer"
               >
                 {renderDiagramNodeShape(node, isFocused)}
                 <text
@@ -1048,12 +1327,34 @@ function InteractiveDiagramBoard({ visual }: { visual: LearnDiagramVisual }) {
   );
 }
 
-function StepsBoard({ visual }: { visual: LearnStepsVisual }) {
+function StepsBoard({
+  visual,
+  onSpeakText,
+}: {
+  visual: LearnStepsVisual;
+  onSpeakText?: (text: string) => void;
+}) {
   const [visibleCount, setVisibleCount] = useState(visual.steps.length);
+  const [activeStepIdx, setActiveStepIdx] = useState<number>(-1);
 
   useEffect(() => {
     setVisibleCount(visual.steps.length);
+    setActiveStepIdx(-1);
   }, [visual]);
+
+  const walkthrough = useBoardWalkthrough(
+    visual.steps.length,
+    (idx) => {
+      setVisibleCount((c) => Math.max(c, idx + 1));
+      setActiveStepIdx(idx);
+      const st = visual.steps[idx];
+      if (st && onSpeakText) {
+        onSpeakText(`Step ${st.stepNumber}, ${st.title}. ${st.explanation}${st.result ? ` Result: ${st.result}.` : ''}`);
+      }
+    },
+    visual,
+    3400,
+  );
 
   return (
     <div className="space-y-3">
@@ -1063,11 +1364,36 @@ function StepsBoard({ visual }: { visual: LearnStepsVisual }) {
           {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
         </div>
         {visual.steps.length > 1 && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (!walkthrough.isPlaying) setVisibleCount(1);
+                walkthrough.toggle();
+              }}
+              className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 py-1 text-[11px] font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+            >
+              {walkthrough.isPlaying ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>Pause Steps</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>Play Steps</span>
+                </>
+              )}
+            </button>
             {visibleCount < visual.steps.length ? (
               <button
                 type="button"
-                onClick={() => setVisibleCount((c) => Math.min(visual.steps.length, c + 1))}
+                onClick={() => {
+                  walkthrough.stop();
+                  const next = Math.min(visual.steps.length, visibleCount + 1);
+                  setVisibleCount(next);
+                  setActiveStepIdx(next - 1);
+                }}
                 className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-blue-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-400"
               >
                 <span>Next Step</span>
@@ -1076,16 +1402,31 @@ function StepsBoard({ visual }: { visual: LearnStepsVisual }) {
             ) : (
               <button
                 type="button"
-                onClick={() => setVisibleCount(1)}
+                onClick={() => {
+                  walkthrough.stop();
+                  setVisibleCount(1);
+                  setActiveStepIdx(0);
+                }}
                 className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-white/12 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-white/[0.06] hover:text-white"
               >
                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Step-by-step Mode</span>
+                <span>Step-by-step</span>
               </button>
             )}
           </div>
         )}
       </div>
+
+      {visual.steps.length > 1 && (walkthrough.progressPct > 0 || visibleCount < visual.steps.length) && (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blue-400 to-emerald-400 transition-[width] duration-300 ease-out"
+            style={{
+              width: `${Math.round((Math.min(visibleCount, visual.steps.length) / visual.steps.length) * 100)}%`,
+            }}
+          />
+        </div>
+      )}
 
       {visual.given && visual.given.length > 0 && (
         <div className="rounded-xl border border-white/10 bg-[#0b0e16] px-3.5 py-2.5">
@@ -1099,35 +1440,47 @@ function StepsBoard({ visual }: { visual: LearnStepsVisual }) {
       )}
 
       <ol className="space-y-2.5">
-        {visual.steps.slice(0, visibleCount).map((step) => (
-          <li
-            key={step.stepNumber}
-            className="rounded-xl border border-white/10 bg-[#0b0e16] p-3.5"
-          >
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-xs font-semibold text-white">
-                <span className="mr-2 font-mono text-blue-400 tabular-nums">
-                  {String(step.stepNumber).padStart(2, '0')}.
-                </span>
-                {step.title}
-              </p>
-              {step.result && (
-                <span className="font-mono text-xs font-medium text-blue-300">{step.result}</span>
-              )}
-            </div>
-            {step.expression && (
-              <div className="mt-2 rounded-lg border border-white/8 bg-[#06080d] px-3 py-2 text-sm text-slate-100">
-                <ConanMarkdownRenderer content={`$$${step.expression.replace(/^\$\$|\$\$$/g, '')}$$`} />
+        {visual.steps.slice(0, visibleCount).map((step, sIdx) => {
+          const isActive = activeStepIdx === sIdx;
+          return (
+            <li
+              key={step.stepNumber}
+              onClick={() => {
+                walkthrough.stop();
+                setActiveStepIdx(sIdx);
+              }}
+              style={{ ['--neuro-delay' as string]: `${sIdx * 60}ms` }}
+              className={`neuro-node-pop cursor-pointer rounded-xl border p-3.5 transition-colors ${
+                isActive
+                  ? 'border-blue-400/65 bg-blue-500/[0.08]'
+                  : 'border-white/10 bg-[#0b0e16] hover:border-blue-400/35'
+              }`}
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-xs font-semibold text-white">
+                  <span className="mr-2 font-mono text-blue-400 tabular-nums">
+                    {String(step.stepNumber).padStart(2, '0')}.
+                  </span>
+                  {step.title}
+                </p>
+                {step.result && (
+                  <span className="font-mono text-xs font-medium text-blue-300">{step.result}</span>
+                )}
               </div>
-            )}
-            <p className="mt-2 text-xs leading-relaxed text-slate-300">{step.explanation}</p>
-          </li>
-        ))}
+              {step.expression && (
+                <div className="mt-2 rounded-lg border border-white/8 bg-[#06080d] px-3 py-2 text-sm text-slate-100">
+                  <ConanMarkdownRenderer content={`$$${step.expression.replace(/^\$\$|\$\$$/g, '')}$$`} />
+                </div>
+              )}
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">{step.explanation}</p>
+            </li>
+          );
+        })}
       </ol>
 
       {visual.finalAnswer && visibleCount >= visual.steps.length && (
-        <div className="rounded-xl border border-blue-400/35 bg-blue-500/10 px-4 py-3">
-          <p className="text-[11px] font-semibold text-blue-300">Final Answer</p>
+        <div className="neuro-node-pop rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3">
+          <p className="text-[11px] font-semibold text-emerald-300">Final Answer</p>
           <p className="mt-1 text-sm font-semibold text-white">{visual.finalAnswer}</p>
         </div>
       )}
@@ -1183,7 +1536,18 @@ function FlowchartBoard({
     onSpeakText(`${prefix}${s.detail}${branchText}`);
   };
 
+  const walkthrough = useBoardWalkthrough(
+    steps.length,
+    (idx) => {
+      setActiveIdx(idx);
+      speakStep(idx);
+    },
+    visual,
+    2900,
+  );
+
   const speakAllSteps = () => {
+    walkthrough.stop();
     if (!onSpeakText) return;
     const intro =
       language === 'english'
@@ -1202,7 +1566,26 @@ function FlowchartBoard({
           <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
           {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {steps.length > 1 && (
+            <button
+              type="button"
+              onClick={walkthrough.toggle}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+            >
+              {walkthrough.isPlaying ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>Pause Flow</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                  <span>Play Tour</span>
+                </>
+              )}
+            </button>
+          )}
           {onSpeakText && (
             <button
               type="button"
@@ -1224,6 +1607,15 @@ function FlowchartBoard({
           </button>
         </div>
       </div>
+
+      {walkthrough.progressPct > 0 && (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-indigo-400 transition-[width] duration-300 ease-out"
+            style={{ width: `${walkthrough.progressPct}%` }}
+          />
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-xl border border-white/10 bg-[#06080d] p-2">
         <svg
@@ -1271,10 +1663,13 @@ function FlowchartBoard({
                       y1={topY + nodeH}
                       x2={W / 2}
                       y2={topY + nodeH + gapY - 3}
-                      stroke="#60a5fa"
-                      strokeOpacity={0.8}
-                      strokeWidth={2.2}
+                      stroke={activeIdx === idx ? palette.stroke : '#60a5fa'}
+                      strokeOpacity={activeIdx === idx ? 1 : 0.78}
+                      strokeWidth={activeIdx === idx ? 2.8 : 2.2}
                       markerEnd={`url(#${arrowId})`}
+                      pathLength={activeIdx === idx ? undefined : '1'}
+                      style={{ ['--neuro-delay' as string]: `${idx * 65 + 30}ms` }}
+                      className={activeIdx === idx ? 'neuro-flow-dash' : 'neuro-stroke-draw'}
                     />
                   </g>
                 )}
@@ -1319,10 +1714,12 @@ function FlowchartBoard({
                 {/* Stage Box */}
                 <g
                   onClick={() => {
+                    walkthrough.stop();
                     setActiveIdx(idx);
                     speakStep(idx);
                   }}
-                  className="cursor-pointer"
+                  style={{ ['--neuro-delay' as string]: `${idx * 60}ms` }}
+                  className="neuro-node-pop cursor-pointer"
                 >
                   <rect
                     x={nodeX}
@@ -1395,7 +1792,7 @@ function FlowchartBoard({
 
 function TableBoard({ visual }: { visual: LearnTableVisual }) {
   return (
-    <div className="space-y-3">
+    <div className="neuro-board-enter space-y-3">
       <div>
         <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
         {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
@@ -1413,7 +1810,11 @@ function TableBoard({ visual }: { visual: LearnTableVisual }) {
           </thead>
           <tbody className="divide-y divide-white/8 text-slate-300">
             {visual.rows.map((row, rIdx) => (
-              <tr key={rIdx} className="hover:bg-white/[0.02]">
+              <tr
+                key={rIdx}
+                style={{ ['--neuro-delay' as string]: `${rIdx * 40}ms` }}
+                className="neuro-node-pop transition-colors hover:bg-white/[0.03]"
+              >
                 {row.map((cell, cIdx) => (
                   <td key={cIdx} className="px-3.5 py-2.5 align-top leading-relaxed">
                     {cell}
@@ -1429,30 +1830,106 @@ function TableBoard({ visual }: { visual: LearnTableVisual }) {
   );
 }
 
-function TimelineBoard({ visual }: { visual: LearnTimelineVisual }) {
+function TimelineBoard({
+  visual,
+  onSpeakText,
+}: {
+  visual: LearnTimelineVisual;
+  onSpeakText?: (text: string) => void;
+}) {
+  const [activeIdx, setActiveIdx] = useState<number>(-1);
+
+  useEffect(() => {
+    setActiveIdx(-1);
+  }, [visual]);
+
+  const walkthrough = useBoardWalkthrough(
+    visual.events.length,
+    (idx) => {
+      setActiveIdx(idx);
+      const ev = visual.events[idx];
+      if (ev && onSpeakText) {
+        onSpeakText(`${ev.period}: ${ev.title}. ${ev.detail}`);
+      }
+    },
+    visual,
+    3000,
+  );
+
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
-        {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
-      </div>
-      <ol className="relative space-y-4 border-l border-white/15 pl-5">
-        {visual.events.map((ev, idx) => (
-          <li key={idx} className="relative">
-            <span
-              aria-hidden="true"
-              className="absolute -left-[25px] top-1 h-2.5 w-2.5 rounded-full border border-blue-400 bg-[#06080d]"
-            />
-            <p className="font-mono text-[11px] font-semibold text-blue-400 tabular-nums">
-              {ev.period}
-            </p>
-            <p className="mt-0.5 text-xs font-semibold text-white">{ev.title}</p>
-            <p className="mt-1 text-xs leading-relaxed text-slate-300">{ev.detail}</p>
-            {ev.significance && (
-              <p className="mt-1 text-[11px] text-slate-400">Impact: {ev.significance}</p>
+    <div className="neuro-board-enter space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
+          {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
+        </div>
+        {visual.events.length > 1 && (
+          <button
+            type="button"
+            onClick={walkthrough.toggle}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-indigo-400/40 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-indigo-100 transition-colors hover:bg-indigo-500/25"
+          >
+            {walkthrough.isPlaying ? (
+              <>
+                <Pause className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                <span>Pause Story</span>
+              </>
+            ) : (
+              <>
+                <Play className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
+                <span>Play Timeline</span>
+              </>
             )}
-          </li>
-        ))}
+          </button>
+        )}
+      </div>
+
+      {walkthrough.progressPct > 0 && (
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-amber-400 to-indigo-400 transition-[width] duration-300 ease-out"
+            style={{ width: `${walkthrough.progressPct}%` }}
+          />
+        </div>
+      )}
+
+      <ol className="relative space-y-3 border-l border-blue-400/35 pl-5">
+        {visual.events.map((ev, idx) => {
+          const isActive = activeIdx === idx;
+          return (
+            <li
+              key={idx}
+              onClick={() => {
+                walkthrough.stop();
+                setActiveIdx(idx);
+                if (onSpeakText) onSpeakText(`${ev.period}: ${ev.title}. ${ev.detail}`);
+              }}
+              style={{ ['--neuro-delay' as string]: `${idx * 65}ms` }}
+              className={`neuro-node-pop relative cursor-pointer rounded-xl border p-3 transition-colors ${
+                isActive
+                  ? 'border-blue-400/60 bg-blue-500/[0.08]'
+                  : 'border-white/8 bg-[#0b0e16]/80 hover:border-blue-400/35'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute -left-[25px] top-3.5 h-2.5 w-2.5 rounded-full border transition-colors ${
+                  isActive
+                    ? 'border-white bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.85)]'
+                    : 'border-blue-400 bg-[#06080d]'
+                }`}
+              />
+              <p className="font-mono text-[11px] font-semibold text-blue-400 tabular-nums">
+                {ev.period}
+              </p>
+              <p className="mt-0.5 text-xs font-semibold text-white">{ev.title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">{ev.detail}</p>
+              {ev.significance && (
+                <p className="mt-1 text-[11px] text-slate-400">Impact: {ev.significance}</p>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -1460,14 +1937,18 @@ function TimelineBoard({ visual }: { visual: LearnTimelineVisual }) {
 
 function EquationsBoard({ visual }: { visual: LearnEquationsVisual }) {
   return (
-    <div className="space-y-3">
+    <div className="neuro-board-enter space-y-3">
       <div>
         <h3 className="text-sm font-semibold text-white">{visual.title}</h3>
         {visual.subtitle && <p className="text-xs text-slate-400">{visual.subtitle}</p>}
       </div>
       <div className="space-y-3">
         {visual.equations.map((eq, idx) => (
-          <div key={idx} className="rounded-xl border border-white/10 bg-[#0b0e16] p-3.5">
+          <div
+            key={idx}
+            style={{ ['--neuro-delay' as string]: `${idx * 55}ms` }}
+            className="neuro-node-pop rounded-xl border border-white/10 bg-[#0b0e16] p-3.5"
+          >
             <p className="text-xs font-semibold text-white">{eq.name}</p>
             <div className="mt-2 rounded-lg border border-white/8 bg-[#06080d] px-3 py-2 text-slate-100">
               <ConanMarkdownRenderer content={`$$${eq.latex.replace(/^\$\$|\$\$$/g, '')}$$`} />
@@ -1496,6 +1977,7 @@ function EquationsBoard({ visual }: { visual: LearnEquationsVisual }) {
 interface LearnTeachingBoardProps {
   visual: LearnBoardVisual;
   topic?: string;
+  demandLabel?: string;
   language?: LearnLanguage;
   hasLesson: boolean;
   isTeaching: boolean;
@@ -1506,6 +1988,7 @@ interface LearnTeachingBoardProps {
 export function LearnTeachingBoard({
   visual,
   topic,
+  demandLabel,
   language = 'hinglish',
   hasLesson,
   isTeaching,
@@ -1513,6 +1996,7 @@ export function LearnTeachingBoard({
   onSpeakBoardText,
 }: LearnTeachingBoardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [replayNonce, setReplayNonce] = useState(0);
 
   useEffect(() => {
     if (visual.kind === 'none') {
@@ -1549,9 +2033,19 @@ export function LearnTeachingBoard({
       case 'graph':
         return <InteractiveGraphBoard visual={visual} />;
       case 'diagram':
-        return <InteractiveDiagramBoard visual={visual} />;
+        return (
+          <InteractiveDiagramBoard
+            visual={visual}
+            onSpeakText={onSpeakBoardText}
+          />
+        );
       case 'steps':
-        return <StepsBoard visual={visual} />;
+        return (
+          <StepsBoard
+            visual={visual}
+            onSpeakText={onSpeakBoardText}
+          />
+        );
       case 'flowchart':
         return (
           <FlowchartBoard
@@ -1563,19 +2057,24 @@ export function LearnTeachingBoard({
       case 'table':
         return <TableBoard visual={visual} />;
       case 'timeline':
-        return <TimelineBoard visual={visual} />;
+        return (
+          <TimelineBoard
+            visual={visual}
+            onSpeakText={onSpeakBoardText}
+          />
+        );
       case 'equations':
         return <EquationsBoard visual={visual} />;
       default:
         return (
           <div className="flex h-full min-h-[200px] flex-col items-center justify-center px-4 py-8 text-center">
             <p className="text-sm font-medium text-slate-200">
-              {hasLesson ? 'Ready for a visual mind map' : 'Visual Mind-Map & Flowchart Board'}
+              {hasLesson ? 'Ready for a visual mind map' : 'Adaptive Visual Teaching Board'}
             </p>
             <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-400">
               {hasLesson
                 ? `Want a mind map or flowchart image for ${topic || 'this topic'} right on the board?`
-                : 'Mind maps, visual flowcharts, coordinate graphs, and step-by-step diagrams appear here automatically while CONAN teaches beside you by voice.'}
+                : 'Ask anything — CONAN automatically picks the best script and animated visual (mind map, flowchart, graph, steps, table, diagram, or timeline) to match your demand.'}
             </p>
             {hasLesson && (
               <button
@@ -1592,26 +2091,52 @@ export function LearnTeachingBoard({
     }
   };
 
+  const visualKey = useMemo(() => {
+    if (visual.kind === 'none') return 'none';
+    const title = 'title' in visual ? visual.title : '';
+    return `${visual.kind}-${title}-${replayNonce}`;
+  }, [visual, replayNonce]);
+
   return (
     <>
       <div className="relative flex h-full min-h-0 flex-col bg-[#080a0f]">
-        {visual.kind !== 'none' && (
-          <div className="flex items-center justify-between border-b border-white/8 px-4 py-2">
-            <span className="text-xs font-medium text-slate-400">
-              Teaching Board · {kindDisplayLabel}
+        {visual.kind !== 'none' && !isTeaching && (
+          <div className="flex items-center justify-between gap-2 border-b border-white/8 px-4 py-2">
+            <span className="truncate text-xs font-medium text-slate-400">
+              {demandLabel ? `${demandLabel} · ${kindDisplayLabel}` : `Teaching Board · ${kindDisplayLabel}`}
             </span>
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              aria-label="Expand teaching board"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 px-2 text-xs text-slate-300 hover:bg-white/[0.06] hover:text-white"
-            >
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Expand</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setReplayNonce((n) => n + 1)}
+                aria-label="Replay board animation"
+                title="Replay animation"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 px-2 text-xs text-slate-300 hover:bg-white/[0.06] hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Replay</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpanded(true)}
+                aria-label="Expand teaching board"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/10 px-2 text-xs text-slate-300 hover:bg-white/[0.06] hover:text-white"
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Expand</span>
+              </button>
+            </div>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{renderContent()}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {isTeaching ? (
+            <BoardSketchingSkeleton topic={topic} />
+          ) : (
+            <div key={visualKey} className="neuro-board-enter">
+              {renderContent()}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Fullscreen Board Modal */}

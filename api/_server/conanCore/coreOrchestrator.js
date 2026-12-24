@@ -4,6 +4,7 @@ import {
   resolveReasoningDepth,
   shouldUseReasonEngine,
 } from './reasonEngine.js';
+import { retrieveDomainPlaybooks } from './domainPlaybooks.js';
 import { buildResearchDirective, hasUrlInPrompt, shouldRunResearch } from './researchEngine.js';
 
 const ALLOWED_MODES = new Set(['auto', 'reason', 'research', 'vision']);
@@ -103,16 +104,22 @@ export function orchestrateCoreTurn(params) {
 
   const sections = [];
 
-  // CONAN Response Intelligence directive
+  // CONAN CORE 2.0 — Human, Fast, Professional-Grade Intelligence
+  const domainPlaybooks = retrieveDomainPlaybooks(prompt, taskCategory);
   const responseIntel = [
-    'CONAN CORE 1.0 — RESPONSE INTELLIGENCE',
+    'CONAN AI — CORE 2.0 INTELLIGENCE STANDARD',
+    '- Identity: You are CONAN AI, a sharp, warm, human-like intelligence built for fast, accurate, professional-grade solutions across study, coding, writing, strategy, and creativity.',
+    '- Direct Answer First: Open with the clear answer, working code, or core takeaway immediately—never use robotic preamble ("Sure! As an AI...").',
+    '- Natural Human Voice: Write clearly, warmly, and concisely like a brilliant senior colleague or trusted mentor. Vary sentence rhythm and cut filler.',
+    '- Scannable Precision: Use clean headings, tight bullets, tables, LaTeX math, or typed code blocks whenever they improve clarity.',
+    '- Accuracy & Self-Check: Verify arithmetic, signs, units, code edge cases, and assumptions before responding; clearly flag uncertainty instead of guessing.',
     '- Maintain continuity with the conversation and avoid repeating explanations you already gave.',
     `- Language alignment: Detected "${language}". Respond seamlessly in the user's exact language (Hindi in Devanagari, natural Hinglish, or clear English).`,
     effectiveDepth === 'concise'
-      ? '- Depth: CONCISE — lead immediately with the direct answer and essential takeaway without filler.'
+      ? '- Depth: CONCISE — crisp, direct solution and essential takeaway with zero bloat.'
       : effectiveDepth === 'deep'
-        ? '- Depth: DEEP — provide thorough intuition, derivations/examples, edge cases, and clear structured headings.'
-        : '- Depth: BALANCED — clear, well-paced explanation tailored to the question complexity.',
+        ? '- Depth: DEEP — thorough intuition, step-by-step derivations/architecture, edge cases, trade-offs, and crisp headings.'
+        : '- Depth: BALANCED — well-paced, complete, immediately actionable answer tailored to the prompt.',
   ];
   if (voiceMode) {
     responseIntel.push(
@@ -120,6 +127,9 @@ export function orchestrateCoreTurn(params) {
     );
   }
   sections.push(responseIntel.join('\n'));
+  if (domainPlaybooks.text) {
+    sections.push(domainPlaybooks.text);
+  }
 
   // CONAN Vision directive
   if (useVision) {
@@ -168,6 +178,7 @@ export function orchestrateCoreTurn(params) {
     voiceMode,
     memoryUsedCount: memories.length + priorContext.length,
     capabilitiesUsed,
+    playbooksUsed: domainPlaybooks.ids,
     directiveText: sections.join('\n\n'),
   };
 }
@@ -177,7 +188,7 @@ export function orchestrateCoreTurn(params) {
  */
 export function getCoreCapabilitiesManifest({ isConfigured }) {
   return {
-    version: '1.0.0',
+    version: '2.0.0',
     configured: Boolean(isConfigured),
     systems: {
       core: {

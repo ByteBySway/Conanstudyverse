@@ -12,6 +12,7 @@ export {
   resolveReasoningDepth,
   shouldUseReasonEngine,
 } from './reasonEngine.js';
+export { retrieveDomainPlaybooks } from './domainPlaybooks.js';
 export {
   buildResearchDirective,
   cleanSourceTitle,

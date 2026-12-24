@@ -41,6 +41,7 @@ import type {
   LearnUnderstandingAction,
 } from '../../types/learn';
 import { ConanLogoMark } from '../ConanLogoMark';
+import { ConanModeSelector } from '../ConanModeSelector';
 import { ConanMarkdownRenderer } from '../ConanMarkdownRenderer';
 import { LearnDocumentViewer } from './LearnDocumentViewer';
 import { LearnTeachingBoard } from './LearnTeachingBoard';
@@ -143,6 +144,7 @@ interface ConanLearnWorkspaceProps {
   isGuest?: boolean;
   onGoHome: () => void;
   onOpenChat: () => void;
+  onOpenMotion?: () => void;
   onRequireAuth?: () => void;
 }
 
@@ -152,6 +154,7 @@ export function ConanLearnWorkspace({
   isGuest = false,
   onGoHome,
   onOpenChat,
+  onOpenMotion,
   onRequireAuth,
 }: ConanLearnWorkspaceProps) {
   const [mode, setMode] = useState<LearnTeachingMode>('friend');
@@ -181,6 +184,7 @@ export function ConanLearnWorkspace({
   const [isMyVoiceOpen, setIsMyVoiceOpen] = useState(false);
   const [recordingTurnId, setRecordingTurnId] = useState<string | null>(null);
   const [customRecordedTurns, setCustomRecordedTurns] = useState<Record<string, boolean>>({});
+  const [expandedScriptTurnId, setExpandedScriptTurnId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -425,6 +429,7 @@ export function ConanLearnWorkspace({
           boardVisual: res.boardVisual,
           understandingPrompt: res.understandingPrompt,
           quickQuiz: res.quickQuiz ?? null,
+          demandProfile: res.demandProfile,
           createdAtIso: new Date().toISOString(),
         };
 
@@ -647,16 +652,13 @@ export function ConanLearnWorkspace({
             ))}
           </select>
 
-          {/* Open Standard CONAN Chat */}
-          <button
-            type="button"
-            onClick={onOpenChat}
-            aria-label="Open CONAN Chat"
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-white/25 hover:text-white sm:px-3 whitespace-nowrap"
-          >
-            <MessageSquare className="h-3.5 w-3.5 text-blue-400" aria-hidden="true" />
-            <span className="hidden md:inline">CONAN Chat</span>
-          </button>
+          {/* Unified Workspace Mode Selector: CHAT | TUTOR MODE | MOTION */}
+          <ConanModeSelector
+            activeMode="learn"
+            onSelectChat={onOpenChat}
+            onSelectMotion={onOpenMotion}
+            compact
+          />
         </div>
       </header>
 
@@ -785,6 +787,7 @@ export function ConanLearnWorkspace({
             <LearnTeachingBoard
               visual={activeVisual}
               topic={activeTopic}
+              demandLabel={lastConanTurn?.demandProfile?.label}
               language={language}
               hasLesson={Boolean(lastConanTurn)}
               isTeaching={isTeaching}
@@ -901,6 +904,23 @@ export function ConanLearnWorkspace({
                             </button>
                           )}
 
+                          {turn.spokenScript && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedScriptTurnId((cur) => (cur === turn.id ? null : turn.id))
+                              }
+                              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
+                                expandedScriptTurnId === turn.id
+                                  ? 'bg-indigo-500/20 font-medium text-indigo-200'
+                                  : 'text-slate-400 hover:bg-white/[0.06] hover:text-white'
+                              }`}
+                            >
+                              <FileText className="h-3 w-3" aria-hidden="true" />
+                              <span>Script</span>
+                            </button>
+                          )}
+
                           {turn.spokenScript && speech.isSupported && (
                             <button
                               type="button"
@@ -913,6 +933,27 @@ export function ConanLearnWorkspace({
                           )}
                         </div>
                       </div>
+
+                      {expandedScriptTurnId === turn.id && turn.spokenScript && (
+                        <div className="neuro-board-enter rounded-xl border border-indigo-400/25 bg-indigo-500/[0.07] px-3.5 py-2.5">
+                          <div className="flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
+                            <span>Teaching Narration Script</span>
+                            {speech.isSupported && (
+                              <button
+                                type="button"
+                                onClick={() => speech.speak(turn.spokenScript!, language)}
+                                className="inline-flex items-center gap-1 rounded-md bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-indigo-100 hover:bg-indigo-500/35"
+                              >
+                                <Play className="h-2.5 w-2.5" aria-hidden="true" />
+                                <span>Play Script</span>
+                              </button>
+                            )}
+                          </div>
+                          <p className="mt-1.5 text-xs leading-relaxed text-slate-200">
+                            {turn.spokenScript}
+                          </p>
+                        </div>
+                      )}
 
                       <div className="text-sm leading-relaxed text-slate-100">
                         <ConanMarkdownRenderer content={turn.text} />
@@ -958,9 +999,9 @@ export function ConanLearnWorkspace({
               )}
 
               {isTeaching && (
-                <div className="flex items-center gap-2.5 py-2 text-xs text-slate-300">
+                <div className="neuro-board-enter flex items-center gap-2.5 rounded-xl border border-blue-400/20 bg-blue-500/[0.06] px-3.5 py-2.5 text-xs text-blue-100">
                   <Loader2 className="h-4 w-4 animate-spin text-blue-400" aria-hidden="true" />
-                  <span>CONAN is reading your selection and preparing the explanation…</span>
+                  <span>Writing tailored script &amp; animating your teaching board…</span>
                 </div>
               )}
 
