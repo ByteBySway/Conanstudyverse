@@ -316,15 +316,15 @@ export function SeoLandingPage({
 
           <div className="rounded-2xl border border-indigo-400/35 bg-indigo-500/[0.08] p-5">
             <p className="font-mono-tabular text-xs text-indigo-300">
-              Conan Plus &amp; Pro · From ₹49 / 28 Days
+              One-Time Study Passes · Starting at ₹4
             </p>
             <h3 className="font-display mt-1 text-lg font-semibold text-white">
-              25–45 Turns/Day + Visual Notes Studio
+              HD Videos, Notes &amp; Daily Bonus Stars
             </h3>
             <ul className="mt-3 space-y-1.5 text-sm leading-6 text-slate-200">
-              <li>• Conan Plus: ₹49 / 28 days or ₹149 / 90 days</li>
-              <li>• Conan Pro Annual: ₹599 / 365 days (45 turns/day)</li>
-              <li>• Includes HD Visual Study Notes PNG export &amp; priority reasoning</li>
+              <li>• Daily ₹4 (24 hrs · 3 HD + 2 fast) &amp; Weekly ₹29 (7 days · 5 HD + 2 fast/day)</li>
+              <li>• Monthly Plus ₹119 (30 days · 7 HD + 5 fast/day · +5★ daily)</li>
+              <li>• Quarterly Pro ₹400 (90 days) &amp; Annual Unlimited ₹1,449 (365 days · fair use)</li>
               <li>• Direct Google Pay / PhonePe UPI — zero automatic renewal</li>
             </ul>
           </div>

@@ -86,6 +86,8 @@ import type {
   IstWeekInfo,
   PlanTierId,
   SubscriptionBadgeTier,
+  AnyPaidPlanId,
+  VideoAllowanceSnapshot,
 } from '../types/conan';
 import { ConanMemory } from '../lib/conanCore';
 import {
@@ -114,9 +116,11 @@ import { ConanMarkdownRenderer } from './ConanMarkdownRenderer';
 import { ConanMemoryModal } from './ConanMemoryModal';
 import { ConanToastStack, type ConanToastItem, type ConanToastKind } from './ConanToast';
 import { StudentHubModal } from './StudentHubModal';
+import { PlanExpiryBanner } from './PlanExpiryBanner';
 import { StudentAvatar, SubscriptionBadge } from './SubscriptionBadge';
 import { VisualNotesModal } from './VisualNotesModal';
 import { useThemeMode } from '../hooks/useThemeMode';
+import { triggerHaptic } from '../lib/capacitorBridge';
 
 const WELCOME_SUGGESTIONS = [
   {
@@ -172,7 +176,7 @@ interface ConanChatWorkspaceProps {
   profile: ConanProfile;
   isGuest?: boolean;
   onRequireAuth?: () => void;
-  initialBillingPlanId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly' | null;
+  initialBillingPlanId?: AnyPaidPlanId | null;
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
   onOpenLearn?: () => void;
@@ -231,9 +235,9 @@ export function ConanChatWorkspace({
   const [billingModalOpen, setBillingModalOpen] = useState(
     !isGuest && Boolean(initialBillingPlanId),
   );
-  const [billingModalPlanId, setBillingModalPlanId] = useState<
-    'plus_monthly' | 'plus_quarterly' | 'pro_yearly' | null
-  >(isGuest ? null : initialBillingPlanId);
+  const [billingModalPlanId, setBillingModalPlanId] = useState<AnyPaidPlanId | null>(
+    isGuest ? null : initialBillingPlanId,
+  );
   const [studentHubOpen, setStudentHubOpen] = useState(false);
   const [studentHubInitialTab, setStudentHubInitialTab] = useState<
     'quizzes' | 'leaderboard' | 'customize' | 'stars'
@@ -249,6 +253,9 @@ export function ConanChatWorkspace({
   const [weekInfo, setWeekInfo] = useState<IstWeekInfo>(() => getClientIstWeekInfo());
   const [latestPendingTx, setLatestPendingTx] = useState<ConanPaymentTransaction | null>(null);
   const [expiryNotice, setExpiryNotice] = useState('');
+  const [activeVideoAllowance, setActiveVideoAllowance] = useState<VideoAllowanceSnapshot | null>(null);
+  const [activePlanExpiresAtIso, setActivePlanExpiresAtIso] = useState<string | null>(null);
+  const [activePlanLabel, setActivePlanLabel] = useState<string>('');
 
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
@@ -540,6 +547,9 @@ export function ConanChatWorkspace({
                 return;
               }
               setEffectivePlanId(statusRes.planId);
+              setActiveVideoAllowance(statusRes.videoAllowance ?? null);
+              setActivePlanExpiresAtIso(statusRes.expiresAtIso ?? null);
+              setActivePlanLabel(statusRes.planName || '');
               if (statusRes.refreshedEntitlementToken) {
                 void updateConanBillingAccount(user.uid, {
                   entitlementToken: statusRes.refreshedEntitlementToken,
@@ -1081,6 +1091,11 @@ export function ConanChatWorkspace({
           const resolvedPlanForUsage: PlanTierId =
             result.planId === 'free' ||
             result.planId === 'trial' ||
+            result.planId === 'daily_pass' ||
+            result.planId === 'weekly_pass' ||
+            result.planId === 'monthly_plus' ||
+            result.planId === 'quarterly_pro' ||
+            result.planId === 'annual_unlimited' ||
             result.planId === 'plus_monthly' ||
             result.planId === 'plus_quarterly' ||
             result.planId === 'pro_yearly'
@@ -2110,10 +2125,13 @@ export function ConanChatWorkspace({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setVoiceModalOpen(true)}
+              onClick={() => {
+                triggerHaptic('light');
+                setVoiceModalOpen(true);
+              }}
               aria-label={`Voice Studio (${chatSpeech.activeVoiceLabel})`}
               title={`Voice preset: ${chatSpeech.activeVoiceLabel} — tap to change`}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/40 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-blue-400/40 dark:hover:text-white"
+              className="conan-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/40 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-blue-400/40 dark:hover:text-white"
             >
               <Volume2 className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               <span className="hidden sm:inline max-w-[84px] truncate">{chatSpeech.activeVoiceLabel}</span>
@@ -2122,12 +2140,13 @@ export function ConanChatWorkspace({
             <button
               type="button"
               onClick={() => {
+                triggerHaptic('light');
                 toggleThemeMode();
                 pushToast(isDark ? 'Switched to Light mode' : 'Switched to Dark mode', 'info');
               }}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Light mode' : 'Dark mode'}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
+              className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
             >
               {isDark ? (
                 <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -2139,8 +2158,11 @@ export function ConanChatWorkspace({
             {isGuest ? (
               <button
                 type="button"
-                onClick={() => onRequireAuth?.()}
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onRequireAuth?.();
+                }}
+                className="conan-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-slate-800 whitespace-nowrap dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Sign In</span>
@@ -2148,10 +2170,13 @@ export function ConanChatWorkspace({
             ) : (
               <button
                 type="button"
-                onClick={handleNewChat}
+                onClick={() => {
+                  triggerHaptic('light');
+                  handleNewChat();
+                }}
                 aria-label="New chat"
                 title="New chat"
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white ${
+                className={`conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white ${
                   sidebarOpen ? 'lg:hidden' : ''
                 }`}
               >
@@ -2160,6 +2185,33 @@ export function ConanChatWorkspace({
             )}
           </div>
         </header>
+
+        {!isGuest && (() => {
+          const planMeta = FALLBACK_PLANS.find((p) => p.id === effectivePlanId) || FALLBACK_PLANS[0];
+          const todayKey = new Date().toISOString().slice(0, 10);
+          const usedToday =
+            billingAccount?.dailyResetDate === todayKey ? (billingAccount?.dailyTurnsUsed ?? 0) : 0;
+          const remainingTurns = Math.max(0, planMeta.dailyTurnLimit - usedToday);
+          const resolvedExpiryIso =
+            activePlanExpiresAtIso ||
+            (effectivePlanId === 'trial'
+              ? billingAccount?.trialExpiresAtIso
+              : planMeta.isPaidPlan
+                ? billingAccount?.planExpiresAtIso
+                : null);
+          return (
+            <PlanExpiryBanner
+              variant="workspace"
+              planId={effectivePlanId}
+              planName={activePlanLabel || planMeta.name}
+              expiresAtIso={resolvedExpiryIso}
+              videoAllowance={activeVideoAllowance}
+              dailyTurnsRemaining={remainingTurns}
+              dailyTurnLimit={planMeta.dailyTurnLimit}
+              onRenew={() => setBillingModalOpen(true)}
+            />
+          );
+        })()}
 
         {expiryNotice && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
@@ -2205,18 +2257,18 @@ export function ConanChatWorkspace({
           >
             {messagesLoading ? (
               <div className="space-y-6 py-4" aria-label="Loading conversation">
-                <div className="ml-auto h-12 w-2/3 animate-pulse rounded-2xl bg-slate-900/6 dark:bg-white/[0.06]" />
+                <div className="conan-skeleton ml-auto h-12 w-2/3 rounded-2xl" />
                 <div className="flex items-start gap-3.5">
-                  <div className="h-8 w-8 shrink-0 animate-pulse rounded-lg bg-slate-900/8 dark:bg-white/[0.07]" />
+                  <div className="conan-skeleton h-8 w-8 shrink-0 rounded-lg" />
                   <div className="flex-1 space-y-2.5 pt-1">
-                    <div className="h-3.5 w-5/6 animate-pulse rounded bg-slate-900/6 dark:bg-white/[0.06]" />
-                    <div className="h-3.5 w-2/3 animate-pulse rounded bg-slate-900/6 dark:bg-white/[0.05]" />
-                    <div className="h-3.5 w-3/4 animate-pulse rounded bg-slate-900/6 dark:bg-white/[0.04]" />
+                    <div className="conan-skeleton h-3.5 w-5/6 rounded" />
+                    <div className="conan-skeleton h-3.5 w-2/3 rounded" />
+                    <div className="conan-skeleton h-3.5 w-3/4 rounded" />
                   </div>
                 </div>
               </div>
             ) : isEmptyHome ? (
-              <div className="flex flex-col items-center py-2 text-center">
+              <div className="conan-msg-enter flex flex-col items-center py-2 text-center">
                 <ConanLogoMark className="mb-4 h-10 w-10" />
                 <h1
                   className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white"
@@ -2238,8 +2290,11 @@ export function ConanChatWorkspace({
                       <button
                         key={item.title}
                         type="button"
-                        onClick={() => composerRef.current?.setTextAndFocus(item.prompt)}
-                        className="flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-900/10 bg-white px-3.5 py-3 text-left transition-colors hover:border-blue-500/45 dark:border-white/8 dark:bg-[#12151c] dark:hover:border-blue-400/40"
+                        onClick={() => {
+                          triggerHaptic('light');
+                          composerRef.current?.setTextAndFocus(item.prompt);
+                        }}
+                        className="conan-press flex min-h-[56px] min-w-0 items-start gap-2.5 rounded-xl border border-slate-900/10 bg-white px-3.5 py-3 text-left transition-colors hover:border-blue-500/45 dark:border-white/8 dark:bg-[#12151c] dark:hover:border-blue-400/40"
                       >
                         <Icon
                           className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
@@ -2290,16 +2345,16 @@ export function ConanChatWorkspace({
                 })}
 
                 {isStreaming && (
-                  <div className="flex items-start gap-3.5">
+                  <div className="conan-msg-enter flex items-start gap-3.5">
                     <ConanLogoMark className="mt-0.5 h-8 w-8 shrink-0" />
                     <div className="min-w-0 flex-1">
                       {streamingContent ? (
                         <ConanMarkdownRenderer content={streamingContent} />
                       ) : (
                         <div className="flex items-center gap-2 py-2 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600 dark:bg-blue-400" />
-                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600 [animation-delay:120ms] dark:bg-blue-400" />
-                          <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-600 [animation-delay:240ms] dark:bg-blue-400" />
+                          <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                          <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 [animation-delay:150ms] dark:bg-blue-400" />
+                          <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 [animation-delay:300ms] dark:bg-blue-400" />
                           <span className="ml-1">Thinking…</span>
                         </div>
                       )}
@@ -2464,7 +2519,7 @@ export function ConanChatWorkspace({
             }}
           />
 
-          {/* CONAN Student Hub: Weekly Leaderboard, Profile Customization & Stars */}
+          {/* CONAN Student Hub: All-Time Leaderboard, Profile Customization & Stars */}
           <StudentHubModal
             open={studentHubOpen}
             initialTab={studentHubInitialTab}

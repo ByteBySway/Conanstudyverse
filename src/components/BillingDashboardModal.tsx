@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { User } from 'firebase/auth';
-import QRCode from 'qrcode';
 import {
   AlertCircle,
   ArrowLeft,
@@ -10,18 +9,21 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  HeartHandshake,
   Loader2,
   QrCode,
   Receipt,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Star,
+  Video,
   X,
 } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
+import { triggerHaptic } from '../lib/capacitorBridge';
 import {
   buildGooglePayAppUri,
-  buildGooglePayUpiUri,
   buildPhonePeUpiUri,
   GOOGLE_PAY_QR_IMAGE_PATH,
   MERCHANT_DISPLAY_NAME,
@@ -31,10 +33,14 @@ import {
 import {
   activateFreeTrialOnServer,
   cancelServerSubscription,
+  claimDailyLoginStarsOnServer,
+  createRazorpayOrderOnServer,
   FALLBACK_PLANS,
   fetchBillingConfig,
   fetchBillingHealth,
   submitUpiUtrPayment,
+  syncServerBillingStatus,
+  verifyRazorpayPaymentOnServer,
   type BillingHealthResponse,
 } from '../lib/conanBillingClient';
 import {
@@ -44,6 +50,7 @@ import {
 import {
   activateTrialRecordAtomic,
   deriveCanonicalSubscriptionState,
+  persistDailyLoginStarsToFirestore,
   submitPaymentSubmissionAtomic,
   subscribeUserPaymentSubmissions,
   subscribeUserSubscription,
@@ -51,6 +58,7 @@ import {
   subscribeUserTrial,
 } from '../lib/subscriptionFirestore';
 import { AdminPaymentsPanel } from './AdminPaymentsPanel';
+import { PlanExpiryBanner } from './PlanExpiryBanner';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
 import type {
   CanonicalSubscriptionState,
@@ -58,12 +66,15 @@ import type {
   ConanBillingConfig,
   ConanPaymentTransaction,
   ConanPlanOption,
+  DailyStarRewardStatus,
+  EntitlementWindowInfo,
   PersistentPaymentSubmission,
   PersistentSubscriptionRecord,
   PersistentTrialRecord,
   PersistentUsageRecord,
   PlanTierId,
   UpiAppMethod,
+  VideoAllowanceSnapshot,
 } from '../types/conan';
 
 interface BillingDashboardModalProps {
@@ -102,10 +113,13 @@ function formatShortDateIn(isoOrMs: string | number): string {
   });
 }
 
-function formatDurationLabel(days: number | null): string {
+function formatDurationLabel(days: number | null, durationHours?: number | null): string {
+  if (durationHours === 24 || days === 1) return '24 Hours';
+  if (durationHours === 168 || days === 7) return '7 Days (168 Hours)';
   if (!days) return 'Forever';
   if (days === 365) return '1 Year (365 Days)';
   if (days === 90) return '3 Months (90 Days)';
+  if (days === 30) return '30 Days';
   return `${days} Days`;
 }
 
@@ -120,87 +134,154 @@ function formatTransactionStatus(status: ConanPaymentTransaction['status']): {
   classes: string;
 } {
   if (status === 'verified') {
-    return { label: 'Verified & Active', classes: 'bg-emerald-500/20 text-emerald-200' };
+    return { label: 'Confirmed', classes: 'bg-emerald-500/20 text-emerald-200' };
   }
   if (status === 'pending_verification' || status === 'created') {
-    return { label: 'Pending Verification', classes: 'bg-amber-500/20 text-amber-200' };
+    return { label: 'Checking Payment', classes: 'bg-amber-500/20 text-amber-200' };
   }
   if (status === 'failed') {
-    return { label: 'Rejected / Failed', classes: 'bg-rose-500/20 text-rose-200' };
+    return { label: 'Could Not Match', classes: 'bg-rose-500/20 text-rose-200' };
   }
   return { label: status, classes: 'bg-slate-500/20 text-slate-300' };
 }
 
 function createOrderReference(planId: ConanPaidPlanId): string {
-  const prefix = planId === 'pro_yearly' ? 'PRO' : planId === 'plus_quarterly' ? 'PLQ' : 'PL28';
+  const prefixMap: Record<string, string> = {
+    daily_pass: 'DAY',
+    weekly_pass: 'WK7',
+    monthly_plus: 'M30',
+    quarterly_pro: 'Q90',
+    annual_unlimited: 'YR1',
+    pro_yearly: 'PRO',
+    plus_quarterly: 'PLQ',
+    plus_monthly: 'PL28',
+  };
+  const prefix = prefixMap[planId] || 'PLN';
   const suffix = Date.now().toString(36).toUpperCase().slice(-6);
   return `CONAN${prefix}${suffix}`;
 }
 
-function getPlanPsychologyCopy(plan: ConanPlanOption): {
+function getPlanFriendlyCopy(plan: ConanPlanOption): {
   tierIdentity: string;
+  bestForLabel: string;
   perDayText: string;
+  totalValueLine: string;
   storyLine: string;
   anchorCallout: string | null;
   ctaLabel: string;
   badgeAwardLabel: string;
 } {
-  const days = Math.max(1, plan.durationDays || 28);
-  const perDay = (plan.priceInr / days).toFixed(2);
-
-  if (plan.id === 'plus_quarterly') {
+  if (plan.id === 'daily_pass') {
     return {
-      tierIdentity: 'Gold Badge · 3-Month Term Pack',
-      perDayText: `₹${perDay} / day · 90 Days`,
-      storyLine:
-        'Cover an entire school term and pre-boards without ever watching the turn counter.',
-      anchorCallout: 'Full 90-day coverage with 450 study turns and HD Visual Notes.',
-      ctaLabel: `Claim 3-Month Pass — ₹${plan.priceInr}`,
+      tierIdentity: 'Quick 1-Day Pass',
+      bestForLabel: 'Best for tonight’s homework or revision',
+      perDayText: '₹4.00 / day',
+      totalValueLine: '5 videos total (3 HD + 2 Fast)',
+      storyLine: 'Skip late-night stress with 3 clear HD (1080p) and 2 quick (480p) explanation videos for the next 24 hours.',
+      anchorCallout: 'Try it once for less than a cup of tea.',
+      ctaLabel: `Pick Daily Pass · ₹${plan.priceInr}`,
+      badgeAwardLabel: 'Verified Daily Pass',
+    };
+  }
+  if (plan.id === 'weekly_pass') {
+    const perDay = (plan.priceInr / 7).toFixed(2);
+    return {
+      tierIdentity: 'Exam Week Pass',
+      bestForLabel: 'Best for a unit test or busy school week',
+      perDayText: `₹${perDay} / day`,
+      totalValueLine: 'Up to 49 videos over 7 days',
+      storyLine: 'Get 5 HD (1080p) and 2 quick (480p) videos every single day for 7 full days — fresh count every 24 hours.',
+      anchorCallout: 'Built for stress-free test week prep.',
+      ctaLabel: `Pick Weekly Pass · ₹${plan.priceInr}`,
+      badgeAwardLabel: 'Verified Weekly Pass',
+    };
+  }
+  if (plan.id === 'monthly_plus') {
+    const perDay = (plan.priceInr / 30).toFixed(2);
+    return {
+      tierIdentity: 'Most Popular · Best Balance',
+      bestForLabel: 'Best for steady daily learning all month',
+      perDayText: `₹${perDay} / day`,
+      totalValueLine: '12 videos/day + 150 bonus stars',
+      storyLine: '7 HD + 5 quick videos every day, full study notes, and +5 bonus stars every day you log in for 30 days.',
+      anchorCallout: 'Lower cost per day than the Daily & Weekly pass — plus 150 free bonus stars over 30 days.',
+      ctaLabel: `Choose Monthly Plus · ₹${plan.priceInr}`,
       badgeAwardLabel: 'Verified Gold Badge',
     };
   }
-  if (plan.id === 'pro_yearly') {
+  if (plan.id === 'quarterly_pro') {
+    const perDay = (plan.priceInr / 90).toFixed(2);
     return {
-      tierIdentity: 'Platinum Badge · Full Board Year',
-      perDayText: `₹${perDay} / day · 365 Days`,
-      storyLine:
-        'For Class 10, 12 & JEE/NEET learners building a full year of unbroken momentum.',
-      anchorCallout: 'Deepest 14-turn memory + priority Conan Core reasoning all year.',
-      ctaLabel: `Go Platinum for 1 Year — ₹${plan.priceInr}`,
+      tierIdentity: 'Unlimited · 3 Months',
+      bestForLabel: 'Best for board prep & heavy revision',
+      perDayText: `₹${perDay} / day`,
+      totalValueLine: 'Unlimited videos + 450 bonus stars',
+      storyLine: 'Never worry about running out of videos before big exams. Includes faster rendering & +5 bonus stars daily.',
+      anchorCallout: 'Unlimited videos (fair-use rules apply) + faster queue + 450 bonus stars.',
+      ctaLabel: `Choose Quarterly Pro · ₹${plan.priceInr}`,
+      badgeAwardLabel: 'Verified Gold Badge',
+    };
+  }
+  if (plan.id === 'annual_unlimited') {
+    const perDay = (plan.priceInr / 365).toFixed(2);
+    return {
+      tierIdentity: 'Best All-Year Value',
+      bestForLabel: 'Best for the whole school year',
+      perDayText: `₹${perDay} / day`,
+      totalValueLine: 'Unlimited videos + 1,825 bonus stars',
+      storyLine: 'One simple payment covers the entire year — unlimited videos (fair use), priority speed, and +5 stars every day.',
+      anchorCallout: 'Same ₹3.97/day rate as Monthly Plus, with Unlimited videos and 1,825 bonus stars all year.',
+      ctaLabel: `Choose Annual · ₹${plan.priceInr.toLocaleString('en-IN')}`,
       badgeAwardLabel: 'Verified Platinum Badge',
     };
   }
+  const days = Math.max(1, plan.durationDays || 28);
+  const perDay = (plan.priceInr / days).toFixed(2);
   return {
-    tierIdentity: 'Gold Badge · Exam Sprint',
+    tierIdentity: plan.badge || 'Previous Pass',
+    bestForLabel: 'Earlier study pass',
     perDayText: `₹${perDay} / day`,
-    storyLine:
-      'Built for unit test weeks, rapid chapter revisions, and HD Visual Revision Notes PNGs.',
+    totalValueLine: `${days} days access`,
+    storyLine: plan.fairUseNotice || 'Earlier study pass preserved for your account.',
     anchorCallout: null,
-    ctaLabel: `Start 28-Day Sprint — ₹${plan.priceInr}`,
-    badgeAwardLabel: 'Verified Gold Badge',
+    ctaLabel: `Pick Pass · ₹${plan.priceInr}`,
+    badgeAwardLabel: 'Verified Pass',
   };
 }
+
+const GOAL_PICKER_OPTIONS: Array<{
+  id: ConanPaidPlanId;
+  title: string;
+  subtitle: string;
+  priceLabel: string;
+}> = [
+  { id: 'daily_pass', title: 'Tonight’s exam', subtitle: '24 hrs · 5 videos', priceLabel: '₹4' },
+  { id: 'weekly_pass', title: 'This week’s test', subtitle: '7 days · 7/day', priceLabel: '₹29' },
+  { id: 'monthly_plus', title: 'Full month', subtitle: 'Most popular · +150★', priceLabel: '₹119' },
+  { id: 'quarterly_pro', title: '3 months unlimited', subtitle: 'Fair use · +450★', priceLabel: '₹400' },
+  { id: 'annual_unlimited', title: 'Whole school year', subtitle: 'Unlimited · +1,825★', priceLabel: '₹1,449' },
+];
 
 function formatCanonicalBadge(state: CanonicalSubscriptionState): {
   label: string;
   classes: string;
 } {
   if (state === 'PRO_ACTIVE') {
-    return { label: 'PRO_ACTIVE', classes: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200' };
+    return { label: 'Active', classes: 'text-emerald-300' };
   }
   if (state === 'TRIAL') {
-    return { label: 'TRIAL', classes: 'border-sky-400/35 bg-sky-500/15 text-sky-200' };
+    return { label: 'Free Trial', classes: 'text-sky-300' };
   }
   if (state === 'PAYMENT_PENDING') {
-    return { label: 'PAYMENT_PENDING', classes: 'border-amber-400/35 bg-amber-500/15 text-amber-200' };
+    return { label: 'Checking Payment', classes: 'text-amber-300' };
   }
   if (state === 'PRO_EXPIRED') {
-    return { label: 'PRO_EXPIRED', classes: 'border-rose-400/35 bg-rose-500/15 text-rose-200' };
+    return { label: 'Pass Ended', classes: 'text-rose-300' };
   }
   if (state === 'CONFIG_ERROR') {
-    return { label: 'PRESERVED (CONFIG CHECK)', classes: 'border-amber-400/45 bg-amber-500/20 text-amber-100' };
+    return { label: 'Active (Checking)', classes: 'text-amber-200' };
   }
-  return { label: 'FREE', classes: 'border-white/15 bg-white/[0.06] text-slate-300' };
+  return { label: 'Free Plan', classes: 'text-slate-300' };
 }
 
 export function BillingDashboardModal({
@@ -229,13 +310,11 @@ export function BillingDashboardModal({
   });
   const [billingHealth, setBillingHealth] = useState<BillingHealthResponse | null>(null);
   const [activeView, setActiveView] = useState<'student' | 'admin'>('student');
-  const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('plus_monthly');
+  const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('monthly_plus');
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('select');
   const [orderRef, setOrderRef] = useState<string>('');
   const [selectedUpiApp, setSelectedUpiApp] = useState<UpiAppMethod>('google_pay_upi');
   const [launchedUpiApp, setLaunchedUpiApp] = useState<string | null>(null);
-  const [dynamicQrDataUrl, setDynamicQrDataUrl] = useState<string>('');
-  const [showStaticQr, setShowStaticQr] = useState(false);
   const [utrInput, setUtrInput] = useState('');
   const [payerUpiInput, setPayerUpiInput] = useState('');
   const [qrImageFailed, setQrImageFailed] = useState(false);
@@ -247,14 +326,21 @@ export function BillingDashboardModal({
   const [persistentTrial, setPersistentTrial] = useState<PersistentTrialRecord | null>(null);
   const [persistentSubmissions, setPersistentSubmissions] = useState<PersistentPaymentSubmission[]>([]);
   const [todayUsage, setTodayUsage] = useState<PersistentUsageRecord | null>(null);
+  const [videoAllowance, setVideoAllowance] = useState<VideoAllowanceSnapshot | null>(null);
+  const [dailyStarReward, setDailyStarReward] = useState<DailyStarRewardStatus | null>(null);
+  const [entitlementWindow, setEntitlementWindow] = useState<EntitlementWindowInfo | null>(null);
+  const [serverAmountInr, setServerAmountInr] = useState<number | null>(null);
   const [trialConsent, setTrialConsent] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [bannerError, setBannerError] = useState('');
   const [bannerSuccess, setBannerSuccess] = useState('');
 
+  const [highlightedPlanId, setHighlightedPlanId] = useState<ConanPaidPlanId | null>('monthly_plus');
+
   const checkoutSectionRef = useRef<HTMLDivElement>(null);
   const trackerSectionRef = useRef<HTMLDivElement>(null);
+  const planCardsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -263,7 +349,6 @@ export function BillingDashboardModal({
     setConfirmCancel(false);
     setQrImageFailed(false);
     setLaunchedUpiApp(null);
-    setShowStaticQr(false);
     setActiveView('student');
 
     if (initialSelectedPlanId) {
@@ -329,6 +414,34 @@ export function BillingDashboardModal({
   }, [open, user]);
 
   useEffect(() => {
+    if (!open || !user) {
+      setVideoAllowance(null);
+      setDailyStarReward(null);
+      setEntitlementWindow(null);
+      setServerAmountInr(null);
+      return;
+    }
+    const token =
+      persistentSub?.entitlementToken || billingAccount?.entitlementToken || '';
+    const hasPending = persistentSubmissions.some((s) => s.status === 'pending');
+    let cancelled = false;
+    void syncServerBillingStatus(token, '', hasPending)
+      .then((res) => {
+        if (cancelled) return;
+        setVideoAllowance(res.videoAllowance ?? null);
+        setDailyStarReward(res.dailyStarReward ?? null);
+        setEntitlementWindow(res.entitlementWindow ?? null);
+        setServerAmountInr(typeof res.amountInr === 'number' ? res.amountInr : null);
+      })
+      .catch(() => {
+        // non-blocking dashboard sync
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, user, persistentSub?.entitlementToken, billingAccount?.entitlementToken, persistentSubmissions]);
+
+  useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !busyAction) onClose();
@@ -345,10 +458,10 @@ export function BillingDashboardModal({
 
   const activePlan = plansById.get(effectivePlanId) || FALLBACK_PLANS[0];
   const paidPlans = useMemo(
-    () => config.plans.filter((p) => p.isPaidPlan),
+    () => config.plans.filter((p) => p.isPaidPlan && !p.isLegacy),
     [config.plans],
   );
-  const trialPlan = plansById.get('trial') || FALLBACK_PLANS[1];
+  const trialPlan = plansById.get('trial') || FALLBACK_PLANS[0];
 
   const selectedPlanOption = useMemo(
     () => plansById.get(selectedQrPlanId) || paidPlans[0],
@@ -366,11 +479,6 @@ export function BillingDashboardModal({
     return null;
   }, [selectedPlanOption, merchantUpiId]);
 
-  const activeUpiPayUri = useMemo(() => {
-    if (!selectedQrPaidPlan) return '';
-    return buildGooglePayUpiUri(selectedQrPaidPlan, merchantUpiId, orderRef || undefined);
-  }, [selectedQrPaidPlan, merchantUpiId, orderRef]);
-
   const googlePayAppUri = useMemo(() => {
     if (!selectedQrPaidPlan) return '';
     return buildGooglePayAppUri(selectedQrPaidPlan, merchantUpiId, orderRef || undefined);
@@ -380,34 +488,6 @@ export function BillingDashboardModal({
     if (!selectedQrPaidPlan) return '';
     return buildPhonePeUpiUri(selectedQrPaidPlan, merchantUpiId, orderRef || undefined);
   }, [selectedQrPaidPlan, merchantUpiId, orderRef]);
-
-  useEffect(() => {
-    if (!open || checkoutStep !== 'pay' || !activeUpiPayUri) {
-      setDynamicQrDataUrl('');
-      return;
-    }
-
-    let cancelled = false;
-    void QRCode.toDataURL(activeUpiPayUri, {
-      width: 280,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#060810',
-        light: '#ffffff',
-      },
-    })
-      .then((url) => {
-        if (!cancelled) setDynamicQrDataUrl(url);
-      })
-      .catch(() => {
-        if (!cancelled) setDynamicQrDataUrl('');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, checkoutStep, activeUpiPayUri]);
 
   const handleCopyUpiId = async () => {
     try {
@@ -481,12 +561,6 @@ export function BillingDashboardModal({
     };
   })();
 
-  const isTrialExpiringSoon = (() => {
-    if (effectivePlanId !== 'trial' || !billingAccount?.trialExpiresAtIso) return false;
-    const msLeft = Date.parse(billingAccount.trialExpiresAtIso) - Date.now();
-    return msLeft > 0 && msLeft <= 48 * 60 * 60 * 1000;
-  })();
-
   const latestPendingTx = transactions.find(
     (tx) => tx.status === 'pending_verification' || tx.status === 'created',
   );
@@ -510,7 +584,6 @@ export function BillingDashboardModal({
     setOrderRef(createOrderReference(selectedQrPlanId));
     setCheckoutStep('pay');
     setLaunchedUpiApp(null);
-    setShowStaticQr(false);
     window.setTimeout(() => {
       checkoutSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -572,6 +645,7 @@ export function BillingDashboardModal({
     try {
       const submitted = await submitUpiUtrPayment({
         planId: selectedQrPlanId,
+        amountPaise: selectedPlanOption.pricePaise ?? Math.round(selectedPlanOption.priceInr * 100),
         amountInr: selectedPlanOption.priceInr,
         upiApp: selectedUpiApp,
         utrNumber: cleanUtr,
@@ -616,6 +690,155 @@ export function BillingDashboardModal({
     }
   };
 
+  const loadRazorpayCheckoutScript = (): Promise<boolean> =>
+    new Promise((resolve) => {
+      if (typeof window === 'undefined') {
+        resolve(false);
+        return;
+      }
+      if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+        resolve(true);
+        return;
+      }
+      const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(true), { once: true });
+        existing.addEventListener('error', () => resolve(false), { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+  const handlePayWithRazorpay = async () => {
+    if (!user) {
+      onRequireAuth?.(selectedQrPlanId);
+      return;
+    }
+    if (!selectedPlanOption) {
+      setBannerError('Please select a valid plan first.');
+      return;
+    }
+    setBannerError('');
+    setBannerSuccess('');
+    setBusyAction('razorpay');
+    try {
+      const scriptReady = await loadRazorpayCheckoutScript();
+      if (!scriptReady) {
+        throw new Error('Could not load secure payment window. Please check your internet connection.');
+      }
+      const order = await createRazorpayOrderOnServer(selectedQrPlanId);
+      const RazorpayCtor = (
+        window as unknown as {
+          Razorpay: new (opts: Record<string, unknown>) => { open: () => void };
+        }
+      ).Razorpay;
+
+      const existingToken =
+        persistentSub?.entitlementToken || billingAccount?.entitlementToken || '';
+
+      await new Promise<void>((resolve, reject) => {
+        const rzp = new RazorpayCtor({
+          key: order.keyId,
+          amount: order.amountPaise,
+          currency: order.currency,
+          name: order.merchantName || 'CONAN AI',
+          description: `${order.planName} (${formatDurationLabel(order.durationDays, order.durationHours)})`,
+          order_id: order.orderId,
+          prefill: {
+            name: user.displayName || '',
+            email: user.email || '',
+          },
+          theme: {
+            color: '#4f46e5',
+          },
+          method: {
+            upi: true,
+            card: false,
+            netbanking: false,
+            wallet: false,
+            emi: false,
+            paylater: false,
+          },
+          config: {
+            display: {
+              blocks: {
+                upi_only: {
+                  name: 'Google Pay, PhonePe & Official QR Only',
+                  instruments: [
+                    {
+                      method: 'upi',
+                      flows: ['qr', 'intent', 'collect'],
+                    },
+                  ],
+                },
+              },
+              sequence: ['block.upi_only'],
+              preferences: {
+                show_default_blocks: false,
+              },
+            },
+          },
+          handler: async (response: {
+            razorpay_order_id: string;
+            razorpay_payment_id: string;
+            razorpay_signature: string;
+          }) => {
+            try {
+              const verified = await verifyRazorpayPaymentOnServer({
+                planId: order.planId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+                existingEntitlementToken: existingToken,
+              });
+              await updateConanBillingAccount(user.uid, {
+                planId: verified.planId,
+                status: 'active',
+                planStartsAtIso: verified.startsAtIso,
+                planExpiresAtIso: verified.expiresAtIso,
+                entitlementToken: verified.entitlementToken,
+                lastOrderId: verified.orderId,
+                lastPaymentId: verified.paymentId,
+              });
+              trackEvent('payment_success', {
+                plan_id: verified.planId,
+                amount_inr: verified.amountInr,
+                method: 'razorpay_auto',
+                status: 'activated',
+              });
+              triggerHaptic('success');
+              setCheckoutStep('select');
+              setBannerSuccess(
+                `${verified.planName} activated automatically! Ref: ${verified.receiptNumber}. Enjoy your study pass.`,
+              );
+              window.setTimeout(() => {
+                trackerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 80);
+              resolve();
+            } catch (verifyErr) {
+              reject(verifyErr);
+            }
+          },
+          modal: {
+            ondismiss: () => resolve(),
+          },
+        });
+        rzp.open();
+      });
+    } catch (err) {
+      setBannerError(
+        formatFirestoreErrorForUi(err, 'Could not complete automatic payment right now.'),
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleCancelPlan = async () => {
     if (!user) return;
     setBannerError('');
@@ -637,9 +860,55 @@ export function BillingDashboardModal({
     }
   };
 
+  const handleClaimDailyStars = async () => {
+    if (!user) return;
+    setBannerError('');
+    setBannerSuccess('');
+    setBusyAction('claim-stars');
+    try {
+      const token =
+        persistentSub?.entitlementToken || billingAccount?.entitlementToken || '';
+      const serverClaim = await claimDailyLoginStarsOnServer(token);
+      if (!serverClaim.ok || !serverClaim.ledgerId || !serverClaim.istDateKey || !serverClaim.rewardSignature) {
+        if (serverClaim.status) setDailyStarReward(serverClaim.status);
+        setBannerError(serverClaim.error || 'Could not claim daily login stars right now.');
+        return;
+      }
+      const persisted = await persistDailyLoginStarsToFirestore({
+        uid: user.uid,
+        ledgerId: serverClaim.ledgerId,
+        istDateKey: serverClaim.istDateKey,
+        starsDelta: serverClaim.starsDelta || 5,
+        rewardSignature: serverClaim.rewardSignature,
+        claimedAtIso: serverClaim.claimedAtIso,
+      });
+      if (serverClaim.status) setDailyStarReward(serverClaim.status);
+      if (persisted.alreadyClaimed) {
+        setBannerSuccess(`You already claimed your +5 daily login stars for ${serverClaim.istDateKey} (IST).`);
+      } else {
+        setBannerSuccess(
+          `+5 daily login stars added to your wallet for ${serverClaim.istDateKey} (IST)!${
+            typeof persisted.lifetimeStars === 'number'
+              ? ` Lifetime stars: ${persisted.lifetimeStars}★.`
+              : ''
+          }`,
+        );
+      }
+    } catch (err) {
+      setBannerError(formatFirestoreErrorForUi(err, 'Unable to claim daily login stars right now.'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const projectedStartMs = Date.now();
-  const projectedDurationDays = selectedPlanOption?.durationDays || 28;
-  const projectedEndMs = projectedStartMs + projectedDurationDays * 24 * 60 * 60 * 1000;
+  const projectedDurationHours =
+    selectedPlanOption?.durationHours ?? (selectedPlanOption?.durationDays || 1) * 24;
+  const projectedEndMs = projectedStartMs + projectedDurationHours * 60 * 60 * 1000;
+  const activeAmountPaidInr =
+    persistentSub?.status === 'PRO_ACTIVE' && typeof persistentSub.amountInr === 'number'
+      ? persistentSub.amountInr
+      : serverAmountInr;
 
   return (
     <div
@@ -651,7 +920,7 @@ export function BillingDashboardModal({
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-5"
     >
-      <div className="max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/12 bg-[#090c15] p-5 text-slate-100 shadow-2xl sm:p-7">
+      <div className="conan-sheet-enter max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/12 bg-[#090c15] p-5 text-slate-100 shadow-2xl sm:p-7 pb-safe">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
           <div>
@@ -661,12 +930,12 @@ export function BillingDashboardModal({
                 id="billing-dashboard-title"
                 className="font-display text-lg font-semibold text-white sm:text-xl"
               >
-                Choose Your Study Advantage
+                Simple Study Passes — Zero Auto-Pay
               </h2>
             </div>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Not a recurring subscription trap — a one-time study pass built for calmer exam nights,
-              HD Visual Revision Notes, and verified Gold or Platinum standing.
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-300">
+              Pay once whenever you need extra help — never charged automatically. Clear lessons,
+              HD explanation videos, visual notes, and bonus stars made easy for students and parents.
             </p>
           </div>
           <button
@@ -674,7 +943,7 @@ export function BillingDashboardModal({
             disabled={Boolean(busyAction)}
             onClick={onClose}
             aria-label="Close billing dashboard"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 hover:border-white/25 hover:text-white"
+            className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 hover:border-white/25 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -685,8 +954,11 @@ export function BillingDashboardModal({
           <div className="mt-4 flex items-center gap-2 border-b border-white/10 pb-3 text-xs">
             <button
               type="button"
-              onClick={() => setActiveView('student')}
-              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 font-semibold transition-colors ${
+              onClick={() => {
+                triggerHaptic('light');
+                setActiveView('student');
+              }}
+              className={`conan-press min-h-[40px] rounded-xl px-3.5 py-1.5 font-semibold transition-colors ${
                 activeView === 'student'
                   ? 'bg-white text-slate-950'
                   : 'border border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
@@ -696,14 +968,17 @@ export function BillingDashboardModal({
             </button>
             <button
               type="button"
-              onClick={() => setActiveView('admin')}
-              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 font-semibold transition-colors ${
+              onClick={() => {
+                triggerHaptic('light');
+                setActiveView('admin');
+              }}
+              className={`conan-press min-h-[40px] rounded-xl px-3.5 py-1.5 font-semibold transition-colors ${
                 activeView === 'admin'
                   ? 'bg-indigo-400 text-slate-950'
                   : 'border border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
               }`}
             >
-              Admin Payment Approvals
+              Admin Overview
             </button>
           </div>
         )}
@@ -714,13 +989,13 @@ export function BillingDashboardModal({
         <>
         {/* Status Feedback */}
         {bannerError && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-100">
+          <div className="conan-msg-enter mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-100">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
             <span>{bannerError}</span>
           </div>
         )}
         {bannerSuccess && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-100">
+          <div className="conan-success-pop mt-4 flex items-start gap-2.5 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-100">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
             <span>{bannerSuccess}</span>
           </div>
@@ -735,17 +1010,18 @@ export function BillingDashboardModal({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
-                Live Plan &amp; Validity Track
+                Your Current Pass
               </span>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <h3 className="font-display text-lg font-semibold text-white">
                   {activePlan.name}
                 </h3>
-                <span className="rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-200">
+                <span className="text-xs text-slate-400">
                   {activePlan.billingLabel}
                 </span>
+                <span className="text-xs text-slate-600" aria-hidden="true">·</span>
                 <span
-                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${
+                  className={`text-xs font-semibold ${
                     formatCanonicalBadge(canonicalView.state).classes
                   }`}
                 >
@@ -754,13 +1030,13 @@ export function BillingDashboardModal({
               </div>
               {canonicalView.latestRejectedSubmission && canonicalView.state !== 'PRO_ACTIVE' && (
                 <p className="mt-1.5 text-[11px] text-rose-200">
-                  Last payment (UTR {canonicalView.latestRejectedSubmission.utr}) was rejected:{' '}
-                  {canonicalView.latestRejectedSubmission.rejectionReason || 'Verification mismatch.'}
+                  Last payment (Ref {canonicalView.latestRejectedSubmission.utr}) could not be matched:{' '}
+                  {canonicalView.latestRejectedSubmission.rejectionReason || 'Please check the 12-digit reference number.'}
                 </p>
               )}
               {canonicalView.hasPendingPayment && (
                 <p className="mt-1 text-[11px] text-amber-200">
-                  Payment submitted — awaiting verification. Access activates after admin confirmation.
+                  We received your payment reference and are checking it. Your pass will turn on once confirmed.
                 </p>
               )}
             </div>
@@ -778,11 +1054,22 @@ export function BillingDashboardModal({
             )}
           </div>
 
-          {isTrialExpiringSoon && (
-            <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-              Your free 7-day trial ends soon ({activeCountdown}). It will revert safely to Free Starter with zero charges unless you choose a plan below.
-            </p>
-          )}
+          <PlanExpiryBanner
+            variant="modal"
+            planId={effectivePlanId}
+            planName={activePlan.name}
+            expiresAtIso={activeExpiryIso}
+            videoAllowance={videoAllowance}
+            dailyTurnsRemaining={dailyRemaining}
+            dailyTurnLimit={dailyLimit}
+            onRenew={() => {
+              const target: ConanPaidPlanId =
+                activePlan.isPaidPlan && !activePlan.isLegacy
+                  ? (effectivePlanId as ConanPaidPlanId)
+                  : 'monthly_plus';
+              handleSelectPlanForConfirm(target);
+            }}
+          />
 
           {/* Validity Progress Timeline (Paid or Trial) */}
           {validityProgress && (
@@ -804,8 +1091,129 @@ export function BillingDashboardModal({
             </div>
           )}
 
+          {/* Video Allowance & Daily Login Star Dashboard */}
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-xl border border-cyan-400/20 bg-cyan-500/[0.06] p-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-200">
+                <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Explainer Video Allowance</span>
+              </div>
+              {videoAllowance?.displayMode === 'unlimited_fair_use' || activePlan.isVideoUnlimited ? (
+                <div className="mt-1.5">
+                  <p className="font-display text-sm font-bold text-emerald-300">
+                    UNLIMITED — FAIR USE APPLIES
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-slate-300">
+                    Total generated: {videoAllowance?.totalSuccessfulGenerations ?? 0} · Priority queue ({videoAllowance?.maxConcurrentJobs ?? 2} concurrent)
+                  </p>
+                </div>
+              ) : videoAllowance?.displayMode === 'daily_metered' ? (
+                <div className="mt-1.5 space-y-1 text-xs">
+                  <div className="flex justify-between font-mono-tabular">
+                    <span className="text-slate-300">High (1080p)</span>
+                    <span className="font-semibold text-white">
+                      {videoAllowance.highQualityRemaining ?? 0} / {videoAllowance.highQualityLimit ?? 0} left
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-mono-tabular">
+                    <span className="text-slate-300">Low (480p Fast)</span>
+                    <span className="font-semibold text-white">
+                      {videoAllowance.lowQualityRemaining ?? 0} / {videoAllowance.lowQualityLimit ?? 0} left
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Total completed: {videoAllowance.totalSuccessfulGenerations}
+                    {entitlementWindow?.nextResetAtIso
+                      ? ` · Resets ${new Date(entitlementWindow.nextResetAtIso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-1.5">
+                  <p className="font-mono-tabular text-sm font-semibold text-white">
+                    {videoAllowance?.remainingCount ?? 3} / {videoAllowance?.totalLifetimeLimit ?? 3} free lifetime left
+                  </p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">
+                    Total generated: {videoAllowance?.totalSuccessfulGenerations ?? 0}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
+                  <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Daily Bonus Stars</span>
+                </span>
+                <span className="font-mono-tabular text-[11px] text-amber-100">
+                  {dailyStarReward ? (dailyStarReward.eligible ? `+${dailyStarReward.rewardAmount}★/day` : '0★/day') : `${activePlan.dailyStars ?? 0}★/day`}
+                </span>
+              </div>
+              {dailyStarReward?.eligible ? (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    disabled={!dailyStarReward.canClaim || busyAction !== null}
+                    onClick={() => void handleClaimDailyStars()}
+                    className="inline-flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {busyAction === 'claim-stars' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {dailyStarReward.claimedToday
+                        ? `Claimed Today (${dailyStarReward.istDateKey})`
+                        : 'Claim +5 Daily Stars'}
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                <p className="mt-1.5 text-[11px] leading-snug text-slate-400">
+                  {dailyStarReward?.reason ||
+                    'Get +5 free stars every day you sign in with Monthly Plus, Quarterly Pro, or Annual Unlimited.'}
+                </p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-white/8 bg-black/25 p-3">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-300">
+                <span>Subscription Summary</span>
+                {typeof activeAmountPaidInr === 'number' && activeAmountPaidInr > 0 && (
+                  <span className="font-mono-tabular text-emerald-300">₹{activeAmountPaidInr} paid</span>
+                )}
+              </div>
+              <dl className="mt-1.5 space-y-1 text-[11px] text-slate-300">
+                <div className="flex justify-between">
+                  <dt className="text-slate-400">Started</dt>
+                  <dd className="font-mono-tabular text-white">
+                    {activeStartIso ? formatShortDateIn(activeStartIso) : '—'}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-slate-400">Expires</dt>
+                  <dd className="font-mono-tabular text-white">
+                    {activeExpiryIso ? formatShortDateIn(activeExpiryIso) : 'No expiry'}
+                  </dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-slate-400">Remaining</dt>
+                  <dd className="font-mono-tabular text-emerald-300">
+                    {entitlementWindow?.isActivePaid
+                      ? entitlementWindow.remainingHours <= 48
+                        ? `${entitlementWindow.remainingHours}h left`
+                        : `${entitlementWindow.remainingDays}d left`
+                      : activeCountdown || 'Free Forever'}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+
           {/* Daily & Period Quota Trackers */}
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-white/8 bg-black/20 p-3">
               <div className="flex items-center justify-between text-xs text-slate-300">
                 <span>Today&apos;s Study Turns</span>
@@ -1055,21 +1463,21 @@ export function BillingDashboardModal({
             <div>
               <h3 className="font-display text-base font-semibold text-white">
                 {checkoutStep === 'select'
-                  ? 'Step 1: Choose the Pass That Fits Your Exam Goal'
+                  ? 'Pick the Pass That Fits You Best'
                   : checkoutStep === 'confirm'
-                    ? 'Step 2: Review & Confirm Before Paying'
-                    : 'Step 3: One-Time Direct UPI Checkout'}
+                    ? 'Double-Check Your Pass Before Paying'
+                    : 'Pay Once via Google Pay or PhonePe'}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 {checkoutStep === 'select'
-                  ? 'Every paid pass includes HD Visual Notes-on-Image PNGs, deeper Conan Core steps, and a verified Gold or Platinum badge.'
+                  ? 'Every paid pass unlocks HD (1080p) and fast (480p) explanation videos plus clear visual notes — with zero automatic renewals.'
                   : checkoutStep === 'confirm'
-                    ? 'Exact validity dates, daily turn limits, and INR total locked upfront — zero hidden charges or auto-renewals.'
-                    : 'Pay directly via Google Pay or PhonePe UPI and enter your 12-digit UTR to track live activation.'}
+                    ? 'Your exact rupee price, start date, and end date are locked right here. No surprise charges later.'
+                    : 'Send the exact amount once, then enter the 12-digit reference number so we can turn your pass on.'}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200">
-              <Smartphone className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
               Google Pay · PhonePe UPI
             </span>
           </div>
@@ -1109,90 +1517,158 @@ export function BillingDashboardModal({
             </div>
           </div>
 
-          {/* STEP 1: ETHOS / PATHOS / LOGOS FRAMING + PLAN CARDS */}
+          {/* STEP 1: GOAL PICKER, TRUST FACTS, PLAN CARDS & COMPARISON TABLE */}
           {checkoutStep === 'select' && (
             <>
-              <div className="mt-4 grid grid-cols-1 gap-3 border-y border-white/8 py-3.5 text-xs sm:grid-cols-3">
-                <div>
-                  <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-emerald-300 uppercase">
-                    The Math
-                  </p>
-                  <p className="mt-1 font-medium text-white">Starting at ₹1.64/day on Annual</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-                    One-time ₹49 (28 days), ₹149 (3 months), or ₹599 (1 year) — transparent student pricing.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-indigo-300 uppercase">
-                    The Experience
-                  </p>
-                  <p className="mt-1 font-medium text-white">Never stall at 11 PM again</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-                    Turn tough chapters into HD Visual Revision PNGs, voice doubts, and board-ready steps.
-                  </p>
-                </div>
-                <div>
-                  <p className="font-mono-tabular text-[10px] font-semibold tracking-wider text-amber-200 uppercase">
-                    The Guarantee
-                  </p>
-                  <p className="mt-1 font-medium text-white">Zero auto-debit. Verified UPI.</p>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-                    One-time Google Pay or PhonePe payment — no saved cards, no surprise renewals.
-                  </p>
+              {/* Quick Goal-Based Picker */}
+              <div className="mt-4 rounded-2xl border border-white/10 bg-[#0d1220] p-3.5">
+                <p className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
+                  What do you need right now?
+                </p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                  {GOAL_PICKER_OPTIONS.map((goal) => {
+                    const isPicked = highlightedPlanId === goal.id;
+                    return (
+                      <button
+                        key={goal.id}
+                        type="button"
+                        onClick={() => {
+                          setHighlightedPlanId(goal.id);
+                          setSelectedQrPlanId(goal.id);
+                          planCardsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        }}
+                        className={`min-h-[56px] rounded-xl border px-3 py-2 text-left transition-colors ${
+                          isPicked
+                            ? 'border-indigo-400 bg-indigo-500/18 text-white'
+                            : 'border-white/10 bg-black/25 text-slate-300 hover:border-white/25 hover:text-white'
+                        }`}
+                      >
+                        <div className="flex items-baseline justify-between gap-1.5">
+                          <span className="truncate text-xs font-semibold">{goal.title}</span>
+                          <span className="shrink-0 font-mono-tabular text-xs font-bold text-emerald-300">
+                            {goal.priceLabel}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                          {goal.subtitle}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+              {/* Honest Parent & Student Trust Strip */}
+              <div className="mt-4 grid grid-cols-1 gap-3 border-y border-white/10 py-3.5 text-xs sm:grid-cols-3">
+                <div className="flex items-start gap-2.5">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold text-white">One-time payment only</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                      Never auto-renews. No card, bank mandate, or hidden fees — when your pass ends, you simply stop paying.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-indigo-300" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold text-white">Easy for parents to approve</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                      Clear fixed rupee price from ₹4 to ₹1,449. You know the exact end date and video count before you pay.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold text-white">Real human verification</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-400">
+                      After paying via Google Pay or PhonePe, share your 12-digit reference number. We verify it and activate your pass.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* 5 Official Plan Cards */}
+              <div
+                ref={planCardsRef}
+                className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3"
+              >
                 {paidPlans.map((plan) => {
                   const isCurrent = effectivePlanId === plan.id;
-                  const isBestValue = plan.id === 'plus_quarterly';
-                  const copy = getPlanPsychologyCopy(plan);
+                  const isRecommended = Boolean(plan.recommended || plan.id === 'monthly_plus');
+                  const isUnlimited = Boolean(plan.isVideoUnlimited);
+                  const isHighlighted = highlightedPlanId === plan.id;
+                  const copy = getPlanFriendlyCopy(plan);
 
                   return (
                     <div
                       key={plan.id}
                       className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${
-                        isBestValue
-                          ? 'border-indigo-400/55 bg-[#12182d] shadow-[0_14px_40px_rgba(79,70,229,0.18)]'
-                          : 'border-white/10 bg-[#0d111d]'
+                        isRecommended
+                          ? 'border-indigo-400/75 bg-[#12182d]'
+                          : isUnlimited
+                            ? 'border-emerald-400/40 bg-[#0e1520]'
+                            : isHighlighted
+                              ? 'border-indigo-300/60 bg-[#111728]'
+                              : 'border-white/10 bg-[#0d111d]'
                       }`}
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-indigo-300">
-                          <span>{copy.tierIdentity}</span>
-                          {isCurrent && <span className="text-emerald-300">Active</span>}
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span
+                            className={`font-semibold ${
+                              isRecommended
+                                ? 'text-indigo-200'
+                                : isUnlimited
+                                  ? 'text-emerald-300'
+                                  : 'text-slate-300'
+                            }`}
+                          >
+                            {copy.tierIdentity}
+                          </span>
+                          {isCurrent ? (
+                            <span className="font-semibold text-emerald-300">Active now</span>
+                          ) : isRecommended ? (
+                            <span className="font-mono-tabular text-[10px] font-semibold text-amber-200">
+                              ★ Popular
+                            </span>
+                          ) : null}
                         </div>
-                        <h4 className="mt-1.5 font-display text-base font-semibold text-white">
+
+                        <h4 className="mt-1.5 font-display text-lg font-semibold text-white">
                           {plan.name}
                         </h4>
-                        <div className="mt-2 flex items-baseline gap-2 font-mono-tabular">
-                          <span className="font-display text-2xl font-bold text-white">
-                            ₹{plan.priceInr}
+                        <p className="text-[11px] text-slate-400">{copy.bestForLabel}</p>
+
+                        <div className="mt-3 flex items-baseline gap-2 font-mono-tabular">
+                          <span className="font-display text-3xl font-bold text-white">
+                            ₹{plan.priceInr.toLocaleString('en-IN')}
                           </span>
-                          <span className="text-xs font-medium text-emerald-300">
+                          <span className="text-xs font-semibold text-emerald-300">
                             {copy.perDayText}
                           </span>
                         </div>
                         <p className="mt-0.5 font-mono-tabular text-[11px] text-slate-400">
-                          One-time · {formatDurationLabel(plan.durationDays)} · {plan.dailyTurnLimit}{' '}
-                          turns/day
+                          {formatDurationLabel(plan.durationDays, plan.durationHours)} ·{' '}
+                          {copy.totalValueLine}
+                        </p>
+
+                        <p className="mt-2.5 text-xs leading-relaxed text-slate-200">
+                          {copy.storyLine}
                         </p>
 
                         {copy.anchorCallout && (
-                          <p className="mt-2.5 border-t border-indigo-300/20 pt-2 text-[11px] font-medium leading-relaxed text-indigo-200">
+                          <p className="mt-2 border-t border-white/10 pt-2 text-[11px] font-medium text-indigo-200">
                             {copy.anchorCallout}
                           </p>
                         )}
 
-                        <p className="mt-2 text-xs leading-relaxed text-slate-300">
-                          {copy.storyLine}
-                        </p>
-
-                        <ul className="mt-3.5 space-y-2 border-t border-white/8 pt-3.5 text-xs text-slate-300">
+                        <ul className="mt-3 space-y-1.5 border-t border-white/8 pt-3 text-xs text-slate-300">
                           {plan.highlights.map((item) => (
                             <li key={item} className="flex items-start gap-2">
                               <Check
-                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300"
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300"
                                 aria-hidden="true"
                               />
                               <span>{item}</span>
@@ -1201,26 +1677,133 @@ export function BillingDashboardModal({
                         </ul>
                       </div>
 
-                      <div className="mt-5">
+                      <div className="mt-4">
                         <button
                           type="button"
                           disabled={isCurrent}
                           onClick={() => handleSelectPlanForConfirm(plan.id as ConanPaidPlanId)}
-                          className={`flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-                            isBestValue
+                          className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                            isRecommended
                               ? 'bg-white text-slate-950 hover:bg-indigo-100'
-                              : 'border border-white/18 bg-white/[0.08] text-white hover:bg-white/[0.15]'
+                              : isUnlimited
+                                ? 'bg-emerald-400 text-slate-950 hover:bg-emerald-300'
+                                : 'border border-white/20 bg-white/[0.08] text-white hover:bg-white/[0.16]'
                           }`}
                         >
                           <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span className="whitespace-nowrap">
-                            {isCurrent ? 'Currently Active' : copy.ctaLabel}
+                            {isCurrent ? 'Your Current Pass' : copy.ctaLabel}
                           </span>
                         </button>
                       </div>
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Plain-English Side-by-Side Comparison Table */}
+              <div className="mt-6 rounded-2xl border border-white/10 bg-[#0d111d] p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h4 className="font-display text-sm font-semibold text-white">
+                    Compare Every Pass Side by Side
+                  </h4>
+                  <span className="text-[11px] text-slate-400">
+                    Swipe sideways on smaller screens to see all columns
+                  </span>
+                </div>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-[11px] text-slate-400">
+                        <th className="py-2 pr-3 font-medium">What you get</th>
+                        <th className="px-2 py-2 font-medium">Free</th>
+                        <th className="px-2 py-2 font-medium">Daily</th>
+                        <th className="px-2 py-2 font-medium">Weekly</th>
+                        <th className="px-2 py-2 font-semibold text-indigo-200">Monthly ★</th>
+                        <th className="px-2 py-2 font-medium">Quarterly</th>
+                        <th className="px-2 py-2 font-medium text-emerald-300">Annual</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/8 font-mono-tabular text-slate-200">
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">One-time price</td>
+                        <td className="px-2 py-2">₹0</td>
+                        <td className="px-2 py-2">₹4</td>
+                        <td className="px-2 py-2">₹29</td>
+                        <td className="px-2 py-2 font-bold text-white">₹119</td>
+                        <td className="px-2 py-2">₹400</td>
+                        <td className="px-2 py-2 font-bold text-emerald-300">₹1,449</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">Cost per day</td>
+                        <td className="px-2 py-2">₹0</td>
+                        <td className="px-2 py-2">₹4.00</td>
+                        <td className="px-2 py-2">₹4.14</td>
+                        <td className="px-2 py-2 text-emerald-300">₹3.97</td>
+                        <td className="px-2 py-2">₹4.44</td>
+                        <td className="px-2 py-2 text-emerald-300">₹3.97</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">Lasts for</td>
+                        <td className="px-2 py-2 font-sans">Forever</td>
+                        <td className="px-2 py-2">24 hrs</td>
+                        <td className="px-2 py-2">7 days</td>
+                        <td className="px-2 py-2">30 days</td>
+                        <td className="px-2 py-2">90 days</td>
+                        <td className="px-2 py-2">365 days</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">HD videos (1080p)</td>
+                        <td className="px-2 py-2 font-sans">3 total</td>
+                        <td className="px-2 py-2">3 / day</td>
+                        <td className="px-2 py-2">5 / day</td>
+                        <td className="px-2 py-2">7 / day</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Unlimited*</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Unlimited*</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">Fast videos (480p)</td>
+                        <td className="px-2 py-2 font-sans">Shared</td>
+                        <td className="px-2 py-2">2 / day</td>
+                        <td className="px-2 py-2">2 / day</td>
+                        <td className="px-2 py-2">5 / day</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Unlimited*</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Unlimited*</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">Free daily stars</td>
+                        <td className="px-2 py-2 text-slate-500">—</td>
+                        <td className="px-2 py-2 text-slate-500">—</td>
+                        <td className="px-2 py-2 text-slate-500">—</td>
+                        <td className="px-2 py-2 text-amber-200">+5★ (150)</td>
+                        <td className="px-2 py-2 text-amber-200">+5★ (450)</td>
+                        <td className="px-2 py-2 text-amber-200">+5★ (1,825)</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">Faster video queue</td>
+                        <td className="px-2 py-2 text-slate-500">No</td>
+                        <td className="px-2 py-2 text-slate-500">No</td>
+                        <td className="px-2 py-2 text-slate-500">No</td>
+                        <td className="px-2 py-2 text-slate-500">No</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Yes</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Yes</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 pr-3 font-sans text-slate-300">Auto-renewal</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Never</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Never</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Never</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Never</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Never</td>
+                        <td className="px-2 py-2 font-sans text-emerald-300">Never</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-2.5 text-[11px] text-slate-400">
+                  *Unlimited plans follow fair-use protection (up to 2 videos rendering at once, normal personal study use). Questions? Write to{' '}
+                  <span className="text-slate-200">{config.supportEmail}</span>.
+                </p>
               </div>
             </>
           )}
@@ -1238,16 +1821,16 @@ export function BillingDashboardModal({
                   </h4>
                   <p className="mt-1 text-xs text-slate-300">
                     One-time Google Pay or PhonePe UPI payment ·{' '}
-                    {getPlanPsychologyCopy(selectedPlanOption).badgeAwardLabel} included · Zero
-                    auto-renewal or saved mandate.
+                    {getPlanFriendlyCopy(selectedPlanOption).badgeAwardLabel} included · Never
+                    renews automatically.
                   </p>
                 </div>
                 <div className="text-right font-mono-tabular">
                   <div className="font-display text-3xl font-bold text-white">
-                    ₹{selectedPlanOption.priceInr}
+                    ₹{selectedPlanOption.priceInr.toLocaleString('en-IN')}
                   </div>
                   <div className="text-xs text-indigo-200">
-                    for {formatDurationLabel(selectedPlanOption.durationDays)}
+                    for {formatDurationLabel(selectedPlanOption.durationDays, selectedPlanOption.durationHours)}
                   </div>
                 </div>
               </div>
@@ -1256,7 +1839,7 @@ export function BillingDashboardModal({
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
                   <p className="text-[10px] text-slate-400 uppercase">Plan Validity</p>
                   <p className="mt-1 font-mono-tabular text-sm font-semibold text-white">
-                    {projectedDurationDays} Days
+                    {formatDurationLabel(selectedPlanOption.durationDays, selectedPlanOption.durationHours)}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
                     {formatShortDateIn(projectedStartMs)} → {formatShortDateIn(projectedEndMs)}
@@ -1264,22 +1847,30 @@ export function BillingDashboardModal({
                 </div>
 
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-[10px] text-slate-400 uppercase">Daily Quota</p>
+                  <p className="text-[10px] text-slate-400 uppercase">Video Allowance</p>
                   <p className="mt-1 font-mono-tabular text-sm font-semibold text-white">
-                    {selectedPlanOption.dailyTurnLimit} turns / day
+                    {selectedPlanOption.isVideoUnlimited
+                      ? 'UNLIMITED'
+                      : `${selectedPlanOption.highQualityVideosPerDay ?? 0} High + ${selectedPlanOption.lowQualityVideosPerDay ?? 0} Low`}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    Up to {selectedPlanOption.dailyCoreTurnLimit} Core deep turns/day
+                    {selectedPlanOption.isVideoUnlimited
+                      ? 'Fair-use safeguards apply'
+                      : 'Resets every 24h from activation'}
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                  <p className="text-[10px] text-slate-400 uppercase">Total Period Turns</p>
+                  <p className="text-[10px] text-slate-400 uppercase">Daily Login Stars</p>
                   <p className="mt-1 font-mono-tabular text-sm font-semibold text-white">
-                    {selectedPlanOption.periodTurnLimit ?? 'Fair-use'} turns
+                    {(selectedPlanOption.dailyStars ?? 0) > 0
+                      ? `+${selectedPlanOption.dailyStars} Stars / day`
+                      : '0 Stars / day'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    Image &amp; notes upload included
+                    {(selectedPlanOption.dailyStars ?? 0) > 0
+                      ? 'Claimable once per IST day'
+                      : 'Included on Monthly+ plans'}
                   </p>
                 </div>
 
@@ -1292,6 +1883,15 @@ export function BillingDashboardModal({
                     {merchantUpiId}
                   </p>
                 </div>
+              </div>
+
+              <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-[11px] text-amber-100">
+                <strong>Pre-Payment Disclosure:</strong> One-time payment of{' '}
+                <strong className="font-mono-tabular">₹{selectedPlanOption.priceInr}</strong> (no auto-debit or auto-renewal).{' '}
+                {config.razorpayEnabled
+                  ? 'Your pass activates automatically right after secure payment verification — zero manual approval wait.'
+                  : 'Automatic instant activation turns on as soon as Razorpay keys are enabled on the server. Manual UTR submissions stay recorded safely in your history.'}
+                {selectedPlanOption.isVideoUnlimited && ' Unlimited video access is subject to reasonable fair-use safeguards (concurrency & abuse prevention).'}
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -1327,7 +1927,7 @@ export function BillingDashboardModal({
                       {selectedPlanOption.name}
                     </span>
                     <span className="rounded bg-indigo-500/20 px-2 py-0.5 font-mono-tabular text-[11px] font-medium text-indigo-200">
-                      {projectedDurationDays} Days Validity
+                      {formatDurationLabel(selectedPlanOption.durationDays, selectedPlanOption.durationHours)} Validity
                     </span>
                   </div>
                   <p className="font-mono-tabular text-[11px] text-slate-400">
@@ -1353,6 +1953,40 @@ export function BillingDashboardModal({
                 </div>
               </div>
 
+              {/* Instant Automatic Secure Checkout (Google Pay & PhonePe UPI Only) */}
+              {config.razorpayEnabled ? (
+                <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/[0.09] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-200">
+                        <ShieldCheck className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                        <span>Instant Automatic Activation (Google Pay &amp; PhonePe UPI Only)</span>
+                      </p>
+                      <p className="mt-1 text-[11px] text-emerald-50/85">
+                        Pay securely using Google Pay, PhonePe, or UPI QR only (no cards or netbanking). Your {selectedPlanOption.name} starts automatically right after payment.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busyAction !== null}
+                      onClick={() => void handlePayWithRazorpay()}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-400 px-5 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-emerald-300 disabled:opacity-50"
+                    >
+                      {busyAction === 'razorpay' ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>Pay ₹{selectedPlanOption.priceInr} via GPay / PhonePe</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.07] px-4 py-3 text-[11px] text-amber-100">
+                  <strong className="text-amber-200">Google Pay · PhonePe · Official QR Only:</strong> Cards and netbanking are disabled. Pay directly with Google Pay, PhonePe, or scan your official QR code below. To enable instant automatic activation without manual checks, connect <code className="rounded bg-black/40 px-1 py-0.5">RAZORPAY_KEY_ID</code> &amp; <code className="rounded bg-black/40 px-1 py-0.5">RAZORPAY_KEY_SECRET</code> (UPI-only mode).
+                </div>
+              )}
+
               {/* Direct Google Pay & PhonePe Launch Buttons */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <a
@@ -1363,15 +1997,15 @@ export function BillingDashboardModal({
                   }}
                   className="flex min-h-[54px] items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 text-slate-950 transition-colors hover:bg-indigo-50"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-xs font-bold text-white">
                       GPay
                     </span>
-                    <div>
-                      <p className="text-xs font-bold text-slate-950">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-950">
                         Pay ₹{selectedPlanOption.priceInr} with Google Pay
                       </p>
-                      <p className="text-[11px] text-slate-600">
+                      <p className="truncate text-[11px] text-slate-600">
                         Direct UPI to {merchantUpiId}
                       </p>
                     </div>
@@ -1387,15 +2021,15 @@ export function BillingDashboardModal({
                   }}
                   className="flex min-h-[54px] items-center justify-between gap-3 rounded-2xl border border-purple-400/50 bg-[#5f259f] px-4 py-3 text-white transition-colors hover:bg-[#6d2cb5]"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-xs font-bold text-[#5f259f]">
                       Pe
                     </span>
-                    <div>
-                      <p className="text-xs font-bold text-white">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">
                         Pay ₹{selectedPlanOption.priceInr} with PhonePe
                       </p>
-                      <p className="text-[11px] text-purple-100">
+                      <p className="truncate text-[11px] text-purple-100">
                         Direct UPI to {merchantUpiId}
                       </p>
                     </div>
@@ -1407,24 +2041,18 @@ export function BillingDashboardModal({
               {launchedUpiApp && (
                 <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-100">
                   Opening <strong>{launchedUpiApp}</strong> for exact amount{' '}
-                  <strong className="font-mono-tabular">₹{selectedPlanOption.priceInr}</strong>. If you are on a laptop/desktop, scan the amount-locked QR code below with Google Pay or PhonePe, then enter the 12-digit UTR to start tracking.
+                  <strong className="font-mono-tabular">₹{selectedPlanOption.priceInr}</strong>. If you are on a laptop/desktop, scan the official QR code below with Google Pay or PhonePe only, then enter the 12-digit UTR to record your payment.
                 </div>
               )}
 
-              {/* Dynamic Amount-Locked QR + UTR Confirmation */}
+              {/* Official Merchant QR + UTR Confirmation */}
               <div className="flex flex-col gap-5 border-t border-white/10 pt-4 sm:flex-row sm:items-start">
                 <div className="mx-auto w-52 shrink-0 sm:mx-0">
                   <div className="overflow-hidden rounded-2xl border border-white/15 bg-white p-2.5">
-                    {!showStaticQr && dynamicQrDataUrl ? (
-                      <img
-                        src={dynamicQrDataUrl}
-                        alt={`Amount-locked ₹${selectedPlanOption.priceInr} UPI QR Code for ${merchantUpiId}`}
-                        className="aspect-square w-full rounded-lg object-contain"
-                      />
-                    ) : !qrImageFailed ? (
+                    {!qrImageFailed ? (
                       <img
                         src={googlePayQrSrc}
-                        alt={`Google Pay & PhonePe UPI QR Code for CONAN AI (${merchantUpiId})`}
+                        alt={`Official Google Pay & PhonePe QR Code for CONAN AI (${merchantUpiId})`}
                         referrerPolicy="no-referrer"
                         onError={() => setQrImageFailed(true)}
                         className="aspect-square w-full rounded-lg object-contain"
@@ -1439,18 +2067,18 @@ export function BillingDashboardModal({
                       </div>
                     )}
                     <div className="mt-2 rounded-lg bg-slate-950 px-2 py-1 text-center font-mono-tabular text-[11px] font-bold text-white">
-                      ₹{selectedPlanOption.priceInr} · {projectedDurationDays} Days
+                      ₹{selectedPlanOption.priceInr} · {formatDurationLabel(selectedPlanOption.durationDays, selectedPlanOption.durationHours)}
                     </div>
                     <p className="mt-1 text-center text-[10px] font-semibold text-slate-700">
                       Scan via Google Pay or PhonePe
                     </p>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-1.5">
+                  <div className="mt-2 flex items-center justify-center">
                     <button
                       type="button"
                       onClick={() => void handleCopyUpiId()}
-                      className="inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/[0.12]"
+                      className="inline-flex min-h-[34px] w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-white/[0.12]"
                     >
                       {copiedUpi ? (
                         <>
@@ -1460,25 +2088,15 @@ export function BillingDashboardModal({
                       ) : (
                         <>
                           <Copy className="h-3 w-3 text-slate-300" aria-hidden="true" />
-                          <span>Copy UPI ID</span>
+                          <span>Copy Official UPI ID</span>
                         </>
                       )}
                     </button>
-                    <a
-                      href={activeUpiPayUri}
-                      className="inline-flex min-h-[34px] items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:bg-white/[0.1] hover:text-white"
-                    >
-                      Any UPI
-                    </a>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowStaticQr((prev) => !prev)}
-                    className="mt-1.5 w-full text-center text-[10px] text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline"
-                  >
-                    {showStaticQr ? 'Use amount-locked ₹ QR' : 'Switch to static merchant QR'}
-                  </button>
+                  <p className="mt-1.5 text-center text-[10px] font-medium text-slate-400">
+                    Official QR · GPay &amp; PhonePe Only
+                  </p>
                 </div>
 
                 {/* UTR Verification Submission Form */}

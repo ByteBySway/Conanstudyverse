@@ -102,7 +102,7 @@ export function getIstWeekInfo(nowMs = Date.now()) {
     weekKey,
     weekLabel,
     timezone: 'Asia/Kolkata',
-    resetScheduleLabel: 'Every Monday at 00:00 IST',
+    resetScheduleLabel: 'Never resets to 0 (All-Time Cumulative)',
     weekStartUtcIso: new Date(weekStartUtcMs).toISOString(),
     nextResetUtcIso: new Date(nextResetUtcMs).toISOString(),
     msUntilReset: Math.max(0, nextResetUtcMs - safeNowMs),
@@ -159,9 +159,14 @@ export function deriveSubscriptionBadge(
   let planTier = 'silver';
 
   if (resolved.status === 'active') {
-    if (resolved.planId === 'pro_yearly') {
+    if (resolved.planId === 'annual_unlimited' || resolved.planId === 'pro_yearly') {
       planTier = 'platinum';
-    } else if (resolved.planId === 'plus_monthly' || resolved.planId === 'plus_quarterly') {
+    } else if (
+      resolved.planId === 'monthly_plus' ||
+      resolved.planId === 'quarterly_pro' ||
+      resolved.planId === 'plus_monthly' ||
+      resolved.planId === 'plus_quarterly'
+    ) {
       planTier = 'gold';
     }
   }
@@ -438,32 +443,42 @@ export function validateProfilePhoto(rawPhoto) {
 }
 
 /**
- * Public leaderboard sanitizer: guarantees ZERO private student PII leaks
- * (never exposes email, phone, billing IDs, UTRs, tokens, or change history)
- * and enforces server-verified badges (expired or unverified badges downgrade to 'silver').
+ * Public all-time leaderboard sanitizer: guarantees ZERO private student PII leaks
+ * (never exposes email, phone, billing IDs, UTRs, tokens, or change history),
+ * NEVER resets student scores back to 0 across weeks, and assures Silver / Gold /
+ * Platinum badges strictly from verified cumulative stars or active paid plan.
  */
 export function sanitizePublicLeaderboardEntries(entries, { classLevel, weekKey, viewerUid, nowMs = Date.now() }) {
   if (!Array.isArray(entries)) return [];
-  const safeList = [];
-  const seenUids = new Set();
+  const bestByUid = new Map();
 
   for (const raw of entries) {
     if (!raw || typeof raw !== 'object') continue;
     const uid = typeof raw.uid === 'string' ? raw.uid.trim() : '';
-    if (!uid || seenUids.has(uid)) continue;
-    if (raw.weekKey !== weekKey) continue;
+    if (!uid) continue;
     if (raw.classLevel !== classLevel) continue;
 
-    seenUids.add(uid);
-
     const verifiedBadge = verifyBadgeAttestation(raw.badgeSignature, uid, nowMs);
-    const rawWeeklyStars = Math.max(0, Math.min(1_000_000, Math.floor(Number(raw.weeklyStars) || 0)));
-    const weeklyStars =
-      verifiedBadge.hmacAuthentic &&
-      verifiedBadge.hasSignedWeeklyStars &&
-      verifiedBadge.weekKey === weekKey
-        ? verifiedBadge.verifiedWeeklyStars
-        : rawWeeklyStars;
+    const rawStars = Math.max(
+      0,
+      Math.min(
+        1_000_000,
+        Math.floor(Math.max(Number(raw.lifetimeStars) || 0, Number(raw.weeklyStars) || 0)),
+      ),
+    );
+    const verifiedStars = verifiedBadge.hmacAuthentic
+      ? Math.max(
+          verifiedBadge.verifiedLifetimeStars || 0,
+          verifiedBadge.verifiedWeeklyStars || 0,
+        )
+      : 0;
+    const cumulativeStars = Math.max(rawStars, verifiedStars);
+
+    const starTier = deriveBadgeTierFromStars(cumulativeStars);
+    const verifiedPlanTier = verifiedBadge.valid ? verifiedBadge.badgeTier : 'silver';
+    const assuredBadgeTier =
+      BADGE_RANK[starTier] >= BADGE_RANK[verifiedPlanTier] ? starTier : verifiedPlanTier;
+
     const displayName =
       typeof raw.displayName === 'string' && raw.displayName.trim()
         ? raw.displayName.replace(/[\u0000-\u001F\u007F<>]/g, '').trim().slice(0, 48)
@@ -471,20 +486,49 @@ export function sanitizePublicLeaderboardEntries(entries, { classLevel, weekKey,
 
     const photoCheck = validateProfilePhoto(raw.photoUrl);
     const photoUrl = photoCheck.ok ? photoCheck.value : 'preset:nebula';
+    const updatedAtIso = typeof raw.updatedAtIso === 'string' ? raw.updatedAtIso.slice(0, 40) : '';
 
-    safeList.push({
-      uid,
-      displayName,
-      photoUrl,
-      classLevel,
-      weekKey,
-      badgeTier: verifiedBadge.valid ? verifiedBadge.badgeTier : 'silver',
-      weeklyStars,
-      isCurrentUser: Boolean(viewerUid && uid === viewerUid),
-      updatedAtIso: typeof raw.updatedAtIso === 'string' ? raw.updatedAtIso.slice(0, 40) : '',
-    });
+    const prev = bestByUid.get(uid);
+    if (!prev) {
+      bestByUid.set(uid, {
+        uid,
+        displayName,
+        photoUrl,
+        classLevel,
+        weekKey: typeof raw.weekKey === 'string' && raw.weekKey ? raw.weekKey : weekKey,
+        badgeTier: assuredBadgeTier,
+        weeklyStars: cumulativeStars,
+        isCurrentUser: Boolean(viewerUid && uid === viewerUid),
+        updatedAtIso,
+      });
+    } else {
+      const pickNewerMeta = (updatedAtIso || '') >= (prev.updatedAtIso || '');
+      const mergedStars = Math.max(prev.weeklyStars, cumulativeStars);
+      const mergedStarTier = deriveBadgeTierFromStars(mergedStars);
+      const mergedExistingTier =
+        BADGE_RANK[prev.badgeTier] >= BADGE_RANK[assuredBadgeTier]
+          ? prev.badgeTier
+          : assuredBadgeTier;
+      const mergedBadgeTier =
+        BADGE_RANK[mergedStarTier] >= BADGE_RANK[mergedExistingTier]
+          ? mergedStarTier
+          : mergedExistingTier;
+
+      bestByUid.set(uid, {
+        uid,
+        displayName: pickNewerMeta ? displayName : prev.displayName,
+        photoUrl: pickNewerMeta ? photoUrl : prev.photoUrl,
+        classLevel,
+        weekKey: pickNewerMeta ? (raw.weekKey || prev.weekKey) : prev.weekKey,
+        badgeTier: mergedBadgeTier,
+        weeklyStars: mergedStars,
+        isCurrentUser: prev.isCurrentUser || Boolean(viewerUid && uid === viewerUid),
+        updatedAtIso: pickNewerMeta ? updatedAtIso : prev.updatedAtIso,
+      });
+    }
   }
 
+  const safeList = Array.from(bestByUid.values());
   safeList.sort((a, b) => {
     if (b.weeklyStars !== a.weeklyStars) return b.weeklyStars - a.weeklyStars;
     return (a.updatedAtIso || '').localeCompare(b.updatedAtIso || '');
@@ -504,30 +548,28 @@ export function sanitizePublicLeaderboardEntries(entries, { classLevel, weekKey,
 }
 
 /**
- * Reconciles a student's star ledger across Monday 00:00 IST weekly resets.
- * CRITICAL INVARIANT: Never deletes or reduces lifetimeStars, quizHistory, or referralHistory.
+ * Reconciles a student's star ledger across weeks.
+ * NEVER resets leaderboard/weekly scores to 0 — scores accumulate continuously
+ * so students keep climbing and earn assured Silver / Gold / Platinum badges.
  */
 export function reconcileStudentWeeklyReset(studentState, nowMs = Date.now()) {
   const weekInfo = getIstWeekInfo(nowMs);
-  const lifetimeStars = Math.max(0, Math.floor(Number(studentState?.lifetimeStars) || 0));
+  const existingLifetime = Math.max(0, Math.floor(Number(studentState?.lifetimeStars) || 0));
+  const existingWeekly = Math.max(0, Math.floor(Number(studentState?.weeklyStars) || 0));
+  const cumulativeScore = Math.max(existingLifetime, existingWeekly);
   const quizHistory = Array.isArray(studentState?.quizHistory) ? [...studentState.quizHistory] : [];
   const referralHistory = Array.isArray(studentState?.referralHistory)
     ? [...studentState.referralHistory]
     : [];
 
-  const isSameWeek = studentState?.currentWeekKey === weekInfo.weekKey;
-  const weeklyStars = isSameWeek
-    ? Math.max(0, Math.floor(Number(studentState?.weeklyStars) || 0))
-    : 0;
-
   return {
     ...studentState,
     currentWeekKey: weekInfo.weekKey,
-    weeklyStars,
-    lifetimeStars,
+    weeklyStars: cumulativeScore,
+    lifetimeStars: cumulativeScore,
     quizHistory,
     referralHistory,
-    wasResetForNewWeek: Boolean(studentState?.currentWeekKey && !isSameWeek),
+    wasResetForNewWeek: false,
     weekInfo,
   };
 }

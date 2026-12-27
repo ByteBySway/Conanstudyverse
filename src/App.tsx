@@ -124,6 +124,10 @@ const FaqPage = lazyWithRetry(() =>
   import('./components/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
 
+const DownloadPage = lazyWithRetry(() =>
+  import('./components/pages/DownloadPage').then((m) => ({ default: m.DownloadPage })),
+);
+
 type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn' | 'motion';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
@@ -371,6 +375,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [navigateToView]);
 
+  const handleOpenDownload = useCallback(() => {
+    navigateToPublicPage('download');
+  }, [navigateToPublicPage]);
+
   const handleSelectHomepagePlan = useCallback((planId: ConanPaidPlanId) => {
     setHomepageBillingPlan(planId);
   }, []);
@@ -392,7 +400,12 @@ export default function App() {
       return 'free';
     }
     if (
-      (account.planId === 'plus_monthly' ||
+      (account.planId === 'daily_pass' ||
+        account.planId === 'weekly_pass' ||
+        account.planId === 'monthly_plus' ||
+        account.planId === 'quarterly_pro' ||
+        account.planId === 'annual_unlimited' ||
+        account.planId === 'plus_monthly' ||
         account.planId === 'plus_quarterly' ||
         account.planId === 'pro_yearly') &&
       account.status === 'active'
@@ -781,7 +794,8 @@ export default function App() {
     route.view === 'terms' ||
     route.view === 'disclaimer' ||
     route.view === 'contact' ||
-    route.view === 'faq'
+    route.view === 'faq' ||
+    route.view === 'download'
   ) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
@@ -806,6 +820,7 @@ export default function App() {
             {route.view === 'disclaimer' && <DisclaimerPage {...publicPageProps} />}
             {route.view === 'contact' && <ContactPage {...publicPageProps} />}
             {route.view === 'faq' && <FaqPage {...publicPageProps} />}
+            {route.view === 'download' && <DownloadPage {...publicPageProps} />}
           </motion.div>
         </Suspense>
         <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
@@ -821,7 +836,7 @@ export default function App() {
           onNavigatePage={navigateToPublicPage}
           onNavigateToSection={navigateToHomeSection}
           onOpenWorkspace={handleGoWithConan}
-          onOpenLearn={handleOpenLearn}
+          onOpenDownload={handleOpenDownload}
           onOpenMotion={handleOpenMotion}
           isSignedIn={Boolean(authUser)}
         />
@@ -830,7 +845,7 @@ export default function App() {
           <GalaxyHeroSection
             reducedMotion={reducedMotion}
             onGoWithConan={handleGoWithConan}
-            onOpenLearn={handleOpenLearn}
+            onOpenDownload={handleOpenDownload}
             onOpenMotion={handleOpenMotion}
           />
 

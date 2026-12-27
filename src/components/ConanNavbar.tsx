@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { ArrowUpRight, Download, Menu, X } from 'lucide-react';
 import { isCbseClassSlug, type PublicPageView } from '../lib/seo';
 import { ConanLogoMark } from './ConanLogoMark';
+import { PWAInstallButton } from './PWAInstallPrompt';
 
 interface ConanNavbarProps {
   activeView?: PublicPageView;
   onNavigatePage: (view: PublicPageView) => void;
   onNavigateToSection: (sectionId: string) => void;
   onOpenWorkspace?: () => void;
-  onOpenLearn?: () => void;
+  onOpenDownload?: () => void;
   onOpenMotion?: () => void;
   isSignedIn?: boolean;
 }
@@ -18,7 +19,7 @@ export function ConanNavbar({
   onNavigatePage,
   onNavigateToSection,
   onOpenWorkspace,
-  onOpenLearn,
+  onOpenDownload,
   onOpenMotion,
   isSignedIn = false,
 }: ConanNavbarProps) {
@@ -66,20 +67,24 @@ export function ConanNavbar({
         {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav aria-label="Primary navigation" className="hidden items-center gap-4 md:flex lg:gap-7">
           <a
-            href="/learn"
+            href="/download"
             onClick={(e) => {
               e.preventDefault();
               setMobileMenuOpen(false);
-              if (onOpenLearn) {
-                onOpenLearn();
+              if (onOpenDownload) {
+                onOpenDownload();
               } else {
-                window.history.pushState(null, '', '/learn');
-                window.dispatchEvent(new PopStateEvent('popstate'));
+                onNavigatePage('download');
               }
             }}
-            className="min-h-[44px] inline-flex items-center text-[13px] font-medium text-blue-300 transition-colors hover:text-white whitespace-nowrap shrink-0 lg:text-sm"
+            className={`min-h-[44px] inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 lg:text-sm ${
+              activeView === 'download'
+                ? 'text-emerald-200 underline underline-offset-8 decoration-emerald-400'
+                : 'text-emerald-300 hover:text-white'
+            }`}
           >
-            Tutor Display Mode
+            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Download App</span>
           </a>
           <a
             href="/motion"
@@ -169,20 +174,20 @@ export function ConanNavbar({
         >
           <div className="flex flex-col space-y-1 text-sm">
             <a
-              href="/learn"
+              href="/download"
               onClick={(e) => {
                 e.preventDefault();
                 setMobileMenuOpen(false);
-                if (onOpenLearn) {
-                  onOpenLearn();
+                if (onOpenDownload) {
+                  onOpenDownload();
                 } else {
-                  window.history.pushState(null, '', '/learn');
-                  window.dispatchEvent(new PopStateEvent('popstate'));
+                  onNavigatePage('download');
                 }
               }}
-              className="rounded-lg px-3 py-2.5 font-medium text-blue-300 hover:bg-white/[0.06] hover:text-white"
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-emerald-300 hover:bg-white/[0.06] hover:text-white"
             >
-              Tutor Display Mode
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Download for Android</span>
             </a>
             <a
               href="/motion"
@@ -260,6 +265,9 @@ export function ConanNavbar({
             >
               Contact Us
             </a>
+            <div className="pt-2">
+              <PWAInstallButton className="flex w-full min-h-[42px] items-center justify-center gap-2 rounded-xl border border-indigo-400/35 bg-indigo-500/15 px-3 py-2.5 text-xs font-semibold text-indigo-100 transition hover:bg-indigo-500/25" />
+            </div>
           </div>
         </nav>
       )}

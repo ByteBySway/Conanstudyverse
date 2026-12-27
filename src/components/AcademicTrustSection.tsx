@@ -36,9 +36,12 @@ const HOW_IT_WORKS_STEPS = [
 const PLANS: ReadonlyArray<{
   planId: 'free' | ConanPaidPlanId;
   name: string;
+  tag?: string;
   price: string;
+  perDay: string;
   period: string;
   highlight: boolean;
+  isUnlimited?: boolean;
   points: readonly string[];
   cta: string;
 }> = [
@@ -46,53 +49,92 @@ const PLANS: ReadonlyArray<{
     planId: 'free',
     name: 'Free Starter',
     price: '₹0',
-    period: 'Free forever',
+    perDay: 'Free forever',
+    period: 'No payment needed',
     highlight: false,
     points: [
-      '8 AI turns/day (2 Conan Core)',
-      'Photo solving & Conan Voice',
+      '3 free videos total (lifetime)',
+      'Daily study chat, photo & voice',
       'English, Hindi & Hinglish',
     ],
     cta: 'Start Free',
   },
   {
-    planId: 'plus_monthly',
-    name: 'Conan Plus · 28 Days',
-    price: '₹49',
-    period: 'One-time UPI · 28 days',
+    planId: 'daily_pass',
+    name: 'Daily Pass',
+    tag: 'Quick 1-Day',
+    price: '₹4',
+    perDay: '₹4.00 / day',
+    period: 'One-time · 24 hours',
     highlight: false,
     points: [
-      '25 AI turns/day (10 Conan Core)',
-      'HD Visual Notes PNG Studio',
-      'Gold badge · Zero auto-debit',
+      '3 HD (1080p) + 2 fast (480p) videos',
+      'Great for tonight’s homework or exam',
+      'Zero auto-pay · Stops after 24 hrs',
     ],
-    cta: 'Choose 28 Days',
+    cta: 'Pick Daily · ₹4',
   },
   {
-    planId: 'plus_quarterly',
-    name: 'Conan Plus · 3 Months',
-    price: '₹149',
-    period: 'One-time UPI · 90 days',
+    planId: 'weekly_pass',
+    name: 'Weekly Pass',
+    tag: 'Exam Week',
+    price: '₹29',
+    perDay: '₹4.14 / day',
+    period: 'One-time · 7 days (168 hrs)',
+    highlight: false,
+    points: [
+      '5 HD + 2 fast videos every day',
+      'Fresh count every 24 hours',
+      'Built for unit tests & revision week',
+    ],
+    cta: 'Pick Weekly · ₹29',
+  },
+  {
+    planId: 'monthly_plus',
+    name: 'Monthly Plus',
+    tag: '★ Most Popular',
+    price: '₹119',
+    perDay: '₹3.97 / day',
+    period: 'One-time · 30 days',
     highlight: true,
     points: [
-      '20 AI turns/day (8 Conan Core)',
-      'HD Visual Notes PNG Studio',
-      'Gold badge · Full 90-day term',
+      '7 HD + 5 fast videos every day',
+      '+5 free bonus stars daily (150 total)',
+      'Full AI notes & Gold badge',
     ],
-    cta: 'Choose 3 Months',
+    cta: 'Choose Monthly · ₹119',
   },
   {
-    planId: 'pro_yearly',
-    name: 'Conan Pro Annual',
-    price: '₹599',
-    period: 'One-time UPI · 365 days',
+    planId: 'quarterly_pro',
+    name: 'Quarterly Pro',
+    tag: 'Unlimited · 3 Mo',
+    price: '₹400',
+    perDay: '₹4.44 / day',
+    period: 'One-time · 90 days',
     highlight: false,
+    isUnlimited: true,
     points: [
-      '45 AI turns/day (25 Conan Core)',
-      'Extended memory & Visual Notes',
-      'Platinum badge · Full year',
+      'Unlimited videos (fair-use rules)',
+      '+5 free bonus stars daily (450 total)',
+      'Faster video queue & Gold badge',
     ],
-    cta: 'Choose Annual',
+    cta: 'Choose 3 Months · ₹400',
+  },
+  {
+    planId: 'annual_unlimited',
+    name: 'Annual Unlimited',
+    tag: 'Best All-Year Value',
+    price: '₹1,449',
+    perDay: '₹3.97 / day',
+    period: 'One-time · 365 days',
+    highlight: false,
+    isUnlimited: true,
+    points: [
+      'Unlimited videos all year (fair use)',
+      '+5 free bonus stars daily (1,825 total)',
+      'Priority queue & Platinum badge',
+    ],
+    cta: 'Choose Annual · ₹1,449',
   },
 ];
 
@@ -179,7 +221,7 @@ export function AcademicTrustSection({
           </div>
         </div>
 
-        {/* Essential Plans */}
+        {/* Official Study Passes */}
         <div
           id="plans"
           className="mt-20 scroll-mt-24 border-t border-white/10 pt-16"
@@ -193,21 +235,21 @@ export function AcademicTrustSection({
           >
             <div>
               <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase">
-                Plans
+                Simple Study Passes
               </p>
               <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                Simple, transparent pricing
+                Pay once. Never charged automatically.
               </h2>
             </div>
-            <p className="text-xs text-slate-400">
-              One-time UPI payments · Zero auto-debit
+            <p className="text-xs text-slate-300">
+              One-time Google Pay / PhonePe UPI · Zero auto-pay
             </p>
           </motion.div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {PLANS.map((plan, idx) => (
               <motion.div
-                key={plan.name}
+                key={plan.planId}
                 initial={reducedMotion ? false : { opacity: 0, y: 14, scale: 0.985 }}
                 whileInView={{ opacity: 1, y: 0, scale: 1 }}
                 viewport={{ once: true, amount: 0.05 }}
@@ -219,23 +261,49 @@ export function AcademicTrustSection({
                 whileHover={reducedMotion ? undefined : { y: -3 }}
                 className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors duration-150 ${
                   plan.highlight
-                    ? 'border-indigo-400/50 bg-indigo-500/[0.08] hover:border-indigo-300/75'
-                    : 'border-white/10 bg-[#05070e] hover:border-white/25'
+                    ? 'border-indigo-400/65 bg-indigo-500/[0.10] hover:border-indigo-300/80'
+                    : plan.isUnlimited
+                      ? 'border-emerald-400/35 bg-[#071115] hover:border-emerald-300/60'
+                      : 'border-white/10 bg-[#05070e] hover:border-white/25'
                 }`}
               >
                 <div>
-                  <h3 className="font-display text-base font-semibold text-white">
-                    {plan.name}
-                  </h3>
-                  <p className="font-display font-mono-tabular mt-3 text-3xl font-semibold tracking-tight text-white">
-                    {plan.price}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <h3 className="font-display text-base font-semibold text-white">
+                      {plan.name}
+                    </h3>
+                    {plan.tag && (
+                      <span
+                        className={`font-semibold ${
+                          plan.highlight
+                            ? 'text-amber-200'
+                            : plan.isUnlimited
+                              ? 'text-emerald-300'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {plan.tag}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-2 font-mono-tabular">
+                    <p className="font-display text-3xl font-semibold tracking-tight text-white">
+                      {plan.price}
+                    </p>
+                    <span className="text-xs font-semibold text-emerald-300">
+                      {plan.perDay}
+                    </span>
+                  </div>
                   <p className="mt-1 text-xs text-slate-400">{plan.period}</p>
 
                   <ul className="mt-5 space-y-2 border-t border-white/8 pt-4 text-xs leading-5 text-slate-300">
                     {plan.points.map((pt) => (
                       <li key={pt} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
+                        <span
+                          className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                            plan.isUnlimited ? 'bg-emerald-400' : 'bg-indigo-400'
+                          }`}
+                        />
                         <span>{pt}</span>
                       </li>
                     ))}
@@ -254,7 +322,9 @@ export function AcademicTrustSection({
                   className={`mt-6 inline-flex min-h-[42px] w-full items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98] whitespace-nowrap ${
                     plan.highlight
                       ? 'bg-white text-[#05060b] hover:bg-indigo-100'
-                      : 'border border-white/15 bg-white/[0.04] text-slate-100 hover:border-white/30 hover:text-white'
+                      : plan.isUnlimited
+                        ? 'bg-emerald-400 text-[#05060b] hover:bg-emerald-300'
+                        : 'border border-white/15 bg-white/[0.04] text-slate-100 hover:border-white/30 hover:text-white'
                   }`}
                 >
                   {plan.cta}

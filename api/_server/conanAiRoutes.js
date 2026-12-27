@@ -262,7 +262,7 @@ function buildStudentSystemInstruction(
     '- Match response length to the student’s actual need: sharp and concise for quick doubts, deep and structured for derivations, numericals, and board prep.',
     '',
     'PREMIUM VISUAL NOTES-ON-IMAGE STUDIO',
-    '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Conan Plus ₹49/28 Days, 3-Month, and Pro Annual plans) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
+    '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Daily Pass ₹4, Weekly Pass ₹29, Monthly Plus ₹119, Quarterly Pro ₹400, and Annual Unlimited ₹1,449) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
     '- When a student asks to make notes on an image, revision poster, or mind-map image, provide clean, structured exam notes immediately AND invite them to click the "Notes Image" button in the top bar (or "Make Notes Image" under your reply) to download the HD visual notes PNG.',
   ];
 
@@ -1012,7 +1012,7 @@ export function createConanAiRouter() {
             code: 'PREMIUM_REQUIRED',
             planId: entitlement.planId,
             error:
-              'HD Visual Notes-on-Image is a Premium feature. Upgrade to Conan Plus (₹49 / 28 Days) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
+              'HD Visual Notes-on-Image is a Premium feature. Upgrade to Daily Pass (₹4) or Monthly Plus (₹119) via Google Pay or PhonePe to create downloadable Notebook, Mind-Map, and Cheat-Sheet note images.',
           });
           return;
         }

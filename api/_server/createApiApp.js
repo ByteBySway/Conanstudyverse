@@ -3,6 +3,7 @@ import { createBillingRouter } from './billingRoutes.js';
 import { createConanAiRouter } from './conanAiRoutes.js';
 import { createConanLearnRouter } from './conanLearnRoutes.js';
 import { createConanMotionRouter } from './conanMotionRoutes.js';
+import { createExplainerStudioRouter } from './explainer/explainerRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
 
@@ -13,7 +14,8 @@ function isAllowedOrigin(origin, reqHost) {
     normalized === 'https://conanstudy.co.in' ||
     normalized === 'https://www.conanstudy.co.in' ||
     normalized === 'https://conanverse.co.in' ||
-    normalized === 'https://www.conanverse.co.in'
+    normalized === 'https://www.conanverse.co.in' ||
+    normalized === 'capacitor://localhost'
   ) {
     return true;
   }
@@ -117,6 +119,7 @@ export function attachApiMiddleware(app) {
   app.use('/api', createConanAiRouter());
   app.use('/api', createConanLearnRouter());
   app.use('/api', createConanMotionRouter());
+  app.use('/api', createExplainerStudioRouter());
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
   app.use('/api', createQuizRouter());

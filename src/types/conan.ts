@@ -111,12 +111,69 @@ export interface ConanAttachment {
 
 export type SubjectId = 'maths' | 'science' | 'social-science';
 
-export type PlanTierId =
-  | 'free'
-  | 'trial'
-  | 'plus_monthly'
-  | 'plus_quarterly'
-  | 'pro_yearly';
+export type OfficialPaidPlanId =
+  | 'daily_pass'
+  | 'weekly_pass'
+  | 'monthly_plus'
+  | 'quarterly_pro'
+  | 'annual_unlimited';
+
+export type LegacyPaidPlanId = 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+
+export type AnyPaidPlanId = OfficialPaidPlanId | LegacyPaidPlanId;
+
+export type PlanTierId = 'free' | 'trial' | AnyPaidPlanId;
+
+export interface VideoAllowanceSnapshot {
+  authenticated: boolean;
+  planId: PlanTierId;
+  planName: string;
+  isPaidPlan: boolean;
+  isUnlimited: boolean;
+  displayMode: 'lifetime_free' | 'daily_metered' | 'unlimited_fair_use';
+  totalLifetimeLimit: number | null;
+  usedCount: number;
+  remainingCount: number | null;
+  highQualityLimit: number | null;
+  highQualityUsed: number;
+  highQualityRemaining: number | null;
+  lowQualityLimit: number | null;
+  lowQualityUsed: number;
+  lowQualityRemaining: number | null;
+  totalSuccessfulGenerations: number;
+  hasActiveReservation: boolean;
+  activeJobsCount: number;
+  maxConcurrentJobs: number;
+  priorityRendering: boolean;
+  nextResetAtIso: string | null;
+  entitlementDayKey?: string;
+  fairUseNotice: string;
+  completedJobIds: string[];
+}
+
+export interface DailyStarRewardStatus {
+  istDateKey: string;
+  eligible: boolean;
+  planId: PlanTierId;
+  planName: string;
+  rewardAmount: number;
+  claimedToday: boolean;
+  canClaim: boolean;
+  ledgerId: string;
+  claimedAtIso: string | null;
+  reason: string;
+}
+
+export interface EntitlementWindowInfo {
+  isActivePaid: boolean;
+  entitlementDayIndex: number;
+  entitlementDayKey: string;
+  windowStartedAtIso: string | null;
+  nextResetAtIso: string | null;
+  remainingMs: number;
+  remainingHours: number;
+  remainingDays: number;
+}
 
 export interface ConanPlanOption {
   id: PlanTierId;
@@ -124,8 +181,22 @@ export interface ConanPlanOption {
   shortName: string;
   badge: string;
   billingLabel: string;
+  pricePaise?: number;
   priceInr: number;
+  durationHours?: number | null;
   durationDays: number | null;
+  durationLabel?: string;
+  highQualityVideosPerDay?: number | null;
+  lowQualityVideosPerDay?: number | null;
+  lifetimeFreeVideos?: number;
+  isVideoUnlimited?: boolean;
+  dailyStars?: number;
+  priorityRendering?: boolean;
+  premiumAiAccess?: boolean;
+  premiumExplainerAccess?: boolean;
+  recommended?: boolean;
+  isLegacy?: boolean;
+  videoSummaryLabel?: string;
   dailyTurnLimit: number;
   dailyCoreTurnLimit: number;
   periodTurnLimit: number | null;
@@ -196,6 +267,8 @@ export interface ConanBillingConfig {
   usdToInrRate: number;
   dailyResetTimezone?: string;
   entitlementSecretConfigured?: boolean;
+  razorpayEnabled?: boolean;
+  razorpayKeyId?: string;
   plans: ConanPlanOption[];
 }
 
@@ -221,7 +294,7 @@ export interface ConanBillingAccount {
 export interface ConanPaymentTransaction {
   id: string;
   userId: string;
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
   amountInr: number;
   currency: 'INR';
   gateway: 'google_pay_upi' | 'phonepe_upi' | 'upi_direct' | 'razorpay_upi';
@@ -253,7 +326,7 @@ export interface PersistentSubscriptionRecord {
 export interface PersistentPaymentSubmission {
   submissionId: string;
   uid: string;
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
   amount: number;
   utr: string;
   paymentMethod: UpiAppMethod;

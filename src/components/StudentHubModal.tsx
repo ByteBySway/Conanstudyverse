@@ -6,7 +6,6 @@ import {
   Award,
   Camera,
   Check,
-  Clock,
   Copy,
   ExternalLink,
   GraduationCap,
@@ -28,6 +27,7 @@ import {
   cancelPaidProfileOrderOnServer,
   compressProfilePictureToDataUrl,
   createPaidProfileOrderOnServer,
+  deriveStarBadgeTier,
   ensureStudentHubAccount,
   fetchRawWeeklyLeaderboardEntries,
   getClientIstWeekInfo,
@@ -39,6 +39,7 @@ import {
   PRESET_AVATARS,
   recordProfileChangeLogInFirestore,
   recordReferralStarsAndSync,
+  resolveHigherBadgeTier,
   submitPaidProfileOrderUtrOnServer,
   subscribeUserProfileChangeLogs,
   subscribeUserProfileOrders,
@@ -87,16 +88,6 @@ interface StudentHubModalProps {
   onClose: () => void;
 }
 
-function formatIstResetCountdown(nextResetUtcIso: string): string {
-  const diff = Date.parse(nextResetUtcIso) - Date.now();
-  if (!Number.isFinite(diff) || diff <= 0) return 'Resetting now...';
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-  const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-  if (days > 0) return `${days}d ${hours}h ${mins}m`;
-  return `${hours}h ${mins}m`;
-}
-
 function getStarRankInfo(lifetimeStars: number): {
   title: string;
   starLevel: number;
@@ -131,13 +122,10 @@ export function StudentHubModal({
     : 'Class 10';
   const [selectedClass, setSelectedClass] = useState<LeaderboardClassLevel>(defaultClass);
 
-  // Weekly Leaderboard state
+  // All-Time Cumulative Leaderboard state (never resets to 0)
   const [leaderboardRows, setLeaderboardRows] = useState<PublicWeeklyLeaderboardRow[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState('');
-  const [countdownLabel, setCountdownLabel] = useState(() =>
-    formatIstResetCountdown(weekInfo.nextResetUtcIso),
-  );
 
   // Profile Customization state
   const [draftName, setDraftName] = useState(profile.displayName);
@@ -237,14 +225,6 @@ export function StudentHubModal({
 
   useEffect(() => {
     if (!open) return;
-    const tick = () => setCountdownLabel(formatIstResetCountdown(weekInfo.nextResetUtcIso));
-    tick();
-    const id = window.setInterval(tick, 30_000);
-    return () => window.clearInterval(id);
-  }, [open, weekInfo.nextResetUtcIso]);
-
-  useEffect(() => {
-    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !busyAction) onClose();
     };
@@ -313,8 +293,14 @@ export function StudentHubModal({
   const nextNameFeeInr: 0 | 5 = nameChangesUsed === 0 ? 0 : 5;
   const nextAvatarFeeInr: 0 | 5 = avatarChangesUsed === 0 ? 0 : 5;
   const currentPhoto = studentHub?.photoUrl || profile.photoUrl || 'preset:nebula';
-  const effectiveWeeklyStars =
-    studentHub && studentHub.currentWeekKey === weekInfo.weekKey ? studentHub.weeklyStars : 0;
+  const effectiveWeeklyStars = Math.max(
+    studentHub?.lifetimeStars ?? 0,
+    studentHub?.weeklyStars ?? 0,
+  );
+  const assuredBadgeTier = resolveHigherBadgeTier(
+    badgeTier,
+    deriveStarBadgeTier(effectiveWeeklyStars),
+  );
 
   const myLeaderboardRow = useMemo(
     () => leaderboardRows.find((r) => r.isCurrentUser) || null,
@@ -593,10 +579,10 @@ export function StudentHubModal({
                 >
                   CONAN Student Hub
                 </h2>
-                <SubscriptionBadge tier={badgeTier} size="sm" />
+                <SubscriptionBadge tier={assuredBadgeTier} size="sm" />
               </div>
               <p className="mt-0.5 truncate text-xs text-slate-400">
-                {profile.displayName} · {profile.selectedClass} · {effectiveWeeklyStars} weekly stars
+                {profile.displayName} · {profile.selectedClass} · {effectiveWeeklyStars} total stars
               </p>
             </div>
           </div>
@@ -637,7 +623,7 @@ export function StudentHubModal({
             }`}
           >
             <Trophy className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-            <span>Weekly Leaderboard</span>
+            <span>All-Time Leaderboard</span>
           </button>
 
           <button
@@ -699,34 +685,34 @@ export function StudentHubModal({
           {/* TAB 1: WEEKLY LEADERBOARD (CLASSES 6-12 ONLY) */}
           {activeTab === 'leaderboard' && (
             <div className="space-y-4">
-              {/* IST Reset Schedule Card */}
+              {/* All-Time Cumulative & Assured Badge Info Card */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0d1221] p-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold tracking-wider text-indigo-300 uppercase">
-                      {weekInfo.weekLabel} · Weekly Only
+                      All-Time Cumulative · Never Resets to 0
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-300">
-                    Resets every <strong className="text-white">Monday at 00:00 IST</strong>. Lifetime stars, quiz history, and referral history are permanently preserved.
+                    Your score keeps growing forever — <strong className="text-white">zero weekly reset</strong>. Assured badges:{' '}
+                    <span className="font-semibold text-slate-200">Silver (0–499★)</span> ·{' '}
+                    <span className="font-semibold text-amber-300">Gold (500–999★)</span> ·{' '}
+                    <span className="font-semibold text-cyan-200">Platinum (1,000+★)</span>.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300/25 bg-indigo-500/12 px-3 py-1.5 text-xs font-medium text-indigo-100">
-                    <Clock className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-                    <span className="font-mono-tabular">Resets in {countdownLabel}</span>
-                  </div>
                   <button
                     type="button"
                     disabled={leaderboardLoading}
                     onClick={() => void loadLeaderboard()}
-                    aria-label="Refresh weekly leaderboard"
-                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:border-white/25 hover:text-white disabled:opacity-50"
+                    aria-label="Refresh leaderboard"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/12 px-3 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${leaderboardLoading ? 'animate-spin' : ''}`}
                       aria-hidden="true"
                     />
+                    <span>Refresh</span>
                   </button>
                 </div>
               </div>
@@ -767,14 +753,14 @@ export function StudentHubModal({
                       <span className="text-sm font-semibold text-white">
                         {profile.displayName}
                       </span>
-                      <SubscriptionBadge tier={badgeTier} size="xs" />
+                      <SubscriptionBadge tier={assuredBadgeTier} size="xs" />
                     </div>
                     <p className="mt-0.5 text-xs text-slate-400">
                       {!isLeaderboardClassLevel(profile.selectedClass)
-                        ? `Your track is ${profile.selectedClass} · Weekly rankings are for Classes 6–12 (your stars are still saved permanently)`
+                        ? `Your track is ${profile.selectedClass} · Rankings are shown for Classes 6–12 (your stars are saved permanently)`
                         : profile.selectedClass === selectedClass
                           ? myLeaderboardRow
-                            ? `Ranked #${myLeaderboardRow.rank} in ${selectedClass} this week`
+                            ? `Ranked #${myLeaderboardRow.rank} all-time in ${selectedClass}`
                             : `Complete an AI study turn or quick quiz to enter ${selectedClass} rankings`
                           : `Viewing ${selectedClass} · Your profile class is ${profile.selectedClass}`}
                     </p>
@@ -782,16 +768,16 @@ export function StudentHubModal({
                 </div>
                 <div className="flex items-center gap-4 text-right font-mono-tabular">
                   <div>
-                    <p className="text-[10px] text-slate-400 uppercase">This Week</p>
+                    <p className="text-[10px] text-slate-400 uppercase">Total Stars</p>
                     <p className="mt-0.5 flex items-center justify-end gap-1 text-base font-bold text-amber-300">
                       <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
                       {effectiveWeeklyStars}
                     </p>
                   </div>
                   <div className="border-l border-white/10 pl-4">
-                    <p className="text-[10px] text-slate-400 uppercase">Lifetime</p>
-                    <p className="mt-0.5 text-base font-bold text-white">
-                      {studentHub?.lifetimeStars ?? 0}
+                    <p className="text-[10px] text-slate-400 uppercase">Badge</p>
+                    <p className="mt-0.5 text-sm font-bold text-white uppercase">
+                      {assuredBadgeTier}
                     </p>
                   </div>
                 </div>
@@ -808,7 +794,7 @@ export function StudentHubModal({
                 <div className="grid grid-cols-[48px_1fr_auto] items-center gap-2 border-b border-white/8 px-4 py-2.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase sm:grid-cols-[56px_1fr_110px]">
                   <span>Rank</span>
                   <span>Student</span>
-                  <span className="text-right">Weekly Stars</span>
+                  <span className="text-right">Total Stars</span>
                 </div>
 
                 {leaderboardLoading ? (
@@ -820,7 +806,7 @@ export function StudentHubModal({
                   <div className="px-4 py-10 text-center">
                     <Trophy className="mx-auto h-7 w-7 text-slate-600" aria-hidden="true" />
                     <p className="mt-2 text-sm font-medium text-slate-200">
-                      No stars recorded in {selectedClass} yet this week
+                      No stars recorded in {selectedClass} yet
                     </p>
                     <p className="mt-1 text-xs text-slate-400">
                       Ask CONAN AI a study question or finish a 3-question Quick Quiz in the Stars tab to take Rank #1.
@@ -831,7 +817,7 @@ export function StudentHubModal({
                       className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] hover:bg-indigo-100"
                     >
                       <Star className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Earn Weekly Stars</span>
+                      <span>Earn Stars</span>
                     </button>
                   </div>
                 ) : (
@@ -921,7 +907,7 @@ export function StudentHubModal({
                     </p>
                   </div>
                 </div>
-                {effectivePlanId !== 'pro_yearly' && (
+                {effectivePlanId !== 'annual_unlimited' && effectivePlanId !== 'pro_yearly' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1343,13 +1329,13 @@ export function StudentHubModal({
               {/* KPI Summary */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border border-white/10 bg-[#0d1221] p-4">
-                  <p className="text-[11px] font-medium text-slate-400">Current Week Stars</p>
+                  <p className="text-[11px] font-medium text-slate-400">All-Time Total Stars</p>
                   <p className="mt-1.5 flex items-center gap-1.5 font-display text-2xl font-bold text-amber-300">
                     <Star className="h-5 w-5 fill-amber-300 text-amber-300" aria-hidden="true" />
                     {effectiveWeeklyStars}
                   </p>
                   <p className="mt-1 text-[11px] text-slate-400">
-                    Resets Monday 00:00 IST ({countdownLabel})
+                    Never resets to 0 · Keeps climbing
                   </p>
                 </div>
 
@@ -1391,7 +1377,7 @@ export function StudentHubModal({
                     {badgeTier === 'platinum'
                       ? lifetimeStarsCount >= PLATINUM_BADGE_STAR_THRESHOLD
                         ? '1,000+ ★ Platinum Elite · Permanent Prestige Shine'
-                        : 'Conan Pro Annual · Platinum Elite Tier'
+                        : 'Annual Unlimited · Platinum Elite Tier'
                       : badgeTier === 'gold'
                         ? `${starsToPlatinum} ★ away from Platinum (1,000 ★)`
                         : `${starsToGold} ★ to Gold (500 ★) · ${starsToPlatinum} ★ to Platinum (1,000 ★)`}

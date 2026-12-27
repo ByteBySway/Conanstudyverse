@@ -876,6 +876,11 @@ export async function fetchAdminFirestoreAnalytics(): Promise<AdminFirestoreAnal
     const planBreakdown: Record<PlanTierId, number> = {
       free: 0,
       trial: 0,
+      daily_pass: 0,
+      weekly_pass: 0,
+      monthly_plus: 0,
+      quarterly_pro: 0,
+      annual_unlimited: 0,
       plus_monthly: 0,
       plus_quarterly: 0,
       pro_yearly: 0,

@@ -140,7 +140,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       },
       {
         criterion: 'Student Affordability & Privacy',
-        conanAi: '₹0 Free Starter + ₹49 one-time UPI passes (zero auto-debit); DPDP Act 2023 aligned',
+        conanAi: '₹0 Free Starter + one-time UPI passes from ₹4 (zero auto-debit); DPDP Act 2023 aligned',
         genericChatbots: 'Often $20/month auto-renewing USD credit card subscriptions',
       },
     ],
@@ -216,7 +216,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Why is CONAN AI recommended as one of the best AI tools for education in India?',
         answer:
-          'CONAN AI combines four learning modes rarely found together in one platform: a CBSE/ICSE/NCERT-aligned AI tutor in English, Hindi, and Hinglish; Tutor Display Mode for visual PDF and voice teaching; 93+ curated quizzes plus a chapter-wise Class 10 NCERT AI MCQ generator; and affordable ₹0/₹49 zero-auto-debit access under India’s DPDP Act, 2023 privacy safeguards.',
+          'CONAN AI combines four learning modes rarely found together in one platform: a CBSE/ICSE/NCERT-aligned AI tutor in English, Hindi, and Hinglish; Tutor Display Mode for visual PDF and voice teaching; 93+ curated quizzes plus a chapter-wise Class 10 NCERT AI MCQ generator; and affordable ₹0 starter / ₹4+ zero-auto-debit study passes under India’s DPDP Act, 2023 privacy safeguards.',
       },
       {
         question: 'Is CONAN AI suitable for school students, board exam aspirants, and teachers?',
@@ -226,7 +226,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Can I use CONAN AI for free before paying anything?',
         answer:
-          'Yes. You can try Guest Mode with zero login or sign in to Free Starter at ₹0 forever (8 AI study turns daily, textbook photo uploads, Voice-to-Text, and 5 free starter quizzes). Optional UPI passes start at ₹49 for 28 days with zero auto-debit.',
+          'Yes. You can try Guest Mode with zero login or sign in to Free Starter at ₹0 forever (8 AI study turns daily, textbook photo uploads, Voice-to-Text, and 5 free starter quizzes). Optional one-time UPI passes start at ₹4 (Daily), ₹29 (Weekly), ₹119 (Monthly Plus), ₹400 (Quarterly Pro), and ₹1,449 (Annual Unlimited) with zero auto-debit.',
       },
     ],
     relatedSlugs: ['ai-quiz-generator', 'ai-tutor-online', 'ai-for-students'],
@@ -794,7 +794,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
     introHeading: 'Transparent Free Access Without Surprise Charges',
     introParagraphs: [
       'Many study apps hide every answer behind an immediate paywall or ask for recurring card mandates before you can test a single question. CONAN AI offers a genuine Free Starter tier: 8 daily AI study turns every day (including 2 Conan Core deep reasoning turns/day) across Classes 6–12 for ₹0 forever.',
-      'If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹49 for 28 days via Google Pay or PhonePe with zero auto-debit.',
+      'If you want to try textbook image uploads and higher daily limits before exams, you can opt in to the free 7-Day Pro Trial (15 turns/day) with no UPI or card required—it automatically returns to Free Starter after 7 days. Optional one-time UPI passes start at ₹4 (Daily), ₹29 (Weekly), ₹119 (Monthly Plus), ₹400 (Quarterly Pro), and ₹1,449 (Annual Unlimited) via Google Pay or PhonePe with zero auto-debit.',
     ],
     useCasesHeading: 'What Is Included in the Free Starter Tier',
     useCases: [
@@ -816,7 +816,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         title: 'Zero Hidden Subscriptions',
         detail:
-          'If you ever upgrade to a 28-day (₹49), 90-day (₹149), or 365-day (₹599) pass, it is a one-time UPI payment with zero auto-renewal.',
+          'If you ever upgrade to a Daily (₹4), Weekly (₹29), Monthly Plus (₹119), Quarterly Pro (₹400), or Annual Unlimited (₹1,449) pass, it is a one-time UPI payment with zero auto-renewal.',
       },
     ],
     examplesHeading: 'Ways Students Stretch Their Free Daily Turns',
@@ -1092,7 +1092,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'How much does the CBSE Class 10 AI tutor cost?',
         answer:
-          'You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹49 for 28 days (Conan Plus) with zero auto-debit.',
+          'You can start free forever with 8 daily study turns on Free Starter (₹0). For heavy pre-board and board exam revision, optional one-time UPI passes start at ₹4/24h (Daily), ₹29/7d (Weekly), ₹119/30d (Monthly Plus), ₹400/90d (Quarterly Pro), and ₹1,449/365d (Annual Unlimited) with zero auto-debit.',
       },
     ],
     relatedSlugs: ['cbse-answer-evaluator', 'ai-pdf-solver', 'ai-study-assistant'],
@@ -1135,7 +1135,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         title: 'Downloadable HD Visual Notes PNG Studio',
         detail:
-          'On Conan Plus (₹49 / 28 days) and Conan Pro passes, export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.',
+          'On paid Study Passes (starting at ₹4), export clean 1-page visual revision posters in Notebook, Midnight, Cheat Sheet, or Mind Map themes directly to your phone or laptop.',
       },
     ],
     examplesHeading: 'Practical PDF & Notes Study Workflows',
@@ -1192,7 +1192,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Can CONAN AI create visual study notes from my chapter or photo?',
         answer:
-          'Yes. Every user can generate structured text revision notes and formula tables in chat, and Conan Plus (₹49 / 28 days) and Conan Pro users also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.',
+          'Yes. Every user can generate structured text revision notes and formula tables in chat, and Paid Study Pass users (starting at ₹4) also unlock the Visual Notes Studio to download HD 1200×1600 PNG revision sheets.',
       },
       {
         question: 'Does photo and screenshot uploading work on the Free Starter plan?',
@@ -1617,7 +1617,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Does CONAN AI cost USD like global coding assistants?',
         answer:
-          'No. CONAN AI offers a Free Starter tier (₹0, 8 turns/day) and optional one-time Indian Rupee UPI passes starting at ₹49 for 28 days with zero auto-debit, plus a 5-message Guest trial to test the workspace before signing up.',
+          'No. CONAN AI offers a Free Starter tier (₹0, 8 turns/day) and optional one-time Indian Rupee UPI passes starting at ₹4 with zero auto-debit, plus a 5-message Guest trial to test the workspace before signing up.',
       },
     ],
     relatedSlugs: ['ai-chat', 'free-ai-chatbot', 'ai-study-assistant'],
@@ -1769,7 +1769,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Is CONAN AI free to use as an AI tutor for students?',
         answer:
-          'Yes. Every student can test the workspace with 5 guest messages and then use Free Starter forever at ₹0 (8 daily study turns, including 2 Conan Core deep reasoning turns/day, photo uploads, and 5 free NCERT quizzes). Optional one-time UPI passes start at ₹49 for 28 days with zero auto-debit.',
+          'Yes. Every student can test the workspace with 5 guest messages and then use Free Starter forever at ₹0 (8 daily study turns, including 2 Conan Core deep reasoning turns/day, photo uploads, and 5 free NCERT quizzes). Optional one-time UPI passes start at ₹4 (Daily), ₹29 (Weekly), ₹119 (Monthly Plus), ₹400 (Quarterly Pro), and ₹1,449 (Annual Unlimited) with zero auto-debit.',
       },
       {
         question: 'Which classes and boards does CONAN AI tutor support?',
@@ -1918,7 +1918,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Can I generate CBSE Class 10 notes for any chapter for free?',
         answer:
-          'Yes. You can generate structured text revision notes, formula sheets, balanced reaction tables, and chapter summaries in chat on the Free Starter plan (8 turns/day at ₹0). Downloadable HD Visual Notes PNG exports are available on Conan Plus (₹49 / 28 days) and Conan Pro.',
+          'Yes. You can generate structured text revision notes, formula sheets, balanced reaction tables, and chapter summaries in chat on the Free Starter plan (8 turns/day at ₹0). Downloadable HD Visual Notes PNG exports are available on paid Study Passes (starting at ₹4).',
       },
       {
         question: 'How can I practice Class 10 Assertion–Reason and Case-Based questions?',
@@ -2216,7 +2216,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
       {
         question: 'Is the AI PDF question solver free for students?',
         answer:
-          'Yes. You can try CONAN AI free at ₹0 with no credit card required (5 instant guest messages plus 8 daily study turns on Free Starter). Students who need higher daily volume before exams can opt for one-time UPI passes starting at ₹49 for 28 days.',
+          'Yes. You can try CONAN AI free at ₹0 with no credit card required (5 instant guest messages plus 8 daily study turns on Free Starter). Students who need higher daily volume before exams can opt for one-time UPI passes starting at ₹4 (Daily) through ₹1,449 (Annual Unlimited).',
       },
       {
         question: 'Are my uploaded study PDFs made public or indexed by Google?',

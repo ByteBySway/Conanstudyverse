@@ -4255,7 +4255,8 @@
           "type": "string",
           "enum": [
             "quiz_first_completion",
-            "quiz_perfect_bonus"
+            "quiz_perfect_bonus",
+            "daily_login_reward"
           ]
         },
         "starsDelta": {
@@ -4659,6 +4660,45 @@
         "reason",
         "createdAt"
       ]
+    },
+    "ExplainerCredits": {
+      "title": "ExplainerCredits",
+      "description": "Strict 3-lifetime-free-video credit ledger per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "totalLifetimeLimit": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "completedJobIds": { "type": "array" },
+        "reservedJobId": { "type": "string", "maxLength": 64 },
+        "updatedAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "totalLifetimeLimit", "usedCount", "completedJobIds", "reservedJobId", "updatedAtIso", "createdAt", "updatedAt"]
+    },
+    "ExplainerJob": {
+      "title": "ExplainerJob",
+      "description": "Immutable completed/failed Explainer Studio video generation audit record.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "topic": { "type": "string", "maxLength": 500 },
+        "domain": { "type": "string", "enum": ["math", "science", "history", "technology", "general"] },
+        "language": { "type": "string", "enum": ["english", "hinglish"] },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16"] },
+        "durationSec": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "failed"] },
+        "resolution": { "type": "string", "maxLength": 32 },
+        "codecs": { "type": "string", "maxLength": 40 },
+        "voicePersona": { "type": "string", "maxLength": 60 },
+        "completionReceipt": { "type": "string", "maxLength": 512 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobId", "uid", "title", "topic", "domain", "language", "aspectRatio", "durationSec", "status", "createdAtIso", "createdAt"]
     }
   },
   "firestore": {
@@ -4973,6 +5013,14 @@
     "/admin_audit_logs/{logId}": {
       "schema": "AdminAuditLog",
       "description": "Immutable admin payment decision audit logs."
+    },
+    "/explainer_credits/{userId}": {
+      "schema": "ExplainerCredits",
+      "description": "Strict 3-lifetime-free-video credit ledger per authenticated user."
+    },
+    "/explainer_jobs/{jobId}": {
+      "schema": "ExplainerJob",
+      "description": "Immutable completed/failed Explainer Studio video generation audit records."
     }
   }
 }

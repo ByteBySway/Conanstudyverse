@@ -1,9 +1,13 @@
 import type {
+  AnyPaidPlanId,
   CanonicalSubscriptionState,
   ConanBillingConfig,
   ConanPlanOption,
+  DailyStarRewardStatus,
+  EntitlementWindowInfo,
   PlanTierId,
   UpiAppMethod,
+  VideoAllowanceSnapshot,
 } from '../types/conan';
 import {
   GOOGLE_PAY_QR_IMAGE_PATH,
@@ -19,8 +23,17 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
     shortName: 'Free',
     badge: 'Free Forever',
     billingLabel: '₹0 / forever',
+    pricePaise: 0,
     priceInr: 0,
+    durationHours: null,
     durationDays: null,
+    durationLabel: 'Forever',
+    highQualityVideosPerDay: 0,
+    lowQualityVideosPerDay: 0,
+    lifetimeFreeVideos: 3,
+    isVideoUnlimited: false,
+    dailyStars: 0,
+    videoSummaryLabel: '3 lifetime free videos',
     dailyTurnLimit: 8,
     dailyCoreTurnLimit: 2,
     periodTurnLimit: null,
@@ -32,99 +45,131 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
     isPaidPlan: false,
     highlights: [
       '8 AI study turns per day',
-      'Conan Swift instant explanations + 2 Conan Core deep turns/day',
-      'Upload textbook & homework photos within your daily turns',
-      'Classes 6–12 CBSE, ICSE & State Board support',
+      '3 lifetime free Explainer Studio MP4 videos',
+      'Upload textbook & homework photos within daily turns',
     ],
-    fairUseNotice: 'Capped at 8 turns/day (resets 00:00 UTC) to keep CONAN AI free for every student.',
+    fairUseNotice: 'Capped at 8 turns/day and 3 lifetime free videos.',
   },
   {
-    id: 'trial',
-    name: '7-Day Pro Trial',
-    shortName: 'Free Trial',
-    badge: 'Opt-In Trial',
-    billingLabel: '₹0 for 7 days',
-    priceInr: 0,
+    id: 'daily_pass',
+    name: 'Daily Pass',
+    shortName: 'Daily Pass',
+    badge: '24-Hour Pass',
+    billingLabel: '₹4 / 24 hours',
+    pricePaise: 400,
+    priceInr: 4,
+    durationHours: 24,
+    durationDays: 1,
+    durationLabel: '24 Hours',
+    highQualityVideosPerDay: 3,
+    lowQualityVideosPerDay: 2,
+    isVideoUnlimited: false,
+    dailyStars: 0,
+    videoSummaryLabel: '3 High + 2 Low / 24h (5 total)',
+    dailyTurnLimit: 20,
+    dailyCoreTurnLimit: 6,
+    periodTurnLimit: 20,
+    maxContextTurns: 8,
+    maxHistoryTokenBudget: 3000,
+    attachmentsAllowed: true,
+    visualNotesImageAllowed: true,
+    priorityRouting: false,
+    isPaidPlan: true,
+    highlights: [
+      '3 High-Quality (1080p) videos / 24h window',
+      '2 Low-Quality (480p Fast) videos / 24h window',
+      '5 total videos · Standard AI access',
+      'No daily login star reward · Zero auto-debit',
+    ],
+    fairUseNotice: '5 total videos per 24-hour entitlement window. No auto-renewal.',
+  },
+  {
+    id: 'weekly_pass',
+    name: 'Weekly Pass',
+    shortName: 'Weekly Pass',
+    badge: '7-Day Sprint',
+    billingLabel: '₹29 / 7 days',
+    pricePaise: 2900,
+    priceInr: 29,
+    durationHours: 168,
     durationDays: 7,
-    dailyTurnLimit: 15,
-    dailyCoreTurnLimit: 8,
-    periodTurnLimit: 90,
+    durationLabel: '7 Days (168 Hours)',
+    highQualityVideosPerDay: 5,
+    lowQualityVideosPerDay: 2,
+    isVideoUnlimited: false,
+    dailyStars: 0,
+    videoSummaryLabel: '5 High + 2 Low / day (7 total)',
+    dailyTurnLimit: 30,
+    dailyCoreTurnLimit: 10,
+    periodTurnLimit: 210,
     maxContextTurns: 10,
     maxHistoryTokenBudget: 3600,
     attachmentsAllowed: true,
-    visualNotesImageAllowed: false,
-    priorityRouting: true,
-    isPaidPlan: false,
-    highlights: [
-      '15 AI study turns/day (90 turns total across 7 days)',
-      'Full Conan Auto + Conan Core reasoning & image/notes uploads',
-      'Automatically returns to Free Starter — zero auto-charge',
-    ],
-    fairUseNotice: 'Requires explicit opt-in. One trial per account. Never auto-charges.',
-  },
-  {
-    id: 'plus_monthly',
-    name: 'Conan Plus (28 Days)',
-    shortName: 'Plus (28 Days)',
-    badge: 'Starter Pass',
-    billingLabel: '₹49 / 28 Days',
-    priceInr: 49,
-    durationDays: 28,
-    dailyTurnLimit: 25,
-    dailyCoreTurnLimit: 10,
-    periodTurnLimit: 280,
-    maxContextTurns: 10,
-    maxHistoryTokenBudget: 3800,
-    attachmentsAllowed: true,
     visualNotesImageAllowed: true,
     priorityRouting: true,
     isPaidPlan: true,
     highlights: [
-      '25 AI study turns/day (280 turns across 28 days)',
-      'Premium HD Visual Notes-on-Image (Notebook, Mind-Map & Cheat-Sheet PNGs)',
-      'Conan Auto smart routing with up to 10 Conan Core turns/day',
-      'Upload textbook photos, handwritten sums & study notes',
-      'Direct Google Pay or PhonePe UPI payment — zero auto-debit',
+      '5 High-Quality (1080p) videos per entitlement day',
+      '2 Low-Quality (480p Fast) videos per entitlement day',
+      'Resets every 24h from activation · 7 days (168h)',
+      'No daily login star reward · Zero auto-debit',
     ],
-    fairUseNotice: 'Transparent fair-use cap: 25 turns/day and 280 turns across 28 days.',
+    fairUseNotice: '7 videos/day (5 High + 2 Low), resetting every 24h from activation.',
   },
   {
-    id: 'plus_quarterly',
-    name: 'Conan Plus 3-Month Pack',
-    shortName: 'Plus (3 Months)',
-    badge: '3-Month Term Pack',
-    billingLabel: '₹149 / 3 Months',
-    priceInr: 149,
-    durationDays: 90,
-    dailyTurnLimit: 20,
-    dailyCoreTurnLimit: 8,
-    periodTurnLimit: 450,
-    maxContextTurns: 10,
-    maxHistoryTokenBudget: 3800,
-    attachmentsAllowed: true,
-    visualNotesImageAllowed: true,
-    priorityRouting: true,
-    isPaidPlan: true,
-    highlights: [
-      '20 AI study turns/day (450 turns across 90 days)',
-      'Premium HD Visual Notes-on-Image (Notebook, Mind-Map & Cheat-Sheet PNGs)',
-      'Full 90-day term coverage with Conan Auto + Core reasoning',
-      'Full image & study notes attachment analysis',
-      'Single Google Pay / PhonePe UPI payment — no auto-debit',
-    ],
-    fairUseNotice: 'Transparent fair-use cap: 20 turns/day and 450 turns per 90-day pack.',
-  },
-  {
-    id: 'pro_yearly',
-    name: 'Conan Pro Annual',
-    shortName: 'Pro (1 Year)',
-    badge: 'Full Board Year Pass',
-    billingLabel: '₹599 / 1 Year',
-    priceInr: 599,
-    durationDays: 365,
+    id: 'monthly_plus',
+    name: 'Monthly Plus',
+    shortName: 'Monthly Plus',
+    badge: 'Recommended Student Plan',
+    billingLabel: '₹119 / 30 days',
+    pricePaise: 11900,
+    priceInr: 119,
+    durationHours: 720,
+    durationDays: 30,
+    durationLabel: '30 Days',
+    highQualityVideosPerDay: 7,
+    lowQualityVideosPerDay: 5,
+    isVideoUnlimited: false,
+    dailyStars: 5,
+    recommended: true,
+    videoSummaryLabel: '7 High + 5 Low / day (12 total)',
     dailyTurnLimit: 45,
-    dailyCoreTurnLimit: 25,
-    periodTurnLimit: 3200,
+    dailyCoreTurnLimit: 18,
+    periodTurnLimit: 1350,
+    maxContextTurns: 12,
+    maxHistoryTokenBudget: 4400,
+    attachmentsAllowed: true,
+    visualNotesImageAllowed: true,
+    priorityRouting: true,
+    isPaidPlan: true,
+    highlights: [
+      '7 High-Quality (1080p) videos per entitlement day',
+      '5 Low-Quality (480p Fast) videos per entitlement day',
+      '5 free stars every eligible daily login (IST)',
+      'Premium AI & Explainer Studio access · Zero auto-debit',
+    ],
+    fairUseNotice: '12 videos/day (7 High + 5 Low) + 5 daily login stars (IST). No auto-debit.',
+  },
+  {
+    id: 'quarterly_pro',
+    name: 'Quarterly Pro',
+    shortName: 'Quarterly Pro',
+    badge: 'Unlimited Fair-Use',
+    billingLabel: '₹400 / 90 days',
+    pricePaise: 40000,
+    priceInr: 400,
+    durationHours: 2160,
+    durationDays: 90,
+    durationLabel: '90 Days',
+    highQualityVideosPerDay: null,
+    lowQualityVideosPerDay: null,
+    isVideoUnlimited: true,
+    dailyStars: 5,
+    priorityRendering: true,
+    videoSummaryLabel: 'Unlimited (Fair Use)',
+    dailyTurnLimit: 80,
+    dailyCoreTurnLimit: 35,
+    periodTurnLimit: 7200,
     maxContextTurns: 14,
     maxHistoryTokenBudget: 5200,
     attachmentsAllowed: true,
@@ -132,13 +177,46 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
     priorityRouting: true,
     isPaidPlan: true,
     highlights: [
-      '45 AI study turns/day (3,200 turns/year fair-use)',
-      'Premium HD Visual Notes-on-Image (Notebook, Mind-Map & Cheat-Sheet PNGs)',
-      'Priority Conan Core reasoning (up to 25 deep turns/day)',
-      'Expanded conversation memory & 1, 2, 3, 5-mark board exam prep',
-      'Full 365-day access via Google Pay / PhonePe UPI',
+      'UNLIMITED videos — Fair-Use Safeguards Apply',
+      'Premium animation engines & priority rendering',
+      '5 free stars every eligible daily login (IST)',
+      'Premium AI access for 90 days · Zero auto-debit',
     ],
-    fairUseNotice: 'Transparent fair-use cap: 45 turns/day and 3,200 turns/year.',
+    fairUseNotice: 'UNLIMITED — FAIR USE APPLIES (concurrency & abuse safeguards).',
+  },
+  {
+    id: 'annual_unlimited',
+    name: 'Annual Unlimited',
+    shortName: 'Annual Unlimited',
+    badge: 'Flagship Membership',
+    billingLabel: '₹1,449 / 365 days',
+    pricePaise: 144900,
+    priceInr: 1449,
+    durationHours: 8760,
+    durationDays: 365,
+    durationLabel: '365 Days',
+    highQualityVideosPerDay: null,
+    lowQualityVideosPerDay: null,
+    isVideoUnlimited: true,
+    dailyStars: 5,
+    priorityRendering: true,
+    videoSummaryLabel: 'Unlimited (Fair Use)',
+    dailyTurnLimit: 120,
+    dailyCoreTurnLimit: 60,
+    periodTurnLimit: 43800,
+    maxContextTurns: 16,
+    maxHistoryTokenBudget: 6000,
+    attachmentsAllowed: true,
+    visualNotesImageAllowed: true,
+    priorityRouting: true,
+    isPaidPlan: true,
+    highlights: [
+      'UNLIMITED videos — Fair-Use Safeguards Apply',
+      'All premium animation engines & priority rendering',
+      '5 free stars every eligible daily login (IST)',
+      'Highest-tier Premium AI access for 365 days',
+    ],
+    fairUseNotice: 'UNLIMITED — FAIR USE APPLIES (concurrency & abuse safeguards).',
   },
 ];
 
@@ -154,6 +232,8 @@ export interface BillingHealthResponse {
   recommendedLengthMet: boolean;
   mode: string;
   merchantUpiConfigured: boolean;
+  razorpayEnabled?: boolean;
+  razorpayWebhookEnabled?: boolean;
   dailyResetTimezone: string;
   warning: string | null;
 }
@@ -191,6 +271,8 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
         usdToInrRate: data.usdToInrRate || 85.5,
         dailyResetTimezone: data.dailyResetTimezone || 'UTC',
         entitlementSecretConfigured: Boolean(data.entitlementSecretConfigured),
+        razorpayEnabled: Boolean(data.razorpayEnabled),
+        razorpayKeyId: data.razorpayKeyId || '',
         plans: data.plans,
       };
     }
@@ -219,12 +301,19 @@ export async function syncServerBillingStatus(
 ): Promise<{
   state: CanonicalSubscriptionState;
   planId: PlanTierId;
+  planName?: string;
   status: 'active' | 'expired' | 'cancelled' | 'config_error';
+  amountPaise?: number;
+  amountInr?: number;
   startsAtIso: string | null;
   expiresAtIso: string | null;
   daysRemaining: number;
+  remainingHours?: number;
   expiredFromPlan: PlanTierId | null;
   secretConfigured: boolean;
+  entitlementWindow?: EntitlementWindowInfo | null;
+  videoAllowance?: VideoAllowanceSnapshot | null;
+  dailyStarReward?: DailyStarRewardStatus | null;
   refreshedEntitlementToken: string | null;
   badgeTier: 'silver' | 'gold' | 'platinum';
   badgeLabel: string;
@@ -250,12 +339,19 @@ export async function syncServerBillingStatus(
     error?: string;
     state?: CanonicalSubscriptionState;
     planId?: PlanTierId;
+    planName?: string;
     status?: 'active' | 'expired' | 'cancelled' | 'config_error';
+    amountPaise?: number;
+    amountInr?: number;
     startsAtIso?: string | null;
     expiresAtIso?: string | null;
     daysRemaining?: number;
+    remainingHours?: number;
     expiredFromPlan?: PlanTierId | null;
     secretConfigured?: boolean;
+    entitlementWindow?: EntitlementWindowInfo | null;
+    videoAllowance?: VideoAllowanceSnapshot | null;
+    dailyStarReward?: DailyStarRewardStatus | null;
     refreshedEntitlementToken?: string | null;
     badgeTier?: 'silver' | 'gold' | 'platinum';
     badgeLabel?: string;
@@ -285,18 +381,51 @@ export async function syncServerBillingStatus(
   return {
     state: data.state || 'FREE',
     planId: data.planId || 'free',
+    planName: data.planName,
     status: data.status || 'active',
+    amountPaise: data.amountPaise,
+    amountInr: data.amountInr,
     startsAtIso: data.startsAtIso ?? null,
     expiresAtIso: data.expiresAtIso ?? null,
     daysRemaining: typeof data.daysRemaining === 'number' ? data.daysRemaining : 0,
+    remainingHours: typeof data.remainingHours === 'number' ? data.remainingHours : 0,
     expiredFromPlan: data.expiredFromPlan ?? null,
     secretConfigured: Boolean(data.secretConfigured),
+    entitlementWindow: data.entitlementWindow ?? null,
+    videoAllowance: data.videoAllowance ?? null,
+    dailyStarReward: data.dailyStarReward ?? null,
     refreshedEntitlementToken: data.refreshedEntitlementToken ?? null,
     badgeTier: data.badgeTier || 'silver',
     badgeLabel: data.badgeLabel || 'Silver',
     badgeSource: data.badgeSource || 'default',
     badgeSignature: data.badgeSignature || '',
   };
+}
+
+export async function claimDailyLoginStarsOnServer(entitlementToken: string): Promise<{
+  ok: boolean;
+  ledgerId?: string;
+  istDateKey?: string;
+  starsDelta?: number;
+  rewardSignature?: string;
+  claimedAtIso?: string;
+  status?: DailyStarRewardStatus;
+  error?: string;
+}> {
+  const token = await getIdToken();
+  const res = await fetch('/api/billing/rewards/claim-daily-stars', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ entitlementToken }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.ok) {
+    return { ok: false, error: data?.error || 'Could not claim daily login stars.', status: data?.status };
+  }
+  return data;
 }
 
 export async function activateFreeTrialOnServer(params: {
@@ -337,14 +466,15 @@ export async function activateFreeTrialOnServer(params: {
 }
 
 export async function submitUpiUtrPayment(params: {
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
+  amountPaise?: number;
   amountInr: number;
   upiApp: UpiAppMethod;
   utrNumber: string;
   payerUpiId?: string;
 }): Promise<{
   submissionId: string;
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
   planName: string;
   durationDays: number;
   amountInr: number;
@@ -363,13 +493,16 @@ export async function submitUpiUtrPayment(params: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(params),
+    body: JSON.stringify({
+      ...params,
+      amountPaise: params.amountPaise ?? Math.round(params.amountInr * 100),
+    }),
   });
   const data = (await res.json()) as {
     ok?: boolean;
     error?: string;
     submissionId?: string;
-    planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+    planId?: AnyPaidPlanId;
     planName?: string;
     durationDays?: number;
     amountInr?: number;
@@ -387,31 +520,30 @@ export async function submitUpiUtrPayment(params: {
     submissionId: data.submissionId || data.receiptNumber,
     planId: data.planId || params.planId,
     planName: data.planName || params.planId,
-    durationDays:
-      data.durationDays ||
-      (params.planId === 'pro_yearly' ? 365 : params.planId === 'plus_quarterly' ? 90 : 28),
-    amountInr: data.amountInr || 0,
+    durationDays: data.durationDays || 1,
+    amountInr: data.amountInr || params.amountInr,
     upiApp: data.upiApp || params.upiApp,
     utrNumber: data.utrNumber || params.utrNumber,
     upiVpaMasked: data.upiVpaMasked || '',
     receiptNumber: data.receiptNumber,
     submittedAtIso: data.submittedAtIso || new Date().toISOString(),
     status: 'pending',
-    message: data.message || 'Payment submitted — awaiting verification.',
+    message: data.message || 'Payment submitted — awaiting manual verification.',
   };
 }
 
 export async function approveUpiPaymentAsAdmin(params: {
   targetUserId: string;
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
   submissionId?: string;
   utrNumber?: string;
   receiptNumber?: string;
+  existingPlanId?: PlanTierId;
   existingExpiresAtIso?: string;
 }): Promise<{
   targetUserId: string;
   submissionId: string;
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
   planName: string;
   amountInr: number;
   durationDays: number;
@@ -437,7 +569,7 @@ export async function approveUpiPaymentAsAdmin(params: {
     error?: string;
     targetUserId?: string;
     submissionId?: string;
-    planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+    planId?: AnyPaidPlanId;
     planName?: string;
     amountInr?: number;
     durationDays?: number;
@@ -458,9 +590,7 @@ export async function approveUpiPaymentAsAdmin(params: {
     planId: data.planId!,
     planName: data.planName || data.planId!,
     amountInr: data.amountInr || 0,
-    durationDays:
-      data.durationDays ||
-      (data.planId === 'pro_yearly' ? 365 : data.planId === 'plus_quarterly' ? 90 : 28),
+    durationDays: data.durationDays || 1,
     extendedFromExisting: Boolean(data.extendedFromExisting),
     startsAtIso: data.startsAtIso!,
     expiresAtIso: data.expiresAtIso!,
@@ -595,3 +725,70 @@ export async function fetchAdminRuntimeMetrics(): Promise<AdminRuntimeMetricsRes
     upiSubmissions: data.upiSubmissions || [],
   };
 }
+
+export async function createRazorpayOrderOnServer(planId: AnyPaidPlanId): Promise<{
+  keyId: string;
+  orderId: string;
+  amountPaise: number;
+  amountInr: number;
+  currency: 'INR';
+  planId: AnyPaidPlanId;
+  planName: string;
+  durationHours: number | null;
+  durationDays: number | null;
+  receipt: string;
+  merchantName: string;
+}> {
+  const token = await getIdToken();
+  const res = await fetch('/api/billing/razorpay/create-order', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ planId }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.ok || !data?.orderId) {
+    throw new Error(data?.error || 'Could not start secure instant checkout.');
+  }
+  return data;
+}
+
+export async function verifyRazorpayPaymentOnServer(params: {
+  planId: AnyPaidPlanId;
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+  existingEntitlementToken?: string;
+}): Promise<{
+  autoActivated: boolean;
+  planId: AnyPaidPlanId;
+  planName: string;
+  amountInr: number;
+  durationHours: number | null;
+  durationDays: number | null;
+  startsAtIso: string;
+  expiresAtIso: string;
+  orderId: string;
+  paymentId: string;
+  receiptNumber: string;
+  entitlementToken: string;
+  message: string;
+}> {
+  const token = await getIdToken();
+  const res = await fetch('/api/billing/razorpay/verify-and-activate', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.ok || !data?.entitlementToken) {
+    throw new Error(data?.error || 'Could not verify payment automatically.');
+  }
+  return data;
+}
+

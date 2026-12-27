@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
 import { getConfigurablePlans, getPlanConfig } from './pricingAndModels.js';
+import {
+  ALL_PAID_PLAN_IDS,
+  computeEntitlementWindow,
+  getSubscriptionSpec,
+} from './subscriptionConfig.js';
 
 export const SUBSCRIPTION_STATES = Object.freeze({
   FREE: 'FREE',
@@ -11,7 +16,7 @@ export const SUBSCRIPTION_STATES = Object.freeze({
 });
 
 export const DAILY_RESET_TIMEZONE = 'UTC';
-const PAID_PLAN_IDS = new Set(['plus_monthly', 'plus_quarterly', 'pro_yearly']);
+const PAID_PLAN_IDS = ALL_PAID_PLAN_IDS;
 const MIN_SECRET_LENGTH = 16;
 
 // Local development fallback ONLY (never used in production or on Vercel).
@@ -209,6 +214,7 @@ export function verifyEntitlementToken(token, expectedUid) {
 }
 
 function buildFeatureFlags(plan) {
+  const spec = getSubscriptionSpec(plan.id);
   return {
     dailyTurnLimit: plan.dailyTurnLimit,
     dailyCoreTurnLimit: plan.dailyCoreTurnLimit,
@@ -217,6 +223,13 @@ function buildFeatureFlags(plan) {
     visualNotesImageAllowed: Boolean(plan.visualNotesImageAllowed),
     priorityRouting: Boolean(plan.priorityRouting),
     maxContextTurns: plan.maxContextTurns,
+    highQualityVideosPerDay: spec.highQualityVideosPerDay,
+    lowQualityVideosPerDay: spec.lowQualityVideosPerDay,
+    isVideoUnlimited: Boolean(spec.isVideoUnlimited),
+    dailyStars: spec.dailyStars || 0,
+    priorityRendering: Boolean(spec.priorityRendering),
+    premiumAiAccess: Boolean(spec.premiumAiAccess),
+    premiumExplainerAccess: Boolean(spec.premiumExplainerAccess),
   };
 }
 
@@ -319,8 +332,15 @@ export function resolveSubscriptionEntitlement({
   }
 
   const plan = getPlanConfig(verified.planId);
+  const spec = getSubscriptionSpec(plan.id);
   const state =
     plan.id === 'trial' ? SUBSCRIPTION_STATES.TRIAL : SUBSCRIPTION_STATES.PRO_ACTIVE;
+  const entitlementWindow = computeEntitlementWindow({
+    planId: plan.id,
+    startsAtIso: verified.startsAtIso,
+    expiresAtIso: verified.expiresAtIso || null,
+    nowMs,
+  });
   return {
     plan,
     planId: plan.id,
@@ -329,10 +349,14 @@ export function resolveSubscriptionEntitlement({
     startsAtIso: verified.startsAtIso,
     expiresAtIso: verified.expiresAtIso || null,
     daysRemaining: computeDaysRemaining(verified.expiresAtIso, nowMs),
+    remainingHours: entitlementWindow.remainingHours,
+    amountPaise: typeof verified.amountPaise === 'number' ? verified.amountPaise : spec.pricePaise,
+    amountInr: typeof verified.amountInr === 'number' ? verified.amountInr : spec.priceInr,
     expiredFromPlan: null,
     verifiedByServer: true,
     secretConfigured: secretStatus.configured,
     needsTokenRefresh: Boolean(verifiedResult.usedPreviousSecret),
+    entitlementWindow,
     features: buildFeatureFlags(plan),
   };
 }
@@ -414,7 +438,7 @@ export function checkAndConsumePlanQuota(params) {
       resetDate: today,
       error:
         plan.id === 'free'
-          ? `You have used all ${plan.dailyTurnLimit} free study turns for today. Start your free 7-day trial or upgrade to Conan Plus (₹49/28 days) to continue.`
+          ? `You have used all ${plan.dailyTurnLimit} free study turns for today. Start your free 7-day trial or upgrade to Daily Pass (₹4) or Monthly Plus (₹119) to continue.`
           : `You have reached today's ${plan.dailyTurnLimit}-turn fair-use limit for ${plan.name}. Your daily limit resets at 00:00 UTC.`,
     };
   }

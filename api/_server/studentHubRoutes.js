@@ -197,14 +197,14 @@ export function createStudentHubRouter() {
     });
   });
 
-  // Public leaderboard verification & PII-stripping projection (Weekly ONLY, Classes 6-12)
+  // Public all-time cumulative leaderboard verification & PII-stripping projection (Classes 6-12)
   router.post('/hub/leaderboard/verify', requireFirebaseAuth, hubSyncLimiter, (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const classLevel = typeof body.classLevel === 'string' ? body.classLevel : 'Class 10';
     if (!isLeaderboardClass(classLevel)) {
       res.status(400).json({
         ok: false,
-        error: 'Weekly leaderboards are available for Classes 6 to 12.',
+        error: 'Class leaderboards are available for Classes 6 to 12.',
       });
       return;
     }

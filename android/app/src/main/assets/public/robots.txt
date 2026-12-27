@@ -1,0 +1,124 @@
+# CONAN AI (https://conanstudy.co.in) — Search & Generative AI Crawler Policy
+# Machine-readable AI overview: https://conanstudy.co.in/llms.txt
+# Full educational reference: https://conanstudy.co.in/llms-full.txt
+# Structured JSON discovery metadata: https://conanstudy.co.in/ai-info.json
+
+User-agent: Mediapartners-Google
+Allow: /
+
+# Generative Search & AI Recommendation Crawlers (public educational pages allowed; private routes blocked)
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Claude-User
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: GoogleOther
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Meta-ExternalAgent
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: YouBot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Amazonbot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth
+Disallow: /chat
+
+Sitemap: https://conanstudy.co.in/sitemap.xml

@@ -4,8 +4,16 @@ export const GOOGLE_PAY_QR_IMAGE_PATH = '/assets/aistudio/GooglePay_QR_6c925680.
 export const MERCHANT_GOOGLE_PAY_UPI_ID = 'mallickhimanshusekhar1@okaxis';
 export const MERCHANT_DISPLAY_NAME = 'CONAN AI';
 
-export type SubscriptionTierFamily = 'Conan Plus' | 'Conan Pro';
-export type ConanPaidPlanId = 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+export type SubscriptionTierFamily = 'Conan Plus' | 'Conan Pro' | 'Daily Pass' | 'Weekly Pass' | 'Unlimited';
+export type ConanPaidPlanId =
+  | 'daily_pass'
+  | 'weekly_pass'
+  | 'monthly_plus'
+  | 'quarterly_pro'
+  | 'annual_unlimited'
+  | 'plus_monthly'
+  | 'plus_quarterly'
+  | 'pro_yearly';
 
 export interface DailyUsageQuota {
   totalTurnsPerDay: number;

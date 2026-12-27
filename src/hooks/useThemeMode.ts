@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { syncNativeStatusBarTheme } from '../lib/capacitorBridge';
 
 export type ConanUiThemeMode = 'dark' | 'light';
 
 const THEME_STORAGE_KEY = 'conan_ui_theme_v1';
+let themeTransitionTimer: number | null = null;
 
 export function readStoredUiTheme(): ConanUiThemeMode {
   if (typeof window === 'undefined') return 'dark';
@@ -15,9 +17,17 @@ export function readStoredUiTheme(): ConanUiThemeMode {
   return 'dark';
 }
 
-export function applyUiThemeToDocument(mode: ConanUiThemeMode): void {
+export function applyUiThemeToDocument(mode: ConanUiThemeMode, animate = false): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  if (animate) {
+    root.classList.add('conan-theme-switching');
+    if (themeTransitionTimer !== null) window.clearTimeout(themeTransitionTimer);
+    themeTransitionTimer = window.setTimeout(() => {
+      root.classList.remove('conan-theme-switching');
+      themeTransitionTimer = null;
+    }, 220);
+  }
   if (mode === 'dark') {
     root.classList.add('dark');
     root.style.colorScheme = 'dark';
@@ -29,17 +39,18 @@ export function applyUiThemeToDocument(mode: ConanUiThemeMode): void {
   if (metaTheme) {
     metaTheme.setAttribute('content', mode === 'dark' ? '#090a0d' : '#f6f7f9');
   }
+  void syncNativeStatusBarTheme(mode === 'dark');
 }
 
 export function useThemeMode() {
   const [themeMode, setThemeModeState] = useState<ConanUiThemeMode>(() => {
     const initial = readStoredUiTheme();
-    applyUiThemeToDocument(initial);
+    applyUiThemeToDocument(initial, false);
     return initial;
   });
 
   useEffect(() => {
-    applyUiThemeToDocument(themeMode);
+    applyUiThemeToDocument(themeMode, false);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, themeMode);
     } catch {
@@ -48,11 +59,16 @@ export function useThemeMode() {
   }, [themeMode]);
 
   const setThemeMode = useCallback((next: ConanUiThemeMode) => {
+    applyUiThemeToDocument(next, true);
     setThemeModeState(next);
   }, []);
 
   const toggleThemeMode = useCallback(() => {
-    setThemeModeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+    setThemeModeState((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      applyUiThemeToDocument(next, true);
+      return next;
+    });
   }, []);
 
   return {

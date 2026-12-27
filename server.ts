@@ -96,6 +96,34 @@ async function startServer() {
     res.send(body);
   });
 
+  app.get('/manifest.webmanifest', (_req: Request, res: Response) => {
+    const distManifest = path.join(distDir, 'manifest.webmanifest');
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    if (fs.existsSync(distManifest)) {
+      res.sendFile(distManifest);
+      return;
+    }
+    res.json({
+      id: '/',
+      name: 'CONAN AI',
+      short_name: 'CONAN',
+      description:
+        'Your AI study assistant and tutor for Indian students (Classes 6–12 & JEE/NEET).',
+      start_url: '/',
+      scope: '/',
+      display: 'standalone',
+      orientation: 'portrait',
+      theme_color: '#05070E',
+      background_color: '#05070E',
+      icons: [
+        { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    });
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

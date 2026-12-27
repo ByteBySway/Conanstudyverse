@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import type {
   AdminAuditLogRecord,
+  AnyPaidPlanId,
   CanonicalSubscriptionState,
   PersistentPaymentSubmission,
   PersistentSubscriptionRecord,
@@ -153,7 +154,7 @@ export async function submitPaymentSubmissionAtomic(params: {
   uid: string;
   email: string;
   displayName: string;
-  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  planId: AnyPaidPlanId;
   planName: string;
   durationDays: number;
   amount: number;
@@ -179,7 +180,7 @@ export async function submitPaymentSubmissionAtomic(params: {
     planId: params.planId,
     planName: params.planName.slice(0, 100),
     durationDays: Math.max(1, Math.min(1000, Math.round(params.durationDays))),
-    amount: Math.max(10, Math.min(50000, Math.round(params.amount))),
+    amount: Math.max(4, Math.min(50000, Math.round(params.amount))),
     utr: cleanUtr,
     paymentMethod: params.paymentMethod,
     status: 'pending',
@@ -776,3 +777,87 @@ export async function rejectPaymentSubmissionAtomic(params: {
     handleFirestoreError(err, OperationType.WRITE, `${PAYMENT_SUBMISSIONS_COLLECTION}/${submission.submissionId}`);
   }
 }
+
+const STAR_LEDGER_COLLECTION = 'conan_star_ledger';
+const STUDENT_HUB_COLLECTION = 'conan_student_hub';
+
+function computeCurrentIstWeekKey(nowMs = Date.now()): string {
+  const ist = new Date(nowMs + (5 * 60 + 30) * 60 * 1000);
+  const day = ist.getUTCDay(); // 0=Sun..6=Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(ist.getTime() + diffToMonday * 24 * 60 * 60 * 1000);
+  const y = monday.getUTCFullYear();
+  const m = String(monday.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(monday.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Atomically records a server-signed +5 daily login star reward into the EXISTING
+ * `conan_star_ledger` wallet (no duplicate star wallet) and increments `conan_student_hub`.
+ * Duplicate claims for the same IST calendar day are blocked by Firestore document ID uniqueness.
+ */
+export async function persistDailyLoginStarsToFirestore(params: {
+  uid: string;
+  ledgerId: string;
+  istDateKey: string;
+  starsDelta: number;
+  rewardSignature: string;
+  claimedAtIso?: string;
+}): Promise<{ alreadyClaimed: boolean; ledgerId: string; lifetimeStars?: number }> {
+  const cleanLedgerId = params.ledgerId.replace(/[^a-zA-Z0-9_\-]/g, '');
+  const ledgerRef = doc(db, STAR_LEDGER_COLLECTION, cleanLedgerId);
+  const hubRef = doc(db, STUDENT_HUB_COLLECTION, params.uid);
+  const createdAtIso = params.claimedAtIso || new Date().toISOString();
+  const attemptId = `login_${params.istDateKey.replace(/-/g, '')}`;
+  const starsDelta = 5;
+  const weekKey = computeCurrentIstWeekKey();
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const existingLedger = await tx.get(ledgerRef);
+      if (existingLedger.exists()) {
+        return { alreadyClaimed: true, ledgerId: cleanLedgerId };
+      }
+
+      const hubSnap = await tx.get(hubRef);
+
+      tx.set(ledgerRef, {
+        id: cleanLedgerId,
+        uid: params.uid,
+        quizId: params.istDateKey,
+        quizTitle: 'Daily Login Reward',
+        attemptId,
+        classLevel: 'Class 10',
+        subject: 'Reward',
+        rewardType: 'daily_login_reward',
+        starsDelta,
+        rewardSignature: params.rewardSignature,
+        createdAtIso,
+        createdAt: serverTimestamp(),
+      });
+
+      let nextLifetime: number | undefined;
+      if (hubSnap.exists()) {
+        const hubData = hubSnap.data() as Record<string, unknown>;
+        const prevLifetime = Math.max(0, Number(hubData.lifetimeStars) || 0);
+        const hubWeekKey = String(hubData.currentWeekKey || '');
+        const prevWeekly =
+          hubWeekKey === weekKey ? Math.max(0, Number(hubData.weeklyStars) || 0) : 0;
+        nextLifetime = prevLifetime + starsDelta;
+        tx.update(hubRef, {
+          lifetimeStars: nextLifetime,
+          weeklyStars: prevWeekly + starsDelta,
+          currentWeekKey: weekKey,
+          updatedAtIso: createdAtIso,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      return { alreadyClaimed: false, ledgerId: cleanLedgerId, lifetimeStars: nextLifetime };
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `${STAR_LEDGER_COLLECTION}/${cleanLedgerId}`);
+  }
+}
+

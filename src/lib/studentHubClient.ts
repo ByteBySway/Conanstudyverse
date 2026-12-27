@@ -183,7 +183,7 @@ export function getClientIstWeekInfo(nowMs = Date.now()): IstWeekInfo {
     weekKey: `${yyyy}-${mm}-${dd}`,
     weekLabel: `Week of ${dd} ${monthNames[mondayDate.getUTCMonth()]} ${yyyy}`,
     timezone: 'Asia/Kolkata',
-    resetScheduleLabel: 'Every Monday at 00:00 IST',
+    resetScheduleLabel: 'Never resets to 0 (All-Time Cumulative)',
     weekStartUtcIso: new Date(weekStartUtcMs).toISOString(),
     nextResetUtcIso: new Date(nextResetUtcMs).toISOString(),
     msUntilReset: Math.max(0, nextResetUtcMs - nowMs),
@@ -850,11 +850,11 @@ export async function upsertWeeklyLeaderboardEntry(params: {
 
 export async function fetchRawWeeklyLeaderboardEntries(
   classLevel: LeaderboardClassLevel,
-  weekKey: string,
+  _weekKey: string,
 ): Promise<ConanWeeklyLeaderboardEntry[]> {
   try {
-    // Query on single indexed field `classLevel` (matches firestore.rules list guard)
-    // and filter `weekKey` client-side + server-side to prevent missing composite-index errors.
+    // Query on single indexed field `classLevel` (matches firestore.rules list guard).
+    // Returns all cumulative entries (never resets to 0 across weeks); server deduplicates by uid.
     const q = query(
       collection(db, WEEKLY_LEADERBOARD_COLLECTION),
       where('classLevel', '==', classLevel),
@@ -862,7 +862,7 @@ export async function fetchRawWeeklyLeaderboardEntries(
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => d.data() as ConanWeeklyLeaderboardEntry)
-      .filter((entry) => entry && entry.weekKey === weekKey);
+      .filter((entry) => Boolean(entry && entry.uid));
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, WEEKLY_LEADERBOARD_COLLECTION);
   }

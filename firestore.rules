@@ -33,6 +33,14 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isPaidPlanId(p) {
+      return p in ['daily_pass', 'weekly_pass', 'monthly_plus', 'quarterly_pro', 'annual_unlimited', 'plus_monthly', 'plus_quarterly', 'pro_yearly'];
+    }
+
+    function isAnyPlanId(p) {
+      return p in ['free', 'trial'] || isPaidPlanId(p);
+    }
+
     function isAdmin() {
       return isVerifiedUser() && (
         request.auth.token.email == 'mallickhimanshusekhar1@gmail.com' ||
@@ -811,7 +819,7 @@ service cloud.firestore {
           'lastOrderId', 'lastPaymentId', 'updatedAtIso', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
-        && data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && isAnyPlanId(data.planId)
         && data.status in ['active', 'expired', 'cancelled']
         && data.trialUsed is bool
         && data.trialConsentAccepted is bool
@@ -842,7 +850,7 @@ service cloud.firestore {
         ])
         && isValidId(data.id)
         && isValidId(data.userId)
-        && data.planId in ['plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && isPaidPlanId(data.planId)
         && data.amountInr is number && data.amountInr >= 1 && data.amountInr <= 50000
         && data.currency == 'INR'
         && data.gateway in ['google_pay_upi', 'phonepe_upi', 'upi_direct', 'razorpay_upi']
@@ -884,7 +892,7 @@ service cloud.firestore {
         && data.estimatedCostUsd is number && data.estimatedCostUsd >= 0 && data.estimatedCostUsd <= 500
         && data.estimatedCostInr is number && data.estimatedCostInr >= 0 && data.estimatedCostInr <= 50000
         && data.cacheHit is bool
-        && data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && isAnyPlanId(data.planId)
         && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
         && data.createdAt is timestamp;
     }
@@ -2850,7 +2858,7 @@ service cloud.firestore {
         && isValidId(data.attemptId)
         && isValidQuizClassLevel(data.classLevel)
         && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 48
-        && data.rewardType is string && data.rewardType in ['quiz_first_completion', 'quiz_perfect_bonus']
+        && data.rewardType is string && data.rewardType in ['quiz_first_completion', 'quiz_perfect_bonus', 'daily_login_reward']
         && data.starsDelta is number && (data.starsDelta == 15 || data.starsDelta == 5)
         && data.rewardSignature is string && data.rewardSignature.size() >= 16 && data.rewardSignature.size() <= 256
         && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40
@@ -2967,14 +2975,21 @@ service cloud.firestore {
         && incoming().uid == request.auth.uid
         && incoming().createdAt == request.time
         && (
-          (incoming().rewardType == 'quiz_first_completion'
-            && incoming().starsDelta == 15
-            && ledgerId == (request.auth.uid + '__' + incoming().quizId + '__completion'))
-          || (incoming().rewardType == 'quiz_perfect_bonus'
+          (incoming().rewardType == 'daily_login_reward'
             && incoming().starsDelta == 5
-            && ledgerId == (request.auth.uid + '__' + incoming().quizId + '__perfect'))
-        )
-        && existsAfter(/databases/$(database)/documents/conan_quiz_progress/$(request.auth.uid + '__' + incoming().quizId));
+            && ledgerId == (request.auth.uid + '__login__' + incoming().quizId))
+          || (
+            existsAfter(/databases/$(database)/documents/conan_quiz_progress/$(request.auth.uid + '__' + incoming().quizId))
+            && (
+              (incoming().rewardType == 'quiz_first_completion'
+                && incoming().starsDelta == 15
+                && ledgerId == (request.auth.uid + '__' + incoming().quizId + '__completion'))
+              || (incoming().rewardType == 'quiz_perfect_bonus'
+                && incoming().starsDelta == 5
+                && ledgerId == (request.auth.uid + '__' + incoming().quizId + '__perfect'))
+            )
+          )
+        );
 
       allow update: if false;
       allow delete: if isAdmin() && isValidId(ledgerId);
@@ -3085,7 +3100,7 @@ service cloud.firestore {
           'startedAtIso', 'expiresAtIso', 'updatedAtIso'
         ])
         && isValidId(data.uid)
-        && data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && isAnyPlanId(data.planId)
         && data.status in ['FREE', 'TRIAL', 'PRO_ACTIVE', 'PRO_EXPIRED', 'PAYMENT_PENDING']
         && data.startedAt is timestamp
         && data.expiresAt is timestamp
@@ -3114,8 +3129,8 @@ service cloud.firestore {
         ])
         && isValidId(data.submissionId)
         && isValidId(data.uid)
-        && data.planId in ['plus_monthly', 'plus_quarterly', 'pro_yearly']
-        && data.amount is number && data.amount >= 10 && data.amount <= 50000
+        && isPaidPlanId(data.planId)
+        && data.amount is number && data.amount >= 4 && data.amount <= 50000
         && isValidUtrNumber(data.utr)
         && data.paymentMethod in ['google_pay_upi', 'phonepe_upi']
         && data.status in ['pending', 'approved', 'rejected']
@@ -3150,7 +3165,7 @@ service cloud.firestore {
         && data.usedTurns is number && data.usedTurns >= 0 && data.usedTurns <= 1000
         && data.updatedAt is timestamp
         && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 40))
-        && (!('planId' in data) || data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']);
+        && (!('planId' in data) || isAnyPlanId(data.planId));
     }
 
     function isValidTrialRecord(data) {
@@ -3179,7 +3194,7 @@ service cloud.firestore {
         && data.action in ['approve_payment', 'reject_payment', 'manual_extend', 'config_update']
         && data.submissionId is string && data.submissionId.size() <= 128
         && isValidId(data.targetUid)
-        && data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && isAnyPlanId(data.planId)
         && data.utr is string && data.utr.size() <= 64
         && data.reason is string && data.reason.size() <= 300
         && data.createdAt is timestamp
@@ -3323,6 +3338,29 @@ service cloud.firestore {
         && incoming().adminUid == request.auth.uid
         && incoming().createdAt == request.time;
 
+      allow update, delete: if false;
+    }
+
+    // --- CONAN AI EXPLAINER STUDIO (3 LIFETIME FREE CREDITS) ---
+    match /explainer_credits/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && incoming().uid == userId
+        && incoming().usedCount == 0 && incoming().totalLifetimeLimit == 3
+        && incoming().completedJobIds.size() == 0;
+      allow update: if isOwner(userId) && incoming().totalLifetimeLimit == 3
+        && incoming().usedCount <= 3 && incoming().usedCount >= existing().usedCount
+        && (incoming().usedCount == existing().usedCount
+          || (incoming().usedCount == existing().usedCount + 1
+            && incoming().completedJobIds.size() == existing().completedJobIds.size() + 1
+            && getAfter(/databases/$(database)/documents/explainer_jobs/$(incoming().completedJobIds[existing().completedJobIds.size()])).data.status == 'completed'));
+      allow delete: if false;
+    }
+
+    match /explainer_jobs/{jobId} {
+      allow get: if isSignedIn() && (resource == null || existing().uid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() && incoming().jobId == jobId && incoming().uid == request.auth.uid
+        && incoming().status in ['completed', 'failed'] && incoming().durationSec <= 30.5;
       allow update, delete: if false;
     }
   }

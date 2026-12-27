@@ -25,7 +25,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        manifestFilename: 'manifest.json',
+        manifestFilename: 'manifest.webmanifest',
         injectRegister: 'auto',
         devOptions: {
           enabled: false,
@@ -34,27 +34,70 @@ export default defineConfig(() => {
         includeAssets: [
           'favicon.ico',
           'apple-touch-icon.png',
+          'offline.html',
+          'pwa-72x72.png',
+          'pwa-96x96.png',
+          'pwa-128x128.png',
+          'pwa-144x144.png',
+          'pwa-152x152.png',
           'pwa-192x192.png',
+          'pwa-384x384.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
         ],
         manifest: {
           id: '/',
-          name: 'CONAN AI — Free AI Study Assistant & Tutor',
-          short_name: 'CONAN AI',
+          name: 'CONAN AI',
+          short_name: 'CONAN',
           description:
-            'Free AI study assistant and tutor for Indian students (Classes 6–12 & JEE/NEET) with chat, PDF solving, and NCERT quizzes.',
+            'Your AI study assistant and tutor for Indian students (Classes 6–12 & JEE/NEET) with chat, PDF solving, explanation videos, and NCERT quizzes.',
           start_url: '/',
           scope: '/',
           display: 'standalone',
-          orientation: 'portrait-primary',
+          orientation: 'portrait',
           theme_color: '#05070E',
           background_color: '#05070E',
           categories: ['education', 'productivity'],
           icons: [
             {
+              src: '/pwa-72x72.png',
+              sizes: '72x72',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-96x96.png',
+              sizes: '96x96',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-128x128.png',
+              sizes: '128x128',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-144x144.png',
+              sizes: '144x144',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-152x152.png',
+              sizes: '152x152',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
               src: '/pwa-192x192.png',
               sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-384x384.png',
+              sizes: '384x384',
               type: 'image/png',
               purpose: 'any',
             },
@@ -84,14 +127,55 @@ export default defineConfig(() => {
               url: '/learn',
               icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
             },
+            {
+              name: 'CONAN Motion',
+              short_name: 'Motion',
+              url: '/motion',
+              icons: [{src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png'}],
+            },
           ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,webp,ico}'],
+          globIgnores: ['**/GooglePay_QR*.png'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/sitemap\.xml$/,
+            /^\/robots\.txt$/,
+            /^\/ads\.txt$/,
+            /^\/llms(-full)?\.txt$/,
+            /^\/ai-info\.json$/,
+            /^\/\.well-known\//,
+            /^\/google[a-z0-9]+\.html$/i,
+            /^\/manifest\.(webmanifest|json)$/,
+            /^\/offline\.html$/,
+          ],
           runtimeCaching: [
+            // Never cache backend APIs, billing, auth tokens, Firestore, Razorpay, or private videos
+            {
+              urlPattern: /\/api\//i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern:
+                /^https:\/\/(?:identitytoolkit|securetoken|firestore|firebaseinstallations)\.googleapis\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern:
+                /^https:\/\/(?:[a-z0-9-]+\.)?(?:firebaseapp\.com|accounts\.google\.com|razorpay\.com)\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /\.(?:mp4|webm|mov|m3u8)(?:\?|$)/i,
+              handler: 'NetworkOnly',
+            },
+            // Safe public typography caching
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'StaleWhileRevalidate',

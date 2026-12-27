@@ -1,10 +1,14 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { OfflineIndicator } from './components/OfflineIndicator.tsx';
+import { PWAInstallPrompt } from './components/PWAInstallPrompt.tsx';
 import { initAnalytics } from './lib/analytics.ts';
+import { initCapacitorBridge } from './lib/capacitorBridge.ts';
 import './index.css';
 
 initAnalytics();
+void initCapacitorBridge();
 
 const rootElement = document.getElementById('root');
 
@@ -68,6 +72,8 @@ if (rootElement) {
     createRoot(rootElement).render(
       <ErrorBoundary>
         <App />
+        <OfflineIndicator />
+        <PWAInstallPrompt />
       </ErrorBoundary>,
     );
   } catch (err) {

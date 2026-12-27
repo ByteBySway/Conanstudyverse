@@ -87,16 +87,14 @@ export function ConanSiteFooter({
               ))}
               <li>
                 <a
-                  href="/learn"
+                  href="/download"
                   onClick={(e) => {
                     e.preventDefault();
-                    window.history.pushState(null, '', '/learn');
-                    window.dispatchEvent(new PopStateEvent('popstate'));
-                    window.scrollTo({ top: 0, behavior: 'auto' });
+                    onNavigatePage('download');
                   }}
-                  className={linkClass}
+                  className="text-sm font-medium text-emerald-300 transition-colors hover:text-white"
                 >
-                  Tutor Display Mode (PDF)
+                  Download for Android
                 </a>
               </li>
               <li>

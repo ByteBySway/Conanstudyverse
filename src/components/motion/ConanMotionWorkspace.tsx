@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Clapperboard,
   Download,
+  Film,
   Loader2,
   Pause,
   Pencil,
@@ -63,6 +64,7 @@ import type {
 } from '../../types/conanMotion';
 import { ConanLogoMark } from '../ConanLogoMark';
 import { ConanModeSelector } from '../ConanModeSelector';
+import { ExplainerStudioPanel } from './ExplainerStudioPanel';
 import { HiggsfieldRenderPanel } from './HiggsfieldRenderPanel';
 
 const STARTER_EXAMPLES: Array<{
@@ -123,6 +125,7 @@ export function ConanMotionWorkspace({
   onOpenChat,
   onOpenLearn,
 }: ConanMotionWorkspaceProps) {
+  const [studioMode, setStudioMode] = useState<'explainer' | 'character'>('explainer');
   const [prompt, setPrompt] = useState('');
   const [categoryHint, setCategoryHint] = useState<MotionCategoryPreference>('auto');
   const [stylePreset, setStylePreset] = useState<MotionStylePreset>('auto');
@@ -687,7 +690,7 @@ export function ConanMotionWorkspace({
             }}
             compact={false}
           />
-          {quota && (
+          {studioMode === 'character' && quota && (
             <span className="hidden rounded-md border border-white/12 bg-white/[0.04] px-2 py-1 font-mono text-[11px] text-slate-300 md:inline whitespace-nowrap">
               {quota.dailyRemaining}/{quota.dailyLimit} left
             </span>
@@ -696,6 +699,50 @@ export function ConanMotionWorkspace({
       </header>
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-3 py-5 sm:px-5 lg:px-6">
+        {/* Studio Mode Switcher */}
+        <div
+          role="tablist"
+          aria-label="Motion studio mode"
+          className="inline-flex w-fit items-center gap-1 rounded-xl border border-white/10 bg-[#0b0e16] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioMode === 'explainer'}
+            onClick={() => {
+              stopSpeech();
+              setIsPlaying(false);
+              setStudioMode('explainer');
+            }}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+              studioMode === 'explainer'
+                ? 'bg-gradient-to-r from-indigo-500/90 to-cyan-500/90 text-white shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Film className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Explainer Studio (MP4)</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioMode === 'character'}
+            onClick={() => setStudioMode('character')}
+            className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+              studioMode === 'character'
+                ? 'bg-indigo-500 text-white shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Character Motion (WebM)</span>
+          </button>
+        </div>
+
+        {studioMode === 'explainer' ? (
+          <ExplainerStudioPanel userId={userId} isGuest={isGuest} />
+        ) : (
+        <>
         {/* Notifications */}
         {errorMsg && (
           <div
@@ -1420,6 +1467,8 @@ export function ConanMotionWorkspace({
               </aside>
             </div>
           </div>
+        )}
+        </>
         )}
       </main>
     </div>

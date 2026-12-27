@@ -81,21 +81,31 @@
       {
         "name": "Free Starter",
         "priceInr": 0,
-        "note": "8 daily turns, 5 free starter quizzes, photo uploads & voice"
+        "note": "3 lifetime videos, 5 free starter quizzes, photo uploads & voice"
       },
       {
-        "name": "Conan Plus (28 Days)",
-        "priceInr": 49,
-        "validityDays": 28
+        "name": "Daily Pass",
+        "priceInr": 4,
+        "validityHours": 24
       },
       {
-        "name": "Conan Plus (3 Months)",
-        "priceInr": 149,
+        "name": "Weekly Pass",
+        "priceInr": 29,
+        "validityDays": 7
+      },
+      {
+        "name": "Monthly Plus",
+        "priceInr": 119,
+        "validityDays": 30
+      },
+      {
+        "name": "Quarterly Pro",
+        "priceInr": 400,
         "validityDays": 90
       },
       {
-        "name": "Conan Pro Annual",
-        "priceInr": 599,
+        "name": "Annual Unlimited",
+        "priceInr": 1449,
         "validityDays": 365
       }
     ]

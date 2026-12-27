@@ -80,7 +80,12 @@ export function VisualNotesModal({
 }: VisualNotesModalProps) {
   const hasPremiumAccess =
     !isGuest &&
-    (effectivePlanId === 'plus_monthly' ||
+    (effectivePlanId === 'daily_pass' ||
+      effectivePlanId === 'weekly_pass' ||
+      effectivePlanId === 'monthly_plus' ||
+      effectivePlanId === 'quarterly_pro' ||
+      effectivePlanId === 'annual_unlimited' ||
+      effectivePlanId === 'plus_monthly' ||
       effectivePlanId === 'plus_quarterly' ||
       effectivePlanId === 'pro_yearly' ||
       isAdminUser);
@@ -286,7 +291,7 @@ export function VisualNotesModal({
                     <p className="mt-1 text-xs leading-relaxed text-amber-100/85">
                       Generate custom HD Handwritten Notebook, Midnight Poster, Exam Cheat-Sheet,
                       and Mind-Map PNG images from any topic or textbook photo. Preview the styles
-                      on the right, and unlock instantly with Conan Plus (₹49 / 28 Days).
+                      on the right, and unlock instantly with a Study Pass (starting at ₹4).
                     </p>
                     <button
                       type="button"
@@ -297,7 +302,7 @@ export function VisualNotesModal({
                       className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-amber-300 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-200"
                     >
                       <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Unlock with Conan Plus (₹49 / 28 Days)</span>
+                      <span>Unlock with a Study Pass (from ₹4)</span>
                     </button>
                   </div>
                 </div>
