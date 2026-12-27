@@ -8,11 +8,13 @@ on:
       - 'android/**'
       - 'capacitor.config.ts'
       - 'package.json'
+      - 'bun.lock'
       - '.github/workflows/android-build.yml'
 
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: read
 
@@ -24,7 +26,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
+          # NOTE: This repo uses Bun (bun.lock), NOT npm (package-lock.json).
+          # Do not set cache: 'npm' here unless package-lock.json is committed.
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.5'
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -35,25 +51,92 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web app and sync Capacitor Android
+      - name: Install JavaScript dependencies (frozen lockfile)
         run: |
-          npm run build
+          if [ -f bun.lock ] || [ -f bun.lockb ]; then
+            bun install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo "::error::No supported lockfile (bun.lock or package-lock.json) found."
+            exit 1
+          fi
+
+      - name: Verify app version metadata & run TypeScript check
+        id: version
+        run: |
+          VERSION_NAME=$(grep -m1 -oE 'versionName\s+"[^"]+"' android/app/build.gradle | sed -E 's/versionName\s+"([^"]+)"/\1/')
+          VERSION_CODE=$(grep -m1 -oE 'versionCode\s+[0-9]+' android/app/build.gradle | awk '{print $2}')
+          APP_ID=$(grep -m1 -oE 'applicationId\s+"[^"]+"' android/app/build.gradle | sed -E 's/applicationId\s+"([^"]+)"/\1/')
+
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ] || [ "$APP_ID" != "in.co.conanstudy.app" ]; then
+            echo "::error::Invalid Android version or applicationId in android/app/build.gradle"
+            exit 1
+          fi
+
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+          echo "Detected: $APP_ID v$VERSION_NAME (versionCode $VERSION_CODE)"
+
+          bun run lint
+
+      - name: Build production web app and sync Capacitor Android
+        run: |
+          bun run build
           npx cap sync android
 
-      - name: Decode signing keystore (when configured in GitHub Secrets)
-        id: keystore
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Validate & decode signing keystore (when all 4 GitHub Secrets are set)
+        id: signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/conan-release.jks"
+          MISSING=""
+          [ -z "$KEYSTORE_B64" ] && MISSING="$MISSING ANDROID_KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASS" ] && MISSING="$MISSING ANDROID_KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && MISSING="$MISSING ANDROID_KEY_ALIAS"
+          [ -z "$KEY_PASS" ] && MISSING="$MISSING ANDROID_KEY_PASSWORD"
+
+          if [ -z "$MISSING" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/conan-release.jks"
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"
+            chmod 600 "$KEYSTORE_FILE"
+
+            if [ ! -s "$KEYSTORE_FILE" ]; then
+              echo "::error::Decoded ANDROID_KEYSTORE_BASE64 file is empty."
+              rm -f "$KEYSTORE_FILE"
+              exit 1
+            fi
+
+            # Verify keystore password and alias match before compiling release artifacts
+            if ! keytool -list \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass:env KEYSTORE_PASS \
+              -alias "$KEY_ALIAS" > /dev/null 2>&1; then
+              echo "::error::Keystore verification failed. Check ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, and ANDROID_KEY_ALIAS."
+              rm -f "$KEYSTORE_FILE"
+              exit 1
+            fi
+
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/conan-release.jks" >> "$GITHUB_ENV"
+            echo "Release signing keystore validated."
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets missing ($MISSING). Skipping production-signed APK & AAB build. Only Debug APK will be generated."
+            {
+              echo "### Signing Status: Unsigned (Release Skipped)"
+              echo "Missing GitHub Secrets:$MISSING"
+              echo "Debug APK was built for testing. Signed Release APK and Play Store AAB were **not** generated to avoid publishing unsigned binaries."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Build Debug APK
@@ -62,7 +145,27 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Build Release APK & Play Store AAB
+      - name: Stage Debug APK & SHA-256 checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/artifacts"
+          VER="${{ steps.version.outputs.name }}"
+          DEBUG_SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+          DEBUG_DEST="$RUNNER_TEMP/artifacts/CONAN-AI-v${VER}-debug.apk"
+          cp "$DEBUG_SRC" "$DEBUG_DEST"
+          (cd "$RUNNER_TEMP/artifacts" && sha256sum "CONAN-AI-v${VER}-debug.apk" > "CONAN-AI-v${VER}-debug.apk.sha256")
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CONAN-AI-v${{ steps.version.outputs.name }}-debug-apk
+          path: |
+            ${{ runner.temp }}/artifacts/CONAN-AI-v${{ steps.version.outputs.name }}-debug.apk
+            ${{ runner.temp }}/artifacts/CONAN-AI-v${{ steps.version.outputs.name }}-debug.apk.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Build Signed Release APK & Play Store AAB
+        if: steps.signing.outputs.signed == 'true'
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -71,27 +174,112 @@ jobs:
         run: |
           ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Upload Debug APK
+      - name: Verify APK signature, stage signed artifacts & generate release metadata
+        if: steps.signing.outputs.signed == 'true'
+        env:
+          VER: ${{ steps.version.outputs.name }}
+          VCODE: ${{ steps.version.outputs.code }}
+          APP_ID: ${{ steps.version.outputs.app_id }}
+        run: |
+          set -euo pipefail
+          RELEASE_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          AAB_SRC="android/app/build/outputs/bundle/release/app-release.aab"
+
+          if [ ! -f "$RELEASE_SRC" ]; then
+            echo "::error::Signed release APK not found at $RELEASE_SRC (unsigned output is rejected)."
+            exit 1
+          fi
+          if [ ! -f "$AAB_SRC" ]; then
+            echo "::error::Release AAB not found at $AAB_SRC."
+            exit 1
+          fi
+
+          # Locate apksigner inside Android SDK build-tools
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in ANDROID_HOME/build-tools."
+            exit 1
+          fi
+
+          # Verify APK signature cryptographically and extract signer SHA-256 fingerprint
+          CERT_OUTPUT=$("$APKSIGNER" verify --verbose --print-certs "$RELEASE_SRC")
+          echo "$CERT_OUTPUT" | grep -E 'Verified using|Number of signers|Signer #1 certificate SHA-256 digest'
+          SIGNING_CERT_SHA256=$(echo "$CERT_OUTPUT" | awk '/Signer #1 certificate SHA-256 digest:/ {print tolower($NF); exit}')
+
+          if [ -z "$SIGNING_CERT_SHA256" ]; then
+            echo "::error::Could not extract signing certificate SHA-256 fingerprint."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/release-out"
+          APK_NAME="CONAN-AI-v${VER}-release.apk"
+          AAB_NAME="CONAN-AI-v${VER}.aab"
+          cp "$RELEASE_SRC" "$RUNNER_TEMP/release-out/$APK_NAME"
+          cp "$AAB_SRC" "$RUNNER_TEMP/release-out/$AAB_NAME"
+
+          APK_SIZE=$(stat -c%s "$RUNNER_TEMP/release-out/$APK_NAME")
+          AAB_SIZE=$(stat -c%s "$RUNNER_TEMP/release-out/$AAB_NAME")
+          APK_SHA256=$(sha256sum "$RUNNER_TEMP/release-out/$APK_NAME" | awk '{print $1}')
+          AAB_SHA256=$(sha256sum "$RUNNER_TEMP/release-out/$AAB_NAME" | awk '{print $1}')
+
+          (cd "$RUNNER_TEMP/release-out" && sha256sum "$APK_NAME" > "${APK_NAME}.sha256")
+          (cd "$RUNNER_TEMP/release-out" && sha256sum "$AAB_NAME" > "${AAB_NAME}.sha256")
+
+          cat > "$RUNNER_TEMP/release-out/release-metadata.json" <<EOF
+          {
+            "packageName": "${APP_ID}",
+            "versionName": "${VER}",
+            "versionCode": ${VCODE},
+            "apkFileName": "CONAN-AI-v${VER}.apk",
+            "releaseArtifactName": "${APK_NAME}",
+            "aabFileName": "${AAB_NAME}",
+            "fileSizeBytes": ${APK_SIZE},
+            "aabSizeBytes": ${AAB_SIZE},
+            "sha256": "${APK_SHA256}",
+            "aabSha256": "${AAB_SHA256}",
+            "signingCertSha256": "${SIGNING_CERT_SHA256}",
+            "signed": true,
+            "buildDate": "$(date -u +%Y-%m-%d)"
+          }
+          EOF
+
+          {
+            echo "### Signed Release Build Verified"
+            echo "- **Package ID**: \`${APP_ID}\`"
+            echo "- **Version**: \`v${VER}\` (\`versionCode ${VCODE}\`)"
+            echo "- **Release APK**: \`${APK_NAME}\` (${APK_SIZE} bytes)"
+            echo "- **APK SHA-256**: \`${APK_SHA256}\`"
+            echo "- **Signing Cert SHA-256**: \`${SIGNING_CERT_SHA256}\`"
+            echo "- **Play Store AAB**: \`${AAB_NAME}\` (${AAB_SIZE} bytes)"
+            echo "- **AAB SHA-256**: \`${AAB_SHA256}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Signed Release APK artifact
+        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: conan-ai-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: CONAN-AI-v${{ steps.version.outputs.name }}-release-apk
+          path: |
+            ${{ runner.temp }}/release-out/CONAN-AI-v${{ steps.version.outputs.name }}-release.apk
+            ${{ runner.temp }}/release-out/CONAN-AI-v${{ steps.version.outputs.name }}-release.apk.sha256
+            ${{ runner.temp }}/release-out/release-metadata.json
           retention-days: 30
+          if-no-files-found: error
 
-      - name: Upload Release APK
+      - name: Upload Play Store AAB artifact
+        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: conan-ai-release-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          name: CONAN-AI-v${{ steps.version.outputs.name }}-playstore-aab
+          path: |
+            ${{ runner.temp }}/release-out/CONAN-AI-v${{ steps.version.outputs.name }}.aab
+            ${{ runner.temp }}/release-out/CONAN-AI-v${{ steps.version.outputs.name }}.aab.sha256
           retention-days: 30
+          if-no-files-found: error
 
-      - name: Upload Play Store AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: conan-ai-playstore-aab
-          path: android/app/build/outputs/bundle/release/*.aab
-          retention-days: 30
-
-      - name: Remove temporary keystore from runner
+      - name: Securely delete temporary keystore from runner
         if: always()
-        run: rm -f "$RUNNER_TEMP/conan-release.jks"
+        run: |
+          if [ -f "$RUNNER_TEMP/conan-release.jks" ]; then
+            shred -u "$RUNNER_TEMP/conan-release.jks" 2>/dev/null || rm -f "$RUNNER_TEMP/conan-release.jks"
+          fi

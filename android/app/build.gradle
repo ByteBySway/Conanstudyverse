@@ -19,11 +19,17 @@ android {
     signingConfigs {
         release {
             def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
-            if (keystorePath) {
-                storeFile file(keystorePath)
-                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            def keystorePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            def keyAliasVal = System.getenv("ANDROID_KEY_ALIAS")
+            def keyPassVal = System.getenv("ANDROID_KEY_PASSWORD")
+            if (keystorePath && keystorePass && keyAliasVal && keyPassVal) {
+                def ksFile = file(keystorePath)
+                if (ksFile.exists()) {
+                    storeFile ksFile
+                    storePassword keystorePass
+                    keyAlias keyAliasVal
+                    keyPassword keyPassVal
+                }
             }
         }
     }
@@ -32,7 +38,14 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+            def hasCompleteSigning = (
+                System.getenv("ANDROID_KEYSTORE_PATH") &&
+                file(System.getenv("ANDROID_KEYSTORE_PATH")).exists() &&
+                System.getenv("ANDROID_KEYSTORE_PASSWORD") &&
+                System.getenv("ANDROID_KEY_ALIAS") &&
+                System.getenv("ANDROID_KEY_PASSWORD")
+            )
+            if (hasCompleteSigning) {
                 signingConfig signingConfigs.release
             }
         }

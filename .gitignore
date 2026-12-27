@@ -8,4 +8,9 @@ coverage/
 !.env.example
 server/data/
 server/private_notes/
-
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+releases/apk/
