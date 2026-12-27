@@ -109,7 +109,7 @@
   <body>
     <main class="card" role="main">
       <div class="logo">
-        <img src="/pwa-192x192.png" alt="CONAN AI" width="64" height="64" />
+        <img src="pwa-192x192.png" alt="CONAN AI" width="64" height="64" />
       </div>
       <div class="badge">Offline Mode</div>
       <h1>You are currently offline</h1>
@@ -126,9 +126,12 @@
       (function () {
         var btn = document.getElementById('retry-btn');
         var hint = document.getElementById('status-hint');
+        function getTargetUrl() {
+          return window.location.protocol === 'file:' ? 'https://conanstudy.co.in/' : '/';
+        }
         function tryReload() {
           if (navigator.onLine) {
-            window.location.href = '/';
+            window.location.href = getTargetUrl();
           } else {
             hint.textContent = 'Still offline. Waiting for internet connection...';
           }
@@ -137,7 +140,7 @@
         window.addEventListener('online', function () {
           hint.textContent = 'Connection restored. Reopening CONAN AI...';
           window.setTimeout(function () {
-            window.location.href = '/';
+            window.location.href = getTargetUrl();
           }, 400);
         });
       })();
