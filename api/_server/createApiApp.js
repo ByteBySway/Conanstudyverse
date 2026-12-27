@@ -5,6 +5,7 @@ import { createConanLearnRouter } from './conanLearnRoutes.js';
 import { createConanMotionRouter } from './conanMotionRoutes.js';
 import { createExplainerStudioRouter } from './explainer/explainerRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
+import { createReleaseRouter } from './releaseRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
 
 function isAllowedOrigin(origin, reqHost) {
@@ -123,6 +124,7 @@ export function attachApiMiddleware(app) {
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
   app.use('/api', createQuizRouter());
+  app.use('/api', createReleaseRouter());
 
   app.use('/api', (_req, res) => {
     res.status(404).json({

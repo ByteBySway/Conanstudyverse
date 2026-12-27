@@ -31,7 +31,7 @@ export function ConanLogoMark({
           height={192}
           loading="eager"
           decoding="async"
-          className="h-full w-full scale-[1.22] object-cover object-[52%_49%]"
+          className="h-full w-full object-cover object-center"
         />
       </picture>
     </span>

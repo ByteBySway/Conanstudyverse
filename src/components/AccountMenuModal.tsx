@@ -2,15 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { signOut, type User } from 'firebase/auth';
 import {
   AlertTriangle,
+  CheckCircle2,
   CreditCard,
+  Download,
   Loader2,
   LogOut,
   Moon,
+  RefreshCw,
+  ShieldCheck,
   Sun,
   Trash2,
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { useAppUpdate } from '../hooks/useAppUpdate';
+import { downloadAndVerifyApk, formatApkBytes } from '../lib/appRelease';
+import { triggerHaptic } from '../lib/capacitorBridge';
 import {
   deleteAllUserConversations,
   deleteUserAccountAndData,
@@ -95,6 +102,18 @@ export function AccountMenuModal({
   const [errorText, setErrorText] = useState('');
   const saveTimerRef = useRef<number | null>(null);
 
+  const {
+    installed: appInfo,
+    latestRelease,
+    checking: checkingUpdate,
+    updateAvailable,
+    checkForUpdates,
+  } = useAppUpdate({ autoCheck: false });
+  const [updateBusy, setUpdateBusy] = useState(false);
+  const [updatePct, setUpdatePct] = useState(0);
+  const [updateMsg, setUpdateMsg] = useState('');
+  const [updateErr, setUpdateErr] = useState('');
+
   useEffect(() => {
     if (!open) return;
     setSelectedClass(profile.selectedClass);
@@ -105,12 +124,16 @@ export function AccountMenuModal({
     setConfirmDeleteAccount(false);
     setErrorText('');
     setSaveSuccess(false);
+    setUpdateErr('');
+    setUpdateMsg('');
+    void checkForUpdates(false);
   }, [
     open,
     profile.selectedClass,
     profile.board,
     profile.themePreference,
     profile.preferredModel,
+    checkForUpdates,
   ]);
 
   useEffect(() => {
@@ -201,6 +224,36 @@ export function AccountMenuModal({
       }
     } finally {
       setIsProcessingDanger(false);
+    }
+  };
+
+  const handleDownloadUpdate = async () => {
+    if (!latestRelease || !latestRelease.apkAvailable) return;
+    triggerHaptic('light');
+    setUpdateErr('');
+    setUpdateBusy(true);
+    setUpdatePct(2);
+    setUpdateMsg('Starting verified download...');
+    try {
+      const res = await downloadAndVerifyApk({
+        release: latestRelease,
+        useNativeInstaller: appInfo.isNativeAndroid,
+        onProgress: (evt) => {
+          setUpdatePct(evt.percent);
+          setUpdateMsg(evt.message);
+        },
+      });
+      triggerHaptic('success');
+      setUpdatePct(100);
+      setUpdateMsg(
+        res.viaNativeInstaller
+          ? 'Verified! Confirm update in Android installer.'
+          : `${res.fileName} saved & verified in Downloads.`,
+      );
+    } catch (err) {
+      setUpdateErr(err instanceof Error ? err.message : 'Update failed. Please retry.');
+    } finally {
+      setUpdateBusy(false);
     }
   };
 
@@ -427,6 +480,95 @@ export function AccountMenuModal({
               {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
               <span>{saveSuccess ? 'Saved' : 'Save Preferences'}</span>
             </button>
+          </div>
+
+          {/* App Updates Section */}
+          <div className="border-t border-slate-200 pt-5 dark:border-white/10">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                  App Updates
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                  Installed: <span className="font-mono font-medium">v{appInfo.versionName}</span> (code {appInfo.versionCode})
+                  {latestRelease && (
+                    <>
+                      {' · '}Latest: <span className="font-mono font-medium">v{latestRelease.versionName}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={checkingUpdate || updateBusy}
+                onClick={() => {
+                  triggerHaptic('light');
+                  void checkForUpdates(true);
+                }}
+                className="conan-press inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900 disabled:opacity-50 dark:border-white/12 dark:bg-[#12151c] dark:text-slate-200 dark:hover:border-white/25"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{checkingUpdate ? 'Checking…' : 'Check'}</span>
+              </button>
+            </div>
+
+            {updateAvailable && latestRelease && (
+              <div className="mt-3 rounded-2xl border border-indigo-400/35 bg-indigo-50/70 p-3.5 text-xs dark:border-indigo-400/35 dark:bg-indigo-500/10">
+                <p className="font-semibold text-indigo-950 dark:text-indigo-100">
+                  {latestRelease.mandatory ? 'Required update' : 'New version'} v{latestRelease.versionName} available
+                  {latestRelease.fileSizeBytes > 0 ? ` (${formatApkBytes(latestRelease.fileSizeBytes)})` : ''}
+                </p>
+                <ul className="mt-1.5 space-y-1 text-[11px] text-indigo-900/90 dark:text-indigo-200/90">
+                  {latestRelease.releaseNotes.slice(0, 3).map((note, idx) => (
+                    <li key={idx}>• {note}</li>
+                  ))}
+                </ul>
+                {updateBusy && (
+                  <div className="mt-2.5 space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span>{updateMsg}</span>
+                      <span className="font-mono font-semibold">{updatePct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-indigo-200/60 dark:bg-white/10">
+                      <div className="h-full rounded-full bg-indigo-500 transition-[width] duration-200" style={{ width: `${updatePct}%` }} />
+                    </div>
+                  </div>
+                )}
+                {!updateBusy && updateMsg && (
+                  <p className="mt-2 flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{updateMsg}</span>
+                  </p>
+                )}
+                {updateErr && (
+                  <p className="mt-2 text-[11px] text-rose-700 dark:text-rose-200">{updateErr}</p>
+                )}
+                <button
+                  type="button"
+                  disabled={updateBusy}
+                  onClick={() => void handleDownloadUpdate()}
+                  className="conan-press mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60 dark:bg-white dark:text-[#05070E] dark:hover:bg-indigo-100"
+                >
+                  {updateBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{updateErr ? 'Retry Update' : 'Download Update'}</span>
+                </button>
+              </div>
+            )}
+
+            {!updateAvailable && latestRelease && (
+              <p className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+                <span>
+                  {latestRelease.apkAvailable
+                    ? "You're on the latest verified version."
+                    : 'No newer signed APK is published right now.'}
+                </span>
+              </p>
+            )}
           </div>
 
           {/* Data & Account Deletion */}

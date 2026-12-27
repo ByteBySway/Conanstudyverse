@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ConanUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
         if (this.bridge == null || this.bridge.getWebView() == null) {

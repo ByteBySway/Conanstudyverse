@@ -20,6 +20,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
+import {
+  ANDROID_PACKAGE_ID,
+  DEFAULT_APP_VERSION_CODE,
+  DEFAULT_APP_VERSION_NAME,
+  downloadAndVerifyApk,
+  fetchLatestAndroidRelease,
+  formatApkBytes,
+  type AndroidReleaseMetadata,
+} from '../../lib/appRelease';
+import { triggerHaptic } from '../../lib/capacitorBridge';
 import type { PublicPageView } from '../../lib/seo';
 import { ConanNavbar } from '../ConanNavbar';
 import { ConanSiteFooter } from '../ConanVisionFooter';
@@ -40,32 +50,12 @@ interface SetupStep {
   threshold: number;
 }
 
-const SETUP_STEPS: SetupStep[] = [
-  { id: 'compat', label: 'Checking device & browser compatibility', threshold: 20 },
-  { id: 'package', label: 'Preparing CONAN AI app package & icons', threshold: 55 },
-  { id: 'verify', label: 'Verifying HTTPS security & offline shell', threshold: 85 },
-  { id: 'ready', label: 'Ready to install on your device', threshold: 100 },
+const VERIFY_STEPS: SetupStep[] = [
+  { id: 'connect', label: 'Connecting to verified HTTPS release', threshold: 10 },
+  { id: 'download', label: 'Streaming signed APK binary', threshold: 90 },
+  { id: 'checksum', label: 'Checking ZIP header, size & SHA-256', threshold: 96 },
+  { id: 'saved', label: 'Saved to Downloads / My Files', threshold: 100 },
 ];
-
-const APP_VERSION = '1.1.0';
-const ANDROID_PACKAGE_ID = 'in.co.conanstudy.app';
-
-function getConfiguredApkUrl(): string {
-  const raw =
-    typeof import.meta !== 'undefined' && import.meta.env
-      ? (import.meta.env.VITE_ANDROID_APK_URL as string | undefined)
-      : undefined;
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return '';
-  if (/^https:\/\//i.test(trimmed)) return trimmed;
-  return '';
-}
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
 
 function detectInitialTab(): DeviceTab {
   if (typeof navigator === 'undefined') return 'android';
@@ -91,8 +81,9 @@ export function DownloadPage({
     promptInstall,
   } = usePWAInstall();
 
-  const apkUrl = useMemo(() => getConfiguredApkUrl(), []);
-  const hasRealApk = Boolean(apkUrl);
+  const [release, setRelease] = useState<AndroidReleaseMetadata | null>(null);
+  const [loadingRelease, setLoadingRelease] = useState(true);
+  const [verifiedSha, setVerifiedSha] = useState('');
 
   const [activeTab, setActiveTab] = useState<DeviceTab>(() => detectInitialTab());
   const [phase, setPhase] = useState<DownloadPhase>('idle');
@@ -103,8 +94,26 @@ export function DownloadPage({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const abortRef = useRef<AbortController | null>(null);
-  const timerRef = useRef<number | null>(null);
   const progressSectionRef = useRef<HTMLDivElement>(null);
+
+  const hasRealApk = Boolean(release?.apkAvailable);
+  const displayVersion = release?.versionName || DEFAULT_APP_VERSION_NAME;
+  const displayVersionCode = release?.versionCode || DEFAULT_APP_VERSION_CODE;
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const meta = await fetchLatestAndroidRelease();
+        if (active) setRelease(meta);
+      } finally {
+        if (active) setLoadingRelease(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (isIOS) setActiveTab('ios');
@@ -112,10 +121,6 @@ export function DownloadPage({
   }, [isAndroid, isIOS]);
 
   const cleanupTimers = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -138,10 +143,22 @@ export function DownloadPage({
   };
 
   const handleRealApkDownload = useCallback(async () => {
+    if (!release || !release.apkAvailable) {
+      setPhase('error');
+      setErrorMessage(
+        'No signed CONAN AI APK binary is currently published on this server. Use the instant Install App option below or upload your signed release.',
+      );
+      setStatusText('APK binary not published yet.');
+      scrollToProgress();
+      return;
+    }
+
+    triggerHaptic('light');
     cleanupTimers();
     setErrorMessage('');
+    setVerifiedSha('');
     setPhase('downloading');
-    setProgress(4);
+    setProgress(2);
     setBytesText('');
     setStatusText('Connecting to secure download server...');
     scrollToProgress();
@@ -150,122 +167,50 @@ export function DownloadPage({
     abortRef.current = controller;
 
     try {
-      const response = await fetch(apkUrl, { signal: controller.signal });
-      if (!response.ok) {
-        throw new Error(`Download failed (HTTP ${response.status}).`);
-      }
-
-      const contentLength = Number(response.headers.get('content-length') || '0');
-      const reader = response.body?.getReader();
-
-      if (!reader) {
-        const blob = await response.blob();
-        setProgress(100);
-        setBytesText(formatBytes(blob.size));
-        setPhase('completed');
-        setStatusText('Download complete! Open the file from your Notifications to install.');
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `CONAN-AI-v${APP_VERSION}.apk`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-        return;
-      }
-
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          chunks.push(value);
-          received += value.byteLength;
-          if (contentLength > 0) {
-            const pct = Math.min(96, Math.round((received / contentLength) * 96));
-            setProgress(pct);
-            setBytesText(`${formatBytes(received)} / ${formatBytes(contentLength)}`);
-            setStatusText('Downloading CONAN AI APK...');
-          } else {
-            const pct = Math.min(92, Math.round(10 + received / (64 * 1024)));
-            setProgress(pct);
-            setBytesText(`${formatBytes(received)} downloaded`);
-            setStatusText('Downloading CONAN AI APK...');
+      const result = await downloadAndVerifyApk({
+        release,
+        signal: controller.signal,
+        useNativeInstaller: isNativeApp,
+        onProgress: (evt) => {
+          setProgress(evt.percent);
+          setStatusText(evt.message);
+          if (evt.totalBytes > 0) {
+            setBytesText(`${formatApkBytes(evt.receivedBytes)} / ${formatApkBytes(evt.totalBytes)}`);
+          } else if (evt.receivedBytes > 0) {
+            setBytesText(`${formatApkBytes(evt.receivedBytes)} downloaded`);
           }
-        }
-      }
+          if (evt.phase === 'verifying') setPhase('verifying');
+          else if (evt.phase === 'downloading') setPhase('downloading');
+        },
+      });
 
-      setPhase('verifying');
-      setProgress(98);
-      setStatusText('Verifying downloaded file...');
-
-      const blobParts = chunks.map((chunk) => chunk.slice().buffer as ArrayBuffer);
-      const blob = new Blob(blobParts, { type: 'application/vnd.android.package-archive' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `CONAN-AI-v${APP_VERSION}.apk`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-
+      triggerHaptic('success');
       setProgress(100);
-      setBytesText(`${formatBytes(blob.size)} saved`);
+      setBytesText(`${formatApkBytes(result.fileSizeBytes)} verified`);
+      setVerifiedSha(result.sha256);
       setPhase('completed');
-      setStatusText('APK downloaded! Tap the file in your Downloads folder to install.');
+      setStatusText(
+        result.viaNativeInstaller
+          ? 'Verified! Follow Android’s installer prompt to update without uninstalling.'
+          : `${result.fileName} verified and saved! Open Downloads / My Files and tap to install.`,
+      );
     } catch (err) {
       if (controller.signal.aborted) {
         setPhase('cancelled');
-        setStatusText('Download cancelled. Tap below to start again.');
+        setStatusText('Download cancelled. Tap Try Again to restart.');
         return;
       }
       setPhase('error');
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : 'Could not download the APK right now. Try direct install instead.',
+          : 'Could not download or verify the APK right now. Please retry.',
       );
-      setStatusText('Direct APK download failed.');
+      setStatusText('APK download failed verification or network check.');
     } finally {
       abortRef.current = null;
     }
-  }, [apkUrl, cleanupTimers]);
-
-  const handleGuidedInstallFlow = useCallback(async () => {
-    cleanupTimers();
-    setErrorMessage('');
-    setBytesText('');
-    setPhase('downloading');
-    setProgress(8);
-    setStatusText(SETUP_STEPS[0].label);
-    scrollToProgress();
-
-    let current = 8;
-    timerRef.current = window.setInterval(() => {
-      current = Math.min(100, current + (current < 40 ? 12 : current < 80 ? 10 : 8));
-      setProgress(current);
-
-      if (current < 35) {
-        setStatusText(SETUP_STEPS[0].label);
-      } else if (current < 70) {
-        setStatusText(SETUP_STEPS[1].label);
-      } else if (current < 100) {
-        setPhase('verifying');
-        setStatusText(SETUP_STEPS[2].label);
-      } else {
-        if (timerRef.current !== null) {
-          window.clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
-        setPhase('ready');
-        setStatusText('CONAN AI is verified and ready to install on your device.');
-      }
-    }, 180);
-  }, [cleanupTimers]);
+  }, [cleanupTimers, isNativeApp, release]);
 
   const handlePrimaryStart = useCallback(() => {
     if (isInstalled || isNativeApp) {
@@ -276,13 +221,23 @@ export function DownloadPage({
       void handleRealApkDownload();
       return;
     }
-    void handleGuidedInstallFlow();
-  }, [handleGuidedInstallFlow, handleRealApkDownload, hasRealApk, isInstalled, isNativeApp, onOpenWorkspace]);
+    if (isInstallable) {
+      void promptInstall().then((outcome) => {
+        if (outcome === 'accepted') {
+          setPhase('completed');
+          setProgress(100);
+          setStatusText('CONAN AI installed! Open it from your home screen.');
+        }
+      });
+      return;
+    }
+    scrollToProgress();
+  }, [handleRealApkDownload, hasRealApk, isInstallable, isInstalled, isNativeApp, onOpenWorkspace, promptInstall]);
 
   const handleCancel = useCallback(() => {
     cleanupTimers();
     setPhase('cancelled');
-    setStatusText('Setup cancelled. You can restart anytime.');
+    setStatusText('Download cancelled. You can restart anytime.');
   }, [cleanupTimers]);
 
   const handleTriggerBrowserInstall = useCallback(async () => {
@@ -374,11 +329,23 @@ export function DownloadPage({
                     chats, PDF uploads, video explanations, voice input, and secure UPI passes.
                   </p>
                   <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
-                    <span>Version {APP_VERSION}</span>
+                    <span>Version {displayVersion} (code {displayVersionCode})</span>
                     <span>•</span>
                     <span className="font-mono text-[11px] text-slate-300">{ANDROID_PACKAGE_ID}</span>
+                    {release?.fileSizeBytes ? (
+                      <>
+                        <span>•</span>
+                        <span>{formatApkBytes(release.fileSizeBytes)}</span>
+                      </>
+                    ) : null}
                     <span>•</span>
-                    <span className="text-emerald-300">Free &amp; HTTPS Verified</span>
+                    <span className={hasRealApk ? 'text-emerald-300' : 'text-amber-300'}>
+                      {loadingRelease
+                        ? 'Checking release…'
+                        : hasRealApk
+                          ? 'Signed APK & SHA-256 Verified'
+                          : 'PWA Ready · APK Upload Pending'}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -389,10 +356,10 @@ export function DownloadPage({
               <button
                 type="button"
                 onClick={handlePrimaryStart}
-                disabled={isBusy}
-                className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-white px-7 py-3 text-sm font-bold text-[#05070E] shadow-[0_0_36px_rgba(124,107,242,0.35)] transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
+                disabled={isBusy || loadingRelease}
+                className="conan-press inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-white px-7 py-3 text-sm font-bold text-[#05070E] shadow-[0_0_36px_rgba(124,107,242,0.35)] transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-65 sm:w-auto"
               >
-                {isBusy ? (
+                {isBusy || loadingRelease ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : isInstalled || isNativeApp ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
@@ -402,13 +369,15 @@ export function DownloadPage({
                 <span>
                   {isInstalled || isNativeApp
                     ? 'Already Installed — Open App'
-                    : isBusy
-                      ? hasRealApk
-                        ? 'Downloading APK...'
-                        : 'Preparing App...'
-                      : hasRealApk
-                        ? 'Download Android APK'
-                        : 'Download & Install for Android'}
+                    : loadingRelease
+                      ? 'Checking latest release...'
+                      : isBusy
+                        ? 'Downloading & Verifying APK...'
+                        : hasRealApk
+                          ? `Download CONAN AI APK (v${displayVersion})`
+                          : isInstallable
+                            ? 'Install CONAN AI App'
+                            : 'View Android Setup Steps'}
                 </span>
               </button>
 
@@ -510,7 +479,7 @@ export function DownloadPage({
 
               {/* Step Checklist */}
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {SETUP_STEPS.map((step) => {
+                {VERIFY_STEPS.map((step) => {
                   const done = progress >= step.threshold;
                   return (
                     <div
@@ -533,6 +502,22 @@ export function DownloadPage({
                 })}
               </div>
 
+              {verifiedSha && (
+                <div className="mt-3 rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 text-[11px] text-emerald-100">
+                  <span className="font-semibold">SHA-256 Verified:</span>{' '}
+                  <code className="break-all font-mono text-emerald-200">{verifiedSha}</code>
+                </div>
+              )}
+
+              {phase === 'completed' && hasRealApk && (
+                <div className="mt-3 rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-100">
+                  <strong>How to install:</strong> Open <strong>Downloads / My Files</strong> on your Android phone,
+                  tap <strong>{release?.apkFileName}</strong>, and follow Android’s normal installer prompt. If Android
+                  asks to allow installation from your browser or file manager, toggle <em>Allow from this source</em> once
+                  and return to tap <strong>Install / Update</strong>. Your chats and login remain intact.
+                </div>
+              )}
+
               {errorMessage && (
                 <p className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
                   {errorMessage}
@@ -545,7 +530,7 @@ export function DownloadPage({
                   <button
                     type="button"
                     onClick={handleCancel}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    className="conan-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 px-3.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
                   >
                     <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Cancel</span>
@@ -555,53 +540,38 @@ export function DownloadPage({
                 {(phase === 'error' || phase === 'cancelled') && (
                   <button
                     type="button"
-                    onClick={handlePrimaryStart}
-                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-4 py-1.5 text-xs font-semibold text-[#05070E] transition hover:bg-indigo-100"
+                    onClick={() => void handleRealApkDownload()}
+                    className="conan-press inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-4 py-1.5 text-xs font-semibold text-[#05070E] transition hover:bg-indigo-100"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Try Again</span>
                   </button>
                 )}
 
-                {phase === 'ready' && !hasRealApk && (
-                  <>
+                {!loadingRelease && !hasRealApk && (
+                  <div className="w-full rounded-xl border border-amber-400/25 bg-amber-500/10 px-3.5 py-3 text-xs leading-relaxed text-amber-100">
+                    <strong>APK binary not uploaded yet:</strong> This server does not fake a download. Publish your
+                    signed <code className="text-amber-50">{`CONAN-AI-v${displayVersion}.apk`}</code> to trusted HTTPS
+                    storage and configure <code className="text-amber-50">CONAN_APK_DOWNLOAD_URL</code>,{' '}
+                    <code className="text-amber-50">CONAN_APK_SHA256</code>, and{' '}
+                    <code className="text-amber-50">CONAN_APK_SIZE_BYTES</code> (or use the admin release API). Meanwhile,
+                    Android Chrome users can install CONAN AI directly via{' '}
                     {isInstallable ? (
                       <button
                         type="button"
                         onClick={() => void handleTriggerBrowserInstall()}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-emerald-400 px-5 py-2 text-xs font-bold text-[#05070E] transition hover:bg-emerald-300"
+                        className="underline font-semibold text-white hover:text-amber-200"
                       >
-                        <Download className="h-4 w-4" aria-hidden="true" />
-                        <span>Install CONAN AI Now</span>
+                        Quick Install App
                       </button>
                     ) : (
-                      <div className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-100">
-                        {platformHint === 'ios-safari' ? (
-                          <span>
-                            Tap <Share className="inline h-3.5 w-3.5" aria-hidden="true" />{' '}
-                            <strong>Share</strong> → <strong>Add to Home Screen</strong> to finish
-                            installing CONAN AI on your iPhone or iPad.
-                          </span>
-                        ) : (
-                          <span>
-                            Open your browser menu{' '}
-                            <MoreVertical className="inline h-3.5 w-3.5" aria-hidden="true" /> and
-                            tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.
-                            See all device guides below.
-                          </span>
-                        )}
-                      </div>
+                      <span>
+                        menu <MoreVertical className="inline h-3.5 w-3.5" aria-hidden="true" /> →{' '}
+                        <strong>Install app</strong>
+                      </span>
                     )}
-                  </>
-                )}
-
-                {!hasRealApk && (
-                  <p className="text-[11px] leading-relaxed text-slate-400">
-                    Standalone APK build is ready in the repo (<code className="text-slate-300">android/</code>
-                    ). Until a hosted release APK URL is attached via{' '}
-                    <code className="text-slate-300">VITE_ANDROID_APK_URL</code>, Android devices
-                    install the full-screen app directly with zero address bar.
-                  </p>
+                    .
+                  </div>
                 )}
               </div>
             </div>
