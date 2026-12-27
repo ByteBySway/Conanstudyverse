@@ -2,9 +2,8 @@
 <html lang="en-IN" class="dark scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    <!-- Google tags (GTM-N8TNR59S / GA4 G-924TGGG948 / GA4 G-FZ038QMQEF) -->
+    <!-- Google tag (GTM-N8TNR59S / GA4 G-924TGGG948) -->
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-N8TNR59S" data-conan-ga4="1"></script>
-    <script async src="https://www.googletagmanager.com/gtm.js?id=G-FZ038QMQEF"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
@@ -18,12 +17,6 @@
             declined = Boolean(parsed && parsed.choice === 'essential');
           }
         } catch (e) {}
-        var privacyOpts = {
-          anonymize_ip: true,
-          allow_google_signals: false,
-          allow_ad_personalization_signals: false,
-          send_page_view: true,
-        };
         gtag('consent', 'default', {
           ad_storage: 'denied',
           ad_user_data: 'denied',
@@ -31,8 +24,12 @@
           analytics_storage: declined ? 'denied' : 'granted',
         });
         gtag('js', new Date());
-        gtag('config', 'G-924TGGG948', privacyOpts);
-        gtag('config', 'G-FZ038QMQEF', privacyOpts);
+        gtag('config', 'G-924TGGG948', {
+          anonymize_ip: true,
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+          send_page_view: true,
+        });
         window.__CONAN_GA4_ID__ = 'G-924TGGG948';
       })();
     </script>
