@@ -1,42 +1,190 @@
 import crypto from 'node:crypto';
 import { getConfigurablePlans, getPlanConfig } from './pricingAndModels.js';
 
-const ephemeralRuntimeSecret = crypto.randomBytes(32).toString('hex');
+export const SUBSCRIPTION_STATES = Object.freeze({
+  FREE: 'FREE',
+  TRIAL: 'TRIAL',
+  PRO_ACTIVE: 'PRO_ACTIVE',
+  PRO_EXPIRED: 'PRO_EXPIRED',
+  PAYMENT_PENDING: 'PAYMENT_PENDING',
+  CONFIG_ERROR: 'CONFIG_ERROR',
+});
 
-function getEntitlementSigningSecret() {
-  const configured = (process.env.CONAN_ENTITLEMENT_SECRET || '').trim();
-  if (configured.length >= 16) return configured;
-  return ephemeralRuntimeSecret;
+export const DAILY_RESET_TIMEZONE = 'UTC';
+const PAID_PLAN_IDS = new Set(['plus_monthly', 'plus_quarterly', 'pro_yearly']);
+const MIN_SECRET_LENGTH = 16;
+
+// Local development fallback ONLY (never used in production or on Vercel).
+const devOnlyFallbackSecret = (() => {
+  if (isProductionRuntime()) return '';
+  return crypto.createHash('sha256').update(`conan-local-dev:${process.cwd()}`).digest('hex');
+})();
+
+export function isProductionRuntime() {
+  return process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+}
+
+export function getEntitlementSecretStatus() {
+  const primary = (process.env.CONAN_ENTITLEMENT_SECRET || '').trim();
+  const previous = (process.env.CONAN_ENTITLEMENT_SECRET_PREVIOUS || '').trim();
+  const prod = isProductionRuntime();
+
+  if (primary.length >= MIN_SECRET_LENGTH) {
+    return {
+      configured: true,
+      mode: prod ? 'production' : 'development',
+      rotationActive: previous.length >= MIN_SECRET_LENGTH,
+      recommendedLengthMet: primary.length >= 32,
+      error: null,
+    };
+  }
+
+  if (prod) {
+    return {
+      configured: false,
+      mode: 'production',
+      rotationActive: false,
+      recommendedLengthMet: false,
+      error:
+        'CONAN_ENTITLEMENT_SECRET is missing or shorter than 16 characters. Set a stable 32+ character secret in Vercel Environment Variables to verify or issue subscriptions safely.',
+    };
+  }
+
+  return {
+    configured: false,
+    mode: 'development',
+    rotationActive: previous.length >= MIN_SECRET_LENGTH,
+    recommendedLengthMet: false,
+    error:
+      'CONAN_ENTITLEMENT_SECRET is not set. Using a deterministic local development key only; production requires a stable environment secret.',
+  };
+}
+
+function getSigningSecret() {
+  const primary = (process.env.CONAN_ENTITLEMENT_SECRET || '').trim();
+  if (primary.length >= MIN_SECRET_LENGTH) {
+    return { secret: primary, error: null };
+  }
+  if (isProductionRuntime()) {
+    return {
+      secret: null,
+      error:
+        'Subscription signing secret (CONAN_ENTITLEMENT_SECRET) is not configured on the server. Existing paid plans are preserved and not downgraded.',
+    };
+  }
+  return { secret: devOnlyFallbackSecret, error: null };
+}
+
+function getVerificationSecrets() {
+  const secrets = [];
+  const primary = (process.env.CONAN_ENTITLEMENT_SECRET || '').trim();
+  const previous = (process.env.CONAN_ENTITLEMENT_SECRET_PREVIOUS || '').trim();
+
+  if (primary.length >= MIN_SECRET_LENGTH) secrets.push(primary);
+  if (previous.length >= MIN_SECRET_LENGTH && previous !== primary) secrets.push(previous);
+
+  if (secrets.length === 0 && !isProductionRuntime()) {
+    secrets.push(devOnlyFallbackSecret);
+  }
+  return secrets;
+}
+
+export function validateProductionEntitlementConfig() {
+  const status = getEntitlementSecretStatus();
+  if (status.mode === 'production' && !status.configured) {
+    console.error(`[CONAN BILLING CONFIG ERROR] ${status.error}`);
+  } else if (status.mode === 'development' && !status.configured) {
+    console.warn(`[CONAN BILLING DEV NOTICE] ${status.error}`);
+  }
+  return status;
+}
+
+export function getUtcDateKey(nowMs = Date.now()) {
+  return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+export function computeDaysRemaining(expiresAtIso, nowMs = Date.now()) {
+  if (!expiresAtIso) return 0;
+  const expiryMs = Date.parse(expiresAtIso);
+  if (!Number.isFinite(expiryMs) || expiryMs <= nowMs) return 0;
+  return Math.max(1, Math.ceil((expiryMs - nowMs) / (24 * 60 * 60 * 1000)));
+}
+
+/**
+ * Safe renewal period calculation: never erases remaining validity when renewing
+ * an active paid subscription before expiry.
+ */
+export function computeRenewedSubscriptionPeriod({ existingExpiresAtIso, durationDays, nowMs = Date.now() }) {
+  const safeDays = Math.max(1, Math.floor(Number(durationDays) || 28));
+  const existingMs = existingExpiresAtIso ? Date.parse(existingExpiresAtIso) : NaN;
+  const baseMs = Number.isFinite(existingMs) && existingMs > nowMs ? existingMs : nowMs;
+  const startedAtIso = new Date(nowMs).toISOString();
+  const expiresAtIso = new Date(baseMs + safeDays * 24 * 60 * 60 * 1000).toISOString();
+  const extendedFromExisting = Number.isFinite(existingMs) && existingMs > nowMs;
+  return {
+    startedAtIso,
+    expiresAtIso,
+    durationDays: safeDays,
+    extendedFromExisting,
+  };
 }
 
 export function signEntitlementToken(payload) {
+  const { secret, error } = getSigningSecret();
+  if (!secret) {
+    const err = new Error(error || 'CONAN_ENTITLEMENT_SECRET is missing.');
+    err.code = 'ENTITLEMENT_SECRET_MISSING';
+    err.statusCode = 503;
+    throw err;
+  }
   const encodedBody = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', getEntitlementSigningSecret())
+    .createHmac('sha256', secret)
     .update(encodedBody)
     .digest('base64url');
   return `${encodedBody}.${sig}`;
 }
 
-export function verifyEntitlementToken(token, expectedUid) {
-  if (typeof token !== 'string') return null;
+export function verifyEntitlementTokenDetailed(token, expectedUid) {
+  const verificationSecrets = getVerificationSecrets();
+  if (verificationSecrets.length === 0) {
+    return { ok: false, reason: 'secret_missing', payload: null };
+  }
+
+  if (typeof token !== 'string') {
+    return { ok: false, reason: 'empty', payload: null };
+  }
   const trimmed = token.trim();
+  if (!trimmed) {
+    return { ok: false, reason: 'empty', payload: null };
+  }
   const dotIdx = trimmed.indexOf('.');
   if (dotIdx <= 0 || dotIdx >= trimmed.length - 1 || trimmed.length > 4096) {
-    return null;
+    return { ok: false, reason: 'malformed', payload: null };
   }
 
   const encodedBody = trimmed.slice(0, dotIdx);
   const providedSig = trimmed.slice(dotIdx + 1);
-  const expectedSig = crypto
-    .createHmac('sha256', getEntitlementSigningSecret())
-    .update(encodedBody)
-    .digest('base64url');
+  const providedBuf = Buffer.from(providedSig, 'utf8');
 
-  const a = Buffer.from(providedSig, 'utf8');
-  const b = Buffer.from(expectedSig, 'utf8');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return null;
+  let signatureMatched = false;
+  let usedPreviousSecret = false;
+
+  for (let i = 0; i < verificationSecrets.length; i += 1) {
+    const expectedSig = crypto
+      .createHmac('sha256', verificationSecrets[i])
+      .update(encodedBody)
+      .digest('base64url');
+    const expectedBuf = Buffer.from(expectedSig, 'utf8');
+    if (providedBuf.length === expectedBuf.length && crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+      signatureMatched = true;
+      usedPreviousSecret = i > 0;
+      break;
+    }
+  }
+
+  if (!signatureMatched) {
+    return { ok: false, reason: 'invalid_signature', payload: null };
   }
 
   try {
@@ -47,67 +195,150 @@ export function verifyEntitlementToken(token, expectedUid) {
       !parsed.planId ||
       typeof parsed.startsAtIso !== 'string'
     ) {
-      return null;
+      return { ok: false, reason: 'invalid_claims', payload: null };
     }
-    return parsed;
+    return { ok: true, reason: 'valid', payload: parsed, usedPreviousSecret };
   } catch {
-    return null;
+    return { ok: false, reason: 'invalid_json', payload: null };
   }
 }
 
-export function resolveActiveEntitlement(entitlementToken, uid, nowMs = Date.now()) {
-  const plans = getConfigurablePlans();
-  const verified = verifyEntitlementToken(entitlementToken, uid);
+export function verifyEntitlementToken(token, expectedUid) {
+  const result = verifyEntitlementTokenDetailed(token, expectedUid);
+  return result.ok ? result.payload : null;
+}
 
-  if (!verified || verified.planId === 'free') {
+function buildFeatureFlags(plan) {
+  return {
+    dailyTurnLimit: plan.dailyTurnLimit,
+    dailyCoreTurnLimit: plan.dailyCoreTurnLimit,
+    periodTurnLimit: plan.periodTurnLimit,
+    attachmentsAllowed: Boolean(plan.attachmentsAllowed),
+    visualNotesImageAllowed: Boolean(plan.visualNotesImageAllowed),
+    priorityRouting: Boolean(plan.priorityRouting),
+    maxContextTurns: plan.maxContextTurns,
+  };
+}
+
+/**
+ * Single centralized server-side entitlement resolver used by billing status
+ * and every premium AI / Visual Notes endpoint.
+ * Never trusts a client-supplied planId or role, and never silently downgrades
+ * paid users when CONAN_ENTITLEMENT_SECRET is missing in production.
+ */
+export function resolveSubscriptionEntitlement({
+  entitlementToken,
+  uid,
+  hasPendingPayment = false,
+  nowMs = Date.now(),
+}) {
+  const plans = getConfigurablePlans();
+  const secretStatus = getEntitlementSecretStatus();
+
+  if (secretStatus.mode === 'production' && !secretStatus.configured) {
+    const hasToken = typeof entitlementToken === 'string' && entitlementToken.trim().length > 0;
     return {
       plan: plans.free,
       planId: 'free',
-      status: 'active',
+      state: hasToken ? SUBSCRIPTION_STATES.CONFIG_ERROR : SUBSCRIPTION_STATES.FREE,
+      status: hasToken ? 'config_error' : 'active',
       startsAtIso: null,
       expiresAtIso: null,
+      daysRemaining: 0,
+      expiredFromPlan: null,
+      verifiedByServer: false,
+      secretConfigured: false,
+      needsTokenRefresh: false,
+      features: buildFeatureFlags(plans.free),
+      error: hasToken ? secretStatus.error : null,
+    };
+  }
+
+  const verifiedResult = verifyEntitlementTokenDetailed(entitlementToken, uid);
+  const verified = verifiedResult.ok ? verifiedResult.payload : null;
+
+  if (!verified || verified.planId === 'free') {
+    const state = hasPendingPayment ? SUBSCRIPTION_STATES.PAYMENT_PENDING : SUBSCRIPTION_STATES.FREE;
+    return {
+      plan: plans.free,
+      planId: 'free',
+      state,
+      status: verified?.status === 'cancelled' ? 'cancelled' : 'active',
+      startsAtIso: verified?.startsAtIso || null,
+      expiresAtIso: verified?.expiresAtIso || null,
+      daysRemaining: 0,
       expiredFromPlan: null,
       verifiedByServer: Boolean(verified),
+      secretConfigured: secretStatus.configured,
+      needsTokenRefresh: false,
+      features: buildFeatureFlags(plans.free),
     };
   }
 
   if (verified.status === 'cancelled') {
+    const state = hasPendingPayment ? SUBSCRIPTION_STATES.PAYMENT_PENDING : SUBSCRIPTION_STATES.FREE;
     return {
       plan: plans.free,
       planId: 'free',
+      state,
       status: 'cancelled',
       startsAtIso: verified.startsAtIso,
-      expiresAtIso: verified.expiresAtIso,
+      expiresAtIso: verified.expiresAtIso || null,
+      daysRemaining: 0,
       expiredFromPlan: verified.planId,
       verifiedByServer: true,
+      secretConfigured: secretStatus.configured,
+      needsTokenRefresh: false,
+      features: buildFeatureFlags(plans.free),
     };
   }
 
   if (verified.expiresAtIso) {
     const expiryMs = Date.parse(verified.expiresAtIso);
     if (Number.isFinite(expiryMs) && nowMs > expiryMs) {
+      const state = hasPendingPayment
+        ? SUBSCRIPTION_STATES.PAYMENT_PENDING
+        : PAID_PLAN_IDS.has(verified.planId)
+          ? SUBSCRIPTION_STATES.PRO_EXPIRED
+          : SUBSCRIPTION_STATES.FREE;
       return {
         plan: plans.free,
         planId: 'free',
+        state,
         status: 'expired',
         startsAtIso: verified.startsAtIso,
         expiresAtIso: verified.expiresAtIso,
+        daysRemaining: 0,
         expiredFromPlan: verified.planId,
         verifiedByServer: true,
+        secretConfigured: secretStatus.configured,
+        needsTokenRefresh: false,
+        features: buildFeatureFlags(plans.free),
       };
     }
   }
 
   const plan = getPlanConfig(verified.planId);
+  const state =
+    plan.id === 'trial' ? SUBSCRIPTION_STATES.TRIAL : SUBSCRIPTION_STATES.PRO_ACTIVE;
   return {
     plan,
     planId: plan.id,
+    state,
     status: 'active',
     startsAtIso: verified.startsAtIso,
-    expiresAtIso: verified.expiresAtIso,
+    expiresAtIso: verified.expiresAtIso || null,
+    daysRemaining: computeDaysRemaining(verified.expiresAtIso, nowMs),
     expiredFromPlan: null,
     verifiedByServer: true,
+    secretConfigured: secretStatus.configured,
+    needsTokenRefresh: Boolean(verifiedResult.usedPreviousSecret),
+    features: buildFeatureFlags(plan),
   };
+}
+
+export function resolveActiveEntitlement(entitlementToken, uid, nowMs = Date.now()) {
+  return resolveSubscriptionEntitlement({ entitlementToken, uid, nowMs });
 }
 
 const dailyQuotaMap = new Map();
@@ -118,15 +349,17 @@ export function hasActivatedTrialOnServer(uid) {
 }
 
 export function markTrialActivatedOnServer(uid) {
-  if (activatedTrialUsers.size > 10_000) {
-    activatedTrialUsers.clear();
+  while (activatedTrialUsers.size >= 10_000) {
+    const oldest = activatedTrialUsers.values().next().value;
+    if (oldest === undefined) break;
+    activatedTrialUsers.delete(oldest);
   }
   activatedTrialUsers.add(uid);
 }
 
 export function checkAndConsumePlanQuota(params) {
   const plan = params.entitlement.plan;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getUtcDateKey(params.nowMs);
 
   if (dailyQuotaMap.size > 5000) {
     for (const [k, v] of dailyQuotaMap.entries()) {
@@ -142,6 +375,14 @@ export function checkAndConsumePlanQuota(params) {
     dailyQuotaMap.set(params.userId, rec);
   }
 
+  // Sync floor upward from Firestore-backed usage count if supplied (never lowers server count)
+  if (typeof params.persistedTurnsUsed === 'number' && Number.isFinite(params.persistedTurnsUsed)) {
+    const persistedFloor = Math.max(0, Math.floor(params.persistedTurnsUsed));
+    if (persistedFloor > rec.turnsUsed) {
+      rec.turnsUsed = persistedFloor;
+    }
+  }
+
   if (params.hasAttachment && !plan.attachmentsAllowed) {
     return {
       allowed: false,
@@ -153,6 +394,7 @@ export function checkAndConsumePlanQuota(params) {
       dailyCoreTurnLimit: plan.dailyCoreTurnLimit,
       effectiveTargetModel: params.desiredModel,
       downgradedToSwift: false,
+      resetDate: today,
       error:
         'Image and study document uploads require the free 7-Day Trial or a Conan Plus / Pro plan.',
     };
@@ -169,10 +411,11 @@ export function checkAndConsumePlanQuota(params) {
       dailyCoreTurnLimit: plan.dailyCoreTurnLimit,
       effectiveTargetModel: params.desiredModel,
       downgradedToSwift: false,
+      resetDate: today,
       error:
         plan.id === 'free'
           ? `You have used all ${plan.dailyTurnLimit} free study turns for today. Start your free 7-day trial or upgrade to Conan Plus (₹49/28 days) to continue.`
-          : `You have reached today's ${plan.dailyTurnLimit}-turn fair-use limit for ${plan.name}. Your daily limit resets tomorrow.`,
+          : `You have reached today's ${plan.dailyTurnLimit}-turn fair-use limit for ${plan.name}. Your daily limit resets at 00:00 UTC.`,
     };
   }
 
@@ -202,11 +445,12 @@ export function checkAndConsumePlanQuota(params) {
     dailyCoreTurnLimit: plan.dailyCoreTurnLimit,
     effectiveTargetModel,
     downgradedToSwift,
+    resetDate: today,
   };
 }
 
 export function refundPlanQuota(params) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getUtcDateKey(params.nowMs);
   const rec = dailyQuotaMap.get(params.userId);
   if (!rec || rec.resetDate !== today) return;
   rec.turnsUsed = Math.max(0, rec.turnsUsed - 1);
@@ -231,7 +475,7 @@ function normalizeGuestKey(rawKey) {
 
 export function getGuestQuotaSnapshot(rawKey) {
   const key = normalizeGuestKey(rawKey);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getUtcDateKey();
   const chatRec = guestChatQuotaMap.get(key);
   const chatTurnsUsed = chatRec && chatRec.resetDate === today ? chatRec.turnsUsed : 0;
   const imgRec = guestImageQuotaMap.get(key);
@@ -249,7 +493,7 @@ export function getGuestQuotaSnapshot(rawKey) {
 
 export function checkAndConsumeGuestChatQuota(rawKey) {
   const key = normalizeGuestKey(rawKey);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getUtcDateKey();
 
   if (guestChatQuotaMap.size > 5000) {
     for (const [k, v] of guestChatQuotaMap.entries()) {
@@ -288,7 +532,7 @@ export function checkAndConsumeGuestChatQuota(rawKey) {
 
 export function refundGuestChatQuota(rawKey) {
   const key = normalizeGuestKey(rawKey);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getUtcDateKey();
   const rec = guestChatQuotaMap.get(key);
   if (!rec || rec.resetDate !== today) return;
   rec.turnsUsed = Math.max(0, rec.turnsUsed - 1);
@@ -333,4 +577,3 @@ export function refundGuestImageQuota(rawKey) {
   if (!rec) return;
   rec.count = Math.max(0, rec.count - 1);
 }
-

@@ -35,9 +35,12 @@ import {
   Sun,
   Trash2,
   Trophy,
+  Volume2,
   Wand2,
   X,
 } from 'lucide-react';
+import { useLearnSpeech } from '../hooks/useLearnSpeech';
+import { MyVoiceModal } from './learn/MyVoiceModal';
 import {
   FALLBACK_PLANS,
   syncServerBillingStatus,
@@ -66,6 +69,7 @@ import {
   updateConanBillingAccount,
   updateConanProfile,
 } from '../lib/conanFirestore';
+import { trackEvent, trackFirstAnswerOnce } from '../lib/analytics';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
 import type {
   ConanAttachment,
@@ -98,6 +102,11 @@ import {
 } from '../lib/studentHubClient';
 import { AccountMenuModal } from './AccountMenuModal';
 import { BillingDashboardModal } from './BillingDashboardModal';
+import {
+  consumeDailyUsageAtomic,
+  readTodayUsageRecord,
+  subscribeUserSubscription,
+} from '../lib/subscriptionFirestore';
 import { ChatComposer, type ChatComposerHandle } from './ChatComposer';
 import { ChatMessageRow } from './ChatMessageRow';
 import { ConanLogoMark } from './ConanLogoMark';
@@ -249,6 +258,8 @@ export function ConanChatWorkspace({
   const [visualNotesTopic, setVisualNotesTopic] = useState('');
   const [coreMode] = useState<ConanCoreMode>('auto');
   const [memoryModalOpen, setMemoryModalOpen] = useState(false);
+  const [voiceModalOpen, setVoiceModalOpen] = useState(false);
+  const chatSpeech = useLearnSpeech('hinglish');
   const [toolsExpanded, setToolsExpanded] = useState(false);
   const [conversationsLoading, setConversationsLoading] = useState(!isGuest && Boolean(user));
   const [messagesLoading, setMessagesLoading] = useState(false);
@@ -496,6 +507,17 @@ export function ConanChatWorkspace({
     if (isGuest || !user) return;
     let active = true;
     void ensureConanBillingAccount(user.uid).catch(() => undefined);
+
+    const unsubSub = subscribeUserSubscription(user.uid, (sub) => {
+      if (!active || !sub) return;
+      if (sub.status === 'PRO_ACTIVE' && sub.entitlementToken) {
+        const expMs = Date.parse(sub.expiresAtIso || '');
+        if (!Number.isFinite(expMs) || expMs > Date.now()) {
+          setEffectivePlanId(sub.planId);
+        }
+      }
+    });
+
     const unsub = subscribeConanBillingAccount(
       user.uid,
       (account) => {
@@ -510,7 +532,19 @@ export function ConanChatWorkspace({
           void syncServerBillingStatus(account.entitlementToken, currentBadgeSig)
             .then((statusRes) => {
               if (!active) return;
+              // Never silently downgrade paid users when server signing secret is missing
+              if (statusRes.state === 'CONFIG_ERROR') {
+                setExpiryNotice(
+                  'Subscription verification is temporarily unavailable while the server secret is being configured. Your paid plan has not been downgraded.',
+                );
+                return;
+              }
               setEffectivePlanId(statusRes.planId);
+              if (statusRes.refreshedEntitlementToken) {
+                void updateConanBillingAccount(user.uid, {
+                  entitlementToken: statusRes.refreshedEntitlementToken,
+                }).catch(() => undefined);
+              }
               const starTier = deriveStarBadgeTier(studentHubRef.current?.lifetimeStars ?? 0);
               const nextTier = resolveHigherBadgeTier(statusRes.badgeTier, starTier);
               setBadgeTier(nextTier);
@@ -546,6 +580,7 @@ export function ConanChatWorkspace({
     return () => {
       active = false;
       unsub();
+      unsubSub();
     };
   }, [isGuest, user]);
 
@@ -915,6 +950,9 @@ export function ConanChatWorkspace({
               prompt: latestPromptText,
               memoryEnabled: memoryEnabledRef.current,
             });
+        const persistedUsage =
+          !isGuest && user ? await readTodayUsageRecord(user.uid).catch(() => null) : null;
+
         const result = await streamConanChatReply({
           messages: params.historyForAi,
           selectedClass: profile.selectedClass,
@@ -924,6 +962,7 @@ export function ConanChatWorkspace({
           memories: selectedMemories,
           priorContext,
           entitlementToken: isGuest ? undefined : currentBilling?.entitlementToken,
+          persistedTurnsUsed: persistedUsage?.usedTurns,
           attachment: isGuest ? null : params.currentAttachment,
           regenerate: Boolean(params.replaceMessageId),
           isGuest,
@@ -1012,6 +1051,7 @@ export function ConanChatWorkspace({
           }
         })();
 
+        trackFirstAnswerOnce({ surface: 'chat', isGuest: Boolean(isGuest || !user) });
         if (result.usage) {
           const today = new Date().toISOString().slice(0, 10);
           const nextDailyUsed =
@@ -1037,6 +1077,20 @@ export function ConanChatWorkspace({
             cacheHit: Boolean(result.cacheHit),
             planId: result.planId || effectivePlanIdRef.current,
           }).catch(() => undefined);
+
+          const resolvedPlanForUsage: PlanTierId =
+            result.planId === 'free' ||
+            result.planId === 'trial' ||
+            result.planId === 'plus_monthly' ||
+            result.planId === 'plus_quarterly' ||
+            result.planId === 'pro_yearly'
+              ? result.planId
+              : effectivePlanIdRef.current;
+
+          void consumeDailyUsageAtomic(
+            user.uid,
+            resolvedPlanForUsage,
+          ).catch(() => undefined);
 
           void updateConanBillingAccount(user.uid, {
             dailyTurnsUsed: nextDailyUsed,
@@ -1171,6 +1225,7 @@ export function ConanChatWorkspace({
           return;
         }
         if (guestQuota.chatTurnsRemaining <= 0) {
+          trackEvent('limit_reached', { surface: 'chat', is_guest: true });
           setChatError(
             `Guest chat trial limit reached (${guestQuota.chatTurnLimit} turns). Sign in free for higher limits and saved study history.`,
           );
@@ -1727,6 +1782,7 @@ export function ConanChatWorkspace({
                         type="button"
                         onClick={() => {
                           if (window.innerWidth < 1024) setSidebarOpen(false);
+                          trackEvent('upgrade_clicked', { source: 'chat_sidebar' });
                           setBillingModalOpen(true);
                         }}
                         className="flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
@@ -2052,6 +2108,17 @@ export function ConanChatWorkspace({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setVoiceModalOpen(true)}
+              aria-label={`Voice Studio (${chatSpeech.activeVoiceLabel})`}
+              title={`Voice preset: ${chatSpeech.activeVoiceLabel} — tap to change`}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/40 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-blue-400/40 dark:hover:text-white"
+            >
+              <Volume2 className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span className="hidden sm:inline max-w-[84px] truncate">{chatSpeech.activeVoiceLabel}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -2424,6 +2491,7 @@ export function ConanChatWorkspace({
             user={user}
             billingAccount={billingAccount}
             effectivePlanId={effectivePlanId}
+            isAdminUser={isAdminUser}
             initialSelectedPlanId={billingModalPlanId}
             startOnPayment={Boolean(billingModalPlanId)}
             onClose={() => {
@@ -2446,6 +2514,17 @@ export function ConanChatWorkspace({
           />
         </>
       )}
+
+      {/* Shared Voice Studio Modal (8 Human Presets + Style & Quality Modes) */}
+      <MyVoiceModal
+        open={voiceModalOpen}
+        language="hinglish"
+        speech={chatSpeech}
+        onClose={() => {
+          chatSpeech.stop();
+          setVoiceModalOpen(false);
+        }}
+      />
 
       {/* Global Accessible Toast Notifications */}
       <ConanToastStack toasts={toasts} onDismiss={dismissToast} />

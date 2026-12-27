@@ -8,10 +8,19 @@ import {
   base64ToAudioBlob,
   loadCustomVoiceProfile,
   loadSavedVoiceMode,
+  loadSavedVoicePersonaId,
+  loadSavedVoiceQualityMode,
+  loadSavedVoiceStylePresetId,
+  pickBestBrowserVoice,
   saveCustomVoiceProfile,
   saveVoiceMode,
+  saveVoicePersonaId,
+  saveVoiceQualityMode,
+  saveVoiceStylePresetId,
   type CustomVoiceProfile,
   type LearnVoiceMode,
+  type VoiceQualityMode,
+  type VoiceStylePresetId,
 } from '../lib/customVoiceStore';
 import type { LearnLanguage } from '../types/learn';
 
@@ -71,33 +80,9 @@ function splitIntoSpeechChunks(text: string): string[] {
 function pickBestVoice(
   voices: SpeechSynthesisVoice[],
   language: LearnLanguage,
+  gender?: 'male' | 'female',
 ): SpeechSynthesisVoice | null {
-  if (!voices.length) return null;
-  const lower = (s: string) => s.toLowerCase();
-
-  if (language === 'hindi') {
-    const hiGoogle = voices.find((v) => lower(v.lang).startsWith('hi') && lower(v.name).includes('google'));
-    if (hiGoogle) return hiGoogle;
-    const hiAny = voices.find((v) => lower(v.lang).startsWith('hi'));
-    if (hiAny) return hiAny;
-  }
-
-  const enInGoogle = voices.find((v) => lower(v.lang) === 'en-in' && lower(v.name).includes('google'));
-  if (enInGoogle) return enInGoogle;
-  const enInAny = voices.find((v) => lower(v.lang) === 'en-in');
-  if (enInAny) return enInAny;
-
-  const enNatural = voices.find(
-    (v) =>
-      lower(v.lang).startsWith('en') &&
-      (lower(v.name).includes('google') ||
-        lower(v.name).includes('natural') ||
-        lower(v.name).includes('samantha') ||
-        lower(v.name).includes('aria')),
-  );
-  if (enNatural) return enNatural;
-
-  return voices.find((v) => lower(v.lang).startsWith('en')) || voices[0] || null;
+  return pickBestBrowserVoice(voices, language, gender);
 }
 
 export interface UseLearnSpeechReturn {
@@ -112,11 +97,17 @@ export interface UseLearnSpeechReturn {
   voiceStatus: LearnVoiceStatus | null;
   activeVoiceMode: LearnVoiceMode;
   activeVoiceLabel: string;
+  voicePersonaId: string;
+  stylePresetId: VoiceStylePresetId;
+  qualityMode: VoiceQualityMode;
   setRate: (nextRate: SpeechSpeed) => void;
   setAutoSpeak: (next: boolean) => void;
   setVoiceProfile: (profile: CustomVoiceProfile | null) => void;
   setVoiceMode: (mode: LearnVoiceMode) => void;
-  speak: (text: string, language?: LearnLanguage) => void;
+  setVoicePersonaId: (personaId: string) => void;
+  setStylePresetId: (presetId: VoiceStylePresetId) => void;
+  setQualityMode: (mode: VoiceQualityMode) => void;
+  speak: (text: string, language?: LearnLanguage, overridePersonaId?: string) => void;
   speakAudioBlob: (blob: Blob, label?: string) => void;
   pause: () => void;
   resume: () => void;
@@ -148,6 +139,15 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
     if (saved === 'browser_tts' || saved === 'studio_ai') return saved;
     return 'studio_ai';
   });
+  const [voicePersonaId, setVoicePersonaIdState] = useState<string>(() =>
+    loadSavedVoicePersonaId(),
+  );
+  const [stylePresetId, setStylePresetIdState] = useState<VoiceStylePresetId>(() =>
+    loadSavedVoiceStylePresetId(),
+  );
+  const [qualityMode, setQualityModeState] = useState<VoiceQualityMode>(() =>
+    loadSavedVoiceQualityMode(),
+  );
 
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   const chunksRef = useRef<string[]>([]);
@@ -168,12 +168,18 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
   const voiceProfileRef = useRef(voiceProfile);
   const voiceStatusRef = useRef(voiceStatus);
   const activeVoiceModeRef = useRef(activeVoiceMode);
+  const voicePersonaIdRef = useRef(voicePersonaId);
+  const stylePresetIdRef = useRef(stylePresetId);
+  const qualityModeRef = useRef(qualityMode);
 
   rateRef.current = rate;
   langRef.current = defaultLanguage;
   voiceProfileRef.current = voiceProfile;
   voiceStatusRef.current = voiceStatus;
   activeVoiceModeRef.current = activeVoiceMode;
+  voicePersonaIdRef.current = voicePersonaId;
+  stylePresetIdRef.current = stylePresetId;
+  qualityModeRef.current = qualityMode;
 
   const refreshVoiceStatus = useCallback(async () => {
     try {
@@ -278,15 +284,21 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
       }
 
       const utterance = new SpeechSynthesisUtterance(chunks[idx]);
-      const voice = pickBestVoice(voicesRef.current, language);
+      const activePersonaObj = voiceStatusRef.current?.personas?.find(
+        (p) => p.id === voicePersonaIdRef.current,
+      );
+      const voice = pickBestVoice(voicesRef.current, language, activePersonaObj?.gender);
       if (voice) {
         utterance.voice = voice;
         utterance.lang = voice.lang;
       } else {
         utterance.lang = language === 'hindi' ? 'hi-IN' : 'en-IN';
       }
-      utterance.rate = rateRef.current;
-      utterance.pitch = 1.0;
+      utterance.rate = Math.min(
+        1.35,
+        Math.max(0.78, rateRef.current * (activePersonaObj?.fallbackRate ?? 0.96)),
+      );
+      utterance.pitch = activePersonaObj?.fallbackPitch ?? 1.0;
 
       utterance.onend = () => {
         if (sessionId !== sessionIdRef.current) return;
@@ -416,7 +428,7 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
   );
 
   const speak = useCallback(
-    (text: string, language?: LearnLanguage) => {
+    (text: string, language?: LearnLanguage, overridePersonaId?: string) => {
       if (!isSupported) return;
       const cleaned = cleanTextForSpeech(text);
       if (!cleaned) return;
@@ -461,9 +473,12 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
             ? 'my_match'
             : 'studio_ai';
 
-      const voiceName = voiceSource === 'my_match' && profile ? profile.voiceName : 'Charon';
+      const activePersona = overridePersonaId || voicePersonaIdRef.current || 'kabir';
+      const activeStyle = stylePresetIdRef.current || 'friend';
+      const activeQuality = qualityModeRef.current || 'ultra_human';
+      const voiceName = voiceSource === 'my_match' && profile ? profile.voiceName : undefined;
       const stylePrompt = voiceSource === 'my_match' && profile ? profile.stylePrompt : undefined;
-      const cacheKey = `${voiceSource}|${voiceName}|${stylePrompt || ''}|${effectiveLang}|${cleaned.slice(0, 600)}`;
+      const cacheKey = `${voiceSource}|${activePersona}|${activeStyle}|${activeQuality}|${voiceName || ''}|${stylePrompt || ''}|${effectiveLang}|${cleaned.slice(0, 600)}`;
 
       const cachedBlob = audioCacheRef.current.get(cacheKey);
       if (cachedBlob) {
@@ -482,6 +497,9 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
         language: effectiveLang,
         voiceSource,
         voiceName,
+        voicePersonaId: voiceSource === 'studio_ai' ? activePersona : undefined,
+        stylePresetId: activeStyle,
+        qualityMode: activeQuality,
         stylePrompt,
         signal: controller.signal,
       })
@@ -623,13 +641,32 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
     }
   }, []);
 
+  const setVoicePersonaId = useCallback((personaId: string) => {
+    setVoicePersonaIdState(personaId);
+    saveVoicePersonaId(personaId);
+  }, []);
+
+  const setStylePresetId = useCallback((presetId: VoiceStylePresetId) => {
+    setStylePresetIdState(presetId);
+    saveVoiceStylePresetId(presetId);
+  }, []);
+
+  const setQualityMode = useCallback((mode: VoiceQualityMode) => {
+    setQualityModeState(mode);
+    saveVoiceQualityMode(mode);
+  }, []);
+
+  const selectedPersonaName =
+    voiceStatus?.personas?.find((p) => p.id === voicePersonaId)?.name ||
+    voicePersonaId.charAt(0).toUpperCase() + voicePersonaId.slice(1);
+
   const activeVoiceLabel =
     activeVoiceMode === 'owner_clone' && voiceStatus?.cloneConfigured
       ? voiceStatus.ownerVoiceName || 'My Voice'
       : activeVoiceMode === 'my_match' && voiceProfile
         ? voiceProfile.label
         : activeVoiceMode === 'studio_ai'
-          ? 'CONAN Voice'
+          ? selectedPersonaName || 'CONAN Voice'
           : 'Offline Voice';
 
   return {
@@ -644,10 +681,16 @@ export function useLearnSpeech(defaultLanguage: LearnLanguage = 'hinglish'): Use
     voiceStatus,
     activeVoiceMode,
     activeVoiceLabel,
+    voicePersonaId,
+    stylePresetId,
+    qualityMode,
     setRate,
     setAutoSpeak,
     setVoiceProfile,
     setVoiceMode,
+    setVoicePersonaId,
+    setStylePresetId,
+    setQualityMode,
     speak,
     speakAudioBlob,
     pause,

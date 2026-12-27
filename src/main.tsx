@@ -1,7 +1,10 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
+import { initAnalytics } from './lib/analytics.ts';
 import './index.css';
+
+initAnalytics();
 
 const rootElement = document.getElementById('root');
 

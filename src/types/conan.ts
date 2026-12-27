@@ -176,6 +176,14 @@ export interface VisualNotesSheet {
 
 export type UpiAppMethod = 'google_pay_upi' | 'phonepe_upi';
 
+export type CanonicalSubscriptionState =
+  | 'FREE'
+  | 'TRIAL'
+  | 'PRO_ACTIVE'
+  | 'PRO_EXPIRED'
+  | 'PAYMENT_PENDING'
+  | 'CONFIG_ERROR';
+
 export interface ConanBillingConfig {
   currency: 'INR';
   paymentMode: 'upi_qr_direct';
@@ -186,6 +194,8 @@ export interface ConanBillingConfig {
   qrImagePath: string;
   supportEmail: string;
   usdToInrRate: number;
+  dailyResetTimezone?: string;
+  entitlementSecretConfigured?: boolean;
   plans: ConanPlanOption[];
 }
 
@@ -222,6 +232,69 @@ export interface ConanPaymentTransaction {
   receiptNumber: string;
   upiVpaMasked?: string;
   status: 'created' | 'pending_verification' | 'verified' | 'failed' | 'refunded';
+  createdAtIso: string;
+}
+
+export interface PersistentSubscriptionRecord {
+  uid: string;
+  planId: PlanTierId;
+  status: Exclude<CanonicalSubscriptionState, 'CONFIG_ERROR'>;
+  startedAtIso?: string;
+  expiresAtIso?: string;
+  paymentSubmissionId: string;
+  planName?: string;
+  durationDays?: number;
+  amountInr?: number;
+  entitlementToken?: string;
+  reviewedBy?: string;
+  updatedAtIso?: string;
+}
+
+export interface PersistentPaymentSubmission {
+  submissionId: string;
+  uid: string;
+  planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  amount: number;
+  utr: string;
+  paymentMethod: UpiAppMethod;
+  status: 'pending' | 'approved' | 'rejected';
+  submittedAtIso: string;
+  receiptNumber: string;
+  reviewedAtIso?: string;
+  reviewedBy?: string;
+  rejectionReason?: string;
+  email?: string;
+  displayName?: string;
+  upiVpaMasked?: string;
+  planName?: string;
+  durationDays?: number;
+}
+
+export interface PersistentTrialRecord {
+  uid: string;
+  status: 'active' | 'expired';
+  activatedAtIso?: string;
+  expiresAtIso?: string;
+}
+
+export interface PersistentUsageRecord {
+  uid: string;
+  date: string;
+  usedTurns: number;
+  updatedAtIso?: string;
+  planId?: PlanTierId;
+}
+
+export interface AdminAuditLogRecord {
+  id: string;
+  adminUid: string;
+  adminEmail: string;
+  action: 'approve_payment' | 'reject_payment' | 'manual_extend' | 'config_update';
+  submissionId: string;
+  targetUid: string;
+  planId: PlanTierId;
+  utr: string;
+  reason: string;
   createdAtIso: string;
 }
 

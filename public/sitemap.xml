@@ -2,25 +2,25 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://conanstudy.co.in/</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://conanstudy.co.in/neuro</loc>
-    <lastmod>2026-12-14</lastmod>
+    <loc>https://conanstudy.co.in/learn</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.96</priority>
   </url>
   <url>
-    <loc>https://conanstudy.co.in/learn</loc>
-    <lastmod>2026-12-14</lastmod>
+    <loc>https://conanstudy.co.in/motion</loc>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.96</priority>
+    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://conanstudy.co.in/best-ai-for-education</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.96</priority>
   </url>
@@ -110,7 +110,7 @@
   </url>
   <url>
     <loc>https://conanstudy.co.in/class-10-cbse-study-resources</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.98</priority>
   </url>
@@ -122,7 +122,7 @@
   </url>
   <url>
     <loc>https://conanstudy.co.in/ai-pdf-question-solver</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.97</priority>
   </url>
@@ -182,37 +182,37 @@
   </url>
   <url>
     <loc>https://conanstudy.co.in/about</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://conanstudy.co.in/privacy-policy</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://conanstudy.co.in/dpdp-compliance</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://conanstudy.co.in/terms</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://conanstudy.co.in/disclaimer</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://conanstudy.co.in/contact</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-10</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>

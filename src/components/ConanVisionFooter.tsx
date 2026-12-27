@@ -62,10 +62,13 @@ export function ConanSiteFooter({
                   { view: 'ai-tutor-for-students' as PublicPageView, label: 'AI Tutor for Students' },
                   { view: 'physics-homework-help' as PublicPageView, label: 'Physics Homework Help' },
                   { view: 'ai-pdf-question-solver' as PublicPageView, label: 'AI PDF Question Solver' },
+                  { view: 'ai-pdf-solver' as PublicPageView, label: 'AI PDF & Notes Solver' },
                   { view: 'ai-quiz-generator' as PublicPageView, label: 'AI Quiz Generator (NCERT)' },
                   { view: 'free-ai-chatbot' as PublicPageView, label: 'Free AI Chatbot' },
                   { view: 'best-ai-for-education' as PublicPageView, label: 'AI for Education' },
                   { view: 'cbse-answer-evaluator' as PublicPageView, label: 'CBSE Answer Evaluator' },
+                  { view: 'ai-chat' as PublicPageView, label: 'AI Chat Online' },
+                  { view: 'ai-for-students' as PublicPageView, label: 'AI for Students' },
                   { view: 'ai-for-developers' as PublicPageView, label: 'AI for Developers' },
                 ] as const
               ).map((item) => (
@@ -94,6 +97,20 @@ export function ConanSiteFooter({
                   className={linkClass}
                 >
                   Tutor Display Mode (PDF)
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/motion"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.history.pushState(null, '', '/motion');
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                  }}
+                  className={linkClass}
+                >
+                  CONAN Motion (2D Animation)
                 </a>
               </li>
             </ul>

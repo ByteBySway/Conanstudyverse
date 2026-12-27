@@ -84,12 +84,20 @@
         },
         "ageCategory": {
           "type": "string",
-          "enum": ["under_18", "adult_18_plus"],
+          "enum": [
+            "under_18",
+            "adult_18_plus"
+          ],
           "description": "DPDP child-protection age status selected during registration."
         },
         "parentalConsentStatus": {
           "type": "string",
-          "enum": ["not_required", "pending", "verified", "revoked"],
+          "enum": [
+            "not_required",
+            "pending",
+            "verified",
+            "revoked"
+          ],
           "description": "Verifiable parental consent workflow status for under-18 students."
         },
         "parentEmail": {
@@ -141,20 +149,57 @@
       "description": "Non-PII student ranking entry scored from watch time and focus time.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "targetStream": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "watchMinutes": { "type": "number" },
-        "focusMinutes": { "type": "number" },
-        "focusSessions": { "type": "number" },
-        "focusXp": { "type": "number" },
-        "avgFocusHours": { "type": "number" },
-        "quizzesCompleted": { "type": "number" },
-        "quizAccuracy": { "type": "number" },
-        "penaltyXp": { "type": "number" },
-        "rankScore": { "type": "number" },
-        "rankTier": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "targetStream": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "watchMinutes": {
+          "type": "number"
+        },
+        "focusMinutes": {
+          "type": "number"
+        },
+        "focusSessions": {
+          "type": "number"
+        },
+        "focusXp": {
+          "type": "number"
+        },
+        "avgFocusHours": {
+          "type": "number"
+        },
+        "quizzesCompleted": {
+          "type": "number"
+        },
+        "quizAccuracy": {
+          "type": "number"
+        },
+        "penaltyXp": {
+          "type": "number"
+        },
+        "rankScore": {
+          "type": "number"
+        },
+        "rankTier": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "uid",
@@ -174,25 +219,106 @@
       "description": "Verified Class 10 Previous Year Question Paper record referencing either official CBSE archives or Admin-authorized Firebase Storage PDFs.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "subject": { "type": "string", "enum": ["Science", "Mathematics", "Social Science"] },
-        "subjectSlug": { "type": "string", "enum": ["science", "mathematics", "social-science"] },
-        "class": { "type": "number" },
-        "year": { "type": "number" },
-        "examinationType": { "type": "string", "enum": ["Main Board", "Compartment", "Sample Paper"] },
-        "paperSet": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "mathematicsType": { "type": ["string", "null"], "enum": ["Standard", "Basic", null] },
-        "downloadType": { "type": "string", "enum": ["official_link", "storage_pdf"] },
-        "downloadUrl": { "type": "string", "minLength": 8, "maxLength": 1000 },
-        "sourceUrl": { "type": "string", "minLength": 8, "maxLength": 1000 },
-        "sourceAttribution": { "type": "string", "minLength": 2, "maxLength": 200 },
-        "markingSchemeUrl": { "type": "string", "maxLength": 1000 },
-        "storagePath": { "type": "string", "maxLength": 300 },
-        "fileSize": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "isVerified": { "type": "boolean" },
-        "isPublished": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "subject": {
+          "type": "string",
+          "enum": [
+            "Science",
+            "Mathematics",
+            "Social Science"
+          ]
+        },
+        "subjectSlug": {
+          "type": "string",
+          "enum": [
+            "science",
+            "mathematics",
+            "social-science"
+          ]
+        },
+        "class": {
+          "type": "number"
+        },
+        "year": {
+          "type": "number"
+        },
+        "examinationType": {
+          "type": "string",
+          "enum": [
+            "Main Board",
+            "Compartment",
+            "Sample Paper"
+          ]
+        },
+        "paperSet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mathematicsType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Standard",
+            "Basic",
+            null
+          ]
+        },
+        "downloadType": {
+          "type": "string",
+          "enum": [
+            "official_link",
+            "storage_pdf"
+          ]
+        },
+        "downloadUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "sourceUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "sourceAttribution": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "markingSchemeUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "fileSize": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "id",
@@ -217,41 +343,123 @@
       "description": "Immutable append-only DPDP consent change audit entry inside users/{uid}/consent_logs.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
         "category": {
           "type": "string",
-          "enum": ["essential_account", "cloud_sync", "analytics_measurement", "marketing_updates"]
+          "enum": [
+            "essential_account",
+            "cloud_sync",
+            "analytics_measurement",
+            "marketing_updates"
+          ]
         },
-        "granted": { "type": "boolean" },
+        "granted": {
+          "type": "boolean"
+        },
         "source": {
           "type": "string",
-          "enum": ["signup", "privacy_center", "parental_consent", "account_deletion"]
+          "enum": [
+            "signup",
+            "privacy_center",
+            "parental_consent",
+            "account_deletion"
+          ]
         },
-        "policyVersion": { "type": "string", "maxLength": 32 },
-        "timestampIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "policyVersion": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "timestampIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "category", "granted", "source", "policyVersion", "timestampIso", "createdAt"]
+      "required": [
+        "id",
+        "category",
+        "granted",
+        "source",
+        "policyVersion",
+        "timestampIso",
+        "createdAt"
+      ]
     },
     "ParentalConsent": {
       "title": "ParentalConsent",
       "description": "Verifiable Parent/Guardian consent record for Under-18 students.",
       "type": "object",
       "properties": {
-        "consentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "childUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "childDisplayName": { "type": "string", "maxLength": 80 },
-        "parentEmail": { "type": "string", "maxLength": 120 },
-        "parentUid": { "type": "string", "maxLength": 128 },
-        "parentConfirmedAdult": { "type": "boolean" },
-        "verificationMethod": { "type": "string", "enum": ["adult_email_auth_match"] },
-        "status": { "type": "string", "enum": ["pending", "verified", "revoked"] },
-        "purposeSummary": { "type": "string", "maxLength": 300 },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "verifiedAtIso": { "type": "string", "maxLength": 40 },
-        "revokedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "consentId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "childUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "childDisplayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "parentEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "parentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "parentConfirmedAdult": {
+          "type": "boolean"
+        },
+        "verificationMethod": {
+          "type": "string",
+          "enum": [
+            "adult_email_auth_match"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "verified",
+            "revoked"
+          ]
+        },
+        "purposeSummary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "verifiedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "revokedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "consentId",
@@ -272,45 +480,144 @@
       "description": "Audit log of DPDP user account and personal data erasure requests.",
       "type": "object",
       "properties": {
-        "requestId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "email": { "type": "string", "maxLength": 120 },
-        "reason": { "type": "string", "maxLength": 240 },
-        "status": { "type": "string", "enum": ["requested", "pending_reauth", "completed"] },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "completedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "pending_reauth",
+            "completed"
+          ]
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "completedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["requestId", "userId", "email", "reason", "status", "createdAtIso", "createdAt"]
+      "required": [
+        "requestId",
+        "userId",
+        "email",
+        "reason",
+        "status",
+        "createdAtIso",
+        "createdAt"
+      ]
     },
     "DataExportRequest": {
       "title": "DataExportRequest",
       "description": "Audit log of DPDP Right to Access personal data JSON exports.",
       "type": "object",
       "properties": {
-        "requestId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "status": { "type": "string", "enum": ["completed"] },
-        "exportedAtIso": { "type": "string", "maxLength": 40 },
-        "sectionsIncluded": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "requestId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "completed"
+          ]
+        },
+        "exportedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sectionsIncluded": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["requestId", "userId", "status", "exportedAtIso", "sectionsIncluded", "createdAt"]
+      "required": [
+        "requestId",
+        "userId",
+        "status",
+        "exportedAtIso",
+        "sectionsIncluded",
+        "createdAt"
+      ]
     },
     "SecurityIncident": {
       "title": "SecurityIncident",
       "description": "DPDP data breach / security incident preparedness record and public notice banner.",
       "type": "object",
       "properties": {
-        "incidentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
-        "severity": { "type": "string", "enum": ["low", "moderate", "high"] },
-        "summary": { "type": "string", "minLength": 10, "maxLength": 800 },
-        "affectedDataCategories": { "type": "array" },
-        "remediationSteps": { "type": "string", "minLength": 5, "maxLength": 800 },
-        "isPublicNotice": { "type": "boolean" },
-        "reportedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "incidentId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "moderate",
+            "high"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 800
+        },
+        "affectedDataCategories": {
+          "type": "array"
+        },
+        "remediationSteps": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 800
+        },
+        "isPublicNotice": {
+          "type": "boolean"
+        },
+        "reportedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "incidentId",
@@ -329,26 +636,64 @@
       "description": "Authorised StudyVerse administrator directory.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "role": { "type": "string", "enum": ["admin"] }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin"
+          ]
+        }
       },
-      "required": ["uid", "role"]
+      "required": [
+        "uid",
+        "role"
+      ]
     },
     "QuizAttempt": {
       "title": "QuizAttempt",
       "description": "Legacy immutable quiz attempt record.",
       "type": "object",
       "properties": {
-        "attemptId": { "type": "string" },
-        "userId": { "type": "string" },
-        "subjectId": { "type": "string", "enum": ["maths", "science", "social-science"] },
-        "chapterId": { "type": "string" },
-        "chapterTitle": { "type": "string" },
-        "score": { "type": "number" },
-        "totalQuestions": { "type": "number" },
-        "accuracyPercent": { "type": "number" },
-        "fromWatchedTopic": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "attemptId": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "subjectId": {
+          "type": "string",
+          "enum": [
+            "maths",
+            "science",
+            "social-science"
+          ]
+        },
+        "chapterId": {
+          "type": "string"
+        },
+        "chapterTitle": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "accuracyPercent": {
+          "type": "number"
+        },
+        "fromWatchedTopic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "attemptId",
@@ -368,64 +713,193 @@
       "description": "Legacy UPI receipt record.",
       "type": "object",
       "properties": {
-        "submissionId": { "type": "string" },
-        "userId": { "type": "string" },
-        "upiNumber": { "type": "string" },
-        "utrReference": { "type": "string" },
-        "amountInr": { "type": "number" },
-        "status": { "type": "string", "enum": ["recorded", "verified"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "submissionId": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "upiNumber": {
+          "type": "string"
+        },
+        "utrReference": {
+          "type": "string"
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "recorded",
+            "verified"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["submissionId", "userId", "upiNumber", "utrReference", "amountInr", "status", "createdAt"]
+      "required": [
+        "submissionId",
+        "userId",
+        "upiNumber",
+        "utrReference",
+        "amountInr",
+        "status",
+        "createdAt"
+      ]
     },
     "AppBillingConfig": {
       "title": "AppBillingConfig",
       "description": "Legacy billing configuration.",
       "type": "object",
       "properties": {
-        "upiNumber": { "type": "string" },
-        "upiId": { "type": "string" },
-        "merchantName": { "type": "string" },
-        "amountInr": { "type": "number" },
-        "freeQueryLimit": { "type": "number" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "upiNumber": {
+          "type": "string"
+        },
+        "upiId": {
+          "type": "string"
+        },
+        "merchantName": {
+          "type": "string"
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "freeQueryLimit": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["upiNumber", "upiId", "merchantName", "amountInr", "freeQueryLimit", "updatedAt"]
+      "required": [
+        "upiNumber",
+        "upiId",
+        "merchantName",
+        "amountInr",
+        "freeQueryLimit",
+        "updatedAt"
+      ]
     },
     "CircleProfile": {
       "title": "CircleProfile",
       "description": "Public non-PII Study Circle student academic profile and contributor recognition.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "avatarUrl": { "type": "string", "maxLength": 500 },
-        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
-        "board": { "type": "string", "enum": ["CBSE", "ICSE", "State Board", "Other"] },
-        "bio": { "type": "string", "maxLength": 280 },
-        "interests": { "type": "array" },
-        "reputationPoints": { "type": "number" },
-        "questionsSolved": { "type": "number" },
-        "notesUploaded": { "type": "number" },
-        "helpfulAnswersCount": { "type": "number" },
-        "postsCount": { "type": "number" },
-        "groupsCount": { "type": "number" },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
+        "board": {
+          "type": "string",
+          "enum": [
+            "CBSE",
+            "ICSE",
+            "State Board",
+            "Other"
+          ]
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "interests": {
+          "type": "array"
+        },
+        "reputationPoints": {
+          "type": "number"
+        },
+        "questionsSolved": {
+          "type": "number"
+        },
+        "notesUploaded": {
+          "type": "number"
+        },
+        "helpfulAnswersCount": {
+          "type": "number"
+        },
+        "postsCount": {
+          "type": "number"
+        },
+        "groupsCount": {
+          "type": "number"
+        },
         "contributorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "goldenVerified": { "type": "boolean" },
-        "creatorOfTheWeek": { "type": "boolean" },
-        "warningCount": { "type": "number" },
-        "lastWarningAtIso": { "type": "string", "maxLength": 40 },
-        "accountCreatedIso": { "type": "string", "maxLength": 40 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "goldenVerified": {
+          "type": "boolean"
+        },
+        "creatorOfTheWeek": {
+          "type": "boolean"
+        },
+        "warningCount": {
+          "type": "number"
+        },
+        "lastWarningAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accountCreatedIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "uid", "username", "displayName", "avatarUrl", "classLevel", "bio", "interests",
-        "reputationPoints", "questionsSolved", "notesUploaded", "helpfulAnswersCount",
-        "postsCount", "groupsCount", "contributorTier", "goldenVerified", "accountCreatedIso", "updatedAt"
+        "uid",
+        "username",
+        "displayName",
+        "avatarUrl",
+        "classLevel",
+        "bio",
+        "interests",
+        "reputationPoints",
+        "questionsSolved",
+        "notesUploaded",
+        "helpfulAnswersCount",
+        "postsCount",
+        "groupsCount",
+        "contributorTier",
+        "goldenVerified",
+        "accountCreatedIso",
+        "updatedAt"
       ]
     },
     "CirclePost": {
@@ -433,45 +907,177 @@
       "description": "Study Circle feed post or shared academic question.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "authorAvatar": { "type": "string", "maxLength": 500 },
-        "authorClass": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "authorAvatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "authorClass": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
         "authorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "authorGolden": { "type": "boolean" },
-        "kind": { "type": "string", "enum": ["post", "question", "tip", "summary", "quiz_share"] },
-        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapterTopic": { "type": "string", "maxLength": 120 },
-        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
-        "body": { "type": "string", "minLength": 5, "maxLength": 3000 },
-        "attachmentUrl": { "type": "string", "maxLength": 1000 },
-        "attachmentType": { "type": ["string", "null"], "enum": ["image", "pdf", null] },
-        "attachmentName": { "type": "string", "maxLength": 160 },
-        "sharedQuizId": { "type": "string", "maxLength": 128 },
-        "sharedQuizCode": { "type": "string", "maxLength": 32 },
-        "sharedQuizTitle": { "type": "string", "maxLength": 160 },
-        "sharedQuizQuestionCount": { "type": "number" },
-        "likesCount": { "type": "number" },
-        "commentsCount": { "type": "number" },
-        "bookmarksCount": { "type": "number" },
-        "reportCount": { "type": "number" },
-        "isHidden": { "type": "boolean" },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "authorGolden": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "post",
+            "question",
+            "tip",
+            "summary",
+            "quiz_share"
+          ]
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapterTopic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "attachmentType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "image",
+            "pdf",
+            null
+          ]
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sharedQuizId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sharedQuizCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sharedQuizTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "sharedQuizQuestionCount": {
+          "type": "number"
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "commentsCount": {
+          "type": "number"
+        },
+        "bookmarksCount": {
+          "type": "number"
+        },
+        "reportCount": {
+          "type": "number"
+        },
+        "isHidden": {
+          "type": "boolean"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "authorUid", "authorName", "authorUsername", "authorAvatar", "authorClass",
-        "authorTier", "authorGolden", "kind", "classLevel", "subject", "chapterTopic",
-        "title", "body", "attachmentUrl", "attachmentType", "attachmentName",
-        "likesCount", "commentsCount", "bookmarksCount", "reportCount", "isHidden",
-        "createdAtIso", "createdAt", "updatedAt"
+        "id",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorAvatar",
+        "authorClass",
+        "authorTier",
+        "authorGolden",
+        "kind",
+        "classLevel",
+        "subject",
+        "chapterTopic",
+        "title",
+        "body",
+        "attachmentUrl",
+        "attachmentType",
+        "attachmentName",
+        "likesCount",
+        "commentsCount",
+        "bookmarksCount",
+        "reportCount",
+        "isHidden",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "CircleComment": {
@@ -479,23 +1085,72 @@
       "description": "Comment or nested reply on a Study Circle feed post.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "postId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "parentCommentId": { "type": ["string", "null"], "maxLength": 128 },
-        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "postId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "parentCommentId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
         "authorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "postId", "parentCommentId", "authorUid", "authorName",
-        "authorUsername", "authorTier", "body", "createdAtIso", "createdAt"
+        "id",
+        "postId",
+        "parentCommentId",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorTier",
+        "body",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "CircleDoubt": {
@@ -503,36 +1158,131 @@
       "description": "Peer-to-peer question in Study Circle Doubt Arena.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "authorClass": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "authorClass": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
         "authorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "title": { "type": "string", "minLength": 5, "maxLength": 180 },
-        "description": { "type": "string", "minLength": 8, "maxLength": 3000 },
-        "imageUrl": { "type": "string", "maxLength": 1000 },
-        "isResolved": { "type": "boolean" },
-        "acceptedAnswerId": { "type": "string", "maxLength": 128 },
-        "answersCount": { "type": "number" },
-        "upvotesCount": { "type": "number" },
-        "reportCount": { "type": "number" },
-        "isHidden": { "type": "boolean" },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "description": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 3000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "isResolved": {
+          "type": "boolean"
+        },
+        "acceptedAnswerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "answersCount": {
+          "type": "number"
+        },
+        "upvotesCount": {
+          "type": "number"
+        },
+        "reportCount": {
+          "type": "number"
+        },
+        "isHidden": {
+          "type": "boolean"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "authorUid", "authorName", "authorUsername", "authorClass", "authorTier",
-        "classLevel", "subject", "chapter", "title", "description", "imageUrl",
-        "isResolved", "acceptedAnswerId", "answersCount", "upvotesCount",
-        "reportCount", "isHidden", "createdAtIso", "createdAt", "updatedAt"
+        "id",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorClass",
+        "authorTier",
+        "classLevel",
+        "subject",
+        "chapter",
+        "title",
+        "description",
+        "imageUrl",
+        "isResolved",
+        "acceptedAnswerId",
+        "answersCount",
+        "upvotesCount",
+        "reportCount",
+        "isHidden",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "CircleDoubtAnswer": {
@@ -540,26 +1290,84 @@
       "description": "Peer solution or nested reply to a Doubt Arena question.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "doubtId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "parentAnswerId": { "type": ["string", "null"], "maxLength": 128 },
-        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "doubtId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "parentAnswerId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
         "authorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "authorGolden": { "type": "boolean" },
-        "body": { "type": "string", "minLength": 2, "maxLength": 3000 },
-        "isHelpful": { "type": "boolean" },
-        "helpfulCount": { "type": "number" },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "authorGolden": {
+          "type": "boolean"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 3000
+        },
+        "isHelpful": {
+          "type": "boolean"
+        },
+        "helpfulCount": {
+          "type": "number"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "doubtId", "parentAnswerId", "authorUid", "authorName", "authorUsername",
-        "authorTier", "authorGolden", "body", "isHelpful", "helpfulCount", "createdAtIso", "createdAt"
+        "id",
+        "doubtId",
+        "parentAnswerId",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorTier",
+        "authorGolden",
+        "body",
+        "isHelpful",
+        "helpfulCount",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "CircleGroup": {
@@ -567,25 +1375,91 @@
       "description": "Student-led CBSE Class 9 & 10 collaborative study group.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "name": { "type": "string", "minLength": 3, "maxLength": 80 },
-        "description": { "type": "string", "minLength": 10, "maxLength": 400 },
-        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11", "All Classes", "Class 9 & 10"] },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "weeklyTarget": { "type": "string", "minLength": 4, "maxLength": 180 },
-        "challengeTitle": { "type": "string", "minLength": 4, "maxLength": 140 },
-        "creatorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "creatorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "memberCount": { "type": "number" },
-        "groupPoints": { "type": "number" },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "All Classes",
+            "Class 9 & 10"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "weeklyTarget": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "challengeTitle": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140
+        },
+        "creatorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "groupPoints": {
+          "type": "number"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "name", "description", "classLevel", "subject", "weeklyTarget",
-        "challengeTitle", "creatorUid", "creatorName", "memberCount", "groupPoints",
-        "createdAtIso", "createdAt", "updatedAt"
+        "id",
+        "name",
+        "description",
+        "classLevel",
+        "subject",
+        "weeklyTarget",
+        "challengeTitle",
+        "creatorUid",
+        "creatorName",
+        "memberCount",
+        "groupPoints",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "CircleGroupMember": {
@@ -593,40 +1467,135 @@
       "description": "Study Group membership record in circle_groups/{groupId}/members/{uid}.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "groupId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "groupId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
         "contributorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "joinedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "joinedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "groupId", "displayName", "username", "classLevel", "contributorTier", "joinedAtIso", "createdAt"]
+      "required": [
+        "uid",
+        "groupId",
+        "displayName",
+        "username",
+        "classLevel",
+        "contributorTier",
+        "joinedAtIso",
+        "createdAt"
+      ]
     },
     "CircleGroupMessage": {
       "title": "CircleGroupMessage",
       "description": "Group discussion or shared study resource inside circle_groups/{groupId}/messages.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "groupId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "kind": { "type": "string", "enum": ["discussion", "note_share"] },
-        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
-        "attachmentUrl": { "type": "string", "maxLength": 1000 },
-        "attachmentName": { "type": "string", "maxLength": 160 },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "groupId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "discussion",
+            "note_share"
+          ]
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "attachmentUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "groupId", "authorUid", "authorName", "authorUsername",
-        "kind", "body", "attachmentUrl", "attachmentName", "createdAtIso", "createdAt"
+        "id",
+        "groupId",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "kind",
+        "body",
+        "attachmentUrl",
+        "attachmentName",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "CircleLibraryItem": {
@@ -634,42 +1603,149 @@
       "description": "Student-shared notes, PDFs, summaries, mind maps, PYQs, and revision material.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
         "authorTier": {
           "type": "string",
-          "enum": ["Member", "Bronze Contributor", "Silver Contributor", "Golden Contributor"]
+          "enum": [
+            "Member",
+            "Bronze Contributor",
+            "Silver Contributor",
+            "Golden Contributor"
+          ]
         },
-        "authorGolden": { "type": "boolean" },
-        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
-        "description": { "type": "string", "minLength": 6, "maxLength": 1200 },
+        "authorGolden": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 1200
+        },
         "resourceType": {
           "type": "string",
-          "enum": ["Handwritten Notes", "PDF", "Chapter Summary", "Mind Map", "PYQ", "Revision Material"]
+          "enum": [
+            "Handwritten Notes",
+            "PDF",
+            "Chapter Summary",
+            "Mind Map",
+            "PYQ",
+            "Revision Material"
+          ]
         },
-        "classLevel": { "type": "string", "enum": ["Class 8", "Class 9", "Class 10", "Class 11"] },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "fileUrl": { "type": "string", "minLength": 8, "maxLength": 1000 },
-        "fileType": { "type": "string", "enum": ["pdf", "image"] },
-        "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "fileSizeLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "likesCount": { "type": "number" },
-        "downloadsCount": { "type": "number" },
-        "reportCount": { "type": "number" },
-        "isHidden": { "type": "boolean" },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "classLevel": {
+          "type": "string",
+          "enum": [
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "fileUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "fileType": {
+          "type": "string",
+          "enum": [
+            "pdf",
+            "image"
+          ]
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "fileSizeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "downloadsCount": {
+          "type": "number"
+        },
+        "reportCount": {
+          "type": "number"
+        },
+        "isHidden": {
+          "type": "boolean"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "authorUid", "authorName", "authorUsername", "authorTier", "authorGolden",
-        "title", "description", "resourceType", "classLevel", "subject", "chapter",
-        "fileUrl", "fileType", "fileName", "fileSizeLabel",
-        "likesCount", "downloadsCount", "reportCount", "isHidden",
-        "createdAtIso", "createdAt", "updatedAt"
+        "id",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorTier",
+        "authorGolden",
+        "title",
+        "description",
+        "resourceType",
+        "classLevel",
+        "subject",
+        "chapter",
+        "fileUrl",
+        "fileType",
+        "fileName",
+        "fileSizeLabel",
+        "likesCount",
+        "downloadsCount",
+        "reportCount",
+        "isHidden",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "CircleChallengeSubmission": {
@@ -677,53 +1753,192 @@
       "description": "Completed Study Circle daily/weekly/subject competition attempt.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "challengeId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 80 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "groupId": { "type": "string", "maxLength": 128 },
-        "score": { "type": "number" },
-        "totalQuestions": { "type": "number" },
-        "pointsEarned": { "type": "number" },
-        "completedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "challengeId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 80
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "groupId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "score": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "pointsEarned": {
+          "type": "number"
+        },
+        "completedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "challengeId", "userId", "groupId", "score", "totalQuestions", "pointsEarned", "completedAtIso", "createdAt"]
+      "required": [
+        "id",
+        "challengeId",
+        "userId",
+        "groupId",
+        "score",
+        "totalQuestions",
+        "pointsEarned",
+        "completedAtIso",
+        "createdAt"
+      ]
     },
     "CircleReport": {
       "title": "CircleReport",
       "description": "Content moderation report submitted by an authenticated student.",
       "type": "object",
       "properties": {
-        "reportId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 180 },
-        "targetType": { "type": "string", "enum": ["post", "doubt", "library"] },
-        "targetId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "reporterUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "reason": { "type": "string", "minLength": 4, "maxLength": 240 },
-        "status": { "type": "string", "enum": ["open", "reviewed"] },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "reportId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 180
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "post",
+            "doubt",
+            "library"
+          ]
+        },
+        "targetId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "reporterUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "reviewed"
+          ]
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["reportId", "targetType", "targetId", "reporterUid", "reason", "status", "createdAtIso", "createdAt"]
+      "required": [
+        "reportId",
+        "targetType",
+        "targetId",
+        "reporterUid",
+        "reason",
+        "status",
+        "createdAtIso",
+        "createdAt"
+      ]
     },
     "CircleNotification": {
       "title": "CircleNotification",
       "description": "In-app social activity notification stored in circle_profiles/{userId}/notifications.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "recipientUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "actorUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "actorName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "actorUsername": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "actorAvatar": { "type": "string", "maxLength": 500 },
-        "type": { "type": "string", "enum": ["like", "comment", "reply", "follow", "doubt_answer"] },
-        "targetType": { "type": "string", "enum": ["post", "doubt", "profile"] },
-        "targetId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "previewText": { "type": "string", "maxLength": 240 },
-        "isRead": { "type": "boolean" },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "recipientUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "actorUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "actorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "actorAvatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "like",
+            "comment",
+            "reply",
+            "follow",
+            "doubt_answer"
+          ]
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "post",
+            "doubt",
+            "profile"
+          ]
+        },
+        "targetId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "previewText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "id",
@@ -747,36 +1962,83 @@
       "description": "Owner-only CONAN AI student profile, class selection, and workspace preferences.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
         "selectedClass": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12", "Competitive Exams"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12",
+            "Competitive Exams"
+          ]
         },
         "board": {
           "type": "string",
-          "enum": ["CBSE", "ICSE", "State Board", "Competitive"]
+          "enum": [
+            "CBSE",
+            "ICSE",
+            "State Board",
+            "Competitive"
+          ]
         },
         "themePreference": {
           "type": "string",
-          "enum": ["midnight", "obsidian", "graphite"]
+          "enum": [
+            "midnight",
+            "obsidian",
+            "graphite"
+          ]
         },
         "preferredModel": {
           "type": "string",
-          "enum": ["conan-auto", "gemini-4-hydrogen", "gemini-3.1-flash-lite"]
+          "enum": [
+            "conan-auto",
+            "gemini-4-hydrogen",
+            "gemini-3.1-flash-lite"
+          ]
         },
         "photoUrl": {
           "type": "string",
           "maxLength": 90000,
           "description": "Preset avatar ID or compressed profile picture data URL."
         },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "uid", "displayName", "email", "selectedClass", "board",
-        "themePreference", "preferredModel", "createdAt", "updatedAt"
+        "uid",
+        "displayName",
+        "email",
+        "selectedClass",
+        "board",
+        "themePreference",
+        "preferredModel",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanBillingAccount": {
@@ -784,35 +2046,99 @@
       "description": "CONAN AI student subscription tier, trial countdown, quota state, and server-signed entitlement token.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
         "planId": {
           "type": "string",
-          "enum": ["free", "trial", "plus_monthly", "plus_quarterly", "pro_yearly"]
+          "enum": [
+            "free",
+            "trial",
+            "plus_monthly",
+            "plus_quarterly",
+            "pro_yearly"
+          ]
         },
         "status": {
           "type": "string",
-          "enum": ["active", "expired", "cancelled"]
+          "enum": [
+            "active",
+            "expired",
+            "cancelled"
+          ]
         },
-        "trialUsed": { "type": "boolean" },
-        "trialConsentAccepted": { "type": "boolean" },
-        "trialStartsAtIso": { "type": "string", "maxLength": 40 },
-        "trialExpiresAtIso": { "type": "string", "maxLength": 40 },
-        "planStartsAtIso": { "type": "string", "maxLength": 40 },
-        "planExpiresAtIso": { "type": "string", "maxLength": 40 },
-        "entitlementToken": { "type": "string", "maxLength": 4096 },
-        "dailyTurnsUsed": { "type": "number" },
-        "dailyResetDate": { "type": "string", "maxLength": 20 },
-        "periodTurnsUsed": { "type": "number" },
-        "lastOrderId": { "type": "string", "maxLength": 128 },
-        "lastPaymentId": { "type": "string", "maxLength": 128 },
-        "updatedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "trialUsed": {
+          "type": "boolean"
+        },
+        "trialConsentAccepted": {
+          "type": "boolean"
+        },
+        "trialStartsAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "trialExpiresAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "planStartsAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "planExpiresAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "entitlementToken": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "dailyTurnsUsed": {
+          "type": "number"
+        },
+        "dailyResetDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "periodTurnsUsed": {
+          "type": "number"
+        },
+        "lastOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastPaymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "uid", "planId", "status", "trialUsed", "trialConsentAccepted",
-        "entitlementToken", "dailyTurnsUsed", "dailyResetDate", "periodTurnsUsed",
-        "updatedAtIso", "createdAt", "updatedAt"
+        "uid",
+        "planId",
+        "status",
+        "trialUsed",
+        "trialConsentAccepted",
+        "entitlementToken",
+        "dailyTurnsUsed",
+        "dailyResetDate",
+        "periodTurnsUsed",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanPaymentTransaction": {
@@ -820,34 +2146,97 @@
       "description": "Google Pay & PhonePe UPI QR subscription transaction record with 12-digit UTR reference.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
         "planId": {
           "type": "string",
-          "enum": ["plus_monthly", "plus_quarterly", "pro_yearly"]
+          "enum": [
+            "plus_monthly",
+            "plus_quarterly",
+            "pro_yearly"
+          ]
         },
-        "amountInr": { "type": "number" },
-        "currency": { "type": "string", "enum": ["INR"] },
+        "amountInr": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "INR"
+          ]
+        },
         "gateway": {
           "type": "string",
-          "enum": ["google_pay_upi", "phonepe_upi", "upi_direct", "razorpay_upi"]
+          "enum": [
+            "google_pay_upi",
+            "phonepe_upi",
+            "upi_direct",
+            "razorpay_upi"
+          ]
         },
-        "paymentMethod": { "type": "string", "maxLength": 40 },
-        "upiReferenceId": { "type": "string", "maxLength": 128 },
-        "razorpayOrderId": { "type": "string", "maxLength": 128 },
-        "razorpayPaymentId": { "type": "string", "maxLength": 128 },
-        "receiptNumber": { "type": "string", "maxLength": 64 },
-        "upiVpaMasked": { "type": "string", "maxLength": 80 },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "upiReferenceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "razorpayOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "razorpayPaymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiptNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "upiVpaMasked": {
+          "type": "string",
+          "maxLength": 80
+        },
         "status": {
           "type": "string",
-          "enum": ["created", "pending_verification", "verified", "failed", "refunded"]
+          "enum": [
+            "created",
+            "pending_verification",
+            "verified",
+            "failed",
+            "refunded"
+          ]
         },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "planId", "amountInr", "currency", "gateway",
-        "paymentMethod", "receiptNumber", "status", "createdAtIso", "createdAt"
+        "id",
+        "userId",
+        "planId",
+        "amountInr",
+        "currency",
+        "gateway",
+        "paymentMethod",
+        "receiptNumber",
+        "status",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "ConanAiUsageLog": {
@@ -855,32 +2244,100 @@
       "description": "Per-request AI token, cache hit, and USD/INR expenditure log for user and admin analytics.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "requestId": { "type": "string", "maxLength": 64 },
-        "modelUsed": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.1-flash-lite"] },
-        "taskCategory": { "type": "string", "maxLength": 48 },
-        "complexity": { "type": "string", "enum": ["low", "medium", "high"] },
-        "promptTokens": { "type": "number" },
-        "cachedInputTokens": { "type": "number" },
-        "outputTokens": { "type": "number" },
-        "thoughtsTokens": { "type": "number" },
-        "totalTokens": { "type": "number" },
-        "estimatedCostUsd": { "type": "number" },
-        "estimatedCostInr": { "type": "number" },
-        "cacheHit": { "type": "boolean" },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "requestId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "modelUsed": {
+          "type": "string",
+          "enum": [
+            "gemini-4-hydrogen",
+            "gemini-3.1-flash-lite"
+          ]
+        },
+        "taskCategory": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "complexity": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "promptTokens": {
+          "type": "number"
+        },
+        "cachedInputTokens": {
+          "type": "number"
+        },
+        "outputTokens": {
+          "type": "number"
+        },
+        "thoughtsTokens": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "estimatedCostUsd": {
+          "type": "number"
+        },
+        "estimatedCostInr": {
+          "type": "number"
+        },
+        "cacheHit": {
+          "type": "boolean"
+        },
         "planId": {
           "type": "string",
-          "enum": ["free", "trial", "plus_monthly", "plus_quarterly", "pro_yearly"]
+          "enum": [
+            "free",
+            "trial",
+            "plus_monthly",
+            "plus_quarterly",
+            "pro_yearly"
+          ]
         },
-        "createdAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "requestId", "modelUsed", "taskCategory", "complexity",
-        "promptTokens", "cachedInputTokens", "outputTokens", "thoughtsTokens",
-        "totalTokens", "estimatedCostUsd", "estimatedCostInr", "cacheHit",
-        "planId", "createdAtIso", "createdAt"
+        "id",
+        "userId",
+        "requestId",
+        "modelUsed",
+        "taskCategory",
+        "complexity",
+        "promptTokens",
+        "cachedInputTokens",
+        "outputTokens",
+        "thoughtsTokens",
+        "totalTokens",
+        "estimatedCostUsd",
+        "estimatedCostInr",
+        "cacheHit",
+        "planId",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "ConanConversation": {
@@ -888,21 +2345,69 @@
       "description": "Private student AI chat conversation owned strictly by userId.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
-        "lastMessagePreview": { "type": "string", "maxLength": 220 },
-        "messageCount": { "type": "number" },
-        "selectedClass": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "model": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "maxLength": 220
+        },
+        "messageCount": {
+          "type": "number"
+        },
+        "selectedClass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "title", "lastMessagePreview", "messageCount",
-        "selectedClass", "model", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "userId",
+        "title",
+        "lastMessagePreview",
+        "messageCount",
+        "selectedClass",
+        "model",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanMessage": {
@@ -910,19 +2415,61 @@
       "description": "Ordered message inside a private CONAN AI conversation.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "conversationId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "role": { "type": "string", "enum": ["user", "assistant"] },
-        "content": { "type": "string", "minLength": 1, "maxLength": 25000 },
-        "model": { "type": "string", "maxLength": 64 },
-        "attachmentName": { "type": "string", "maxLength": 160 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "conversationId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "user",
+            "assistant"
+          ]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 25000
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "attachmentName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "conversationId", "userId", "role", "content",
-        "model", "attachmentName", "createdAtIso", "createdAt"
+        "id",
+        "conversationId",
+        "userId",
+        "role",
+        "content",
+        "model",
+        "attachmentName",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "ConanNeuroLesson": {
@@ -930,28 +2477,100 @@
       "description": "Saved CONAN NEURO visual presentation lesson with full timeline metadata, searchable transcript preview, and resume position owned strictly by userId.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
-        "subtitle": { "type": "string", "maxLength": 240 },
-        "mode": { "type": "string", "enum": ["explain", "board", "voice", "document", "math", "science"] },
-        "transcriptPreview": { "type": "string", "maxLength": 4000 },
-        "lessonJson": { "type": "string", "minLength": 2, "maxLength": 120000 },
-        "sceneCount": { "type": "number" },
-        "totalDurationSec": { "type": "number" },
-        "resumeStepIndex": { "type": "number" },
-        "resumeProgressRatio": { "type": "number" },
-        "resumeGlobalSec": { "type": "number" },
-        "completed": { "type": "boolean" },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "explain",
+            "board",
+            "voice",
+            "document",
+            "math",
+            "science"
+          ]
+        },
+        "transcriptPreview": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "lessonJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120000
+        },
+        "sceneCount": {
+          "type": "number"
+        },
+        "totalDurationSec": {
+          "type": "number"
+        },
+        "resumeStepIndex": {
+          "type": "number"
+        },
+        "resumeProgressRatio": {
+          "type": "number"
+        },
+        "resumeGlobalSec": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "title", "subtitle", "mode", "transcriptPreview", "lessonJson",
-        "sceneCount", "totalDurationSec", "resumeStepIndex", "resumeProgressRatio",
-        "resumeGlobalSec", "completed", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "userId",
+        "title",
+        "subtitle",
+        "mode",
+        "transcriptPreview",
+        "lessonJson",
+        "sceneCount",
+        "totalDurationSec",
+        "resumeStepIndex",
+        "resumeProgressRatio",
+        "resumeGlobalSec",
+        "completed",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanNeuroSession": {
@@ -959,25 +2578,90 @@
       "description": "Owner-only saved CONAN NEURO live multimodal session replay record containing metadata, transcript, annotations, and diagram JSON (never raw video frames).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
-        "sourceKind": { "type": "string", "enum": ["screen", "camera"] },
-        "transcriptPreview": { "type": "string", "maxLength": 4000 },
-        "stepsJson": { "type": "string", "minLength": 2, "maxLength": 100000 },
-        "stepCount": { "type": "number" },
-        "annotationCount": { "type": "number" },
-        "retentionPolicy": { "type": "string", "enum": ["session_only", "7d", "30d"] },
-        "expiresAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "sourceKind": {
+          "type": "string",
+          "enum": [
+            "screen",
+            "camera"
+          ]
+        },
+        "transcriptPreview": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "stepsJson": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100000
+        },
+        "stepCount": {
+          "type": "number"
+        },
+        "annotationCount": {
+          "type": "number"
+        },
+        "retentionPolicy": {
+          "type": "string",
+          "enum": [
+            "session_only",
+            "7d",
+            "30d"
+          ]
+        },
+        "expiresAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "title", "sourceKind", "transcriptPreview", "stepsJson",
-        "stepCount", "annotationCount", "retentionPolicy", "expiresAtIso",
-        "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "userId",
+        "title",
+        "sourceKind",
+        "transcriptPreview",
+        "stepsJson",
+        "stepCount",
+        "annotationCount",
+        "retentionPolicy",
+        "expiresAtIso",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanStudentHub": {
@@ -985,30 +2669,98 @@
       "description": "Private student hub ledger storing lifetime stars, current IST week stars, quiz/referral history, profile customization counters, and server-verified badge attestation.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "photoUrl": { "type": "string", "maxLength": 90000 },
-        "lifetimeStars": { "type": "number" },
-        "weeklyStars": { "type": "number" },
-        "currentWeekKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
-        "badgeTier": { "type": "string", "enum": ["silver", "gold", "platinum"] },
-        "badgeSignature": { "type": "string", "maxLength": 1024 },
-        "nameChangeCount": { "type": "number" },
-        "avatarChangeCount": { "type": "number" },
-        "customizationStateToken": { "type": "string", "maxLength": 1024 },
-        "referralCode": { "type": "string", "minLength": 4, "maxLength": 24 },
-        "quizHistoryCount": { "type": "number" },
-        "recentQuizzes": { "type": "array" },
-        "referralHistoryCount": { "type": "number" },
-        "recentReferrals": { "type": "array" },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 90000
+        },
+        "lifetimeStars": {
+          "type": "number"
+        },
+        "weeklyStars": {
+          "type": "number"
+        },
+        "currentWeekKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "badgeTier": {
+          "type": "string",
+          "enum": [
+            "silver",
+            "gold",
+            "platinum"
+          ]
+        },
+        "badgeSignature": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "nameChangeCount": {
+          "type": "number"
+        },
+        "avatarChangeCount": {
+          "type": "number"
+        },
+        "customizationStateToken": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "referralCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24
+        },
+        "quizHistoryCount": {
+          "type": "number"
+        },
+        "recentQuizzes": {
+          "type": "array"
+        },
+        "referralHistoryCount": {
+          "type": "number"
+        },
+        "recentReferrals": {
+          "type": "array"
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "uid", "photoUrl", "lifetimeStars", "weeklyStars", "currentWeekKey",
-        "badgeTier", "badgeSignature", "nameChangeCount", "avatarChangeCount",
-        "customizationStateToken", "referralCode", "quizHistoryCount", "recentQuizzes",
-        "referralHistoryCount", "recentReferrals", "updatedAtIso", "createdAt", "updatedAt"
+        "uid",
+        "photoUrl",
+        "lifetimeStars",
+        "weeklyStars",
+        "currentWeekKey",
+        "badgeTier",
+        "badgeSignature",
+        "nameChangeCount",
+        "avatarChangeCount",
+        "customizationStateToken",
+        "referralCode",
+        "quizHistoryCount",
+        "recentQuizzes",
+        "referralHistoryCount",
+        "recentReferrals",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanWeeklyLeaderboardEntry": {
@@ -1016,24 +2768,79 @@
       "description": "Public non-PII weekly leaderboard entry for Classes 6-12 scoped to a Monday 00:00 IST week key.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "weekKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "weekKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
         "classLevel": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12"
+          ]
         },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
-        "photoUrl": { "type": "string", "maxLength": 90000 },
-        "badgeTier": { "type": "string", "enum": ["silver", "gold", "platinum"] },
-        "badgeSignature": { "type": "string", "maxLength": 1024 },
-        "weeklyStars": { "type": "number" },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 90000
+        },
+        "badgeTier": {
+          "type": "string",
+          "enum": [
+            "silver",
+            "gold",
+            "platinum"
+          ]
+        },
+        "badgeSignature": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "weeklyStars": {
+          "type": "number"
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "uid", "weekKey", "classLevel", "displayName", "photoUrl",
-        "badgeTier", "badgeSignature", "weeklyStars", "updatedAtIso", "updatedAt"
+        "id",
+        "uid",
+        "weekKey",
+        "classLevel",
+        "displayName",
+        "photoUrl",
+        "badgeTier",
+        "badgeSignature",
+        "weeklyStars",
+        "updatedAtIso",
+        "updatedAt"
       ]
     },
     "ConanProfileOrder": {
@@ -1041,32 +2848,116 @@
       "description": "Server-verified ₹5 profile name or picture customization payment order with idempotency and terminal state locking.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "idempotencyKey": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 96 },
-        "targetField": { "type": "string", "enum": ["name", "avatar"] },
-        "previousValue": { "type": "string", "maxLength": 200 },
-        "newValue": { "type": "string", "maxLength": 90000 },
-        "amountInr": { "type": "number" },
-        "currency": { "type": "string", "enum": ["INR"] },
-        "orderRef": { "type": "string", "maxLength": 48 },
-        "upiApp": { "type": "string", "enum": ["google_pay_upi", "phonepe_upi", "razorpay_upi"] },
-        "upiReferenceId": { "type": "string", "maxLength": 128 },
-        "receiptNumber": { "type": "string", "maxLength": 64 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 96
+        },
+        "targetField": {
+          "type": "string",
+          "enum": [
+            "name",
+            "avatar"
+          ]
+        },
+        "previousValue": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "newValue": {
+          "type": "string",
+          "maxLength": 90000
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "INR"
+          ]
+        },
+        "orderRef": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "upiApp": {
+          "type": "string",
+          "enum": [
+            "google_pay_upi",
+            "phonepe_upi",
+            "razorpay_upi"
+          ]
+        },
+        "upiReferenceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiptNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
         "status": {
           "type": "string",
-          "enum": ["created", "pending_verification", "verified", "failed", "cancelled"]
+          "enum": [
+            "created",
+            "pending_verification",
+            "verified",
+            "failed",
+            "cancelled"
+          ]
         },
-        "consumed": { "type": "boolean" },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "consumed": {
+          "type": "boolean"
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "idempotencyKey", "targetField", "previousValue", "newValue",
-        "amountInr", "currency", "orderRef", "upiApp", "upiReferenceId", "receiptNumber",
-        "status", "consumed", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "userId",
+        "idempotencyKey",
+        "targetField",
+        "previousValue",
+        "newValue",
+        "amountInr",
+        "currency",
+        "orderRef",
+        "upiApp",
+        "upiReferenceId",
+        "receiptNumber",
+        "status",
+        "consumed",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanProfileChangeLog": {
@@ -1074,22 +2965,76 @@
       "description": "Immutable append-only history of free first and ₹5 verified profile name or picture changes.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "targetField": { "type": "string", "enum": ["name", "avatar"] },
-        "previousValue": { "type": "string", "maxLength": 200 },
-        "newValue": { "type": "string", "maxLength": 200 },
-        "amountInr": { "type": "number" },
-        "paymentStatus": { "type": "string", "enum": ["free_first_change", "verified_paid"] },
-        "orderId": { "type": "string", "maxLength": 128 },
-        "receiptNumber": { "type": "string", "maxLength": 64 },
-        "upiReferenceId": { "type": "string", "maxLength": 128 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "targetField": {
+          "type": "string",
+          "enum": [
+            "name",
+            "avatar"
+          ]
+        },
+        "previousValue": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "newValue": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "amountInr": {
+          "type": "number"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "free_first_change",
+            "verified_paid"
+          ]
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiptNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "upiReferenceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "targetField", "previousValue", "newValue", "amountInr",
-        "paymentStatus", "orderId", "receiptNumber", "upiReferenceId", "createdAtIso", "createdAt"
+        "id",
+        "userId",
+        "targetField",
+        "previousValue",
+        "newValue",
+        "amountInr",
+        "paymentStatus",
+        "orderId",
+        "receiptNumber",
+        "upiReferenceId",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "ConanPlayProfile": {
@@ -1097,28 +3042,96 @@
       "description": "Authenticated CONAN PLAY warrior profile holding CONAN ID, Firepower (FP), Player Title, unlocked skins, and server-verified combat statistics.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "conanId": { "type": "string", "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$", "maxLength": 16 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "title": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "firepower": { "type": "number" },
-        "matchesPlayed": { "type": "number" },
-        "wins": { "type": "number" },
-        "kills": { "type": "number" },
-        "deaths": { "type": "number" },
-        "assists": { "type": "number" },
-        "headshots": { "type": "number" },
-        "equippedCharacter": { "type": "string", "enum": ["arjun", "agni", "vajra", "kalinga"] },
-        "equippedSkins": { "type": "object" },
-        "unlockedSkins": { "type": "array", "items": { "type": "string" } },
-        "verificationSignature": { "type": "string", "maxLength": 512 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "conanId": {
+          "type": "string",
+          "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+          "maxLength": 16
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "firepower": {
+          "type": "number"
+        },
+        "matchesPlayed": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "kills": {
+          "type": "number"
+        },
+        "deaths": {
+          "type": "number"
+        },
+        "assists": {
+          "type": "number"
+        },
+        "headshots": {
+          "type": "number"
+        },
+        "equippedCharacter": {
+          "type": "string",
+          "enum": [
+            "arjun",
+            "agni",
+            "vajra",
+            "kalinga"
+          ]
+        },
+        "equippedSkins": {
+          "type": "object"
+        },
+        "unlockedSkins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verificationSignature": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "userId", "conanId", "displayName", "title", "firepower", "matchesPlayed",
-        "wins", "kills", "deaths", "assists", "headshots", "equippedCharacter",
-        "equippedSkins", "unlockedSkins", "verificationSignature", "createdAt", "updatedAt"
+        "userId",
+        "conanId",
+        "displayName",
+        "title",
+        "firepower",
+        "matchesPlayed",
+        "wins",
+        "kills",
+        "deaths",
+        "assists",
+        "headshots",
+        "equippedCharacter",
+        "equippedSkins",
+        "unlockedSkins",
+        "verificationSignature",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanPlayMatch": {
@@ -1126,34 +3139,135 @@
       "description": "Immutable server-verified KALINGA arena match history record with HMAC verification signature.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "matchId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "conanId": { "type": "string", "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$", "maxLength": 16 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "mapId": { "type": "string", "enum": ["temple_courtyard", "royal_fortress", "celestial_city", "coastal_kingdom"] },
-        "mode": { "type": "string", "enum": ["quick", "solo", "custom"] },
-        "characterId": { "type": "string", "enum": ["arjun", "agni", "vajra", "kalinga"] },
-        "team": { "type": "string", "enum": ["surya", "chandra"] },
-        "outcome": { "type": "string", "enum": ["victory", "defeat", "draw"] },
-        "isMvp": { "type": "boolean" },
-        "kills": { "type": "number" },
-        "deaths": { "type": "number" },
-        "assists": { "type": "number" },
-        "headshots": { "type": "number" },
-        "damageDealt": { "type": "number" },
-        "teamScore": { "type": "number" },
-        "enemyScore": { "type": "number" },
-        "durationSec": { "type": "number" },
-        "fpEarned": { "type": "number" },
-        "verificationSignature": { "type": "string", "minLength": 20, "maxLength": 512 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "matchId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "conanId": {
+          "type": "string",
+          "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+          "maxLength": 16
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "mapId": {
+          "type": "string",
+          "enum": [
+            "temple_courtyard",
+            "royal_fortress",
+            "celestial_city",
+            "coastal_kingdom"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "quick",
+            "solo",
+            "custom"
+          ]
+        },
+        "characterId": {
+          "type": "string",
+          "enum": [
+            "arjun",
+            "agni",
+            "vajra",
+            "kalinga"
+          ]
+        },
+        "team": {
+          "type": "string",
+          "enum": [
+            "surya",
+            "chandra"
+          ]
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "victory",
+            "defeat",
+            "draw"
+          ]
+        },
+        "isMvp": {
+          "type": "boolean"
+        },
+        "kills": {
+          "type": "number"
+        },
+        "deaths": {
+          "type": "number"
+        },
+        "assists": {
+          "type": "number"
+        },
+        "headshots": {
+          "type": "number"
+        },
+        "damageDealt": {
+          "type": "number"
+        },
+        "teamScore": {
+          "type": "number"
+        },
+        "enemyScore": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "fpEarned": {
+          "type": "number"
+        },
+        "verificationSignature": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "matchId", "userId", "conanId", "displayName", "mapId", "mode",
-        "characterId", "team", "outcome", "isMvp", "kills", "deaths", "assists",
-        "headshots", "damageDealt", "teamScore", "enemyScore", "durationSec",
-        "fpEarned", "verificationSignature", "createdAt"
+        "id",
+        "matchId",
+        "userId",
+        "conanId",
+        "displayName",
+        "mapId",
+        "mode",
+        "characterId",
+        "team",
+        "outcome",
+        "isMvp",
+        "kills",
+        "deaths",
+        "assists",
+        "headshots",
+        "damageDealt",
+        "teamScore",
+        "enemyScore",
+        "durationSec",
+        "fpEarned",
+        "verificationSignature",
+        "createdAt"
       ]
     },
     "ConanPlayLeaderboardEntry": {
@@ -1161,21 +3275,67 @@
       "description": "Public non-PII CONAN PLAY global leaderboard entry synchronized with verified Firepower.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "conanId": { "type": "string", "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$", "maxLength": 16 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "title": { "type": "string", "minLength": 2, "maxLength": 40 },
-        "firepower": { "type": "number" },
-        "matchesPlayed": { "type": "number" },
-        "wins": { "type": "number" },
-        "kills": { "type": "number" },
-        "deaths": { "type": "number" },
-        "equippedCharacter": { "type": "string", "enum": ["arjun", "agni", "vajra", "kalinga"] },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "conanId": {
+          "type": "string",
+          "pattern": "^CN-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+          "maxLength": 16
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "firepower": {
+          "type": "number"
+        },
+        "matchesPlayed": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "kills": {
+          "type": "number"
+        },
+        "deaths": {
+          "type": "number"
+        },
+        "equippedCharacter": {
+          "type": "string",
+          "enum": [
+            "arjun",
+            "agni",
+            "vajra",
+            "kalinga"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "userId", "conanId", "displayName", "title", "firepower", "matchesPlayed",
-        "wins", "kills", "deaths", "equippedCharacter", "updatedAt"
+        "userId",
+        "conanId",
+        "displayName",
+        "title",
+        "firepower",
+        "matchesPlayed",
+        "wins",
+        "kills",
+        "deaths",
+        "equippedCharacter",
+        "updatedAt"
       ]
     },
     "KalingaRpgCharacter": {
@@ -1183,16 +3343,44 @@
       "description": "KALINGA 3D Action RPG protagonist profile with separate unique playerId, CONAN-derived display name, appearance customization, and Phase 01 starter attributes.",
       "type": "object",
       "properties": {
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "playerId": { "type": "string", "pattern": "^KLG-P-[A-Z0-9]{8}$", "maxLength": 16 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "customization": { "type": "object" },
-        "attributes": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "playerId": {
+          "type": "string",
+          "pattern": "^KLG-P-[A-Z0-9]{8}$",
+          "maxLength": 16
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "customization": {
+          "type": "object"
+        },
+        "attributes": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "userId", "playerId", "displayName", "customization", "attributes", "createdAt", "updatedAt"
+        "userId",
+        "playerId",
+        "displayName",
+        "customization",
+        "attributes",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "Kalinga2DProfile": {
@@ -1200,35 +3388,116 @@
       "description": "Owner-only KALINGA 2D Fighting RPG save profile with progression, currencies, equipment, appearance, and campaign clears.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "playerId": { "type": "string", "pattern": "^KLG-[A-Z0-9]{4,12}$", "maxLength": 32 },
-        "warriorName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 48 },
-        "school": { "type": "string", "enum": ["surya", "vayu", "agni"] },
-        "level": { "type": "number" },
-        "xp": { "type": "number" },
-        "mudra": { "type": "number" },
-        "shaktiShards": { "type": "number" },
-        "arenaRating": { "type": "number" },
-        "wins": { "type": "number" },
-        "losses": { "type": "number" },
-        "winStreak": { "type": "number" },
-        "bestCombo": { "type": "number" },
-        "totalParries": { "type": "number" },
-        "highestChapterCleared": { "type": "number" },
-        "clearedNodeIds": { "type": "array" },
-        "equipped": { "type": "object" },
-        "ownedGear": { "type": "array" },
-        "appearance": { "type": "object" },
-        "updatedAtIso": { "type": "string", "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "playerId": {
+          "type": "string",
+          "pattern": "^KLG-[A-Z0-9]{4,12}$",
+          "maxLength": 32
+        },
+        "warriorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "school": {
+          "type": "string",
+          "enum": [
+            "surya",
+            "vayu",
+            "agni"
+          ]
+        },
+        "level": {
+          "type": "number"
+        },
+        "xp": {
+          "type": "number"
+        },
+        "mudra": {
+          "type": "number"
+        },
+        "shaktiShards": {
+          "type": "number"
+        },
+        "arenaRating": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "winStreak": {
+          "type": "number"
+        },
+        "bestCombo": {
+          "type": "number"
+        },
+        "totalParries": {
+          "type": "number"
+        },
+        "highestChapterCleared": {
+          "type": "number"
+        },
+        "clearedNodeIds": {
+          "type": "array"
+        },
+        "equipped": {
+          "type": "object"
+        },
+        "ownedGear": {
+          "type": "array"
+        },
+        "appearance": {
+          "type": "object"
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "uid", "playerId", "warriorName", "title", "school", "level", "xp",
-        "mudra", "shaktiShards", "arenaRating", "wins", "losses", "winStreak",
-        "bestCombo", "totalParries", "highestChapterCleared", "clearedNodeIds",
-        "equipped", "ownedGear", "appearance", "updatedAtIso", "createdAt", "updatedAt"
+        "uid",
+        "playerId",
+        "warriorName",
+        "title",
+        "school",
+        "level",
+        "xp",
+        "mudra",
+        "shaktiShards",
+        "arenaRating",
+        "wins",
+        "losses",
+        "winStreak",
+        "bestCombo",
+        "totalParries",
+        "highestChapterCleared",
+        "clearedNodeIds",
+        "equipped",
+        "ownedGear",
+        "appearance",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "Kalinga2DLeaderboardEntry": {
@@ -1236,24 +3505,77 @@
       "description": "Public non-PII KALINGA 2D Fighting RPG global Arena leaderboard record with server verification signature.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "playerId": { "type": "string", "pattern": "^KLG-[A-Z0-9]{4,12}$", "maxLength": 32 },
-        "warriorName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 48 },
-        "school": { "type": "string", "enum": ["surya", "vayu", "agni"] },
-        "arenaRating": { "type": "number" },
-        "combatPower": { "type": "number" },
-        "highestChapter": { "type": "number" },
-        "wins": { "type": "number" },
-        "winStreak": { "type": "number" },
-        "verificationSignature": { "type": "string", "minLength": 10, "maxLength": 128 },
-        "updatedAtIso": { "type": "string", "maxLength": 40 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "playerId": {
+          "type": "string",
+          "pattern": "^KLG-[A-Z0-9]{4,12}$",
+          "maxLength": 32
+        },
+        "warriorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "school": {
+          "type": "string",
+          "enum": [
+            "surya",
+            "vayu",
+            "agni"
+          ]
+        },
+        "arenaRating": {
+          "type": "number"
+        },
+        "combatPower": {
+          "type": "number"
+        },
+        "highestChapter": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "winStreak": {
+          "type": "number"
+        },
+        "verificationSignature": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 128
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "uid", "playerId", "warriorName", "title", "school", "arenaRating",
-        "combatPower", "highestChapter", "wins", "winStreak", "verificationSignature",
-        "updatedAtIso", "updatedAt"
+        "uid",
+        "playerId",
+        "warriorName",
+        "title",
+        "school",
+        "arenaRating",
+        "combatPower",
+        "highestChapter",
+        "wins",
+        "winStreak",
+        "verificationSignature",
+        "updatedAtIso",
+        "updatedAt"
       ]
     },
     "ConanQuiz": {
@@ -1261,17 +3583,56 @@
       "description": "Dynamic NCERT/CBSE class-wise quiz managed by verified Admins with 4-option questions, explanations, attempt limits, star rewards, and publication status.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 56 },
-        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
-        "description": { "type": "string", "minLength": 10, "maxLength": 320 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 56
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320
+        },
         "classLevel": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12"
+          ]
         },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "topic": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Easy",
+            "Medium",
+            "Hard"
+          ]
+        },
         "category": {
           "type": "string",
           "enum": [
@@ -1284,29 +3645,107 @@
             "Weekly Challenge"
           ]
         },
-        "isFreeStarter": { "type": "boolean" },
-        "starterOrder": { "type": ["number", "null"] },
-        "timeLimitSec": { "type": ["number", "null"] },
-        "maxAttempts": { "type": "number" },
-        "starReward": { "type": "number" },
-        "perfectBonusStars": { "type": "number" },
-        "status": { "type": "string", "enum": ["published", "draft", "unpublished"] },
-        "source": { "type": "string", "enum": ["builtin", "firestore"] },
-        "questionCount": { "type": "number" },
-        "questions": { "type": "array", "items": { "type": "object" } },
-        "integrityHash": { "type": "string", "maxLength": 256 },
-        "createdByUid": { "type": "string", "maxLength": 128 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "isFreeStarter": {
+          "type": "boolean"
+        },
+        "starterOrder": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timeLimitSec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maxAttempts": {
+          "type": "number"
+        },
+        "starReward": {
+          "type": "number"
+        },
+        "perfectBonusStars": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "published",
+            "draft",
+            "unpublished"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "firestore"
+          ]
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "integrityHash": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "title", "description", "classLevel", "subject", "chapter", "topic",
-        "difficulty", "category", "isFreeStarter", "starterOrder", "timeLimitSec",
-        "maxAttempts", "starReward", "perfectBonusStars", "status", "source",
-        "questionCount", "questions", "integrityHash", "createdByUid",
-        "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "title",
+        "description",
+        "classLevel",
+        "subject",
+        "chapter",
+        "topic",
+        "difficulty",
+        "category",
+        "isFreeStarter",
+        "starterOrder",
+        "timeLimitSec",
+        "maxAttempts",
+        "starReward",
+        "perfectBonusStars",
+        "status",
+        "source",
+        "questionCount",
+        "questions",
+        "integrityHash",
+        "createdByUid",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanAiQuiz": {
@@ -1314,18 +3753,61 @@
       "description": "Owner-scoped, immutable AI-generated NCERT New Syllabus quiz personalized to a student's preferred class, subject, and chapter, signed by the backend.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 56 },
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
-        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
-        "description": { "type": "string", "minLength": 10, "maxLength": 320 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 56
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 320
+        },
         "classLevel": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12"
+          ]
         },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "topic": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Easy",
+            "Medium",
+            "Hard"
+          ]
+        },
         "category": {
           "type": "string",
           "enum": [
@@ -1338,30 +3820,111 @@
             "Weekly Challenge"
           ]
         },
-        "isFreeStarter": { "type": "boolean" },
-        "starterOrder": { "type": ["number", "null"] },
-        "timeLimitSec": { "type": ["number", "null"] },
-        "maxAttempts": { "type": "number" },
-        "starReward": { "type": "number" },
-        "perfectBonusStars": { "type": "number" },
-        "status": { "type": "string", "enum": ["published"] },
-        "source": { "type": "string", "enum": ["ai"] },
-        "syllabusTag": { "type": "string", "maxLength": 80 },
-        "questionCount": { "type": "number" },
-        "questions": { "type": "array", "items": { "type": "object" } },
-        "integrityHash": { "type": "string", "minLength": 16, "maxLength": 256 },
-        "createdByUid": { "type": "string", "maxLength": 128 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "isFreeStarter": {
+          "type": "boolean"
+        },
+        "starterOrder": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "timeLimitSec": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maxAttempts": {
+          "type": "number"
+        },
+        "starReward": {
+          "type": "number"
+        },
+        "perfectBonusStars": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "published"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "ai"
+          ]
+        },
+        "syllabusTag": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "integrityHash": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "uid", "title", "description", "classLevel", "subject", "chapter", "topic",
-        "difficulty", "category", "isFreeStarter", "starterOrder", "timeLimitSec",
-        "maxAttempts", "starReward", "perfectBonusStars", "status", "source",
-        "syllabusTag", "questionCount", "questions", "integrityHash", "createdByUid",
-        "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "uid",
+        "title",
+        "description",
+        "classLevel",
+        "subject",
+        "chapter",
+        "topic",
+        "difficulty",
+        "category",
+        "isFreeStarter",
+        "starterOrder",
+        "timeLimitSec",
+        "maxAttempts",
+        "starReward",
+        "perfectBonusStars",
+        "status",
+        "source",
+        "syllabusTag",
+        "questionCount",
+        "questions",
+        "integrityHash",
+        "createdByUid",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanQuizProgress": {
@@ -1369,16 +3932,48 @@
       "description": "Per-student, per-quiz progress keyed deterministically by {uid}__{quizId} enforcing monotonic attempt counts (max 3), best/latest score, and one-time star reward flags.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
-        "quizId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 56 },
-        "quizTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "quizId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 56
+        },
+        "quizTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
         "classLevel": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12"
+          ]
         },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
         "category": {
           "type": "string",
           "enum": [
@@ -1391,28 +3986,82 @@
             "Weekly Challenge"
           ]
         },
-        "isFreeStarter": { "type": "boolean" },
-        "attemptsUsed": { "type": "number" },
-        "maxAttempts": { "type": "number" },
-        "bestScore": { "type": "number" },
-        "latestScore": { "type": "number" },
-        "totalQuestions": { "type": "number" },
-        "bestAccuracy": { "type": "number" },
-        "completed": { "type": "boolean" },
-        "completionRewardClaimed": { "type": "boolean" },
-        "perfectBonusClaimed": { "type": "boolean" },
-        "totalStarsEarnedOnQuiz": { "type": "number" },
-        "lastAttemptAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "isFreeStarter": {
+          "type": "boolean"
+        },
+        "attemptsUsed": {
+          "type": "number"
+        },
+        "maxAttempts": {
+          "type": "number"
+        },
+        "bestScore": {
+          "type": "number"
+        },
+        "latestScore": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "bestAccuracy": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "completionRewardClaimed": {
+          "type": "boolean"
+        },
+        "perfectBonusClaimed": {
+          "type": "boolean"
+        },
+        "totalStarsEarnedOnQuiz": {
+          "type": "number"
+        },
+        "lastAttemptAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "uid", "quizId", "quizTitle", "classLevel", "subject", "chapter",
-        "category", "isFreeStarter", "attemptsUsed", "maxAttempts", "bestScore",
-        "latestScore", "totalQuestions", "bestAccuracy", "completed",
-        "completionRewardClaimed", "perfectBonusClaimed", "totalStarsEarnedOnQuiz",
-        "lastAttemptAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "uid",
+        "quizId",
+        "quizTitle",
+        "classLevel",
+        "subject",
+        "chapter",
+        "category",
+        "isFreeStarter",
+        "attemptsUsed",
+        "maxAttempts",
+        "bestScore",
+        "latestScore",
+        "totalQuestions",
+        "bestAccuracy",
+        "completed",
+        "completionRewardClaimed",
+        "perfectBonusClaimed",
+        "totalStarsEarnedOnQuiz",
+        "lastAttemptAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "ConanQuizAttempt": {
@@ -1420,16 +4069,48 @@
       "description": "Immutable backend-graded quiz attempt record with score, answers, duration, stars awarded, and HMAC reward attestation.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
-        "quizId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 56 },
-        "quizTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "quizId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 56
+        },
+        "quizTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
         "classLevel": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12"
+          ]
         },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
-        "chapter": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
         "category": {
           "type": "string",
           "enum": [
@@ -1442,27 +4123,85 @@
             "Weekly Challenge"
           ]
         },
-        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
-        "isFreeStarter": { "type": "boolean" },
-        "attemptNumber": { "type": "number" },
-        "score": { "type": "number" },
-        "totalQuestions": { "type": "number" },
-        "accuracyPercent": { "type": "number" },
-        "durationSec": { "type": "number" },
-        "starsAwarded": { "type": "number" },
-        "completionStarsAwarded": { "type": "number" },
-        "perfectBonusAwarded": { "type": "number" },
-        "answers": { "type": "array", "items": { "type": "number" } },
-        "rewardSignature": { "type": "string", "minLength": 16, "maxLength": 256 },
-        "completedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Easy",
+            "Medium",
+            "Hard"
+          ]
+        },
+        "isFreeStarter": {
+          "type": "boolean"
+        },
+        "attemptNumber": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "accuracyPercent": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "starsAwarded": {
+          "type": "number"
+        },
+        "completionStarsAwarded": {
+          "type": "number"
+        },
+        "perfectBonusAwarded": {
+          "type": "number"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "rewardSignature": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256
+        },
+        "completedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "uid", "quizId", "quizTitle", "classLevel", "subject", "chapter",
-        "category", "difficulty", "isFreeStarter", "attemptNumber", "score",
-        "totalQuestions", "accuracyPercent", "durationSec", "starsAwarded",
-        "completionStarsAwarded", "perfectBonusAwarded", "answers",
-        "rewardSignature", "completedAtIso", "createdAt"
+        "id",
+        "uid",
+        "quizId",
+        "quizTitle",
+        "classLevel",
+        "subject",
+        "chapter",
+        "category",
+        "difficulty",
+        "isFreeStarter",
+        "attemptNumber",
+        "score",
+        "totalQuestions",
+        "accuracyPercent",
+        "durationSec",
+        "starsAwarded",
+        "completionStarsAwarded",
+        "perfectBonusAwarded",
+        "answers",
+        "rewardSignature",
+        "completedAtIso",
+        "createdAt"
       ]
     },
     "ConanStarLedgerEntry": {
@@ -1470,28 +4209,86 @@
       "description": "Immutable atomic star reward transaction ledger keyed deterministically by {uid}__{quizId}__completion (+15) and {uid}__{quizId}__perfect (+5) to make duplicate star rewards impossible.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
-        "quizId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 56 },
-        "quizTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "attemptId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "quizId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 56
+        },
+        "quizTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
         "classLevel": {
           "type": "string",
-          "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]
+          "enum": [
+            "Class 6",
+            "Class 7",
+            "Class 8",
+            "Class 9",
+            "Class 10",
+            "Class 11",
+            "Class 12"
+          ]
         },
-        "subject": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
         "rewardType": {
           "type": "string",
-          "enum": ["quiz_first_completion", "quiz_perfect_bonus"]
+          "enum": [
+            "quiz_first_completion",
+            "quiz_perfect_bonus"
+          ]
         },
-        "starsDelta": { "type": "number" },
-        "rewardSignature": { "type": "string", "minLength": 16, "maxLength": 256 },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "starsDelta": {
+          "type": "number"
+        },
+        "rewardSignature": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 256
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "uid", "quizId", "quizTitle", "attemptId", "classLevel", "subject",
-        "rewardType", "starsDelta", "rewardSignature", "createdAtIso", "createdAt"
+        "id",
+        "uid",
+        "quizId",
+        "quizTitle",
+        "attemptId",
+        "classLevel",
+        "subject",
+        "rewardType",
+        "starsDelta",
+        "rewardSignature",
+        "createdAtIso",
+        "createdAt"
       ]
     },
     "ConanMemory": {
@@ -1499,219 +4296,683 @@
       "description": "Owner-scoped persistent CONAN MEMORY items (user preferences, study/project goals, facts, and response style controls).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
-        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
         "category": {
           "type": "string",
-          "enum": ["preference", "goal", "project", "fact", "style"]
+          "enum": [
+            "preference",
+            "goal",
+            "project",
+            "fact",
+            "style"
+          ]
         },
-        "content": { "type": "string", "minLength": 3, "maxLength": 300 },
-        "pinned": { "type": "boolean" },
-        "enabled": { "type": "boolean" },
-        "source": { "type": "string", "enum": ["manual", "profile"] },
-        "createdAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "updatedAtIso": { "type": "string", "minLength": 10, "maxLength": 40 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "content": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "profile"
+          ]
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "userId", "category", "content", "pinned", "enabled",
-        "source", "createdAtIso", "updatedAtIso", "createdAt", "updatedAt"
+        "id",
+        "userId",
+        "category",
+        "content",
+        "pinned",
+        "enabled",
+        "source",
+        "createdAtIso",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Authoritative persistent subscription record writable only by verified admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planId": {
+          "type": "string",
+          "enum": [
+            "free",
+            "trial",
+            "plus_monthly",
+            "plus_quarterly",
+            "pro_yearly"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "FREE",
+            "TRIAL",
+            "PRO_ACTIVE",
+            "PRO_EXPIRED",
+            "PAYMENT_PENDING"
+          ]
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paymentSubmissionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "planId",
+        "status",
+        "startedAt",
+        "expiresAt",
+        "paymentSubmissionId",
+        "updatedAt"
+      ]
+    },
+    "PaymentSubmissionRecord": {
+      "title": "PaymentSubmissionRecord",
+      "description": "Student UPI UTR submission awaiting admin review.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "planId": {
+          "type": "string",
+          "enum": [
+            "plus_monthly",
+            "plus_quarterly",
+            "pro_yearly"
+          ]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "utr": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^[0-9]{12}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "google_pay_upi",
+            "phonepe_upi"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 300
+        }
+      },
+      "required": [
+        "submissionId",
+        "uid",
+        "planId",
+        "amount",
+        "utr",
+        "paymentMethod",
+        "status",
+        "submittedAt"
+      ]
+    },
+    "UtrLock": {
+      "title": "UtrLock",
+      "description": "Immutable unique lock document preventing duplicate 12-digit UTR reuse across accounts.",
+      "type": "object",
+      "properties": {
+        "utr": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^[0-9]{12}$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "utr",
+        "uid",
+        "submissionId",
+        "createdAt"
+      ]
+    },
+    "UsageRecord": {
+      "title": "UsageRecord",
+      "description": "Persistent UTC daily turn counter with strict increment-only updates.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "usedTurns": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "date",
+        "usedTurns",
+        "updatedAt"
+      ]
+    },
+    "TrialRecord": {
+      "title": "TrialRecord",
+      "description": "Permanent one-time free trial redemption record per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "activatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "expired"
+          ]
+        }
+      },
+      "required": [
+        "uid",
+        "activatedAt",
+        "expiresAt",
+        "status"
+      ]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Append-only audit history of admin payment approvals and rejections.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "adminUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "adminEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "approve_payment",
+            "reject_payment",
+            "manual_extend",
+            "config_update"
+          ]
+        },
+        "submissionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "planId": {
+          "type": "string",
+          "enum": [
+            "free",
+            "trial",
+            "plus_monthly",
+            "plus_quarterly",
+            "pro_yearly"
+          ]
+        },
+        "utr": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "adminUid",
+        "adminEmail",
+        "action",
+        "submissionId",
+        "targetUid",
+        "planId",
+        "utr",
+        "reason",
+        "createdAt"
       ]
     }
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
       "description": "Private student profile, study metrics, and DPDP consent state (owner/admin only)."
     },
     "/users/{userId}/consent_logs/{logId}": {
-      "schema": { "$ref": "#/entities/ConsentHistoryEntry" },
+      "schema": {
+        "$ref": "#/entities/ConsentHistoryEntry"
+      },
       "description": "Immutable timestamped DPDP consent history per user."
     },
     "/leaderboard_entries/{userId}": {
-      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
       "description": "Public non-PII student leaderboard entries."
     },
     "/pyqPapers/{paperId}": {
-      "schema": { "$ref": "#/entities/PyqPaper" },
+      "schema": {
+        "$ref": "#/entities/PyqPaper"
+      },
       "description": "Verified Class 10 Previous Year Question Papers managed by authorised Admins."
     },
     "/parental_consents/{consentId}": {
-      "schema": { "$ref": "#/entities/ParentalConsent" },
+      "schema": {
+        "$ref": "#/entities/ParentalConsent"
+      },
       "description": "Verifiable Parent/Guardian consent records keyed by child UID."
     },
     "/deletion_requests/{requestId}": {
-      "schema": { "$ref": "#/entities/DeletionRequest" },
+      "schema": {
+        "$ref": "#/entities/DeletionRequest"
+      },
       "description": "User-initiated DPDP account/data erasure requests and audit timestamps."
     },
     "/data_export_requests/{requestId}": {
-      "schema": { "$ref": "#/entities/DataExportRequest" },
+      "schema": {
+        "$ref": "#/entities/DataExportRequest"
+      },
       "description": "User-initiated DPDP data access export logs."
     },
     "/security_incidents/{incidentId}": {
-      "schema": { "$ref": "#/entities/SecurityIncident" },
+      "schema": {
+        "$ref": "#/entities/SecurityIncident"
+      },
       "description": "Security incident / DPDP breach preparedness notices."
     },
     "/admins/{userId}": {
-      "schema": { "$ref": "#/entities/AdminUser" },
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
       "description": "Authorised Admin users directory."
     },
     "/quiz_attempts/{attemptId}": {
-      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "schema": {
+        "$ref": "#/entities/QuizAttempt"
+      },
       "description": "Legacy quiz attempts collection."
     },
     "/payment_submissions/{submissionId}": {
-      "schema": { "$ref": "#/entities/PaymentSubmission" },
+      "schema": {
+        "$ref": "#/entities/PaymentSubmission"
+      },
       "description": "Legacy payment submissions collection."
     },
     "/app_config/{configId}": {
-      "schema": { "$ref": "#/entities/AppBillingConfig" },
+      "schema": {
+        "$ref": "#/entities/AppBillingConfig"
+      },
       "description": "Legacy app configuration collection."
     },
     "/circle_profiles/{userId}": {
-      "schema": { "$ref": "#/entities/CircleProfile" },
+      "schema": {
+        "$ref": "#/entities/CircleProfile"
+      },
       "description": "Public non-PII Study Circle student profiles, reputation, and contributor badges."
     },
     "/circle_profiles/{userId}/notifications/{notificationId}": {
-      "schema": { "$ref": "#/entities/CircleNotification" },
+      "schema": {
+        "$ref": "#/entities/CircleNotification"
+      },
       "description": "Social activity notifications (likes, comments, replies, follows, doubt answers) for each student."
     },
     "/circle_posts/{postId}": {
-      "schema": { "$ref": "#/entities/CirclePost" },
+      "schema": {
+        "$ref": "#/entities/CirclePost"
+      },
       "description": "Student Community Feed posts and academic questions."
     },
     "/circle_posts/{postId}/comments/{commentId}": {
-      "schema": { "$ref": "#/entities/CircleComment" },
+      "schema": {
+        "$ref": "#/entities/CircleComment"
+      },
       "description": "Comments and nested replies on Study Circle posts."
     },
     "/circle_doubts/{doubtId}": {
-      "schema": { "$ref": "#/entities/CircleDoubt" },
+      "schema": {
+        "$ref": "#/entities/CircleDoubt"
+      },
       "description": "Peer-to-peer questions in Doubt Arena."
     },
     "/circle_doubts/{doubtId}/answers/{answerId}": {
-      "schema": { "$ref": "#/entities/CircleDoubtAnswer" },
+      "schema": {
+        "$ref": "#/entities/CircleDoubtAnswer"
+      },
       "description": "Peer solutions and replies in Doubt Arena."
     },
     "/circle_groups/{groupId}": {
-      "schema": { "$ref": "#/entities/CircleGroup" },
+      "schema": {
+        "$ref": "#/entities/CircleGroup"
+      },
       "description": "Student-led CBSE Class 9 & 10 study groups."
     },
     "/circle_groups/{groupId}/members/{userId}": {
-      "schema": { "$ref": "#/entities/CircleGroupMember" },
+      "schema": {
+        "$ref": "#/entities/CircleGroupMember"
+      },
       "description": "Study Group member directory."
     },
     "/circle_groups/{groupId}/messages/{messageId}": {
-      "schema": { "$ref": "#/entities/CircleGroupMessage" },
+      "schema": {
+        "$ref": "#/entities/CircleGroupMessage"
+      },
       "description": "Study Group discussions and shared notes."
     },
     "/circle_library/{itemId}": {
-      "schema": { "$ref": "#/entities/CircleLibraryItem" },
+      "schema": {
+        "$ref": "#/entities/CircleLibraryItem"
+      },
       "description": "Student-uploaded handwritten notes, PDFs, summaries, mind maps, and PYQs."
     },
     "/circle_challenge_submissions/{submissionId}": {
-      "schema": { "$ref": "#/entities/CircleChallengeSubmission" },
+      "schema": {
+        "$ref": "#/entities/CircleChallengeSubmission"
+      },
       "description": "Completed Study Circle daily/weekly competition records."
     },
     "/circle_reports/{reportId}": {
-      "schema": { "$ref": "#/entities/CircleReport" },
+      "schema": {
+        "$ref": "#/entities/CircleReport"
+      },
       "description": "Content moderation reports submitted by students."
     },
     "/conan_profiles/{userId}": {
-      "schema": { "$ref": "#/entities/ConanUserProfile" },
+      "schema": {
+        "$ref": "#/entities/ConanUserProfile"
+      },
       "description": "Private CONAN AI student profile and preferences (owner/admin read)."
     },
     "/conan_billing_accounts/{userId}": {
-      "schema": { "$ref": "#/entities/ConanBillingAccount" },
+      "schema": {
+        "$ref": "#/entities/ConanBillingAccount"
+      },
       "description": "Student subscription tier, trial state, daily turn counter, and server-signed entitlement token."
     },
     "/conan_payment_transactions/{txId}": {
-      "schema": { "$ref": "#/entities/ConanPaymentTransaction" },
+      "schema": {
+        "$ref": "#/entities/ConanPaymentTransaction"
+      },
       "description": "Google Pay & PhonePe UPI payment transaction receipts and UTR verification records."
     },
     "/conan_ai_usage_logs/{logId}": {
-      "schema": { "$ref": "#/entities/ConanAiUsageLog" },
+      "schema": {
+        "$ref": "#/entities/ConanAiUsageLog"
+      },
       "description": "Per-request AI token and USD/INR expenditure records."
     },
     "/conan_conversations/{conversationId}": {
-      "schema": { "$ref": "#/entities/ConanConversation" },
+      "schema": {
+        "$ref": "#/entities/ConanConversation"
+      },
       "description": "Private CONAN AI chat threads owned strictly by userId."
     },
     "/conan_conversations/{conversationId}/messages/{messageId}": {
-      "schema": { "$ref": "#/entities/ConanMessage" },
+      "schema": {
+        "$ref": "#/entities/ConanMessage"
+      },
       "description": "Ordered messages inside a private CONAN AI conversation."
     },
     "/conan_student_hub/{userId}": {
-      "schema": { "$ref": "#/entities/ConanStudentHub" },
+      "schema": {
+        "$ref": "#/entities/ConanStudentHub"
+      },
       "description": "Private student star ledger (lifetime + current IST week), quiz/referral history, customization counters, and badge attestation."
     },
     "/conan_weekly_leaderboard/{entryId}": {
-      "schema": { "$ref": "#/entities/ConanWeeklyLeaderboardEntry" },
+      "schema": {
+        "$ref": "#/entities/ConanWeeklyLeaderboardEntry"
+      },
       "description": "Public non-PII weekly leaderboard entries segmented by IST week key and Class 6-12."
     },
     "/conan_profile_orders/{orderId}": {
-      "schema": { "$ref": "#/entities/ConanProfileOrder" },
+      "schema": {
+        "$ref": "#/entities/ConanProfileOrder"
+      },
       "description": "Server-verified ₹5 profile customization payment orders with idempotency and anti-replay protection."
     },
     "/conan_profile_change_logs/{logId}": {
-      "schema": { "$ref": "#/entities/ConanProfileChangeLog" },
+      "schema": {
+        "$ref": "#/entities/ConanProfileChangeLog"
+      },
       "description": "Immutable append-only audit log of student profile name and picture changes."
     },
     "/conan_play_profiles/{userId}": {
-      "schema": { "$ref": "#/entities/ConanPlayProfile" },
+      "schema": {
+        "$ref": "#/entities/ConanPlayProfile"
+      },
       "description": "CONAN PLAY KALINGA warrior profiles with CONAN ID, Firepower (FP), titles, and unlocked skins."
     },
     "/conan_play_matches/{matchRecordId}": {
-      "schema": { "$ref": "#/entities/ConanPlayMatch" },
+      "schema": {
+        "$ref": "#/entities/ConanPlayMatch"
+      },
       "description": "Immutable server-verified KALINGA match history records."
     },
     "/conan_play_leaderboard/{userId}": {
-      "schema": { "$ref": "#/entities/ConanPlayLeaderboardEntry" },
+      "schema": {
+        "$ref": "#/entities/ConanPlayLeaderboardEntry"
+      },
       "description": "Public non-PII CONAN PLAY global Firepower leaderboard."
     },
     "/kalinga_rpg_characters/{userId}": {
-      "schema": { "$ref": "#/entities/KalingaRpgCharacter" },
+      "schema": {
+        "$ref": "#/entities/KalingaRpgCharacter"
+      },
       "description": "Owner-only KALINGA Action RPG protagonist customization, unique playerId, and starter attributes."
     },
     "/kalinga_2d_profiles/{userId}": {
-      "schema": { "$ref": "#/entities/Kalinga2DProfile" },
+      "schema": {
+        "$ref": "#/entities/Kalinga2DProfile"
+      },
       "description": "Owner-only KALINGA 2D Fighting RPG progression, equipment, appearance, and campaign save data."
     },
     "/kalinga_2d_leaderboard/{userId}": {
-      "schema": { "$ref": "#/entities/Kalinga2DLeaderboardEntry" },
+      "schema": {
+        "$ref": "#/entities/Kalinga2DLeaderboardEntry"
+      },
       "description": "Public non-PII KALINGA 2D Fighting RPG global Arena leaderboard with verification attestation."
     },
     "/conan_quizzes/{quizId}": {
-      "schema": { "$ref": "#/entities/ConanQuiz" },
+      "schema": {
+        "$ref": "#/entities/ConanQuiz"
+      },
       "description": "Admin-managed NCERT/CBSE class-wise quizzes with publication status and server integrity hashes."
     },
     "/conan_ai_quizzes/{quizId}": {
-      "schema": { "$ref": "#/entities/ConanAiQuiz" },
+      "schema": {
+        "$ref": "#/entities/ConanAiQuiz"
+      },
       "description": "Owner-scoped, immutable AI-generated NCERT New Syllabus quizzes persisted per student."
     },
     "/conan_quiz_progress/{progressId}": {
-      "schema": { "$ref": "#/entities/ConanQuizProgress" },
+      "schema": {
+        "$ref": "#/entities/ConanQuizProgress"
+      },
       "description": "Owner-only per-quiz progress tracking attempts (max 3), best/latest score, and one-time star reward flags."
     },
     "/conan_quiz_attempts/{attemptId}": {
-      "schema": { "$ref": "#/entities/ConanQuizAttempt" },
+      "schema": {
+        "$ref": "#/entities/ConanQuizAttempt"
+      },
       "description": "Immutable backend-graded quiz attempt audit records per student."
     },
     "/conan_star_ledger/{ledgerId}": {
-      "schema": { "$ref": "#/entities/ConanStarLedgerEntry" },
+      "schema": {
+        "$ref": "#/entities/ConanStarLedgerEntry"
+      },
       "description": "Immutable atomic star reward transaction ledger preventing duplicate completion (+15) and perfect-score (+5) rewards."
     },
     "/conan_neuro_lessons/{lessonId}": {
-      "schema": { "$ref": "#/entities/ConanNeuroLesson" },
+      "schema": {
+        "$ref": "#/entities/ConanNeuroLesson"
+      },
       "description": "Owner-only saved CONAN NEURO visual teaching lessons with synchronized resume positions and searchable transcript previews."
     },
     "/conan_neuro_sessions/{sessionId}": {
-      "schema": { "$ref": "#/entities/ConanNeuroSession" },
+      "schema": {
+        "$ref": "#/entities/ConanNeuroSession"
+      },
       "description": "Owner-only saved CONAN NEURO live multimodal replay sessions (transcript, annotations, diagrams only — no raw screen video frames)."
     },
     "/conan_memories/{memoryId}": {
-      "schema": { "$ref": "#/entities/ConanMemory" },
+      "schema": {
+        "$ref": "#/entities/ConanMemory"
+      },
       "description": "Owner-only persistent CONAN MEMORY entries (preferences, goals, projects, facts, and response style)."
+    },
+    "/subscriptions/{userId}": {
+      "schema": "SubscriptionRecord",
+      "description": "Persistent active/expired subscription record per student (admin-written, owner-readable)."
+    },
+    "/paymentSubmissions/{submissionId}": {
+      "schema": "PaymentSubmissionRecord",
+      "description": "Student UPI UTR submissions awaiting admin review."
+    },
+    "/utr_locks/{utr}": {
+      "schema": "UtrLock",
+      "description": "Global unique 12-digit UTR lock enforcing zero duplicate submissions."
+    },
+    "/usage/{usageId}": {
+      "schema": "UsageRecord",
+      "description": "Daily UTC usage counter per user keyed by uid_YYYY-MM-DD."
+    },
+    "/trials/{userId}": {
+      "schema": "TrialRecord",
+      "description": "One-time permanent trial record per user."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": "AdminAuditLog",
+      "description": "Immutable admin payment decision audit logs."
     }
   }
 }

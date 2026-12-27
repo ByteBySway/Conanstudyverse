@@ -10,17 +10,23 @@ import {
   getHiggsfieldStatus,
   submitHiggsfieldVideo,
 } from './higgsfieldService.js';
+import {
+  getPublicVoiceCatalog,
+  synthesizeMotionSceneVoice,
+} from './voiceCatalog.js';
 
 const RATE_WINDOW_MS = 60_000;
 const PLAN_RATE_MAX_PER_MIN = 10;
 const REGEN_RATE_MAX_PER_MIN = 20;
 const HIGGSFIELD_RATE_MAX_PER_MIN = 6;
+const TTS_RATE_MAX_PER_MIN = 30;
 const DAILY_GUEST_MAX = 20;
 const DAILY_SIGNED_IN_MAX = 120;
 
 const motionPlanHits = new Map();
 const motionRegenHits = new Map();
 const higgsfieldHits = new Map();
+const motionTtsHits = new Map();
 const motionDailyCounts = new Map();
 
 function getClientKey(req) {
@@ -144,7 +150,7 @@ export function createConanMotionRouter() {
     }
 
     try {
-      const { prompt, categoryHint, aspectRatio, durationPref, audience } = req.body || {};
+      const { prompt, categoryHint, stylePreset, aspectRatio, durationPref, audience } = req.body || {};
       if (typeof prompt !== 'string' || !prompt.trim()) {
         refundDaily(req);
         res.status(400).json({
@@ -157,6 +163,7 @@ export function createConanMotionRouter() {
       const result = await generateMotionProject({
         prompt,
         categoryHint,
+        stylePreset,
         aspectRatio,
         durationPref,
         audience,
@@ -245,10 +252,11 @@ export function createConanMotionRouter() {
     }
 
     try {
-      const { prompt, duration, aspectRatio, resolution, modelId, generateAudio } =
+      const { prompt, stylePreset, duration, aspectRatio, resolution, modelId, generateAudio } =
         req.body || {};
       const job = await submitHiggsfieldVideo({
         prompt,
+        stylePreset,
         duration,
         aspectRatio,
         resolution,
@@ -295,6 +303,69 @@ export function createConanMotionRouter() {
       }
     },
   );
+
+  // ---- Expressive Multi-Voice Neural TTS Routes ----
+  router.get('/conan/motion/voices', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...getPublicVoiceCatalog(),
+    });
+  });
+
+  router.post('/conan/motion/tts', optionalFirebaseAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const key = getClientKey(req);
+    if (!checkRate(motionTtsHits, key, TTS_RATE_MAX_PER_MIN)) {
+      res.setHeader('Retry-After', '60');
+      res.status(429).json({
+        ok: false,
+        error: 'Too many voice preview requests. Please wait a moment.',
+      });
+      return;
+    }
+
+    try {
+      const { text, voicePersonaId, speaker, emotion, language, stylePresetId, qualityMode } =
+        req.body || {};
+      if (typeof text !== 'string' || !text.trim()) {
+        res.status(400).json({
+          ok: false,
+          error: 'Text is required to generate voice narration.',
+        });
+        return;
+      }
+
+      const safeSpeaker =
+        speaker === 'conan' || speaker === 'supporting' ? speaker : 'narrator';
+      const safeLang =
+        language === 'hindi' || language === 'hinglish' || language === 'english'
+          ? language
+          : undefined;
+
+      const result = await synthesizeMotionSceneVoice({
+        text: text.slice(0, 700),
+        voicePersonaId: typeof voicePersonaId === 'string' ? voicePersonaId.slice(0, 40) : 'auto',
+        speaker: safeSpeaker,
+        emotion: typeof emotion === 'string' ? emotion.slice(0, 30) : 'warm',
+        language: safeLang,
+        stylePresetId: typeof stylePresetId === 'string' ? stylePresetId.slice(0, 40) : undefined,
+        qualityMode: typeof qualityMode === 'string' ? qualityMode.slice(0, 40) : undefined,
+      });
+
+      res.json(result);
+    } catch (err) {
+      const status =
+        typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+          ? err.statusCode
+          : 502;
+      console.error('[CONAN MOTION] TTS error:', String(err?.message || err).slice(0, 180));
+      res.status(status).json({
+        ok: false,
+        error: err?.message || 'Could not generate voice narration right now.',
+      });
+    }
+  });
 
   return router;
 }

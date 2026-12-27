@@ -11,6 +11,10 @@ import type {
   MotionQcReport,
   MotionQuotaInfo,
   MotionScene,
+  MotionStylePreset,
+  MotionTtsResponse,
+  MotionVoiceCatalogResponse,
+  ResolvedMotionStylePreset,
 } from '../../types/conanMotion';
 
 const STORAGE_KEY_PREFIX = 'conan_motion_projects_v1_';
@@ -52,6 +56,7 @@ export async function requestMotionPlan(params: {
   categoryHint: MotionCategoryPreference;
   aspectRatio: MotionAspectRatio;
   durationPref: MotionDurationPref;
+  stylePreset?: MotionStylePreset;
   audience?: string;
   signal?: AbortSignal;
 }): Promise<PlanMotionResponse> {
@@ -67,6 +72,7 @@ export async function requestMotionPlan(params: {
       categoryHint: params.categoryHint,
       aspectRatio: params.aspectRatio,
       durationPref: params.durationPref,
+      stylePreset: params.stylePreset || 'auto',
       audience: params.audience,
     }),
     signal: params.signal,
@@ -170,6 +176,7 @@ export async function fetchHiggsfieldStatus(): Promise<HiggsfieldStatusResponse 
 
 export async function submitHiggsfieldRender(params: {
   prompt: string;
+  stylePreset?: ResolvedMotionStylePreset;
   duration: number;
   aspectRatio: MotionAspectRatio;
   resolution: HiggsfieldResolution;
@@ -203,5 +210,60 @@ export async function pollHiggsfieldJob(requestId: string): Promise<HiggsfieldJo
     throw new Error(data?.error || 'Could not check Higgsfield render status.');
   }
   return data as HiggsfieldJobResponse;
+}
+
+export async function fetchMotionVoices(): Promise<MotionVoiceCatalogResponse | null> {
+  try {
+    const res = await fetch('/api/conan/motion/voices', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok || !Array.isArray(data.personas)) return null;
+    return {
+      activeEngine: data.activeEngine || 'gemini_neural',
+      elevenLabsConfigured: Boolean(data.elevenLabsConfigured),
+      cartesiaConfigured: Boolean(data.cartesiaConfigured),
+      cloneConfigured: Boolean(data.cloneConfigured),
+      geminiTtsAvailable: Boolean(data.geminiTtsAvailable),
+      defaultPersonaId: String(data.defaultPersonaId || 'kabir'),
+      personas: data.personas,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function requestMotionSceneTts(params: {
+  text: string;
+  voicePersonaId?: string;
+  speaker?: 'narrator' | 'conan' | 'supporting';
+  emotion?: string;
+  language?: 'english' | 'hindi' | 'hinglish';
+  stylePresetId?: string;
+  qualityMode?: 'ultra_human' | 'live_hinglish' | 'fast_hd';
+  signal?: AbortSignal;
+}): Promise<MotionTtsResponse> {
+  const headers = await getAuthHeader();
+  const res = await fetch('/api/conan/motion/tts', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify({
+      text: params.text,
+      voicePersonaId: params.voicePersonaId || 'auto',
+      speaker: params.speaker || 'narrator',
+      emotion: params.emotion || 'warm',
+      language: params.language,
+      stylePresetId: params.stylePresetId,
+      qualityMode: params.qualityMode,
+    }),
+    signal: params.signal,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok || !data?.audioBase64) {
+    throw new Error(data?.error || 'Could not synthesize voice narration.');
+  }
+  return data as MotionTtsResponse;
 }
 

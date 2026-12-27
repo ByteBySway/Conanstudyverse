@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   Globe,
+  Loader2,
   Maximize2,
   Pencil,
   RefreshCw,
@@ -54,6 +55,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 }: ChatMessageRowProps) {
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isLoadingVoice, setIsLoadingVoice] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draftText, setDraftText] = useState(message.content);
 
@@ -68,13 +70,22 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   }, [message.content, isEditing]);
 
   const handleToggleSpeak = () => {
-    if (isSpeaking) {
+    if (isSpeaking || isLoadingVoice) {
       ConanVoice.stopSpeaking();
+      setIsLoadingVoice(false);
       setIsSpeaking(false);
       return;
     }
     const lang = message.intelligence?.language === 'hindi' ? 'hi-IN' : 'en-IN';
-    const started = ConanVoice.speak(message.content, lang, () => setIsSpeaking(false));
+    const started = ConanVoice.speak(
+      message.content,
+      lang,
+      () => {
+        setIsLoadingVoice(false);
+        setIsSpeaking(false);
+      },
+      (loading) => setIsLoadingVoice(loading),
+    );
     setIsSpeaking(started);
   };
 
@@ -285,9 +296,19 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             <button
               type="button"
               onClick={handleToggleSpeak}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/40 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:border-blue-400/40 dark:hover:text-white"
+              aria-label={isSpeaking ? 'Stop reading aloud' : 'Listen with human voice'}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                isSpeaking
+                  ? 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:border-blue-400/40 dark:bg-blue-500/12 dark:text-blue-200'
+                  : 'border-slate-900/10 bg-white text-slate-700 hover:border-blue-500/40 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300 dark:hover:border-blue-400/40 dark:hover:text-white'
+              }`}
             >
-              {isSpeaking ? (
+              {isLoadingVoice ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500 dark:text-blue-400" aria-hidden="true" />
+                  <span>Loading voice…</span>
+                </>
+              ) : isSpeaking ? (
                 <>
                   <Square className="h-3 w-3 fill-current text-rose-500" aria-hidden="true" />
                   <span>Stop</span>

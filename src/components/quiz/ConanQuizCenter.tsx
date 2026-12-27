@@ -23,6 +23,7 @@ import {
   Trophy,
   Wand2,
 } from 'lucide-react';
+import { trackEvent } from '../../lib/analytics';
 import {
   computeStudentQuizDashboard,
   deleteStudentAiQuiz,
@@ -223,6 +224,11 @@ export function ConanQuizCenter({
     setSubmitError('');
     setLatestResult(null);
     setActiveQuiz(quiz);
+    trackEvent('quiz_started', {
+      quiz_id: quiz.id,
+      subject: quiz.subject,
+      class_level: quiz.classLevel,
+    });
   };
 
   const handleSubmitActiveQuiz = async (answers: number[], durationSec: number) => {
@@ -245,6 +251,13 @@ export function ConanQuizCenter({
       });
 
       setLatestResult(submission);
+      trackEvent('quiz_completed', {
+        quiz_id: activeQuiz.id,
+        score_pct: Math.round(
+          (submission.attempt.score / Math.max(1, submission.attempt.totalQuestions)) * 100,
+        ),
+        total_questions: submission.attempt.totalQuestions,
+      });
       if (submission.upgradedBadge?.tier) {
         onBadgeUpdated?.(
           submission.upgradedBadge.tier,

@@ -136,6 +136,7 @@ export async function streamConanChatReply(params: {
   board: string;
   model: ConanModelId;
   entitlementToken?: string;
+  persistedTurnsUsed?: number;
   attachment?: ConanAttachment | null;
   regenerate?: boolean;
   isGuest?: boolean;
@@ -170,6 +171,10 @@ export async function streamConanChatReply(params: {
       board: params.board,
       model: params.isGuest ? 'gemini-3.1-flash-lite' : params.model,
       entitlementToken: params.isGuest ? undefined : params.entitlementToken || undefined,
+      persistedTurnsUsed:
+        !params.isGuest && typeof params.persistedTurnsUsed === 'number'
+          ? params.persistedTurnsUsed
+          : undefined,
       regenerate: params.regenerate ? true : undefined,
       mode: params.isGuest ? 'auto' : params.mode || 'auto',
       depth: params.depth || 'balanced',

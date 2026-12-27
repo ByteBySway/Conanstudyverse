@@ -86,7 +86,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
     slug: 'best-ai-for-education',
     navLabel: 'AI for Education & Learning',
     ogType: 'article',
-    seoTitle: 'AI for Education & Student Learning in India (2026) | CONAN AI',
+    seoTitle: 'AI for Education & Learning in India | CONAN AI',
     seoDescription:
       'Explore how CONAN AI supports Indian students and educators with syllabus-aligned tutoring, 93+ NCERT quizzes, PDF solving, and Hinglish explanations at ₹0.',
     keywords:
@@ -1793,7 +1793,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
     slug: 'class-10-cbse-study-resources',
     navLabel: 'Class 10 CBSE Study Resources',
     ogType: 'article',
-    seoTitle: 'Class 10 CBSE Study Resources, Notes & AI Assistant | CONAN AI',
+    seoTitle: 'Class 10 CBSE Study Resources & Notes | CONAN AI',
     seoDescription:
       'Access structured Class 10 CBSE study resources: rationalised 2025–26 NCERT syllabus map, revision notes workflow, marking scheme tips & AI MCQ quizzes.',
     keywords:
@@ -2086,7 +2086,7 @@ export const SEO_LANDING_PAGES: readonly SeoLandingPageData[] = [
     slug: 'ai-pdf-question-solver',
     navLabel: 'AI PDF Question Solver',
     ogType: 'article',
-    seoTitle: 'AI PDF Question Solver — Upload PDFs & Solve Step by Step | CONAN AI',
+    seoTitle: 'AI PDF Question Solver — Step-by-Step | CONAN AI',
     seoDescription:
       'Upload NCERT PDFs, worksheets, or sample papers to CONAN AI’s PDF question solver. Highlight any question for step-by-step LaTeX solutions, mind maps & voice.',
     keywords:

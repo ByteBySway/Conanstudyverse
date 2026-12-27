@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { syncAnalyticsConsent } from '../lib/analytics';
 import type { PublicPageView } from '../lib/seo';
 
 const CONSENT_STORAGE_KEY = 'conan_dpdp_consent_v1';
@@ -36,6 +37,7 @@ export function DpdpConsentBanner({ onNavigatePage }: DpdpConsentBannerProps) {
     } catch {
       // Ignore storage write errors
     }
+    syncAnalyticsConsent(choice);
     setVisible(false);
   };
 

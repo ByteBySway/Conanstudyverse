@@ -29,6 +29,134 @@ function easeInOutQuad(t: number): number {
   return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2;
 }
 
+function easeOutBack(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(c - 1, 3) + c1 * Math.pow(c - 1, 2);
+}
+
+function drawStyleAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  stylePreset: string,
+  w: number,
+  h: number,
+  timeSec: number,
+  accent: string,
+  light: boolean,
+  isHighEnergyScene: boolean,
+) {
+  ctx.save();
+
+  // 1. Deterministic drifting depth bokeh / geometric motion particles
+  const particleCount = stylePreset === 'cinematic_neon' ? 26 : stylePreset === 'flat_vector' ? 14 : 18;
+  for (let i = 0; i < particleCount; i++) {
+    const seed = i * 91.7;
+    const px = ((seed * 13.1 + timeSec * (10 + (i % 5) * 4)) % (w + 60)) - 30;
+    const py = ((seed * 7.3 + Math.sin(timeSec * (0.6 + (i % 4) * 0.2) + i) * 28) % h + h) % h;
+    const r = stylePreset === 'flat_vector' ? 4 + (i % 4) * 3 : 2 + (i % 5) * 1.8;
+    ctx.globalAlpha = light ? 0.14 : stylePreset === 'cinematic_neon' ? 0.22 : 0.12;
+    ctx.fillStyle = i % 3 === 0 ? accent : light ? '#334155' : '#e2e8f0';
+
+    if (stylePreset === 'flat_vector' && i % 3 === 0) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(timeSec * 0.4 + i);
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.restore();
+    } else if (stylePreset === 'lottie_minimal' && i % 2 === 0) {
+      ctx.strokeStyle = i % 4 === 0 ? accent : light ? '#64748b' : '#94a3b8';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(px, py, r * 1.6, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // 2. Style-specific signature FX pass
+  if (stylePreset === 'anime_cel' && isHighEnergyScene) {
+    // Crisp radial manga/anime speedlines around frame edges
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const maxR = Math.hypot(cx, cy) * 1.05;
+    ctx.strokeStyle = light ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.16)';
+    for (let i = 0; i < 28; i++) {
+      const ang = (i / 28) * Math.PI * 2 + Math.floor(timeSec * 6) * 0.04;
+      const innerR = maxR * (0.58 + (i % 3) * 0.08);
+      ctx.lineWidth = i % 4 === 0 ? 2.4 : 1.1;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+      ctx.lineTo(cx + Math.cos(ang) * maxR, cy + Math.sin(ang) * maxR);
+      ctx.stroke();
+    }
+  } else if (stylePreset === 'chalk_sketch') {
+    // Subtle hand-drawn slate chalk frame
+    ctx.strokeStyle = light ? 'rgba(30, 41, 59, 0.22)' : 'rgba(254, 249, 195, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 7]);
+    ctx.beginPath();
+    ctx.roundRect(18, 18, w - 36, h - 36, 14);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (stylePreset === 'lottie_minimal') {
+    // Subtle sleek studio frame ring
+    ctx.strokeStyle = light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(16, 16, w - 32, h - 32, 20);
+    ctx.stroke();
+  } else if (stylePreset === 'cinematic_neon') {
+    // Soft anamorphic flare sweep
+    const flareX = ((timeSec * 120) % (w + 380)) - 190;
+    const flare = ctx.createLinearGradient(flareX, h * 0.2, flareX + 200, h * 0.65);
+    flare.addColorStop(0, 'rgba(99, 102, 241, 0)');
+    flare.addColorStop(0.5, 'rgba(99, 102, 241, 0.15)');
+    flare.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = flare;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  ctx.restore();
+}
+
+function drawStylePostOverlay(
+  ctx: CanvasRenderingContext2D,
+  stylePreset: string,
+  w: number,
+  h: number,
+) {
+  ctx.save();
+  if (stylePreset === 'cinematic_neon' || stylePreset === 'anime_cel') {
+    // Subtle radial depth vignette for cinematic focus
+    const vig = ctx.createRadialGradient(
+      w * 0.5,
+      h * 0.5,
+      Math.min(w, h) * 0.34,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.72,
+    );
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, stylePreset === 'cinematic_neon' ? 'rgba(0, 0, 0, 0.42)' : 'rgba(0, 0, 0, 0.24)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  if (stylePreset === 'cinematic_neon' && w > h) {
+    // Sleek widescreen cinema letterbox bars
+    const barH = Math.round(h * 0.042);
+    ctx.fillStyle = 'rgba(2, 4, 10, 0.9)';
+    ctx.fillRect(0, 0, w, barH);
+    ctx.fillRect(0, h - barH, w, barH);
+  }
+  ctx.restore();
+}
+
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -285,6 +413,7 @@ function drawSpeechBubble(
   anchorY: number,
   canvasW: number,
   isAccent: boolean,
+  popScale = 1,
 ) {
   ctx.save();
   ctx.font = '600 15px Inter, sans-serif';
@@ -299,12 +428,22 @@ function drawSpeechBubble(
   const bx = Math.max(20, Math.min(canvasW - bw - 20, anchorX - bw / 2));
   const by = Math.max(76, anchorY - bh);
 
+  if (popScale !== 1) {
+    ctx.translate(anchorX, anchorY);
+    ctx.scale(popScale, popScale);
+    ctx.translate(-anchorX, -anchorY);
+  }
+
+  ctx.shadowColor = 'rgba(2, 6, 23, 0.28)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 5;
   ctx.fillStyle = isAccent ? '#eff6ff' : '#ffffff';
   ctx.strokeStyle = isAccent ? '#2563eb' : '#334155';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.roundRect(bx, by, bw, bh, 16);
   ctx.fill();
+  ctx.shadowColor = 'transparent';
   ctx.stroke();
 
   // Tail triangle
@@ -395,7 +534,12 @@ export function drawMotionFrame(
   ctx.scale(camScale, camScale);
   ctx.translate(-width / 2, -height / 2);
 
-  drawBackground(ctx, scene.backgroundId, width, height, globalTimeSec, scene.accentColor || project.brief.primaryColor);
+  const stylePreset = project.stylePreset || project.brief.stylePreset || 'flat_vector';
+  const accent = scene.accentColor || project.brief.primaryColor || '#3b82f6';
+  const isHighEnergyScene = scene.role === 'hook' || scene.role === 'twist' || scene.role === 'outro';
+
+  drawBackground(ctx, scene.backgroundId, width, height, globalTimeSec, accent);
+  drawStyleAtmosphere(ctx, stylePreset, width, height, globalTimeSec, accent, light, isHighEnergyScene);
 
   // Position calculation adapted for 16:9, 9:16, 1:1
   const baseUnit = Math.min(width, height);
@@ -509,8 +653,14 @@ export function drawMotionFrame(
     });
   }
 
-  // Speech bubble strictly AFTER character enters
+  // Speech bubble strictly AFTER character enters (with lively spring pop!)
   if (activeDialogue && activeDialogue.speaker !== 'narrator') {
+    const activeLineObj = scene.dialogue.find(
+      (l) => l.speaker === activeDialogue.speaker && l.text === activeDialogue.text,
+    );
+    const bubbleAge = activeLineObj ? Math.max(0, sceneTimeSec - activeLineObj.delaySec) : 1;
+    const bubblePop = bubbleAge < 0.28 ? easeOutBack(bubbleAge / 0.28) : 1;
+
     if (activeDialogue.speaker === 'conan' && scene.mascotPresent) {
       drawSpeechBubble(
         ctx,
@@ -519,6 +669,7 @@ export function drawMotionFrame(
         mascotBaseY - 145 * charScaleBase,
         width,
         true,
+        bubblePop,
       );
     } else if (activeDialogue.speaker === 'supporting' && scene.supportingCharacter !== 'none') {
       drawSpeechBubble(
@@ -528,29 +679,49 @@ export function drawMotionFrame(
         supY - 135 * charScaleBase,
         width,
         false,
+        bubblePop,
       );
     }
   }
 
   ctx.restore(); // end camera transform
 
-  // ---- OVERLAY: Clean top kinetic title bar ----
-  const headAlpha = easeOutCubic(Math.min(1, sceneTimeSec / 0.35));
+  // Post atmosphere overlay (vignette + letterbox for cinematic styles)
+  drawStylePostOverlay(ctx, stylePreset, width, height);
+
+  // ---- OVERLAY: Kinetic top title bar with spring slide & accent underline ----
+  const headT = Math.min(1, sceneTimeSec / 0.42);
+  const headAlpha = easeOutCubic(headT);
+  const headSlideY = (1 - easeOutBack(headT)) * 10;
+  const barOffsetY = stylePreset === 'cinematic_neon' && width > height ? Math.round(height * 0.042) : 0;
+
   ctx.save();
   ctx.globalAlpha = headAlpha;
-  ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.92)';
-  ctx.font = `700 ${isPortrait ? 28 : 26}px Inter, sans-serif`;
-  ctx.textAlign = 'left';
-  ctx.fillText(scene.headline, 32, isPortrait ? 66 : 48);
+  ctx.translate(0, headSlideY + barOffsetY);
 
-  // Subtle scene category label
-  ctx.fillStyle = scene.accentColor || '#3b82f6';
-  ctx.font = '600 12px Inter, sans-serif';
-  ctx.fillText(
-    `${project.brief.category.toUpperCase()}  ·  SCENE ${sceneIndex + 1}/${project.scenes.length}`,
-    32,
-    isPortrait ? 38 : 24,
-  );
+  // Category + scene badge
+  const badgeText = `${project.brief.category.toUpperCase()}  ·  SCENE ${sceneIndex + 1}/${project.scenes.length}`;
+  ctx.font = '700 11px Inter, sans-serif';
+  const badgeW = ctx.measureText(badgeText).width + 18;
+  ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.1)';
+  ctx.beginPath();
+  ctx.roundRect(28, isPortrait ? 20 : 12, badgeW, 20, 6);
+  ctx.fill();
+  ctx.fillStyle = accent;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(badgeText, 37, isPortrait ? 30 : 22);
+
+  // Kinetic headline
+  ctx.fillStyle = light ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.96)';
+  ctx.font = `800 ${isPortrait ? 28 : 26}px Inter, sans-serif`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(scene.headline, 28, isPortrait ? 72 : 60);
+
+  // Animated accent underline sweep
+  const ulW = Math.min(140, ctx.measureText(scene.headline).width * 0.48) * easeOutCubic(headT);
+  ctx.fillStyle = accent;
+  ctx.fillRect(28, isPortrait ? 79 : 67, ulW, 3);
   ctx.restore();
 
   // ---- OVERLAY: Burned-in subtitles ----

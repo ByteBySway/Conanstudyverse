@@ -191,21 +191,15 @@
     { "source": "/class-10-study-resources", "destination": "/class-10-cbse-study-resources", "permanent": true },
     { "source": "/pdf-question-solver", "destination": "/ai-pdf-question-solver", "permanent": true },
     { "source": "/pdf-solver", "destination": "/ai-pdf-question-solver", "permanent": true },
-    { "source": "/conan-neuro", "destination": "/neuro", "permanent": true },
+    { "source": "/conan-neuro", "destination": "/learn", "permanent": true },
+    { "source": "/neuro", "destination": "/learn", "permanent": true },
+    { "source": "/neuro-app", "destination": "/learn", "permanent": true },
     { "source": "/faqs", "destination": "/faq", "permanent": true }
   ],
   "rewrites": [
     {
       "source": "/api/((?!health$).+)",
       "destination": "/api/server?__conanPath=$1"
-    },
-    {
-      "source": "/neuro",
-      "destination": "/neuro.html"
-    },
-    {
-      "source": "/neuro-app",
-      "destination": "/neuro.html"
     },
     {
       "source": "/best-ai-for-education",
@@ -346,6 +340,10 @@
     {
       "source": "/learn",
       "destination": "/learn.html"
+    },
+    {
+      "source": "/motion",
+      "destination": "/motion.html"
     },
     {
       "source": "/chat",

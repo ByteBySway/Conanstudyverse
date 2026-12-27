@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Film, Loader2, Sparkles } from 'lucide-react';
+import { Check, Copy, Download, Film, Loader2, Sparkles } from 'lucide-react';
 import {
   fetchHiggsfieldStatus,
   pollHiggsfieldJob,
@@ -9,11 +9,35 @@ import type {
   HiggsfieldResolution,
   HiggsfieldStatusResponse,
   MotionAspectRatio,
+  MotionStylePreset,
+  ResolvedMotionStylePreset,
 } from '../../types/conanMotion';
+
+const STYLE_LABELS: Record<ResolvedMotionStylePreset, string> = {
+  flat_vector: 'Flat Explainer 2D',
+  anime_cel: 'Anime 2D Cel',
+  lottie_minimal: 'Crisp UI Motion',
+  chalk_sketch: 'Chalkboard Sketch',
+  cinematic_neon: 'Cinematic Promo',
+};
+
+const STYLE_PROMPT_HINTS: Record<ResolvedMotionStylePreset, string> = {
+  flat_vector:
+    '2D flat vector explainer animation, bold clean shapes, vibrant color contrast, crisp motion graphics, smooth spring easing, no text overlays',
+  anime_cel:
+    '2D cel-shaded anime animation, expressive character acting, crisp line art, dynamic speedlines and dramatic rim lighting, no text overlays',
+  lottie_minimal:
+    'Minimalist modern 2D web vector motion graphics, sleek smooth curves, soft rounded shapes, airy composition, clean lighting, no text overlays',
+  chalk_sketch:
+    'Hand-drawn 2D chalkboard explainer animation, warm chalk textures on dark slate board, charming illustrative lines, cozy studio lighting, no text overlays',
+  cinematic_neon:
+    'Cinematic dark-stage 2D animation promo, subtle anamorphic light flares, atmospheric depth bokeh, dramatic slow camera push, ultra-clean frame, no text overlays',
+};
 
 interface HiggsfieldRenderPanelProps {
   promptText: string;
   aspectRatio: MotionAspectRatio;
+  stylePreset?: MotionStylePreset;
   label?: string;
 }
 
@@ -23,6 +47,7 @@ const MAX_POLL_ATTEMPTS = 80;
 export function HiggsfieldRenderPanel({
   promptText,
   aspectRatio,
+  stylePreset = 'auto',
   label = 'Higgsfield AI Video',
 }: HiggsfieldRenderPanelProps) {
   const [statusInfo, setStatusInfo] = useState<HiggsfieldStatusResponse | null>(null);
@@ -34,7 +59,19 @@ export function HiggsfieldRenderPanel({
   const [jobState, setJobState] = useState<'idle' | 'submitting' | 'queued' | 'in_progress' | 'completed' | 'failed'>('idle');
   const [videoUrl, setVideoUrl] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [copied, setCopied] = useState(false);
   const pollTimerRef = useRef<number>(0);
+  const copyTimerRef = useRef<number>(0);
+
+  const resolvedStyle: ResolvedMotionStylePreset | undefined =
+    stylePreset && stylePreset !== 'auto' ? stylePreset : undefined;
+
+  const enhancedPrompt = (() => {
+    const clean = promptText.trim();
+    if (!clean) return '';
+    if (!resolvedStyle || /no text overlays|cel-shaded|flat vector/i.test(clean)) return clean;
+    return `${clean}. Style direction: ${STYLE_PROMPT_HINTS[resolvedStyle]}.`;
+  })();
 
   useEffect(() => {
     let active = true;
@@ -46,6 +83,7 @@ export function HiggsfieldRenderPanel({
     return () => {
       active = false;
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
@@ -102,6 +140,7 @@ export function HiggsfieldRenderPanel({
     try {
       const job = await submitHiggsfieldRender({
         prompt: cleanPrompt,
+        stylePreset: resolvedStyle,
         duration,
         aspectRatio,
         resolution,
@@ -113,6 +152,18 @@ export function HiggsfieldRenderPanel({
     } catch (err) {
       setJobState('failed');
       setErrorMsg(err instanceof Error ? err.message : 'Could not start Higgsfield render.');
+    }
+  };
+
+  const handleCopyPrompt = async () => {
+    if (!enhancedPrompt) return;
+    try {
+      await navigator.clipboard?.writeText(enhancedPrompt);
+      setCopied(true);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setErrorMsg('Could not access clipboard. Please copy the scene prompt manually.');
     }
   };
 
@@ -141,8 +192,15 @@ export function HiggsfieldRenderPanel({
 
       {!configured && statusInfo !== null && (
         <p className="text-[11px] leading-relaxed text-slate-400">
-          Add <code className="rounded bg-white/[0.06] px-1 py-0.5 text-[10px] text-slate-200">HIGGSFIELD_API_KEY</code> in your server environment to enable cloud Higgsfield AI video renders. Your built-in CONAN Motion studio &amp; WebM export continue working anytime.
+          Add <code className="rounded bg-white/[0.06] px-1 py-0.5 text-[10px] text-slate-200">HIGGSFIELD_API_KEY</code> on the server for direct cloud renders, or copy the 2D director prompt below for Higgsfield &amp; any other video studio.
         </p>
+      )}
+
+      {resolvedStyle && (
+        <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <span>2D Style Cue</span>
+          <span className="font-medium text-violet-300">{STYLE_LABELS[resolvedStyle]}</span>
+        </div>
       )}
 
       <div className="grid grid-cols-2 gap-2">
@@ -204,30 +262,52 @@ export function HiggsfieldRenderPanel({
         </label>
       </div>
 
-      <button
-        type="button"
-        onClick={() => void handleRender()}
-        disabled={isBusy || !configured || promptText.trim().length < 6}
-        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {isBusy ? (
-          <>
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            <span>
-              {jobState === 'submitting'
-                ? 'Submitting...'
-                : jobState === 'queued'
-                  ? 'Queued on Higgsfield...'
-                  : 'Rendering video...'}
-            </span>
-          </>
-        ) : (
-          <>
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Render with Higgsfield</span>
-          </>
-        )}
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void handleRender()}
+          disabled={isBusy || !configured || promptText.trim().length < 6}
+          className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isBusy ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              <span>
+                {jobState === 'submitting'
+                  ? 'Submitting...'
+                  : jobState === 'queued'
+                    ? 'Queued on Higgsfield...'
+                    : 'Rendering video...'}
+              </span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Render with Higgsfield</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleCopyPrompt()}
+          disabled={!enhancedPrompt}
+          title="Copy style-enhanced 2D prompt for Higgsfield or external video tools"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-2.5 text-[11px] font-medium text-slate-200 transition-colors hover:border-violet-400/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <span className="text-emerald-300">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Copy Prompt</span>
+            </>
+          )}
+        </button>
+      </div>
 
       {errorMsg && (
         <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-200">

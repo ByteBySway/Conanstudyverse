@@ -29,11 +29,19 @@ import {
 import {
   deleteSavedMotionProject,
   fetchMotionQuota,
+  fetchMotionVoices,
   loadSavedMotionProjects,
   requestMotionPlan,
+  requestMotionSceneTts,
   requestRegenerateMotionScene,
   saveMotionProject,
 } from '../../lib/motion/conanMotionClient';
+import {
+  base64ToAudioBlob,
+  loadSavedVoiceQualityMode,
+  loadSavedVoiceStylePresetId,
+  pickBestBrowserVoice,
+} from '../../lib/customVoiceStore';
 import {
   drawMotionFrame,
   exportMotionToWebM,
@@ -48,7 +56,10 @@ import type {
   MotionProject,
   MotionQuotaInfo,
   MotionScene,
+  MotionStylePreset,
+  MotionVoicePersona,
   MotionVoiceSettings,
+  ResolvedMotionStylePreset,
 } from '../../types/conanMotion';
 import { ConanLogoMark } from '../ConanLogoMark';
 import { ConanModeSelector } from '../ConanModeSelector';
@@ -114,6 +125,7 @@ export function ConanMotionWorkspace({
 }: ConanMotionWorkspaceProps) {
   const [prompt, setPrompt] = useState('');
   const [categoryHint, setCategoryHint] = useState<MotionCategoryPreference>('auto');
+  const [stylePreset, setStylePreset] = useState<MotionStylePreset>('auto');
   const [aspectRatio, setAspectRatio] = useState<MotionAspectRatio>('16:9');
   const [durationPref, setDurationPref] = useState<MotionDurationPref>('standard');
 
@@ -150,12 +162,21 @@ export function ConanMotionWorkspace({
   const [exportProgress, setExportProgress] = useState(0);
   const [mascotRefLoaded, setMascotRefLoaded] = useState(false);
 
+  // Neural voice cast state
+  const [voicePersonas, setVoicePersonas] = useState<MotionVoicePersona[]>([]);
+  const [voicePersonaId, setVoicePersonaId] = useState<string>('auto');
+  const [voiceEngineLabel, setVoiceEngineLabel] = useState<string>('');
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rafRef = useRef<number>(0);
   const lastFrameTsRef = useRef<number>(0);
   const lastSpokenSceneRef = useRef<string>('');
   const exportAbortRef = useRef<AbortController | null>(null);
   const planAbortRef = useRef<AbortController | null>(null);
+  const ttsAbortRef = useRef<AbortController | null>(null);
+  const ttsAudioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsObjectUrlRef = useRef<string | null>(null);
+  const ttsCacheRef = useRef<Map<string, Blob>>(new Map());
   const stageTimerRef = useRef<number>(0);
   const currentTimeRef = useRef<number>(0);
   currentTimeRef.current = currentTimeSec;
@@ -174,7 +195,42 @@ export function ConanMotionWorkspace({
     };
   }, [userId, isGuest]);
 
+  useEffect(() => {
+    let active = true;
+    void fetchMotionVoices().then((cat) => {
+      if (!active || !cat) return;
+      setVoicePersonas(cat.personas);
+      setVoiceEngineLabel(
+        cat.elevenLabsConfigured ? 'ElevenLabs' : cat.geminiTtsAvailable ? 'Neural HD' : 'Browser',
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const stopSpeech = useCallback(() => {
+    ttsAbortRef.current?.abort();
+    ttsAbortRef.current = null;
+    if (ttsAudioRef.current) {
+      try {
+        ttsAudioRef.current.pause();
+        ttsAudioRef.current.onended = null;
+        ttsAudioRef.current.onerror = null;
+        ttsAudioRef.current.src = '';
+      } catch {
+        // ignore
+      }
+      ttsAudioRef.current = null;
+    }
+    if (ttsObjectUrlRef.current) {
+      try {
+        URL.revokeObjectURL(ttsObjectUrlRef.current);
+      } catch {
+        // ignore
+      }
+      ttsObjectUrlRef.current = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -184,39 +240,131 @@ export function ConanMotionWorkspace({
     }
   }, []);
 
-  const speakSceneNarration = useCallback(
-    (scene: MotionScene) => {
-      if (voiceSettings.muted || typeof window === 'undefined' || !('speechSynthesis' in window)) {
-        return;
-      }
-      stopSpeech();
-      const firstLine = scene.dialogue?.[0];
-      const text = scene.narration || firstLine?.text || '';
-      if (!text.trim()) return;
-
+  const speakBrowserFallback = useCallback(
+    (text: string, speaker: 'narrator' | 'conan' | 'supporting') => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       const utter = new SpeechSynthesisUtterance(text);
       utter.rate = voiceSettings.rate;
-      const speaker = firstLine?.speaker || 'narrator';
       utter.pitch =
         speaker === 'conan'
           ? voiceSettings.conanPitch
           : speaker === 'supporting'
             ? voiceSettings.supportingPitch
             : voiceSettings.narratorPitch;
-
       const voices = window.speechSynthesis.getVoices();
-      const preferred =
-        voices.find((v) => /en[-_](IN|GB|US)/i.test(v.lang) && /natural|google|samantha|daniel|rishi|priya/i.test(v.name)) ||
-        voices.find((v) => /en[-_]/i.test(v.lang));
-      if (preferred) utter.voice = preferred;
-
+      const preferred = pickBestBrowserVoice(
+        voices,
+        'hinglish',
+        speaker === 'supporting' ? 'female' : 'male',
+      );
+      if (preferred) {
+        utter.voice = preferred;
+        utter.lang = preferred.lang;
+      }
+      utter.rate = Math.min(1.06, Math.max(0.92, voiceSettings.rate * 0.96));
       try {
         window.speechSynthesis.speak(utter);
       } catch {
-        // ignore speech synthesis restrictions
+        // ignore
       }
     },
-    [stopSpeech, voiceSettings],
+    [voiceSettings],
+  );
+
+  const playCachedBlob = useCallback(
+    (blob: Blob, fallbackText: string, speaker: 'narrator' | 'conan' | 'supporting') => {
+      if (ttsAudioRef.current) {
+        try {
+          ttsAudioRef.current.pause();
+          ttsAudioRef.current.src = '';
+        } catch {
+          // ignore
+        }
+      }
+      if (ttsObjectUrlRef.current) {
+        try {
+          URL.revokeObjectURL(ttsObjectUrlRef.current);
+        } catch {
+          // ignore
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      ttsObjectUrlRef.current = url;
+      const audio = new Audio(url);
+      audio.playbackRate = voiceSettings.rate;
+      ttsAudioRef.current = audio;
+      audio.onerror = () => {
+        speakBrowserFallback(fallbackText, speaker);
+      };
+      audio.play().catch(() => {
+        speakBrowserFallback(fallbackText, speaker);
+      });
+    },
+    [speakBrowserFallback, voiceSettings.rate],
+  );
+
+  const getSceneVoiceSpec = useCallback(
+    (scene: MotionScene) => {
+      const firstLine = scene.dialogue?.[0];
+      const text = (scene.narration || firstLine?.text || '').trim();
+      const speaker: 'narrator' | 'conan' | 'supporting' =
+        firstLine?.speaker === 'conan' || firstLine?.speaker === 'supporting'
+          ? firstLine.speaker
+          : 'narrator';
+      const emotion = firstLine?.emotion || 'warm';
+      const cacheKey = `${voicePersonaId}|${speaker}|${emotion}|${text.slice(0, 320)}`;
+      return { text, speaker, emotion, cacheKey };
+    },
+    [voicePersonaId],
+  );
+
+  const speakSceneNarration = useCallback(
+    (scene: MotionScene) => {
+      if (voiceSettings.muted) return;
+      stopSpeech();
+      const { text, speaker, emotion, cacheKey } = getSceneVoiceSpec(scene);
+      if (!text) return;
+
+      const cached = ttsCacheRef.current.get(cacheKey);
+      if (cached) {
+        playCachedBlob(cached, text, speaker);
+      } else {
+        const controller = new AbortController();
+        ttsAbortRef.current = controller;
+        void requestMotionSceneTts({
+          text,
+          voicePersonaId,
+          speaker,
+          emotion,
+          stylePresetId: loadSavedVoiceStylePresetId(),
+          qualityMode: loadSavedVoiceQualityMode(),
+          signal: controller.signal,
+        })
+          .then((res) => {
+            if (controller.signal.aborted) return;
+            const blob = base64ToAudioBlob(res.audioBase64, res.mimeType);
+            if (ttsCacheRef.current.size >= 24) {
+              const oldest = ttsCacheRef.current.keys().next().value;
+              if (oldest) ttsCacheRef.current.delete(oldest);
+            }
+            ttsCacheRef.current.set(cacheKey, blob);
+            playCachedBlob(blob, text, speaker);
+          })
+          .catch((err) => {
+            if (controller.signal.aborted || (err as Error)?.name === 'AbortError') return;
+            speakBrowserFallback(text, speaker);
+          });
+      }
+    },
+    [
+      getSceneVoiceSpec,
+      playCachedBlob,
+      project,
+      speakBrowserFallback,
+      stopSpeech,
+      voicePersonaId,
+      voiceSettings.muted,
+    ],
   );
 
   // Clean up on unmount
@@ -328,11 +476,13 @@ export function ConanMotionWorkspace({
         categoryHint: chosenCat,
         aspectRatio,
         durationPref,
+        stylePreset,
         signal: controller.signal,
       });
       setPipelineStageIdx(PIPELINE_STEPS.length - 1);
       setProject(res.project);
       setAspectRatio(res.project.aspectRatio);
+      if (res.project.stylePreset) setStylePreset(res.project.stylePreset);
       setCurrentTimeSec(0);
       setSelectedSceneIdx(0);
       lastSpokenSceneRef.current = '';
@@ -682,6 +832,21 @@ export function ConanMotionWorkspace({
                     <option value="1:1">1:1 Square</option>
                   </select>
 
+                  {/* 2D Animation Style */}
+                  <select
+                    aria-label="2D animation style"
+                    value={stylePreset}
+                    onChange={(e) => setStylePreset(e.target.value as MotionStylePreset)}
+                    className="h-9 rounded-lg border border-white/12 bg-[#111622] px-2.5 text-xs font-medium text-slate-200 focus:border-indigo-400 focus:outline-none"
+                  >
+                    <option value="auto">Auto 2D Style</option>
+                    <option value="flat_vector">Flat Explainer 2D</option>
+                    <option value="anime_cel">Anime 2D Cel</option>
+                    <option value="lottie_minimal">Crisp UI Motion</option>
+                    <option value="chalk_sketch">Chalkboard Sketch</option>
+                    <option value="cinematic_neon">Cinematic Promo</option>
+                  </select>
+
                   {/* Duration */}
                   <select
                     aria-label="Animation length"
@@ -730,6 +895,7 @@ export function ConanMotionWorkspace({
             <HiggsfieldRenderPanel
               promptText={prompt}
               aspectRatio={aspectRatio}
+              stylePreset={stylePreset}
               label="Higgsfield AI Cloud Video"
             />
 
@@ -933,6 +1099,32 @@ export function ConanMotionWorkspace({
 
                     <div className="flex flex-wrap items-center gap-2">
                       <select
+                        aria-label="Live 2D animation style"
+                        value={project.stylePreset || (stylePreset !== 'auto' ? stylePreset : 'flat_vector')}
+                        onChange={(e) => {
+                          const nextStyle = e.target.value as ResolvedMotionStylePreset;
+                          setStylePreset(nextStyle);
+                          setProject((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  stylePreset: nextStyle,
+                                  brief: { ...prev.brief, stylePreset: nextStyle },
+                                  updatedAt: new Date().toISOString(),
+                                }
+                              : prev,
+                          );
+                        }}
+                        className="h-8 rounded-lg border border-white/10 bg-[#121622] px-2 text-[11px] font-medium text-slate-200 focus:outline-none"
+                      >
+                        <option value="flat_vector">Flat Explainer 2D</option>
+                        <option value="anime_cel">Anime 2D Cel</option>
+                        <option value="lottie_minimal">Crisp UI Motion</option>
+                        <option value="chalk_sketch">Chalkboard Sketch</option>
+                        <option value="cinematic_neon">Cinematic Promo</option>
+                      </select>
+
+                      <select
                         aria-label="Preview aspect ratio"
                         value={aspectRatio}
                         onChange={(e) => setAspectRatio(e.target.value as MotionAspectRatio)}
@@ -941,6 +1133,37 @@ export function ConanMotionWorkspace({
                         <option value="16:9">16:9</option>
                         <option value="9:16">9:16</option>
                         <option value="1:1">1:1</option>
+                      </select>
+
+                      <select
+                        aria-label="Narrator voice cast"
+                        title={voiceEngineLabel ? `Voice engine: ${voiceEngineLabel}` : 'Select human voice cast'}
+                        value={voicePersonaId}
+                        onChange={(e) => {
+                          setVoicePersonaId(e.target.value);
+                          lastSpokenSceneRef.current = '';
+                          stopSpeech();
+                        }}
+                        className="h-8 rounded-lg border border-white/10 bg-[#121622] px-2 text-[11px] font-medium text-slate-200 focus:outline-none"
+                      >
+                        <option value="auto">Auto Cast ({voiceEngineLabel || 'HD'})</option>
+                        {(voicePersonas.length > 0
+                          ? voicePersonas
+                          : [
+                              { id: 'kabir', name: 'Kabir', role: 'Mentor' },
+                              { id: 'aarav', name: 'Aarav', role: 'Buddy' },
+                              { id: 'ananya', name: 'Ananya', role: 'Tutor' },
+                              { id: 'rohan', name: 'Rohan', role: 'Host' },
+                              { id: 'aria', name: 'Aria', role: 'Narrator' },
+                              { id: 'vikram', name: 'Vikram', role: 'Story' },
+                              { id: 'maya', name: 'Maya', role: 'Cartoon' },
+                              { id: 'dev', name: 'Dev', role: 'Comedy' },
+                            ]
+                        ).map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.name} · {v.role}
+                          </option>
+                        ))}
                       </select>
 
                       <button
@@ -1184,11 +1407,14 @@ export function ConanMotionWorkspace({
 
                 <HiggsfieldRenderPanel
                   promptText={
-                    activeScene
-                      ? `${project.brief.title}. ${activeScene.visualFocus || activeScene.headline}. ${activeScene.narration}`
-                      : project.prompt
+                    activeScene?.higgsfieldPrompt?.trim()
+                      ? activeScene.higgsfieldPrompt.trim()
+                      : activeScene
+                        ? `${project.brief.title}. ${activeScene.visualFocus || activeScene.headline}. ${activeScene.narration}`
+                        : project.prompt
                   }
                   aspectRatio={aspectRatio}
+                  stylePreset={project.stylePreset || stylePreset}
                   label={activeScene ? `Render Scene ${activeScene.index + 1} (Higgsfield)` : 'Higgsfield AI Video'}
                 />
               </aside>

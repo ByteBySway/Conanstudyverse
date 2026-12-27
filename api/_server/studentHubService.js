@@ -1002,6 +1002,13 @@ export class StudentHubStore {
       if (cleanUtr && !/^\d{12}$/.test(cleanUtr)) {
         return { ok: false, statusCode: 400, error: 'Invalid 12-digit UTR number.' };
       }
+      if (cleanUtr && this.usedUtrs.has(cleanUtr)) {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: 'This 12-digit UTR number has already been used for another profile order.',
+        };
+      }
       const valCheck =
         targetField === 'name' ? validateDisplayName(newValue) : validateProfilePhoto(newValue);
       if (!valCheck.ok) {
@@ -1026,6 +1033,9 @@ export class StudentHubStore {
         createdAtIso: nowIso,
         updatedAtIso: nowIso,
       };
+      if (cleanUtr) {
+        this.usedUtrs.add(cleanUtr);
+      }
       this.orders.set(orderId, order);
     }
 

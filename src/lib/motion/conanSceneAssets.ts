@@ -1,7 +1,6 @@
 import type { MotionAssetId } from '../../types/conanMotion';
 
-export const OFFICIAL_CONAN_LOGO_PATH =
-  '/assets/aistudio/file_0000000075c48208a6637fccf45acc5b_17aade77.png';
+export const OFFICIAL_CONAN_LOGO_PATH = '/conan-logo-192.png';
 
 let cachedLogoImg: HTMLImageElement | null = null;
 let logoLoadStarted = false;

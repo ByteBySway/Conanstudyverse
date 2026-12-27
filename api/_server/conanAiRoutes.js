@@ -584,6 +584,16 @@ export function createConanAiRouter() {
         } else {
           entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
 
+          if (entitlement.state === 'CONFIG_ERROR') {
+            res.status(503).json({
+              ok: false,
+              code: 'ENTITLEMENT_SECRET_MISSING',
+              error:
+                'Subscription verification is temporarily unavailable due to server configuration. Your paid plan has not been downgraded — please try again shortly.',
+            });
+            return;
+          }
+
           const initialRoutingPlan = resolveRoutingPlan({
             prompt: latestPrompt,
             requestedModel: chosenModel,
@@ -598,6 +608,8 @@ export function createConanAiRouter() {
             entitlement,
             desiredModel: initialRoutingPlan.targetModel,
             hasAttachment,
+            persistedTurnsUsed:
+              typeof body.persistedTurnsUsed === 'number' ? body.persistedTurnsUsed : undefined,
           });
 
           if (!quotaStatus.allowed) {
@@ -985,6 +997,15 @@ export function createConanAiRouter() {
       let entitlement = null;
       if (!isGuest) {
         entitlement = resolveActiveEntitlement(body.entitlementToken, userId);
+        if (entitlement.state === 'CONFIG_ERROR') {
+          res.status(503).json({
+            ok: false,
+            code: 'ENTITLEMENT_SECRET_MISSING',
+            error:
+              'Subscription verification is temporarily unavailable due to server configuration. Your paid plan has not been downgraded.',
+          });
+          return;
+        }
         if (!entitlement.plan.visualNotesImageAllowed && !isVerifiedAdmin) {
           res.status(403).json({
             ok: false,

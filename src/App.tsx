@@ -10,6 +10,7 @@ import {
   subscribeConanBillingAccount,
   subscribeConanProfile,
 } from './lib/conanFirestore';
+import { trackPageView } from './lib/analytics';
 import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
 import {
   applySeoToDocument,
@@ -193,6 +194,7 @@ export default function App() {
 
   useEffect(() => {
     applySeoToDocument(route, window.location.origin);
+    trackPageView(window.location.pathname, document.title);
   }, [route]);
 
   useEffect(() => {
@@ -443,7 +445,7 @@ export default function App() {
               }}
               className="hover:text-white"
             >
-              Best AI for Education
+              AI for Education
             </a>
             <a
               href="/ai-quiz-generator"
@@ -864,6 +866,10 @@ export default function App() {
               user={authUser}
               billingAccount={homepageBillingAccount}
               effectivePlanId={resolveEffectiveHomepagePlanId(homepageBillingAccount)}
+              isAdminUser={
+                Boolean(authUser?.emailVerified) &&
+                (authUser?.email || '').toLowerCase() === 'mallickhimanshusekhar1@gmail.com'
+              }
               initialSelectedPlanId={homepageBillingPlan}
               startOnPayment={true}
               onRequireAuth={handleRequireAuthForCheckout}

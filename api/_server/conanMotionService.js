@@ -7,6 +7,36 @@ const MOTION_TIMEOUT_MS = 35_000;
 export const ALLOWED_CATEGORIES = new Set(['cartoon', 'educational', 'creative']);
 export const ALLOWED_ASPECT_RATIOS = new Set(['16:9', '9:16', '1:1']);
 export const ALLOWED_DURATION_PREFS = new Set(['short', 'standard', 'detailed']);
+export const ALLOWED_STYLE_PRESETS = new Set([
+  'flat_vector',
+  'anime_cel',
+  'lottie_minimal',
+  'chalk_sketch',
+  'cinematic_neon',
+]);
+
+export const STYLE_PRESET_DIRECTIONS = {
+  flat_vector: {
+    label: 'Flat Explainer 2D',
+    cue: 'vibrant flat vector 2D explainer animation, clean geometric layers, smooth spring easing, bold color contrast, crisp motion graphics',
+  },
+  anime_cel: {
+    label: 'Anime 2D Cel',
+    cue: 'expressive 2D cel-shaded anime animation, dynamic speedlines, punchy squash-and-stretch acting, dramatic rim lighting, crisp line art',
+  },
+  lottie_minimal: {
+    label: 'Crisp UI Motion',
+    cue: 'minimalist modern web vector motion graphics, silky cubic-bezier eases, soft rounded cards, clean negative space, refined micro-animations',
+  },
+  chalk_sketch: {
+    label: 'Chalkboard Sketch',
+    cue: 'charming hand-drawn 2D chalkboard explainer animation, warm chalk strokes on dark slate, classroom diagram feel, cozy educational pacing',
+  },
+  cinematic_neon: {
+    label: 'Cinematic Promo',
+    cue: 'premium dark-stage 2D motion promo, anamorphic light flares, subtle volumetric glow, slow dramatic camera push, sleek letterbox framing',
+  },
+};
 
 export const ALLOWED_EXPRESSIONS = new Set([
   'happy',
@@ -326,18 +356,20 @@ CRITICAL CREATIVE RULES:
    - "creative": Brand promos, CONAN AI intros, social motion graphics, product showcases!
      * CONAN AI intro/promo -> backgroundId "brand_stage", assetId "conan_brand_logo" in hero/outro scenes, "product_showcase" and "sound_waves" for feature beats, "rocket_launch" for finale.
      * Crisp kinetic headlines, inspiring tone, smooth hero_push/zoom_in camera moves.
-3. Structure & Timing:
+3. Structure, Pacing & Pro 2D Script Rules:
    - Produce 4 to 7 cohesive scenes matching the requested duration preference (short: 4 scenes ~22-28s, standard: 5 scenes ~30-38s, detailed: 6-7 scenes ~40-52s).
-   - Flow cleanly: hook -> setup/context -> demonstration/development/twist -> explanation/dialogue -> recap/outro.
+   - Flow like a high-retention animated explainer/short: Scroll-stopping Hook (2-second curiosity gap or punchline) -> Setup -> Visual Demonstration/Twist -> Clarity/Climax -> Memorable Recap/Outro.
    - Each scene durationSec: between 4.5 and 8.5 seconds.
-   - Keep headlines punchy (3-7 words). Keep subtitle concise (max 110 chars) and natural for reading.
-   - Keep narration engaging, clear, and speakable within the scene duration (10-24 words).
-   - Include at least 1 dialogue line in character scenes with accurate speaker ("conan", "supporting", or "narrator") and emotion.
+   - Keep headlines punchy (3-6 kinetic words). Keep subtitle concise (max 110 chars) and natural for reading.
+   - Write narration with natural rhythm, active verbs, vivid visual metaphors, and zero robotic filler (12-24 words per scene).
+   - Include at least 1 lively dialogue line in character scenes with accurate speaker ("conan", "supporting", or "narrator") and emotion.
+   - For EVERY scene, also write "higgsfieldPrompt": a rich 25-45 word cinema-grade 2D animation prompt describing subject action, framing/camera movement, lighting, color palette, and art style (NO text overlays or watermarks) ready for Higgsfield / AI video generators.
    - Ensure CONAN mascot is present in the first and last scenes, positioned so it does NOT block the main visual asset (e.g., if assetId != "none", place mascotPosition "left" or "right"; if assetId == "none", "center" works nicely).
    - Use ONLY the exact enum values listed below. Never output code, HTML, or script tags.
 
 ALLOWED ENUMS:
 - brief.category: "cartoon", "educational", "creative"
+- brief.stylePreset: "flat_vector", "anime_cel", "lottie_minimal", "chalk_sketch", "cinematic_neon"
 - scene.role: "hook", "setup", "explanation", "demonstration", "dialogue", "twist", "recap", "outro"
 - scene.backgroundId: "studio_dark", "studio_light", "classroom", "classroom_mysterious", "science_lab", "nature_park", "space_orbit", "anatomy_stage", "math_grid", "history_hall", "city_sunset", "brand_stage"
 - scene.assetId: "none", "heart_pump", "photosynthesis", "gravity_orbits", "math_graph", "atom_model", "circuit_flow", "history_timeline", "mysterious_book", "chalkboard_mystery", "comic_burst", "conan_brand_logo", "product_showcase", "sound_waves", "rocket_launch"
@@ -352,8 +384,8 @@ ALLOWED ENUMS:
 
 Return STRICT valid RFC 8259 JSON ONLY (double-quoted keys, no trailing commas) matching:
 {
-  "brief": { "title": "str", "subtitle": "str", "category": "educational", "targetAudience": "str", "tone": "str", "visualTheme": "str", "primaryColor": "#3b82f6", "secondaryColor": "#06b6d4", "coreMessage": "str", "mascotRole": "str", "soundDirection": "str" },
-  "scenes": [ { "role": "hook", "title": "str", "headline": "str", "visualFocus": "str", "durationSec": 6, "backgroundId": "studio_dark", "assetId": "none", "assetLabels": ["str"], "mascotPresent": true, "mascotPosition": "left", "mascotExpression": "happy", "mascotAction": "wave", "mascotScale": 1, "supportingCharacter": "none", "supportingPosition": "hidden", "supportingName": "", "cameraMove": "zoom_in", "transition": "fade", "accentColor": "#3b82f6", "narration": "str", "subtitle": "str", "dialogue": [{ "speaker": "conan", "text": "str", "emotion": "warm", "delaySec": 0.4 }], "sfxCue": "soft whoosh" } ]
+  "brief": { "title": "str", "subtitle": "str", "category": "educational", "stylePreset": "flat_vector", "targetAudience": "str", "tone": "str", "visualTheme": "str", "primaryColor": "#3b82f6", "secondaryColor": "#06b6d4", "coreMessage": "str", "mascotRole": "str", "soundDirection": "str" },
+  "scenes": [ { "role": "hook", "title": "str", "headline": "str", "visualFocus": "str", "durationSec": 6, "backgroundId": "studio_dark", "assetId": "none", "assetLabels": ["str"], "mascotPresent": true, "mascotPosition": "left", "mascotExpression": "happy", "mascotAction": "wave", "mascotScale": 1, "supportingCharacter": "none", "supportingPosition": "hidden", "supportingName": "", "cameraMove": "zoom_in", "transition": "fade", "accentColor": "#3b82f6", "narration": "str", "subtitle": "str", "dialogue": [{ "speaker": "conan", "text": "str", "emotion": "warm", "delaySec": 0.4 }], "sfxCue": "soft whoosh", "higgsfieldPrompt": "Smooth 2D animation shot description..." } ]
 }`;
 
 function inferFallbackAssetFromPrompt(prompt, category) {
@@ -468,16 +500,25 @@ function normalizeScene(rawScene, index, defaultCategory, promptHint) {
         .slice(0, 6)
     : [];
 
+  const cameraMove = pickEnum(rawScene?.cameraMove, ALLOWED_CAMERA_MOVES, 'zoom_in');
+  const backgroundId = pickEnum(rawScene?.backgroundId, ALLOWED_BACKGROUNDS, inferred.bg);
+  const visualFocus = sanitizeText(rawScene?.visualFocus || '', 120);
+  const rawHfPrompt = sanitizeText(rawScene?.higgsfieldPrompt || '', 420);
+  const fallbackHfPrompt = sanitizeText(
+    `2D animated ${defaultCategory} scene set in ${backgroundId.replace(/_/g, ' ')}. ${visualFocus || rawScene?.headline || narration}. Expressive character acting with smooth ${cameraMove.replace(/_/g, ' ')} camera move, crisp lighting, clean frame, no text overlays.`,
+    420,
+  );
+
   return {
     id: `scene_${index + 1}_${crypto.randomBytes(2).toString('hex')}`,
     index,
     role: pickEnum(rawScene?.role, ALLOWED_ROLES, index === 0 ? 'hook' : 'explanation'),
     title: sanitizeText(rawScene?.title || `Scene ${index + 1}`, 48),
     headline: sanitizeText(rawScene?.headline || rawScene?.title || `Scene ${index + 1}`, 60),
-    visualFocus: sanitizeText(rawScene?.visualFocus || '', 120),
+    visualFocus,
     durationSec,
     startSec: 0,
-    backgroundId: pickEnum(rawScene?.backgroundId, ALLOWED_BACKGROUNDS, inferred.bg),
+    backgroundId,
     assetId,
     assetLabels,
     mascotPresent,
@@ -500,13 +541,14 @@ function normalizeScene(rawScene, index, defaultCategory, promptHint) {
                 : ''),
       24,
     ),
-    cameraMove: pickEnum(rawScene?.cameraMove, ALLOWED_CAMERA_MOVES, 'zoom_in'),
+    cameraMove,
     transition: pickEnum(rawScene?.transition, ALLOWED_TRANSITIONS, index === 0 ? 'fade' : 'slide_left'),
     accentColor: sanitizeHexColor(rawScene?.accentColor, '#3b82f6'),
     narration,
     subtitle,
     dialogue,
     sfxCue: sanitizeText(rawScene?.sfxCue || 'soft whoosh', 40),
+    higgsfieldPrompt: rawHfPrompt || fallbackHfPrompt,
   };
 }
 
@@ -653,6 +695,7 @@ async function callGeminiMotionJson(inputPrompt) {
 export async function generateMotionProject({
   prompt,
   categoryHint = 'auto',
+  stylePreset = 'auto',
   aspectRatio = '16:9',
   durationPref = 'standard',
   audience = 'students and general viewers',
@@ -670,6 +713,10 @@ export async function generateMotionProject({
     categoryHint && categoryHint !== 'auto'
       ? pickEnum(categoryHint, ALLOWED_CATEGORIES, 'educational')
       : 'auto';
+  const safeStyleHint =
+    stylePreset && stylePreset !== 'auto'
+      ? pickEnum(stylePreset, ALLOWED_STYLE_PRESETS, 'flat_vector')
+      : 'auto';
 
   const targetSceneGuide =
     safeDuration === 'short'
@@ -678,14 +725,20 @@ export async function generateMotionProject({
         ? '6 to 7 scenes (~40-52 seconds total)'
         : '5 scenes (~30-38 seconds total)';
 
+  const styleLine =
+    safeStyleHint !== 'auto'
+      ? `2D ANIMATION STYLE: ${STYLE_PRESET_DIRECTIONS[safeStyleHint].label} (${STYLE_PRESET_DIRECTIONS[safeStyleHint].cue})`
+      : '2D ANIMATION STYLE: Auto-pick best fit ("flat_vector", "anime_cel", "lottie_minimal", "chalk_sketch", or "cinematic_neon")';
+
   const userPrompt = [
     `USER ANIMATION PROMPT: "${cleanPrompt}"`,
     `CATEGORY PREFERENCE: ${safeCategoryHint === 'auto' ? 'Auto-detect best fit (educational, cartoon, or creative)' : safeCategoryHint}`,
+    styleLine,
     `ASPECT RATIO: ${safeRatio}`,
     `TARGET PACING: ${targetSceneGuide}`,
     `TARGET AUDIENCE: ${sanitizeText(audience, 80) || 'students and curious viewers'}`,
     '',
-    'Design the complete creative brief and scene-by-scene storyboard JSON. Ensure every visual background, asset, mascot expression, action, and dialogue line genuinely serves the user prompt.',
+    'Design the complete creative brief and scene-by-scene storyboard JSON. Include a cinematic, art-directed higgsfieldPrompt on every scene matching the chosen 2D style.',
   ].join('\n');
 
   const rawResult = await callGeminiMotionJson(userPrompt);
@@ -694,6 +747,17 @@ export async function generateMotionProject({
     safeCategoryHint !== 'auto'
       ? safeCategoryHint
       : pickEnum(rawBrief.category, ALLOWED_CATEGORIES, 'educational');
+
+  const defaultStyleForCategory =
+    category === 'cartoon'
+      ? 'anime_cel'
+      : category === 'creative'
+        ? 'cinematic_neon'
+        : 'flat_vector';
+  const resolvedStyle =
+    safeStyleHint !== 'auto'
+      ? safeStyleHint
+      : pickEnum(rawBrief.stylePreset, ALLOWED_STYLE_PRESETS, defaultStyleForCategory);
 
   const defaultPrimary =
     category === 'creative' ? '#6366f1' : category === 'cartoon' ? '#f59e0b' : '#3b82f6';
@@ -704,12 +768,13 @@ export async function generateMotionProject({
     title: sanitizeText(rawBrief.title || cleanPrompt.slice(0, 52), 68),
     subtitle: sanitizeText(rawBrief.subtitle || `A CONAN MOTION ${category} production`, 110),
     category,
+    stylePreset: resolvedStyle,
     targetAudience: sanitizeText(rawBrief.targetAudience || audience, 60),
     tone: sanitizeText(
       rawBrief.tone || (category === 'cartoon' ? 'playful & expressive' : category === 'creative' ? 'bold & cinematic' : 'clear & curious'),
       50,
     ),
-    visualTheme: sanitizeText(rawBrief.visualTheme || `${category} motion graphics`, 60),
+    visualTheme: sanitizeText(rawBrief.visualTheme || STYLE_PRESET_DIRECTIONS[resolvedStyle].label, 60),
     primaryColor: sanitizeHexColor(rawBrief.primaryColor, defaultPrimary),
     secondaryColor: sanitizeHexColor(rawBrief.secondaryColor, defaultSecondary),
     coreMessage: sanitizeText(rawBrief.coreMessage || cleanPrompt, 150),
@@ -747,6 +812,7 @@ export async function generateMotionProject({
     id: `motion_${crypto.randomBytes(6).toString('hex')}`,
     prompt: cleanPrompt,
     aspectRatio: safeRatio,
+    stylePreset: resolvedStyle,
     createdAt: nowIso,
     updatedAt: nowIso,
     brief,

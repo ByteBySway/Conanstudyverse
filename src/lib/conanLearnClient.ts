@@ -131,19 +131,49 @@ export async function requestConanLearnTeach(
   return data;
 }
 
+export interface VoicePersonaOption {
+  id: string;
+  name: string;
+  role: string;
+  gender: 'male' | 'female';
+  description: string;
+  geminiVoice?: string;
+  liveVoiceId?: string;
+  fallbackPitch?: number;
+  fallbackRate?: number;
+}
+
+export interface VoiceStylePresetOption {
+  id: string;
+  label: string;
+  description: string;
+}
+
+export interface VoiceQualityModeOption {
+  id: 'ultra_human' | 'live_hinglish' | 'fast_hd';
+  label: string;
+  description: string;
+}
+
 export interface LearnVoiceStatus {
   elevenLabsConfigured?: boolean;
   cartesiaConfigured?: boolean;
   geminiLiveAvailable?: boolean;
-  primaryEngine?: 'owner_clone' | 'elevenlabs' | 'cartesia' | 'gemini_live' | 'browser_tts';
+  primaryEngine?: 'owner_clone' | 'elevenlabs' | 'cartesia' | 'gemini_live' | 'gemini_neural' | 'browser_tts';
   cloneConfigured: boolean;
   neuralTtsAvailable: boolean;
   ownerVoiceName: string;
+  defaultPersonaId?: string;
+  defaultStylePresetId?: string;
+  defaultQualityMode?: 'ultra_human' | 'live_hinglish' | 'fast_hd';
+  personas?: VoicePersonaOption[];
+  stylePresets?: VoiceStylePresetOption[];
+  qualityModes?: VoiceQualityModeOption[];
 }
 
 export interface AnalyzedVoiceProfileResult {
   label: string;
-  voiceName: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+  voiceName: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr' | 'Orus' | 'Aoede' | 'Sadachbia';
   stylePrompt: string;
   summary: string;
 }
@@ -153,6 +183,9 @@ export interface LearnTtsAudioResult {
   mimeType: string;
   engine: 'owner_clone' | 'elevenlabs' | 'cartesia' | 'gemini_live' | 'gemini_neural';
   voiceUsed?: string;
+  personaName?: string;
+  modelUsed?: string;
+  cached?: boolean;
 }
 
 export type LearnTtsStreamEvent =
@@ -208,6 +241,12 @@ export async function fetchLearnVoiceStatus(): Promise<LearnVoiceStatus> {
       typeof data.ownerVoiceName === 'string' && data.ownerVoiceName.trim()
         ? data.ownerVoiceName.trim()
         : 'My Voice',
+    defaultPersonaId: data.defaultPersonaId,
+    defaultStylePresetId: data.defaultStylePresetId,
+    defaultQualityMode: data.defaultQualityMode,
+    personas: Array.isArray(data.personas) ? data.personas : [],
+    stylePresets: Array.isArray(data.stylePresets) ? data.stylePresets : [],
+    qualityModes: Array.isArray(data.qualityModes) ? data.qualityModes : [],
   };
 }
 
@@ -279,9 +318,12 @@ export async function openLearnTtsStream(params: {
 
 export async function requestLearnTts(params: {
   text: string;
-  language: LearnLanguage;
+  language?: LearnLanguage;
   voiceSource: 'owner_clone' | 'my_match' | 'studio_ai';
-  voiceName?: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+  voiceName?: 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr' | 'Orus' | 'Aoede' | 'Sadachbia';
+  voicePersonaId?: string;
+  stylePresetId?: string;
+  qualityMode?: 'ultra_human' | 'live_hinglish' | 'fast_hd';
   liveVoiceId?: string;
   stylePrompt?: string;
   elevenLabsVoiceId?: string;
@@ -298,6 +340,9 @@ export async function requestLearnTts(params: {
       language: params.language,
       voiceSource: params.voiceSource,
       voiceName: params.voiceName,
+      voicePersonaId: params.voicePersonaId,
+      stylePresetId: params.stylePresetId,
+      qualityMode: params.qualityMode,
       liveVoiceId: params.liveVoiceId,
       stylePrompt: params.stylePrompt,
       elevenLabsVoiceId: params.elevenLabsVoiceId,

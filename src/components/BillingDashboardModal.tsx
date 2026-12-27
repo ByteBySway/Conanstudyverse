@@ -18,16 +18,14 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { trackEvent } from '../lib/analytics';
 import {
   buildGooglePayAppUri,
   buildGooglePayUpiUri,
   buildPhonePeUpiUri,
-  fetchSecureBillingPlans,
   GOOGLE_PAY_QR_IMAGE_PATH,
   MERCHANT_DISPLAY_NAME,
   MERCHANT_GOOGLE_PAY_UPI_ID,
-  toConanPlanOption,
-  type ConanPaidPlan,
   type ConanPaidPlanId,
 } from '../lib/billing';
 import {
@@ -35,19 +33,35 @@ import {
   cancelServerSubscription,
   FALLBACK_PLANS,
   fetchBillingConfig,
+  fetchBillingHealth,
   submitUpiUtrPayment,
+  type BillingHealthResponse,
 } from '../lib/conanBillingClient';
 import {
-  createUpiPaymentTransactionRecord,
   subscribeUserTransactions,
   updateConanBillingAccount,
 } from '../lib/conanFirestore';
+import {
+  activateTrialRecordAtomic,
+  deriveCanonicalSubscriptionState,
+  submitPaymentSubmissionAtomic,
+  subscribeUserPaymentSubmissions,
+  subscribeUserSubscription,
+  subscribeUserTodayUsage,
+  subscribeUserTrial,
+} from '../lib/subscriptionFirestore';
+import { AdminPaymentsPanel } from './AdminPaymentsPanel';
 import { formatFirestoreErrorForUi } from '../lib/firebaseClient';
 import type {
+  CanonicalSubscriptionState,
   ConanBillingAccount,
   ConanBillingConfig,
   ConanPaymentTransaction,
   ConanPlanOption,
+  PersistentPaymentSubmission,
+  PersistentSubscriptionRecord,
+  PersistentTrialRecord,
+  PersistentUsageRecord,
   PlanTierId,
   UpiAppMethod,
 } from '../types/conan';
@@ -57,6 +71,7 @@ interface BillingDashboardModalProps {
   user: User | null;
   billingAccount: ConanBillingAccount | null;
   effectivePlanId: PlanTierId;
+  isAdminUser?: boolean;
   initialSelectedPlanId?: ConanPaidPlanId | null;
   startOnPayment?: boolean;
   onRequireAuth?: (planId: ConanPaidPlanId) => void;
@@ -166,11 +181,34 @@ function getPlanPsychologyCopy(plan: ConanPlanOption): {
   };
 }
 
+function formatCanonicalBadge(state: CanonicalSubscriptionState): {
+  label: string;
+  classes: string;
+} {
+  if (state === 'PRO_ACTIVE') {
+    return { label: 'PRO_ACTIVE', classes: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-200' };
+  }
+  if (state === 'TRIAL') {
+    return { label: 'TRIAL', classes: 'border-sky-400/35 bg-sky-500/15 text-sky-200' };
+  }
+  if (state === 'PAYMENT_PENDING') {
+    return { label: 'PAYMENT_PENDING', classes: 'border-amber-400/35 bg-amber-500/15 text-amber-200' };
+  }
+  if (state === 'PRO_EXPIRED') {
+    return { label: 'PRO_EXPIRED', classes: 'border-rose-400/35 bg-rose-500/15 text-rose-200' };
+  }
+  if (state === 'CONFIG_ERROR') {
+    return { label: 'PRESERVED (CONFIG CHECK)', classes: 'border-amber-400/45 bg-amber-500/20 text-amber-100' };
+  }
+  return { label: 'FREE', classes: 'border-white/15 bg-white/[0.06] text-slate-300' };
+}
+
 export function BillingDashboardModal({
   open,
   user,
   billingAccount,
   effectivePlanId,
+  isAdminUser = false,
   initialSelectedPlanId = null,
   startOnPayment = false,
   onRequireAuth,
@@ -186,9 +224,11 @@ export function BillingDashboardModal({
     qrImagePath: GOOGLE_PAY_QR_IMAGE_PATH,
     supportEmail: 'support@conanstudy.co.in',
     usdToInrRate: 85.5,
+    dailyResetTimezone: 'UTC',
     plans: FALLBACK_PLANS,
   });
-  const [securePaidPlans, setSecurePaidPlans] = useState<ConanPaidPlan[]>([]);
+  const [billingHealth, setBillingHealth] = useState<BillingHealthResponse | null>(null);
+  const [activeView, setActiveView] = useState<'student' | 'admin'>('student');
   const [selectedQrPlanId, setSelectedQrPlanId] = useState<ConanPaidPlanId>('plus_monthly');
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('select');
   const [orderRef, setOrderRef] = useState<string>('');
@@ -203,6 +243,10 @@ export function BillingDashboardModal({
   const [merchantUpiId, setMerchantUpiId] = useState(MERCHANT_GOOGLE_PAY_UPI_ID);
   const [googlePayQrSrc, setGooglePayQrSrc] = useState(GOOGLE_PAY_QR_IMAGE_PATH);
   const [transactions, setTransactions] = useState<ConanPaymentTransaction[]>([]);
+  const [persistentSub, setPersistentSub] = useState<PersistentSubscriptionRecord | null>(null);
+  const [persistentTrial, setPersistentTrial] = useState<PersistentTrialRecord | null>(null);
+  const [persistentSubmissions, setPersistentSubmissions] = useState<PersistentPaymentSubmission[]>([]);
+  const [todayUsage, setTodayUsage] = useState<PersistentUsageRecord | null>(null);
   const [trialConsent, setTrialConsent] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -220,6 +264,7 @@ export function BillingDashboardModal({
     setQrImageFailed(false);
     setLaunchedUpiApp(null);
     setShowStaticQr(false);
+    setActiveView('student');
 
     if (initialSelectedPlanId) {
       setSelectedQrPlanId(initialSelectedPlanId);
@@ -236,58 +281,51 @@ export function BillingDashboardModal({
       setCheckoutStep('select');
     }
 
-    const controller = new AbortController();
-
+    let cancelled = false;
     void Promise.all([
-      fetchSecureBillingPlans({ signal: controller.signal }).catch(() => null),
       fetchBillingConfig().catch(() => null),
-    ]).then(([secureCatalog, liveConfig]) => {
-      if (controller.signal.aborted) return;
-
-      if (secureCatalog) {
-        setSecurePaidPlans(secureCatalog.plans);
-        setMerchantUpiId(secureCatalog.merchantUpiId);
-        setGooglePayQrSrc(secureCatalog.googlePayQrImagePath);
-      }
-
+      fetchBillingHealth().catch(() => null),
+    ]).then(([liveConfig, health]) => {
+      if (cancelled) return;
+      if (health) setBillingHealth(health);
       if (liveConfig) {
         setMerchantUpiId(liveConfig.merchantUpiId || MERCHANT_GOOGLE_PAY_UPI_ID);
         setGooglePayQrSrc(liveConfig.qrImagePath || GOOGLE_PAY_QR_IMAGE_PATH);
-        const mergedPaidOptions =
-          liveConfig.plans.filter((p) => p.isPaidPlan).length > 0
-            ? liveConfig.plans.filter((p) => p.isPaidPlan)
-            : secureCatalog
-              ? secureCatalog.plans.map(toConanPlanOption)
-              : FALLBACK_PLANS.filter((p) => p.isPaidPlan);
-
-        const basePlans = liveConfig.plans.filter((p) => !p.isPaidPlan);
-        setConfig({
-          ...liveConfig,
-          plans: [...basePlans, ...mergedPaidOptions],
-        });
-      } else if (secureCatalog) {
-        const nonPaid = FALLBACK_PLANS.filter((p) => !p.isPaidPlan);
-        setConfig((prev) => ({
-          ...prev,
-          plans: [...nonPaid, ...secureCatalog.plans.map(toConanPlanOption)],
-        }));
+        setConfig(liveConfig);
       }
     });
 
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [open, initialSelectedPlanId, startOnPayment]);
 
   useEffect(() => {
     if (!open || !user) {
       setTransactions([]);
+      setPersistentSub(null);
+      setPersistentTrial(null);
+      setPersistentSubmissions([]);
+      setTodayUsage(null);
       return;
     }
-    const unsub = subscribeUserTransactions(
+    const unsubTx = subscribeUserTransactions(
       user.uid,
       setTransactions,
       (err) => setBannerError(formatFirestoreErrorForUi(err, 'Unable to load payment history.')),
     );
-    return () => unsub();
+    const unsubSub = subscribeUserSubscription(user.uid, setPersistentSub);
+    const unsubTrial = subscribeUserTrial(user.uid, setPersistentTrial);
+    const unsubSubs = subscribeUserPaymentSubmissions(user.uid, setPersistentSubmissions);
+    const unsubUsage = subscribeUserTodayUsage(user.uid, setTodayUsage);
+
+    return () => {
+      unsubTx();
+      unsubSub();
+      unsubTrial();
+      unsubSubs();
+      unsubUsage();
+    };
   }, [open, user]);
 
   useEffect(() => {
@@ -318,8 +356,6 @@ export function BillingDashboardModal({
   );
 
   const selectedQrPaidPlan = useMemo(() => {
-    const fromSecure = securePaidPlans.find((p) => p.id === selectedQrPlanId);
-    if (fromSecure) return fromSecure;
     if (selectedPlanOption) {
       return {
         priceInr: selectedPlanOption.priceInr,
@@ -328,7 +364,7 @@ export function BillingDashboardModal({
       };
     }
     return null;
-  }, [securePaidPlans, selectedQrPlanId, selectedPlanOption, merchantUpiId]);
+  }, [selectedPlanOption, merchantUpiId]);
 
   const activeUpiPayUri = useMemo(() => {
     if (!selectedQrPaidPlan) return '';
@@ -385,9 +421,18 @@ export function BillingDashboardModal({
 
   if (!open) return null;
 
+  const canonicalView = deriveCanonicalSubscriptionState({
+    subscription: persistentSub,
+    trial: persistentTrial,
+    submissions: persistentSubmissions,
+    secretConfigError: Boolean(billingHealth && !billingHealth.entitlementSecretConfigured && billingHealth.mode === 'production'),
+  });
+  const trialAlreadyUsed = Boolean(billingAccount?.trialUsed || persistentTrial);
+
   const todayUtcDate = new Date().toISOString().slice(0, 10);
-  const dailyUsed =
+  const mirrorDailyUsed =
     billingAccount?.dailyResetDate === todayUtcDate ? (billingAccount?.dailyTurnsUsed ?? 0) : 0;
+  const dailyUsed = Math.max(mirrorDailyUsed, todayUsage?.usedTurns ?? 0);
   const dailyLimit = activePlan.dailyTurnLimit;
   const dailyRemaining = Math.max(0, dailyLimit - dailyUsed);
   const usagePct = Math.min(100, Math.round((dailyUsed / Math.max(1, dailyLimit)) * 100));
@@ -399,17 +444,21 @@ export function BillingDashboardModal({
     : 0;
 
   const activeStartIso =
-    effectivePlanId === 'trial'
-      ? billingAccount?.trialStartsAtIso
-      : activePlan.isPaidPlan
-        ? billingAccount?.planStartsAtIso
-        : undefined;
+    persistentSub?.status === 'PRO_ACTIVE'
+      ? persistentSub.startedAtIso
+      : effectivePlanId === 'trial'
+        ? (persistentTrial?.activatedAtIso || billingAccount?.trialStartsAtIso)
+        : activePlan.isPaidPlan
+          ? billingAccount?.planStartsAtIso
+          : undefined;
   const activeExpiryIso =
-    effectivePlanId === 'trial'
-      ? billingAccount?.trialExpiresAtIso
-      : activePlan.isPaidPlan
-        ? billingAccount?.planExpiresAtIso
-        : undefined;
+    persistentSub?.status === 'PRO_ACTIVE'
+      ? persistentSub.expiresAtIso
+      : effectivePlanId === 'trial'
+        ? (persistentTrial?.expiresAtIso || billingAccount?.trialExpiresAtIso)
+        : activePlan.isPaidPlan
+          ? billingAccount?.planExpiresAtIso
+          : undefined;
 
   const activeCountdown = formatCountdown(activeExpiryIso);
 
@@ -449,6 +498,7 @@ export function BillingDashboardModal({
     setSelectedQrPlanId(planId);
     setCheckoutStep('confirm');
     setLaunchedUpiApp(null);
+    trackEvent('upgrade_clicked', { source: 'billing_plan_select', plan_id: planId });
     window.setTimeout(() => {
       checkoutSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
@@ -477,17 +527,13 @@ export function BillingDashboardModal({
     try {
       const res = await activateFreeTrialOnServer({
         consentAccepted: trialConsent,
-        clientTrialAlreadyUsed: Boolean(billingAccount?.trialUsed),
+        clientTrialAlreadyUsed: trialAlreadyUsed,
       });
-      await updateConanBillingAccount(user.uid, {
-        planId: 'trial',
-        status: 'active',
-        trialUsed: true,
-        trialConsentAccepted: true,
-        trialStartsAtIso: res.startsAtIso,
-        trialExpiresAtIso: res.expiresAtIso,
+      await activateTrialRecordAtomic({
+        uid: user.uid,
+        startsAtIso: res.startsAtIso,
+        expiresAtIso: res.expiresAtIso,
         entitlementToken: res.entitlementToken,
-        periodTurnsUsed: 0,
       });
       setBannerSuccess(
         '7-Day Pro Trial activated. It will automatically return to Free Starter after 7 days with zero charges.',
@@ -507,6 +553,10 @@ export function BillingDashboardModal({
       onRequireAuth?.(selectedQrPlanId);
       return;
     }
+    if (!selectedPlanOption) {
+      setBannerError('Please select a valid plan first.');
+      return;
+    }
     setBannerError('');
     setBannerSuccess('');
 
@@ -522,25 +572,38 @@ export function BillingDashboardModal({
     try {
       const submitted = await submitUpiUtrPayment({
         planId: selectedQrPlanId,
+        amountInr: selectedPlanOption.priceInr,
         upiApp: selectedUpiApp,
         utrNumber: cleanUtr,
         payerUpiId: payerUpiInput.trim() || undefined,
       });
 
-      await createUpiPaymentTransactionRecord({
+      await submitPaymentSubmissionAtomic({
+        submissionId: submitted.submissionId,
         uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || '',
         planId: submitted.planId,
-        amountInr: submitted.amountInr,
-        upiApp: submitted.upiApp,
-        utrNumber: submitted.utrNumber,
+        planName: submitted.planName,
+        durationDays: submitted.durationDays,
+        amount: submitted.amountInr,
+        utr: submitted.utrNumber,
+        paymentMethod: submitted.upiApp,
         receiptNumber: submitted.receiptNumber,
         upiVpaMasked: submitted.upiVpaMasked || undefined,
+        submittedAtIso: submitted.submittedAtIso,
       });
 
+      trackEvent('payment_success', {
+        plan_id: submitted.planId,
+        amount_inr: submitted.amountInr,
+        method: submitted.upiApp,
+        status: 'pending_verification',
+      });
       setUtrInput('');
       setPayerUpiInput('');
       setCheckoutStep('select');
-      setBannerSuccess(submitted.message);
+      setBannerSuccess('Payment submitted — awaiting verification.');
       window.setTimeout(() => {
         trackerSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 80);
@@ -617,6 +680,38 @@ export function BillingDashboardModal({
           </button>
         </div>
 
+        {/* Admin View Switcher (Server & Firestore rules independently verify admin on every action) */}
+        {isAdminUser && user && (
+          <div className="mt-4 flex items-center gap-2 border-b border-white/10 pb-3 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveView('student')}
+              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 font-semibold transition-colors ${
+                activeView === 'student'
+                  ? 'bg-white text-slate-950'
+                  : 'border border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+              }`}
+            >
+              Student Dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('admin')}
+              className={`min-h-[36px] rounded-xl px-3.5 py-1.5 font-semibold transition-colors ${
+                activeView === 'admin'
+                  ? 'bg-indigo-400 text-slate-950'
+                  : 'border border-white/12 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+              }`}
+            >
+              Admin Payment Approvals
+            </button>
+          </div>
+        )}
+
+        {isAdminUser && user && activeView === 'admin' ? (
+          <AdminPaymentsPanel adminUser={user} billingHealth={billingHealth} />
+        ) : (
+        <>
         {/* Status Feedback */}
         {bannerError && (
           <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-rose-400/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-100">
@@ -649,7 +744,25 @@ export function BillingDashboardModal({
                 <span className="rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-200">
                   {activePlan.billingLabel}
                 </span>
+                <span
+                  className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${
+                    formatCanonicalBadge(canonicalView.state).classes
+                  }`}
+                >
+                  {formatCanonicalBadge(canonicalView.state).label}
+                </span>
               </div>
+              {canonicalView.latestRejectedSubmission && canonicalView.state !== 'PRO_ACTIVE' && (
+                <p className="mt-1.5 text-[11px] text-rose-200">
+                  Last payment (UTR {canonicalView.latestRejectedSubmission.utr}) was rejected:{' '}
+                  {canonicalView.latestRejectedSubmission.rejectionReason || 'Verification mismatch.'}
+                </p>
+              )}
+              {canonicalView.hasPendingPayment && (
+                <p className="mt-1 text-[11px] text-amber-200">
+                  Payment submitted — awaiting verification. Access activates after admin confirmation.
+                </p>
+              )}
             </div>
 
             {activeCountdown ? (
@@ -884,7 +997,7 @@ export function BillingDashboardModal({
         )}
 
         {/* Opt-In 7-Day Free Trial */}
-        {user && !billingAccount?.trialUsed && effectivePlanId === 'free' && (
+        {user && !trialAlreadyUsed && effectivePlanId === 'free' && (
           <div className="mt-5 rounded-2xl border border-indigo-400/30 bg-indigo-500/[0.08] p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1551,6 +1664,8 @@ export function BillingDashboardModal({
             </div>
           )}
         </div>
+        )}
+        </>
         )}
       </div>
     </div>

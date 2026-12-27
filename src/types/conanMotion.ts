@@ -137,12 +137,24 @@ export interface MotionScene {
   subtitle: string;
   dialogue: MotionDialogueLine[];
   sfxCue: string;
+  higgsfieldPrompt?: string;
 }
+
+export type MotionStylePreset =
+  | 'auto'
+  | 'flat_vector'
+  | 'anime_cel'
+  | 'lottie_minimal'
+  | 'chalk_sketch'
+  | 'cinematic_neon';
+
+export type ResolvedMotionStylePreset = Exclude<MotionStylePreset, 'auto'>;
 
 export interface MotionCreativeBrief {
   title: string;
   subtitle: string;
   category: MotionCategory;
+  stylePreset?: ResolvedMotionStylePreset;
   targetAudience: string;
   tone: string;
   visualTheme: string;
@@ -167,6 +179,7 @@ export interface MotionProject {
   id: string;
   prompt: string;
   aspectRatio: MotionAspectRatio;
+  stylePreset?: ResolvedMotionStylePreset;
   createdAt: string;
   updatedAt: string;
   brief: MotionCreativeBrief;
@@ -228,3 +241,31 @@ export interface HiggsfieldJobResponse {
   error?: string;
 }
 
+export interface MotionVoicePersona {
+  id: string;
+  name: string;
+  role: string;
+  gender: 'male' | 'female';
+  description: string;
+  geminiVoice?: string;
+  liveVoiceId?: string;
+}
+
+export interface MotionVoiceCatalogResponse {
+  activeEngine: 'elevenlabs' | 'cartesia' | 'gemini_neural' | 'browser_tts';
+  elevenLabsConfigured: boolean;
+  cartesiaConfigured: boolean;
+  cloneConfigured: boolean;
+  geminiTtsAvailable: boolean;
+  defaultPersonaId: string;
+  personas: MotionVoicePersona[];
+}
+
+export interface MotionTtsResponse {
+  audioBase64: string;
+  mimeType: string;
+  engine: string;
+  voiceUsed?: string;
+  personaId?: string;
+  personaName?: string;
+}

@@ -1,5 +1,5 @@
-export const CONAN_LOGO_SRC = '/assets/aistudio/file_0000000075c48208a6637fccf45acc5b_17aade77.png';
-export const CONAN_LOGO_WEBP_SRC = CONAN_LOGO_SRC;
+export const CONAN_LOGO_SRC = '/conan-logo-192.png';
+export const CONAN_LOGO_WEBP_SRC = '/conan-logo.webp';
 
 interface ConanLogoMarkProps {
   className?: string;
@@ -22,15 +22,18 @@ export function ConanLogoMark({
       } ${className}`}
       aria-hidden={decorative ? true : undefined}
     >
-      <img
-        src={CONAN_LOGO_SRC}
-        alt={decorative ? '' : 'CONAN AI logo'}
-        width={1536}
-        height={1024}
-        loading="eager"
-        decoding="async"
-        className="h-full w-full scale-[1.22] object-cover object-[52%_49%]"
-      />
+      <picture className="block h-full w-full">
+        <source srcSet={CONAN_LOGO_WEBP_SRC} type="image/webp" />
+        <img
+          src={CONAN_LOGO_SRC}
+          alt={decorative ? '' : 'CONAN AI logo'}
+          width={192}
+          height={192}
+          loading="eager"
+          decoding="async"
+          className="h-full w-full scale-[1.22] object-cover object-[52%_49%]"
+        />
+      </picture>
     </span>
   );
 }

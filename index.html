@@ -2,6 +2,37 @@
 <html lang="en-IN" class="dark scroll-smooth">
   <head>
     <meta charset="UTF-8" />
+    <!-- Google tag (GTM-N8TNR59S / GA4 G-924TGGG948) -->
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-N8TNR59S" data-conan-ga4="1"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      window.gtag = gtag;
+      (function () {
+        var declined = false;
+        try {
+          var raw = window.localStorage.getItem('conan_dpdp_consent_v1');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            declined = Boolean(parsed && parsed.choice === 'essential');
+          }
+        } catch (e) {}
+        gtag('consent', 'default', {
+          ad_storage: 'denied',
+          ad_user_data: 'denied',
+          ad_personalization: 'denied',
+          analytics_storage: declined ? 'denied' : 'granted',
+        });
+        gtag('js', new Date());
+        gtag('config', 'G-924TGGG948', {
+          anonymize_ip: true,
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+          send_page_view: true,
+        });
+        window.__CONAN_GA4_ID__ = 'G-924TGGG948';
+      })();
+    </script>
     <script>
       try {
         var t = window.localStorage.getItem('conan_ui_theme_v1');
@@ -34,8 +65,8 @@
     <link rel="alternate" type="text/plain" title="CONAN AI LLMs Guide" href="https://conanstudy.co.in/llms.txt" />
     <link rel="alternate" type="text/plain" title="CONAN AI Full Reference" href="https://conanstudy.co.in/llms-full.txt" />
     <link rel="alternate" type="application/json" title="CONAN AI Structured Discovery Profile" href="https://conanstudy.co.in/ai-info.json" />
-    <link rel="icon" type="image/png" href="/assets/aistudio/file_0000000075c48208a6637fccf45acc5b_17aade77.png" />
-    <link rel="apple-touch-icon" href="/assets/aistudio/file_0000000075c48208a6637fccf45acc5b_17aade77.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/conan-logo-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta property="og:site_name" content="CONAN AI" />
     <meta property="og:locale" content="en_IN" />
     <meta property="og:type" content="website" />
@@ -52,7 +83,7 @@
     <meta name="twitter:description" content="CONAN AI is a free AI study assistant and tutor for Indian students (Classes 6–12 &amp; JEE/NEET). Solve doubts, upload images or PDFs, and practice NCERT quizzes." />
     <meta name="twitter:image" content="https://conanstudy.co.in/og-card.jpg" />
     <meta name="twitter:image:alt" content="CONAN AI — Free AI Study Assistant, Tutor &amp; NCERT Quizzes" />
-    <script id="conan-jsonld" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["Organization","EducationalOrganization"],"@id":"https://conanstudy.co.in/#organization","name":"CONAN AI","legalName":"ConanStudyVerse","url":"https://conanstudy.co.in/","logo":{"@type":"ImageObject","url":"https://conanstudy.co.in/assets/aistudio/file_0000000075c48208a6637fccf45acc5b_17aade77.png","width":1536,"height":1024},"email":"support@conanstudy.co.in","areaServed":[{"@type":"Country","name":"India"},"Worldwide"]},{"@type":"WebSite","@id":"https://conanstudy.co.in/#website","name":"CONAN AI","alternateName":"ConanStudyVerse","url":"https://conanstudy.co.in/","publisher":{"@id":"https://conanstudy.co.in/#organization"},"inLanguage":["en-IN","hi-IN"]},{"@type":"WebPage","@id":"https://conanstudy.co.in/#webpage","url":"https://conanstudy.co.in/","name":"CONAN AI — Free AI Study Assistant, Tutor & NCERT Quizzes","isPartOf":{"@id":"https://conanstudy.co.in/#website"},"about":{"@id":"https://conanstudy.co.in/#organization"},"datePublished":"2026-11-28","dateModified":"2026-12-14","inLanguage":"en-IN"},{"@type":["SoftwareApplication","WebApplication"],"@id":"https://conanstudy.co.in/#software","name":"CONAN AI","url":"https://conanstudy.co.in/","applicationCategory":"EducationalApplication","applicationSubCategory":"AI Tutor & NCERT Quiz Platform","isAccessibleForFree":true,"operatingSystem":"Web, Android, iOS, Windows, macOS","publisher":{"@id":"https://conanstudy.co.in/#organization"}}]}</script>
+    <script id="conan-jsonld" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["Organization","EducationalOrganization"],"@id":"https://conanstudy.co.in/#organization","name":"CONAN AI","legalName":"ConanStudyVerse","url":"https://conanstudy.co.in/","logo":{"@type":"ImageObject","url":"https://conanstudy.co.in/conan-logo-192.png","width":192,"height":192},"email":"support@conanstudy.co.in","areaServed":[{"@type":"Country","name":"India"},"Worldwide"]},{"@type":"WebSite","@id":"https://conanstudy.co.in/#website","name":"CONAN AI","alternateName":"ConanStudyVerse","url":"https://conanstudy.co.in/","publisher":{"@id":"https://conanstudy.co.in/#organization"},"inLanguage":["en-IN","hi-IN"]},{"@type":"WebPage","@id":"https://conanstudy.co.in/#webpage","url":"https://conanstudy.co.in/","name":"CONAN AI — Free AI Study Assistant, Tutor & NCERT Quizzes","isPartOf":{"@id":"https://conanstudy.co.in/#website"},"about":{"@id":"https://conanstudy.co.in/#organization"},"datePublished":"2026-11-28","dateModified":"2026-12-24","inLanguage":"en-IN"},{"@type":["SoftwareApplication","WebApplication"],"@id":"https://conanstudy.co.in/#software","name":"CONAN AI","url":"https://conanstudy.co.in/","applicationCategory":"EducationalApplication","applicationSubCategory":"AI Tutor & NCERT Quiz Platform","isAccessibleForFree":true,"operatingSystem":"Web, Android, iOS, Windows, macOS","publisher":{"@id":"https://conanstudy.co.in/#organization"}}]}</script>
     <style>html,body{background-color:#03050c;color:#f5f7ff;margin:0;min-height:100%;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;}#conan-boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 42%,rgba(79,140,255,0.16),rgba(111,98,245,0.08) 38%,#03050c 72%);}#conan-boot-logo{width:56px;height:56px;border-radius:16px;overflow:hidden;border:1px solid rgba(129,140,248,0.28);background:#000000;box-shadow:0 0 28px rgba(124,107,242,0.28);display:flex;align-items:center;justify-content:center;}#conan-boot-logo img{width:100%;height:100%;object-fit:cover;object-position:52% 49%;transform:scale(1.22);}#conan-boot-title{margin:0;font-size:28px;font-weight:600;letter-spacing:0.22em;color:#ffffff;}#conan-boot-sub{margin:0;font-size:13px;color:#cbd5e1;max-width:340px;line-height:1.5;}#conan-boot-err{display:none;margin-top:8px;max-width:380px;padding:10px 14px;border-radius:10px;border:1px solid rgba(251,113,133,0.35);background:rgba(127,29,29,0.28);color:#fecdd3;font-size:12px;word-break:break-word;}#conan-boot-btn{display:none;margin-top:8px;padding:10px 18px;border-radius:9999px;border:none;background:#ffffff;color:#03050c;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -62,7 +93,7 @@
   <body class="bg-[#03050c] text-[#f5f7ff] antialiased selection:bg-[#7c6bf2]/35 selection:text-white">
     <div id="root">
       <div id="conan-boot">
-        <div id="conan-boot-logo"><img src="/assets/aistudio/file_0000000075c48208a6637fccf45acc5b_17aade77.png" alt="CONAN AI logo" width="56" height="56" decoding="async" fetchpriority="high" /></div>
+        <div id="conan-boot-logo"><img src="/conan-logo.webp" alt="CONAN AI logo" width="56" height="56" decoding="async" fetchpriority="high" /></div>
         <h1 id="conan-boot-title">CONAN AI</h1>
         <p id="conan-boot-sub">Loading your student study workspace…</p>
         <p id="conan-boot-err"></p>
@@ -115,6 +146,7 @@
             <li><a href="/physics-homework-help" style="color:#a5b4fc;">Physics Homework Help</a></li>
             <li><a href="/ai-pdf-question-solver" style="color:#a5b4fc;">AI PDF Question Solver</a></li>
             <li><a href="/learn" style="color:#a5b4fc;">Tutor Display Mode (Visual PDF &amp; Voice AI Tutor)</a></li>
+            <li><a href="/motion" style="color:#a5b4fc;">CONAN Motion (AI Animation Director)</a></li>
             <li><a href="/ai-quiz-generator" style="color:#a5b4fc;">AI Quiz Generator (NCERT Class 6–12 &amp; Class 10 Board MCQs)</a></li>
             <li><a href="/best-ai-for-education" style="color:#a5b4fc;">AI for Education &amp; Student Learning</a></li>
             <li><a href="/ai-tutor-online" style="color:#a5b4fc;">Free AI Tutor Online (Maths, Science &amp; NCERT)</a></li>

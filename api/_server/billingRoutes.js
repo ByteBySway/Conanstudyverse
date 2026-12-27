@@ -2,10 +2,15 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { getRecentAiTelemetry } from './aiRouter.js';
 import {
+  DAILY_RESET_TIMEZONE,
+  SUBSCRIPTION_STATES,
+  computeRenewedSubscriptionPeriod,
+  getEntitlementSecretStatus,
   hasActivatedTrialOnServer,
   markTrialActivatedOnServer,
-  resolveActiveEntitlement,
+  resolveSubscriptionEntitlement,
   signEntitlementToken,
+  validateProductionEntitlementConfig,
 } from './entitlementService.js';
 import { getAdminAuth } from './firebaseAdmin.js';
 import {
@@ -28,6 +33,7 @@ const QR_IMAGE_PATH = '/assets/aistudio/GooglePay_QR_6c925680.png';
 const PAID_PLAN_IDS = new Set(['plus_monthly', 'plus_quarterly', 'pro_yearly']);
 const ALLOWED_UPI_APPS = new Set(['google_pay_upi', 'phonepe_upi']);
 
+// Lightweight in-process duplicate guard complementing atomic Firestore utr_locks/{utr}.
 const submittedUtrs = new Set();
 const recentUpiSubmissions = [];
 
@@ -48,7 +54,8 @@ function createSlidingWindowLimiter({ windowMs, maxRequests, label }) {
     recent.push(now);
     buckets.set(key, recent);
     if (buckets.size > 10_000) {
-      buckets.clear();
+      const oldest = buckets.keys().next().value;
+      if (oldest !== undefined) buckets.delete(oldest);
     }
     next();
   };
@@ -100,11 +107,41 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function handleEntitlementSignError(res, err) {
+  if (err && err.code === 'ENTITLEMENT_SECRET_MISSING') {
+    res.status(503).json({
+      ok: false,
+      code: 'ENTITLEMENT_SECRET_MISSING',
+      error: err.message,
+    });
+    return true;
+  }
+  return false;
+}
+
 export function createBillingRouter() {
+  validateProductionEntitlementConfig();
+
   const router = express.Router();
+
+  router.get('/billing/health', (_req, res) => {
+    const secretStatus = getEntitlementSecretStatus();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      entitlementSecretConfigured: secretStatus.configured,
+      rotationActive: secretStatus.rotationActive,
+      recommendedLengthMet: secretStatus.recommendedLengthMet,
+      mode: secretStatus.mode,
+      merchantUpiConfigured: Boolean(process.env.CONAN_MERCHANT_UPI_ID?.trim()),
+      dailyResetTimezone: DAILY_RESET_TIMEZONE,
+      warning: secretStatus.configured ? null : secretStatus.error,
+    });
+  });
 
   router.get('/billing/config', (_req, res) => {
     const plans = getConfigurablePlans();
+    const secretStatus = getEntitlementSecretStatus();
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
@@ -117,6 +154,8 @@ export function createBillingRouter() {
       qrImagePath: QR_IMAGE_PATH,
       supportEmail: getBillingSupportEmail(),
       usdToInrRate: getUsdToInrRate(),
+      dailyResetTimezone: DAILY_RESET_TIMEZONE,
+      entitlementSecretConfigured: secretStatus.configured,
       plans: [
         plans.free,
         plans.trial,
@@ -130,7 +169,26 @@ export function createBillingRouter() {
   router.post('/billing/status', requireFirebaseAuth, billingReadLimiter, (req, res) => {
     const uid = req.authUid;
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const resolved = resolveActiveEntitlement(body.entitlementToken, uid);
+    const hasPendingPayment = body.hasPendingPayment === true;
+    const resolved = resolveSubscriptionEntitlement({
+      entitlementToken: body.entitlementToken,
+      uid,
+      hasPendingPayment,
+    });
+
+    if (resolved.state === SUBSCRIPTION_STATES.CONFIG_ERROR) {
+      res.status(503).json({
+        ok: false,
+        code: 'ENTITLEMENT_SECRET_MISSING',
+        state: SUBSCRIPTION_STATES.CONFIG_ERROR,
+        secretConfigured: false,
+        error:
+          resolved.error ||
+          'CONAN_ENTITLEMENT_SECRET is missing on the server. Existing paid access is preserved and not downgraded.',
+      });
+      return;
+    }
+
     const verifiedBadge =
       typeof body.badgeSignature === 'string' && body.badgeSignature
         ? verifyBadgeAttestation(body.badgeSignature, uid)
@@ -151,13 +209,36 @@ export function createBillingRouter() {
       knownStars,
       knownWeeklyStars,
     );
+
+    let refreshedEntitlementToken = null;
+    if (resolved.needsTokenRefresh && resolved.planId !== 'free' && resolved.startsAtIso) {
+      try {
+        refreshedEntitlementToken = signEntitlementToken({
+          v: 1,
+          uid,
+          planId: resolved.planId,
+          status: 'active',
+          startsAtIso: resolved.startsAtIso,
+          expiresAtIso: resolved.expiresAtIso,
+          issuedAtIso: new Date().toISOString(),
+        });
+      } catch {
+        refreshedEntitlementToken = null;
+      }
+    }
+
     res.json({
       ok: true,
+      state: resolved.state,
       planId: resolved.planId,
       status: resolved.status,
       startsAtIso: resolved.startsAtIso,
       expiresAtIso: resolved.expiresAtIso,
+      daysRemaining: resolved.daysRemaining,
       expiredFromPlan: resolved.expiredFromPlan,
+      secretConfigured: resolved.secretConfigured,
+      features: resolved.features,
+      refreshedEntitlementToken,
       badgeTier: badge.badgeTier,
       badgeLabel: badge.badgeLabel,
       badgeSource: badge.badgeSource,
@@ -191,20 +272,27 @@ export function createBillingRouter() {
     const startsAtIso = new Date(now).toISOString();
     const expiresAtIso = new Date(now + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
-    const entitlementToken = signEntitlementToken({
-      v: 1,
-      uid,
-      planId: 'trial',
-      status: 'active',
-      startsAtIso,
-      expiresAtIso,
-      issuedAtIso: startsAtIso,
-    });
+    let entitlementToken;
+    try {
+      entitlementToken = signEntitlementToken({
+        v: 1,
+        uid,
+        planId: 'trial',
+        status: 'active',
+        startsAtIso,
+        expiresAtIso,
+        issuedAtIso: startsAtIso,
+      });
+    } catch (err) {
+      if (handleEntitlementSignError(res, err)) return;
+      throw err;
+    }
 
     markTrialActivatedOnServer(uid);
 
     res.json({
       ok: true,
+      state: SUBSCRIPTION_STATES.TRIAL,
       planId: 'trial',
       startsAtIso,
       expiresAtIso,
@@ -219,6 +307,21 @@ export function createBillingRouter() {
     if (typeof body.planId !== 'string' || !PAID_PLAN_IDS.has(body.planId)) {
       res.status(400).json({ ok: false, error: 'Please select a valid Conan Plus or Pro plan.' });
       return;
+    }
+
+    const plan = getPlanConfig(body.planId);
+
+    // Reject tampered amounts if client supplies an amount that does not match the selected plan
+    if (body.amountInr !== undefined && body.amountInr !== null) {
+      const submittedAmount = Number(body.amountInr);
+      if (!Number.isFinite(submittedAmount) || Math.round(submittedAmount) !== plan.priceInr) {
+        res.status(400).json({
+          ok: false,
+          code: 'AMOUNT_MISMATCH',
+          error: `Submitted amount does not match ${plan.name} (expected ₹${plan.priceInr}).`,
+        });
+        return;
+      }
     }
 
     const upiApp =
@@ -240,16 +343,16 @@ export function createBillingRouter() {
     if (submittedUtrs.has(cleanUtr)) {
       res.status(409).json({
         ok: false,
+        code: 'DUPLICATE_UTR',
         error: 'This 12-digit UTR number has already been submitted for verification.',
       });
       return;
     }
 
-    const plan = getPlanConfig(body.planId);
     const nowIso = new Date().toISOString();
     const shortCode = crypto.randomBytes(3).toString('hex').toUpperCase();
     const receiptNumber = `UPI-${nowIso.slice(0, 10).replace(/-/g, '')}-${shortCode}`;
-    const submissionId = `upi_${crypto.randomUUID().slice(0, 12)}`;
+    const submissionId = `sub_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
     let payerUpiMasked = '';
     if (typeof body.payerUpiId === 'string' && body.payerUpiId.trim()) {
@@ -262,8 +365,10 @@ export function createBillingRouter() {
       }
     }
 
-    if (submittedUtrs.size > 10_000) {
-      submittedUtrs.clear();
+    while (submittedUtrs.size >= 10_000) {
+      const oldest = submittedUtrs.values().next().value;
+      if (oldest === undefined) break;
+      submittedUtrs.delete(oldest);
     }
     submittedUtrs.add(cleanUtr);
 
@@ -275,7 +380,7 @@ export function createBillingRouter() {
       upiApp,
       utrNumber: cleanUtr,
       receiptNumber,
-      status: 'pending_verification',
+      status: 'pending',
       submittedAtIso: nowIso,
     });
     if (recentUpiSubmissions.length > 200) {
@@ -293,8 +398,9 @@ export function createBillingRouter() {
       utrNumber: cleanUtr,
       upiVpaMasked: payerUpiMasked,
       receiptNumber,
-      status: 'pending_verification',
-      message: `UPI reference ${cleanUtr} recorded (${receiptNumber}). Your ${plan.name} (${plan.durationDays} days) pass is now in verification tracking and will activate automatically once verified.`,
+      status: 'pending',
+      submittedAtIso: nowIso,
+      message: `Payment submitted — awaiting verification. Ref: ${receiptNumber} (UTR: ${cleanUtr}).`,
     });
   });
 
@@ -316,63 +422,151 @@ export function createBillingRouter() {
 
     const targetUid = body.targetUserId.trim();
     const plan = getPlanConfig(body.planId);
-    const durationDays = plan.durationDays || 28;
-    const now = Date.now();
-    const startsAtIso = new Date(now).toISOString();
-    const expiresAtIso = new Date(now + durationDays * 24 * 60 * 60 * 1000).toISOString();
-    const utrNumber = typeof body.utrNumber === 'string' ? body.utrNumber.trim().slice(0, 64) : '';
+    const existingExpiresAtIso =
+      typeof body.existingExpiresAtIso === 'string' ? body.existingExpiresAtIso.trim() : null;
+
+    const { startedAtIso, expiresAtIso, durationDays, extendedFromExisting } =
+      computeRenewedSubscriptionPeriod({
+        existingExpiresAtIso,
+        durationDays: plan.durationDays || 28,
+      });
+
+    const utrNumber = typeof body.utrNumber === 'string' ? body.utrNumber.replace(/\s+/g, '').trim() : '';
+    if (utrNumber && !/^\d{12}$/.test(utrNumber)) {
+      res.status(400).json({ ok: false, error: 'Invalid 12-digit UTR number.' });
+      return;
+    }
+
+    const submissionId =
+      typeof body.submissionId === 'string' && /^[a-zA-Z0-9_\-]{4,128}$/.test(body.submissionId.trim())
+        ? body.submissionId.trim()
+        : '';
+
     const receiptNumber =
       typeof body.receiptNumber === 'string' && body.receiptNumber.trim()
         ? body.receiptNumber.trim().slice(0, 64)
-        : `UPI-${startsAtIso.slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+        : `UPI-${startedAtIso.slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
-    const entitlementToken = signEntitlementToken({
-      v: 1,
-      uid: targetUid,
-      planId: body.planId,
-      status: 'active',
-      startsAtIso,
-      expiresAtIso,
-      orderId: receiptNumber,
-      paymentId: utrNumber || receiptNumber,
-      issuedAtIso: startsAtIso,
-    });
+    let entitlementToken;
+    try {
+      entitlementToken = signEntitlementToken({
+        v: 1,
+        uid: targetUid,
+        planId: body.planId,
+        status: 'active',
+        startsAtIso: startedAtIso,
+        expiresAtIso,
+        orderId: receiptNumber,
+        paymentId: utrNumber || receiptNumber,
+        submissionId: submissionId || receiptNumber,
+        issuedAtIso: startedAtIso,
+      });
+    } catch (err) {
+      if (handleEntitlementSignError(res, err)) return;
+      throw err;
+    }
 
     const match = recentUpiSubmissions.find(
-      (s) => s.utrNumber === utrNumber && s.userId === targetUid,
+      (s) =>
+        (submissionId && s.submissionId === submissionId) ||
+        (utrNumber && s.utrNumber === utrNumber && s.userId === targetUid),
     );
     if (match) {
-      match.status = 'verified';
+      match.status = 'approved';
+    }
+
+    res.json({
+      ok: true,
+      state: SUBSCRIPTION_STATES.PRO_ACTIVE,
+      targetUserId: targetUid,
+      submissionId: submissionId || receiptNumber,
+      planId: body.planId,
+      planName: plan.name,
+      amountInr: plan.priceInr,
+      durationDays,
+      extendedFromExisting,
+      startsAtIso: startedAtIso,
+      expiresAtIso,
+      reviewedAtIso: startedAtIso,
+      reviewedBy: req.authEmail,
+      receiptNumber,
+      entitlementToken,
+    });
+  });
+
+  router.post('/billing/admin/reject-upi', requireFirebaseAuth, requireAdmin, (req, res) => {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+
+    if (
+      typeof body.targetUserId !== 'string' ||
+      !/^[a-zA-Z0-9_\-]{6,128}$/.test(body.targetUserId.trim())
+    ) {
+      res.status(400).json({ ok: false, error: 'Valid student user ID is required.' });
+      return;
+    }
+
+    if (
+      typeof body.submissionId !== 'string' ||
+      !/^[a-zA-Z0-9_\-]{4,128}$/.test(body.submissionId.trim())
+    ) {
+      res.status(400).json({ ok: false, error: 'Valid payment submission ID is required.' });
+      return;
+    }
+
+    const rejectionReason =
+      typeof body.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 300) : '';
+    if (rejectionReason.length < 4) {
+      res.status(400).json({
+        ok: false,
+        error: 'Please enter a clear rejection reason (at least 4 characters).',
+      });
+      return;
+    }
+
+    const targetUid = body.targetUserId.trim();
+    const submissionId = body.submissionId.trim();
+    const reviewedAtIso = new Date().toISOString();
+
+    const match = recentUpiSubmissions.find(
+      (s) => s.submissionId === submissionId && s.userId === targetUid,
+    );
+    if (match) {
+      match.status = 'rejected';
     }
 
     res.json({
       ok: true,
       targetUserId: targetUid,
-      planId: body.planId,
-      planName: plan.name,
-      durationDays,
-      startsAtIso,
-      expiresAtIso,
-      receiptNumber,
-      entitlementToken,
+      submissionId,
+      status: 'rejected',
+      rejectionReason,
+      reviewedAtIso,
+      reviewedBy: req.authEmail,
     });
   });
 
   router.post('/billing/cancel', requireFirebaseAuth, billingSensitiveLimiter, (req, res) => {
     const uid = req.authUid;
     const nowIso = new Date().toISOString();
-    const entitlementToken = signEntitlementToken({
-      v: 1,
-      uid,
-      planId: 'free',
-      status: 'cancelled',
-      startsAtIso: nowIso,
-      expiresAtIso: nowIso,
-      issuedAtIso: nowIso,
-    });
+    let entitlementToken;
+    try {
+      entitlementToken = signEntitlementToken({
+        v: 1,
+        uid,
+        planId: 'free',
+        status: 'cancelled',
+        startsAtIso: nowIso,
+        expiresAtIso: nowIso,
+        issuedAtIso: nowIso,
+      });
+    } catch (err) {
+      if (handleEntitlementSignError(res, err)) return;
+      throw err;
+    }
 
     res.json({
       ok: true,
+      state: SUBSCRIPTION_STATES.FREE,
       entitlementToken,
       message: 'Switched back to Free Starter plan immediately.',
     });
@@ -426,7 +620,7 @@ export function createBillingRouter() {
           timestampIso: r.timestampIso,
         })),
       },
-      upiSubmissions: recentUpiSubmissions.slice(-50).reverse(),
+      upiSubmissions: [...recentUpiSubmissions].reverse(),
     });
   });
 

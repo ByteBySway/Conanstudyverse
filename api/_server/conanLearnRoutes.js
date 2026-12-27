@@ -12,7 +12,16 @@ import {
 const ALLOWED_MODES = new Set(['friend', 'topper', 'deep']);
 const ALLOWED_LANGUAGES = new Set(['hinglish', 'english', 'hindi']);
 const ALLOWED_VOICE_SOURCES = new Set(['owner_clone', 'my_match', 'studio_ai']);
-const ALLOWED_PREBUILT_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+const ALLOWED_PREBUILT_VOICES = new Set([
+  'Puck',
+  'Charon',
+  'Kore',
+  'Fenrir',
+  'Zephyr',
+  'Orus',
+  'Aoede',
+  'Sadachbia',
+]);
 const ALLOWED_AUDIO_MIMES = new Set([
   'audio/webm',
   'audio/ogg',
@@ -552,11 +561,23 @@ export function createConanLearnRouter() {
   router.post('/conan/learn/tts', optionalFirebaseAuth, voiceRateLimiter, async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const text = typeof body.text === 'string' ? body.text.trim().slice(0, 1800) : '';
-    const language = ALLOWED_LANGUAGES.has(body.language) ? body.language : 'hinglish';
+    const language = ALLOWED_LANGUAGES.has(body.language) ? body.language : undefined;
     const voiceSource = ALLOWED_VOICE_SOURCES.has(body.voiceSource)
       ? body.voiceSource
       : 'studio_ai';
     const voiceName = ALLOWED_PREBUILT_VOICES.has(body.voiceName) ? body.voiceName : 'Charon';
+    const voicePersonaId =
+      typeof body.voicePersonaId === 'string'
+        ? body.voicePersonaId.trim().slice(0, 40)
+        : undefined;
+    const stylePresetId =
+      typeof body.stylePresetId === 'string'
+        ? body.stylePresetId.trim().slice(0, 40)
+        : undefined;
+    const qualityMode =
+      typeof body.qualityMode === 'string'
+        ? body.qualityMode.trim().slice(0, 40)
+        : undefined;
     const liveVoiceId =
       typeof body.liveVoiceId === 'string' ? body.liveVoiceId.trim().slice(0, 64) : undefined;
     const stylePrompt =
@@ -581,6 +602,9 @@ export function createConanLearnRouter() {
         language,
         voiceSource,
         voiceName,
+        voicePersonaId,
+        stylePresetId,
+        qualityMode,
         liveVoiceId,
         stylePrompt,
         elevenLabsVoiceId,

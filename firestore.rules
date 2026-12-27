@@ -1071,6 +1071,8 @@ service cloud.firestore {
                 && incoming().isProUnlocked == true
                 && isValidId(incoming().upiReferenceId)
                 && existsAfter(/databases/$(database)/documents/payment_submissions/$(incoming().upiReferenceId))
+                && getAfter(/databases/$(database)/documents/payment_submissions/$(incoming().upiReferenceId)).data.userId == request.auth.uid
+                && getAfter(/databases/$(database)/documents/payment_submissions/$(incoming().upiReferenceId)).data.status == 'verified'
               )
               ||
               (
@@ -3062,6 +3064,266 @@ service cloud.firestore {
         ]);
 
       allow delete: if isSignedIn() && isValidId(memoryId) && existing().userId == request.auth.uid;
+    }
+
+    // --- CONAN STUDY PERSISTENT SUBSCRIPTION & PAYMENT SYSTEM ---
+    function isValidUtcDateKey(dateStr) {
+      return dateStr is string && dateStr.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidUtrNumber(utr) {
+      return utr is string && utr.matches('^[0-9]{12}$');
+    }
+
+    function isValidSubscriptionRecord(data) {
+      return data.keys().hasAll([
+          'uid', 'planId', 'status', 'startedAt', 'expiresAt', 'paymentSubmissionId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'planId', 'status', 'startedAt', 'expiresAt', 'paymentSubmissionId', 'updatedAt',
+          'planName', 'durationDays', 'amountInr', 'entitlementToken', 'reviewedBy',
+          'startedAtIso', 'expiresAtIso', 'updatedAtIso'
+        ])
+        && isValidId(data.uid)
+        && data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && data.status in ['FREE', 'TRIAL', 'PRO_ACTIVE', 'PRO_EXPIRED', 'PAYMENT_PENDING']
+        && data.startedAt is timestamp
+        && data.expiresAt is timestamp
+        && data.paymentSubmissionId is string && data.paymentSubmissionId.size() <= 128
+        && data.updatedAt is timestamp
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 100))
+        && (!('durationDays' in data) || (data.durationDays is number && data.durationDays >= 0 && data.durationDays <= 1000))
+        && (!('amountInr' in data) || (data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 50000))
+        && (!('entitlementToken' in data) || (data.entitlementToken is string && data.entitlementToken.size() <= 4096))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120))
+        && (!('startedAtIso' in data) || (data.startedAtIso is string && data.startedAtIso.size() <= 40))
+        && (!('expiresAtIso' in data) || (data.expiresAtIso is string && data.expiresAtIso.size() <= 40))
+        && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 40));
+    }
+
+    function isValidPersistentPaymentSubmission(data) {
+      return data.keys().hasAll([
+          'submissionId', 'uid', 'planId', 'amount', 'utr', 'paymentMethod',
+          'status', 'submittedAt', 'submittedAtIso', 'receiptNumber'
+        ])
+        && data.keys().hasOnly([
+          'submissionId', 'uid', 'planId', 'amount', 'utr', 'paymentMethod',
+          'status', 'submittedAt', 'submittedAtIso', 'receiptNumber',
+          'reviewedAt', 'reviewedAtIso', 'reviewedBy', 'rejectionReason',
+          'email', 'displayName', 'upiVpaMasked', 'planName', 'durationDays'
+        ])
+        && isValidId(data.submissionId)
+        && isValidId(data.uid)
+        && data.planId in ['plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && data.amount is number && data.amount >= 10 && data.amount <= 50000
+        && isValidUtrNumber(data.utr)
+        && data.paymentMethod in ['google_pay_upi', 'phonepe_upi']
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedAt is timestamp
+        && data.submittedAtIso is string && data.submittedAtIso.size() >= 10 && data.submittedAtIso.size() <= 40
+        && data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 64
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && (!('reviewedAtIso' in data) || (data.reviewedAtIso is string && data.reviewedAtIso.size() <= 40))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120))
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 300))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80))
+        && (!('upiVpaMasked' in data) || (data.upiVpaMasked is string && data.upiVpaMasked.size() <= 80))
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 100))
+        && (!('durationDays' in data) || (data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 1000));
+    }
+
+    function isValidUtrLock(data) {
+      return data.keys().hasAll(['utr', 'uid', 'submissionId', 'createdAt'])
+        && data.keys().hasOnly(['utr', 'uid', 'submissionId', 'createdAt'])
+        && isValidUtrNumber(data.utr)
+        && isValidId(data.uid)
+        && isValidId(data.submissionId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUsageRecord(data) {
+      return data.keys().hasAll(['uid', 'date', 'usedTurns', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'date', 'usedTurns', 'updatedAt', 'updatedAtIso', 'planId'])
+        && isValidId(data.uid)
+        && isValidUtcDateKey(data.date)
+        && data.usedTurns is number && data.usedTurns >= 0 && data.usedTurns <= 1000
+        && data.updatedAt is timestamp
+        && (!('updatedAtIso' in data) || (data.updatedAtIso is string && data.updatedAtIso.size() <= 40))
+        && (!('planId' in data) || data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']);
+    }
+
+    function isValidTrialRecord(data) {
+      return data.keys().hasAll(['uid', 'activatedAt', 'expiresAt', 'status'])
+        && data.keys().hasOnly(['uid', 'activatedAt', 'expiresAt', 'status', 'activatedAtIso', 'expiresAtIso'])
+        && isValidId(data.uid)
+        && data.activatedAt is timestamp
+        && data.expiresAt is timestamp
+        && data.status in ['active', 'expired']
+        && (!('activatedAtIso' in data) || (data.activatedAtIso is string && data.activatedAtIso.size() <= 40))
+        && (!('expiresAtIso' in data) || (data.expiresAtIso is string && data.expiresAtIso.size() <= 40));
+    }
+
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'adminUid', 'adminEmail', 'action', 'submissionId',
+          'targetUid', 'planId', 'utr', 'reason', 'createdAt', 'createdAtIso'
+        ])
+        && data.keys().hasOnly([
+          'id', 'adminUid', 'adminEmail', 'action', 'submissionId',
+          'targetUid', 'planId', 'utr', 'reason', 'createdAt', 'createdAtIso'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.adminUid)
+        && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 120
+        && data.action in ['approve_payment', 'reject_payment', 'manual_extend', 'config_update']
+        && data.submissionId is string && data.submissionId.size() <= 128
+        && isValidId(data.targetUid)
+        && data.planId in ['free', 'trial', 'plus_monthly', 'plus_quarterly', 'pro_yearly']
+        && data.utr is string && data.utr.size() <= 64
+        && data.reason is string && data.reason.size() <= 300
+        && data.createdAt is timestamp
+        && data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40;
+    }
+
+    match /subscriptions/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidSubscriptionRecord(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidSubscriptionRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /paymentSubmissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(submissionId)
+        && isValidPersistentPaymentSubmission(incoming())
+        && incoming().submissionId == submissionId
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().submittedAt == request.time
+        && !('reviewedAt' in incoming())
+        && !('reviewedBy' in incoming())
+        && !('rejectionReason' in incoming())
+        && existsAfter(/databases/$(database)/documents/utr_locks/$(incoming().utr))
+        && getAfter(/databases/$(database)/documents/utr_locks/$(incoming().utr)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/utr_locks/$(incoming().utr)).data.submissionId == submissionId;
+
+      allow update: if isAdmin()
+        && isValidId(submissionId)
+        && isValidPersistentPaymentSubmission(incoming())
+        && existing().status == 'pending'
+        && incoming().status in ['approved', 'rejected']
+        && incoming().submissionId == existing().submissionId
+        && incoming().uid == existing().uid
+        && incoming().planId == existing().planId
+        && incoming().amount == existing().amount
+        && incoming().utr == existing().utr
+        && incoming().submittedAt == existing().submittedAt
+        && incoming().reviewedAt == request.time
+        && ('reviewedBy' in incoming())
+        && (incoming().status != 'rejected' || ('rejectionReason' in incoming() && incoming().rejectionReason.size() >= 4))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewedAt', 'reviewedAtIso', 'reviewedBy', 'rejectionReason'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /utr_locks/{utr} {
+      allow get: if isSignedIn() && isValidUtrNumber(utr) && (resource == null || existing().uid == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidUtrNumber(utr)
+        && isValidUtrLock(incoming())
+        && incoming().utr == utr
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/paymentSubmissions/$(incoming().submissionId))
+        && getAfter(/databases/$(database)/documents/paymentSubmissions/$(incoming().submissionId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/paymentSubmissions/$(incoming().submissionId)).data.utr == utr;
+
+      allow update, delete: if false;
+    }
+
+    match /usage/{usageId} {
+      allow get: if isSignedIn()
+        && isValidId(usageId)
+        && (
+          (resource == null && usageId.matches('^' + request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+          || existing().uid == request.auth.uid
+          || isAdmin()
+        );
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(usageId)
+        && isValidUsageRecord(incoming())
+        && incoming().uid == request.auth.uid
+        && usageId == (incoming().uid + '_' + incoming().date)
+        && incoming().usedTurns in [0, 1]
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(usageId)
+        && isValidUsageRecord(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().date == existing().date
+        && incoming().usedTurns == existing().usedTurns + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['usedTurns', 'updatedAt', 'updatedAtIso', 'planId']);
+
+      allow delete: if isAdmin() && isValidId(usageId);
+    }
+
+    match /trials/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidTrialRecord(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().activatedAt == request.time
+        && incoming().expiresAt > request.time
+        && incoming().expiresAt <= request.time + duration.value(8, 'd');
+
+      allow update: if isAdmin()
+        && isValidId(userId)
+        && isValidTrialRecord(incoming())
+        && incoming().uid == existing().uid
+        && incoming().activatedAt == existing().activatedAt;
+
+      allow delete: if false;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().adminUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
     }
   }
 }

@@ -72,8 +72,30 @@ export function isValidHiggsfieldRequestId(raw) {
   return REQUEST_ID_RE.test(String(raw || '').trim());
 }
 
+const STYLE_HINTS = {
+  flat_vector:
+    '2D flat vector explainer animation, bold clean shapes, vibrant color contrast, crisp motion graphics, smooth spring easing, no text overlays',
+  anime_cel:
+    '2D cel-shaded anime animation, expressive character acting, crisp line art, dynamic speedlines and dramatic rim lighting, no text overlays',
+  lottie_minimal:
+    'Minimalist modern 2D web vector motion graphics, sleek smooth curves, soft rounded shapes, airy composition, clean lighting, no text overlays',
+  chalk_sketch:
+    'Hand-drawn 2D chalkboard explainer animation, warm chalk textures on dark slate board, charming illustrative lines, cozy studio lighting, no text overlays',
+  cinematic_neon:
+    'Cinematic dark-stage 2D animation promo, subtle anamorphic light flares, atmospheric depth bokeh, dramatic slow camera push, ultra-clean frame, no text overlays',
+};
+
+export function enhanceHiggsfieldPrompt(rawPrompt, stylePreset) {
+  const clean = sanitizePrompt(rawPrompt);
+  if (!clean) return '';
+  const cue = stylePreset && STYLE_HINTS[stylePreset] ? STYLE_HINTS[stylePreset] : '';
+  if (!cue || /no text overlays|cel-shaded|flat vector/i.test(clean)) return clean;
+  return sanitizePrompt(`${clean}. Style direction: ${cue}.`);
+}
+
 export async function submitHiggsfieldVideo({
   prompt,
+  stylePreset,
   duration = 5,
   aspectRatio = '16:9',
   resolution = '720p',
@@ -89,7 +111,7 @@ export async function submitHiggsfieldVideo({
     throw err;
   }
 
-  const cleanPrompt = sanitizePrompt(prompt);
+  const cleanPrompt = enhanceHiggsfieldPrompt(prompt, stylePreset);
   if (cleanPrompt.length < 6) {
     const err = new Error('Please provide a descriptive prompt (at least 6 characters) for Higgsfield rendering.');
     err.statusCode = 400;

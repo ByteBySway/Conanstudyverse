@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useLearnSpeech } from '../../hooks/useLearnSpeech';
 import { useVoiceToText } from '../../hooks/useVoiceToText';
+import { trackEvent, trackFirstAnswerOnce } from '../../lib/analytics';
 import {
   ConanLearnApiError,
   fetchLearnQuota,
@@ -448,6 +449,7 @@ export function ConanLearnWorkspace({
           setActiveVisual({ kind: 'none' });
         }
 
+        trackFirstAnswerOnce({ surface: 'learn', isGuest: Boolean(learnQuota?.isGuest) });
         if (speech.autoSpeak && res.spokenScript) {
           speech.speak(res.spokenScript, language);
         }
@@ -458,6 +460,10 @@ export function ConanLearnWorkspace({
           if (err instanceof ConanLearnApiError) {
             if (err.quota) setLearnQuota(err.quota);
             if (err.code === 'GUEST_LEARN_LIMIT' || err.code === 'LEARN_DAILY_LIMIT') {
+              trackEvent('limit_reached', {
+                surface: 'learn',
+                is_guest: err.code === 'GUEST_LEARN_LIMIT',
+              });
               setLearnLimitReached(true);
             } else {
               setLastFailedRequest(params);
@@ -476,7 +482,7 @@ export function ConanLearnWorkspace({
         abortRef.current = null;
       }
     },
-    [board, isTeaching, language, lastCapture, mode, selectedClass, speech],
+    [board, isTeaching, language, lastCapture, learnQuota?.isGuest, mode, selectedClass, speech],
   );
 
   const handleTeachSelection = useCallback(

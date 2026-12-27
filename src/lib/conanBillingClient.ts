@@ -1,4 +1,5 @@
 import type {
+  CanonicalSubscriptionState,
   ConanBillingConfig,
   ConanPlanOption,
   PlanTierId,
@@ -35,7 +36,7 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
       'Upload textbook & homework photos within your daily turns',
       'Classes 6–12 CBSE, ICSE & State Board support',
     ],
-    fairUseNotice: 'Capped at 8 turns/day to keep CONAN AI free for every student.',
+    fairUseNotice: 'Capped at 8 turns/day (resets 00:00 UTC) to keep CONAN AI free for every student.',
   },
   {
     id: 'trial',
@@ -59,7 +60,7 @@ export const FALLBACK_PLANS: ConanPlanOption[] = [
       'Full Conan Auto + Conan Core reasoning & image/notes uploads',
       'Automatically returns to Free Starter — zero auto-charge',
     ],
-    fairUseNotice: 'Requires explicit opt-in. Never auto-charges when trial ends.',
+    fairUseNotice: 'Requires explicit opt-in. One trial per account. Never auto-charges.',
   },
   {
     id: 'plus_monthly',
@@ -147,6 +148,28 @@ async function getIdToken(): Promise<string> {
   return user.getIdToken();
 }
 
+export interface BillingHealthResponse {
+  entitlementSecretConfigured: boolean;
+  rotationActive: boolean;
+  recommendedLengthMet: boolean;
+  mode: string;
+  merchantUpiConfigured: boolean;
+  dailyResetTimezone: string;
+  warning: string | null;
+}
+
+export async function fetchBillingHealth(): Promise<BillingHealthResponse | null> {
+  try {
+    const res = await fetch('/api/billing/health');
+    if (!res.ok) return null;
+    const data = (await res.json()) as BillingHealthResponse & { ok?: boolean };
+    if (!data.ok) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
   try {
     const res = await fetch('/api/billing/config');
@@ -166,6 +189,8 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
         qrImagePath: data.qrImagePath || GOOGLE_PAY_QR_IMAGE_PATH,
         supportEmail: data.supportEmail || 'support@conanstudy.co.in',
         usdToInrRate: data.usdToInrRate || 85.5,
+        dailyResetTimezone: data.dailyResetTimezone || 'UTC',
+        entitlementSecretConfigured: Boolean(data.entitlementSecretConfigured),
         plans: data.plans,
       };
     }
@@ -182,6 +207,7 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
     qrImagePath: GOOGLE_PAY_QR_IMAGE_PATH,
     supportEmail: 'support@conanstudy.co.in',
     usdToInrRate: 85.5,
+    dailyResetTimezone: 'UTC',
     plans: FALLBACK_PLANS,
   };
 }
@@ -189,12 +215,17 @@ export async function fetchBillingConfig(): Promise<ConanBillingConfig> {
 export async function syncServerBillingStatus(
   entitlementToken: string,
   badgeSignature = '',
+  hasPendingPayment = false,
 ): Promise<{
+  state: CanonicalSubscriptionState;
   planId: PlanTierId;
-  status: 'active' | 'expired' | 'cancelled';
+  status: 'active' | 'expired' | 'cancelled' | 'config_error';
   startsAtIso: string | null;
   expiresAtIso: string | null;
+  daysRemaining: number;
   expiredFromPlan: PlanTierId | null;
+  secretConfigured: boolean;
+  refreshedEntitlementToken: string | null;
   badgeTier: 'silver' | 'gold' | 'platinum';
   badgeLabel: string;
   badgeSource: string;
@@ -209,31 +240,58 @@ export async function syncServerBillingStatus(
     },
     body: JSON.stringify({
       entitlementToken,
+      hasPendingPayment,
       badgeSignature: typeof badgeSignature === 'string' ? badgeSignature : '',
     }),
   });
   const data = (await res.json()) as {
     ok?: boolean;
+    code?: string;
     error?: string;
+    state?: CanonicalSubscriptionState;
     planId?: PlanTierId;
-    status?: 'active' | 'expired' | 'cancelled';
+    status?: 'active' | 'expired' | 'cancelled' | 'config_error';
     startsAtIso?: string | null;
     expiresAtIso?: string | null;
+    daysRemaining?: number;
     expiredFromPlan?: PlanTierId | null;
+    secretConfigured?: boolean;
+    refreshedEntitlementToken?: string | null;
     badgeTier?: 'silver' | 'gold' | 'platinum';
     badgeLabel?: string;
     badgeSource?: string;
     badgeSignature?: string;
   };
+  if (res.status === 503 && data.code === 'ENTITLEMENT_SECRET_MISSING') {
+    return {
+      state: 'CONFIG_ERROR',
+      planId: 'free',
+      status: 'config_error',
+      startsAtIso: null,
+      expiresAtIso: null,
+      daysRemaining: 0,
+      expiredFromPlan: null,
+      secretConfigured: false,
+      refreshedEntitlementToken: null,
+      badgeTier: 'silver',
+      badgeLabel: 'Silver',
+      badgeSource: 'config_error',
+      badgeSignature: '',
+    };
+  }
   if (!res.ok || !data.ok) {
     throw new Error(data.error || 'Could not sync subscription status.');
   }
   return {
+    state: data.state || 'FREE',
     planId: data.planId || 'free',
     status: data.status || 'active',
     startsAtIso: data.startsAtIso ?? null,
     expiresAtIso: data.expiresAtIso ?? null,
+    daysRemaining: typeof data.daysRemaining === 'number' ? data.daysRemaining : 0,
     expiredFromPlan: data.expiredFromPlan ?? null,
+    secretConfigured: Boolean(data.secretConfigured),
+    refreshedEntitlementToken: data.refreshedEntitlementToken ?? null,
     badgeTier: data.badgeTier || 'silver',
     badgeLabel: data.badgeLabel || 'Silver',
     badgeSource: data.badgeSource || 'default',
@@ -280,6 +338,7 @@ export async function activateFreeTrialOnServer(params: {
 
 export async function submitUpiUtrPayment(params: {
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  amountInr: number;
   upiApp: UpiAppMethod;
   utrNumber: string;
   payerUpiId?: string;
@@ -293,7 +352,8 @@ export async function submitUpiUtrPayment(params: {
   utrNumber: string;
   upiVpaMasked: string;
   receiptNumber: string;
-  status: 'pending_verification';
+  submittedAtIso: string;
+  status: 'pending';
   message: string;
 }> {
   const token = await getIdToken();
@@ -317,7 +377,7 @@ export async function submitUpiUtrPayment(params: {
     utrNumber?: string;
     upiVpaMasked?: string;
     receiptNumber?: string;
-    status?: 'pending_verification';
+    submittedAtIso?: string;
     message?: string;
   };
   if (!res.ok || !data.ok || !data.receiptNumber) {
@@ -327,29 +387,39 @@ export async function submitUpiUtrPayment(params: {
     submissionId: data.submissionId || data.receiptNumber,
     planId: data.planId || params.planId,
     planName: data.planName || params.planId,
-    durationDays: data.durationDays || (params.planId === 'pro_yearly' ? 365 : params.planId === 'plus_quarterly' ? 90 : 28),
+    durationDays:
+      data.durationDays ||
+      (params.planId === 'pro_yearly' ? 365 : params.planId === 'plus_quarterly' ? 90 : 28),
     amountInr: data.amountInr || 0,
     upiApp: data.upiApp || params.upiApp,
     utrNumber: data.utrNumber || params.utrNumber,
     upiVpaMasked: data.upiVpaMasked || '',
     receiptNumber: data.receiptNumber,
-    status: 'pending_verification',
-    message: data.message || 'UPI payment reference submitted for verification.',
+    submittedAtIso: data.submittedAtIso || new Date().toISOString(),
+    status: 'pending',
+    message: data.message || 'Payment submitted — awaiting verification.',
   };
 }
 
 export async function approveUpiPaymentAsAdmin(params: {
   targetUserId: string;
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
+  submissionId?: string;
   utrNumber?: string;
   receiptNumber?: string;
+  existingExpiresAtIso?: string;
 }): Promise<{
   targetUserId: string;
+  submissionId: string;
   planId: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
   planName: string;
+  amountInr: number;
   durationDays: number;
+  extendedFromExisting: boolean;
   startsAtIso: string;
   expiresAtIso: string;
+  reviewedAtIso: string;
+  reviewedBy: string;
   receiptNumber: string;
   entitlementToken: string;
 }> {
@@ -366,11 +436,16 @@ export async function approveUpiPaymentAsAdmin(params: {
     ok?: boolean;
     error?: string;
     targetUserId?: string;
+    submissionId?: string;
     planId?: 'plus_monthly' | 'plus_quarterly' | 'pro_yearly';
     planName?: string;
+    amountInr?: number;
     durationDays?: number;
+    extendedFromExisting?: boolean;
     startsAtIso?: string;
     expiresAtIso?: string;
+    reviewedAtIso?: string;
+    reviewedBy?: string;
     receiptNumber?: string;
     entitlementToken?: string;
   };
@@ -379,13 +454,63 @@ export async function approveUpiPaymentAsAdmin(params: {
   }
   return {
     targetUserId: data.targetUserId!,
+    submissionId: data.submissionId || params.submissionId || data.receiptNumber!,
     planId: data.planId!,
     planName: data.planName || data.planId!,
-    durationDays: data.durationDays || (data.planId === 'pro_yearly' ? 365 : data.planId === 'plus_quarterly' ? 90 : 28),
+    amountInr: data.amountInr || 0,
+    durationDays:
+      data.durationDays ||
+      (data.planId === 'pro_yearly' ? 365 : data.planId === 'plus_quarterly' ? 90 : 28),
+    extendedFromExisting: Boolean(data.extendedFromExisting),
     startsAtIso: data.startsAtIso!,
     expiresAtIso: data.expiresAtIso!,
+    reviewedAtIso: data.reviewedAtIso || data.startsAtIso!,
+    reviewedBy: data.reviewedBy || '',
     receiptNumber: data.receiptNumber!,
     entitlementToken: data.entitlementToken,
+  };
+}
+
+export async function rejectUpiPaymentAsAdmin(params: {
+  targetUserId: string;
+  submissionId: string;
+  rejectionReason: string;
+}): Promise<{
+  targetUserId: string;
+  submissionId: string;
+  status: 'rejected';
+  rejectionReason: string;
+  reviewedAtIso: string;
+  reviewedBy: string;
+}> {
+  const token = await getIdToken();
+  const res = await fetch('/api/billing/admin/reject-upi', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(params),
+  });
+  const data = (await res.json()) as {
+    ok?: boolean;
+    error?: string;
+    targetUserId?: string;
+    submissionId?: string;
+    rejectionReason?: string;
+    reviewedAtIso?: string;
+    reviewedBy?: string;
+  };
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Could not reject UPI payment.');
+  }
+  return {
+    targetUserId: data.targetUserId || params.targetUserId,
+    submissionId: data.submissionId || params.submissionId,
+    status: 'rejected',
+    rejectionReason: data.rejectionReason || params.rejectionReason,
+    reviewedAtIso: data.reviewedAtIso || new Date().toISOString(),
+    reviewedBy: data.reviewedBy || '',
   };
 }
 

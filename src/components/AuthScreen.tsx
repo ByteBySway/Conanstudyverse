@@ -2,12 +2,14 @@ import { useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { trackEvent } from '../lib/analytics';
 import { ensureConanProfile } from '../lib/conanFirestore';
 import { auth, formatFirestoreErrorForUi, googleProvider } from '../lib/firebaseClient';
 import type { PublicPageView } from '../lib/seo';
@@ -96,6 +98,9 @@ export function AuthScreen({
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       await ensureConanProfile(cred.user);
+      if (getAdditionalUserInfo(cred)?.isNewUser) {
+        trackEvent('sign_up', { method: 'google' });
+      }
       onAuthenticated();
     } catch (err) {
       setErrorMessage(formatFirebaseAuthError(err));
@@ -150,6 +155,7 @@ export function AuthScreen({
           displayName: cleanName,
           selectedClass,
         });
+        trackEvent('sign_up', { method: 'email' });
       } else {
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
         await ensureConanProfile(cred.user);

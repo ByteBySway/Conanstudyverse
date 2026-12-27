@@ -1,6 +1,17 @@
 export type LearnVoiceMode = 'owner_clone' | 'my_match' | 'studio_ai' | 'browser_tts';
 
-export type GeminiPrebuiltVoice = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Zephyr';
+export type GeminiPrebuiltVoice =
+  | 'Puck'
+  | 'Charon'
+  | 'Kore'
+  | 'Fenrir'
+  | 'Zephyr'
+  | 'Orus'
+  | 'Aoede'
+  | 'Sadachbia';
+
+export type VoiceStylePresetId = 'mentor' | 'friend' | 'storyteller' | 'revision' | 'calm';
+export type VoiceQualityMode = 'ultra_human' | 'live_hinglish' | 'fast_hd';
 
 export interface CustomVoiceProfile {
   label: string;
@@ -21,7 +32,16 @@ const PROFILE_SAMPLE_KEY = 'user_voice_sample_primary';
 const LESSON_PREFIX = 'lesson_voice:';
 
 const VALID_MODES = new Set<LearnVoiceMode>(['owner_clone', 'my_match', 'studio_ai', 'browser_tts']);
-const VALID_VOICES = new Set<GeminiPrebuiltVoice>(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+const VALID_VOICES = new Set<GeminiPrebuiltVoice>([
+  'Puck',
+  'Charon',
+  'Kore',
+  'Fenrir',
+  'Zephyr',
+  'Orus',
+  'Aoede',
+  'Sadachbia',
+]);
 
 function openVoiceDb(): Promise<IDBDatabase | null> {
   if (typeof window === 'undefined' || !('indexedDB' in window)) {
@@ -171,6 +191,136 @@ export function saveVoiceMode(mode: LearnVoiceMode): void {
   } catch {
     // ignore
   }
+}
+
+const VOICE_PERSONA_STORAGE_KEY = 'conan_voice_persona_id_v1';
+const VOICE_STYLE_STORAGE_KEY = 'conan_voice_style_preset_id_v1';
+const VOICE_QUALITY_STORAGE_KEY = 'conan_voice_quality_mode_v1';
+
+const VALID_STYLE_PRESETS = new Set<VoiceStylePresetId>([
+  'mentor',
+  'friend',
+  'storyteller',
+  'revision',
+  'calm',
+]);
+const VALID_QUALITY_MODES = new Set<VoiceQualityMode>([
+  'ultra_human',
+  'live_hinglish',
+  'fast_hd',
+]);
+
+export function loadSavedVoicePersonaId(): string {
+  if (typeof window === 'undefined') return 'kabir';
+  try {
+    const raw = window.localStorage.getItem(VOICE_PERSONA_STORAGE_KEY);
+    return raw && /^[a-z0-9_-]{2,32}$/.test(raw) ? raw : 'kabir';
+  } catch {
+    return 'kabir';
+  }
+}
+
+export function saveVoicePersonaId(personaId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(VOICE_PERSONA_STORAGE_KEY, personaId);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSavedVoiceStylePresetId(): VoiceStylePresetId {
+  if (typeof window === 'undefined') return 'friend';
+  try {
+    const raw = window.localStorage.getItem(VOICE_STYLE_STORAGE_KEY) as VoiceStylePresetId | null;
+    return raw && VALID_STYLE_PRESETS.has(raw) ? raw : 'friend';
+  } catch {
+    return 'friend';
+  }
+}
+
+export function saveVoiceStylePresetId(presetId: VoiceStylePresetId): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(VOICE_STYLE_STORAGE_KEY, presetId);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSavedVoiceQualityMode(): VoiceQualityMode {
+  if (typeof window === 'undefined') return 'ultra_human';
+  try {
+    const raw = window.localStorage.getItem(VOICE_QUALITY_STORAGE_KEY) as VoiceQualityMode | null;
+    return raw && VALID_QUALITY_MODES.has(raw) ? raw : 'ultra_human';
+  } catch {
+    return 'ultra_human';
+  }
+}
+
+export function saveVoiceQualityMode(mode: VoiceQualityMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(VOICE_QUALITY_STORAGE_KEY, mode);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Scores available browser SpeechSynthesis voices to pick the most natural human-sounding
+ * Indian/English voice when offline or when neural servers are unreachable.
+ */
+export function pickBestBrowserVoice(
+  voices: SpeechSynthesisVoice[],
+  language: 'hindi' | 'hinglish' | 'english' = 'hinglish',
+  gender?: 'male' | 'female',
+): SpeechSynthesisVoice | null {
+  if (!voices.length) return null;
+  let best: SpeechSynthesisVoice | null = null;
+  let bestScore = -999;
+
+  for (const v of voices) {
+    const name = v.name.toLowerCase();
+    const lang = v.lang.toLowerCase();
+    let score = 0;
+
+    if (language === 'hindi') {
+      if (lang.startsWith('hi')) score += 60;
+      else if (lang === 'en-in') score += 30;
+    } else if (language === 'hinglish') {
+      if (lang === 'en-in') score += 55;
+      else if (lang.startsWith('hi')) score += 32;
+      else if (lang.startsWith('en')) score += 15;
+    } else {
+      if (lang === 'en-in') score += 45;
+      else if (lang.startsWith('en-gb') || lang.startsWith('en-us')) score += 35;
+      else if (lang.startsWith('en')) score += 20;
+    }
+
+    // Strongly prefer neural / natural / online voices over robotic compact voices
+    if (/natural|neural|online/.test(name)) score += 45;
+    if (/google/.test(name)) score += 28;
+    if (/neerja|prabhat|swara|madhur|rishi|lekha|veena|heera|ravi|samantha|daniel|aria|jenny|ava|andrew|brian/.test(name)) {
+      score += 24;
+    }
+    if (/microsoft/.test(name) && /online|natural/.test(name)) score += 20;
+    if (/espeak|festival|mbrola|compact|novelty|whisper/.test(name)) score -= 60;
+
+    if (gender === 'female' && /neerja|swara|lekha|veena|heera|samantha|aria|jenny|ava|zira|female|woman/.test(name)) {
+      score += 12;
+    } else if (gender === 'male' && /prabhat|madhur|rishi|ravi|daniel|andrew|brian|david|male|man/.test(name)) {
+      score += 12;
+    }
+
+    if (v.localService === false) score += 8; // cloud voices usually sound dramatically smoother
+    if (score > bestScore) {
+      bestScore = score;
+      best = v;
+    }
+  }
+
+  return best || voices[0] || null;
 }
 
 export async function saveUserVoiceSampleBlob(blob: Blob): Promise<void> {

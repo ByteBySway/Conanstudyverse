@@ -6,14 +6,21 @@ import {
   streamGeminiLiveSpeech,
 } from './geminiLiveTtsBridge.js';
 import { normalizeTextForNaturalSpeech } from './speechNormalizer.js';
+import {
+  ALLOWED_ELEVENLABS_VOICE_IDS as SHARED_ALLOWED_ELEVENLABS_IDS,
+  ALLOWED_GEMINI_TTS_VOICES,
+  getPublicVoiceCatalog,
+  resolveQualityMode,
+  resolveStylePreset,
+  resolveVoicePersona,
+  synthesizeHumanSpeechWithFallback,
+  synthesizeWithElevenLabsVoice,
+} from './voiceCatalog.js';
 
-const PREBUILT_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr']);
+const PREBUILT_VOICES = ALLOWED_GEMINI_TTS_VOICES;
 const DEFAULT_CONAN_VOICE = 'Charon';
 const VOICE_ANALYSIS_MODEL = 'gemini-3.1-flash-lite';
-const TTS_STYLE_MODEL = 'gemini-3.8-flash-tts';
-const TTS_FAST_MODEL = 'gemini-3.8-flash-lite-tts';
 const VOICE_ANALYSIS_TIMEOUT_MS = 28_000;
-const TTS_TIMEOUT_MS = 30_000;
 const ELEVENLABS_TIMEOUT_MS = 25_000;
 
 let cachedTtsClient = null;
@@ -56,7 +63,7 @@ const ELEVENLABS_PRESET_VOICES = {
   Fenrir: 'N2lVS1w4EtoT3dr4eOWO', // Callum — energetic, expressive coach
   Kore: '21m00Tcm4TlvDq8ikWAM', // Rachel — crisp, articulate studio narrator
 };
-const ALLOWED_ELEVENLABS_VOICE_IDS = new Set(Object.values(ELEVENLABS_PRESET_VOICES));
+const ALLOWED_ELEVENLABS_VOICE_IDS = SHARED_ALLOWED_ELEVENLABS_IDS;
 
 function getElevenLabsConfig() {
   const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
@@ -90,6 +97,7 @@ export function getLearnVoiceCapabilities() {
   const eleven = getElevenLabsConfig();
   const cartesia = getCartesiaConfig();
   const geminiReady = Boolean(getGeminiApiKey());
+  const catalog = getPublicVoiceCatalog();
   return {
     elevenLabsConfigured: eleven.apiKeyConfigured,
     cartesiaConfigured: cartesia.configured,
@@ -102,10 +110,16 @@ export function getLearnVoiceCapabilities() {
         : cartesia.configured
           ? 'cartesia'
           : geminiReady
-            ? 'gemini_live'
+            ? 'gemini_neural'
             : 'browser_tts',
     neuralTtsAvailable: geminiReady || eleven.apiKeyConfigured || cartesia.configured,
     ownerVoiceName: eleven.ownerVoiceName,
+    defaultPersonaId: catalog.defaultPersonaId,
+    defaultStylePresetId: catalog.defaultStylePresetId,
+    defaultQualityMode: catalog.defaultQualityMode,
+    personas: catalog.personas,
+    stylePresets: catalog.stylePresets,
+    qualityModes: catalog.qualityModes,
   };
 }
 
@@ -439,10 +453,12 @@ export async function streamLearnSpeech({
 
 export async function synthesizeLearnSpeech({
   text,
-  language = 'hinglish',
+  language,
   voiceSource = 'studio_ai',
   voiceName,
-  liveVoiceId,
+  voicePersonaId,
+  stylePresetId,
+  qualityMode,
   stylePrompt,
   elevenLabsVoiceId,
   fastMode = false,
@@ -453,7 +469,13 @@ export async function synthesizeLearnSpeech({
   }
 
   const eleven = getElevenLabsConfig();
-  const safeVoice = PREBUILT_VOICES.has(voiceName) ? voiceName : DEFAULT_CONAN_VOICE;
+  const persona = resolveVoicePersona(voicePersonaId, voiceName);
+  const stylePreset = resolveStylePreset(stylePresetId);
+  const resolvedQuality = fastMode ? 'fast_hd' : resolveQualityMode(qualityMode);
+  const safeVoice =
+    voiceSource === 'my_match' && PREBUILT_VOICES.has(voiceName)
+      ? voiceName
+      : persona?.geminiVoice || DEFAULT_CONAN_VOICE;
 
   // 1. Exact server-side cloned voice (ElevenLabs) when requested & configured
   if (voiceSource === 'owner_clone' && eleven.configured) {
@@ -462,7 +484,7 @@ export async function synthesizeLearnSpeech({
         text: cleanedText,
         apiKey: eleven.apiKey,
         voiceId: eleven.voiceId,
-        fastMode,
+        fastMode: resolvedQuality === 'fast_hd',
         engine: 'owner_clone',
       });
     } catch (err) {
@@ -476,86 +498,34 @@ export async function synthesizeLearnSpeech({
     const allowlistedId =
       typeof elevenLabsVoiceId === 'string' && ALLOWED_ELEVENLABS_VOICE_IDS.has(elevenLabsVoiceId)
         ? elevenLabsVoiceId
-        : ELEVENLABS_PRESET_VOICES[safeVoice] || ELEVENLABS_PRESET_VOICES.Charon;
+        : persona?.elevenLabsVoiceId ||
+          ELEVENLABS_PRESET_VOICES[safeVoice] ||
+          ELEVENLABS_PRESET_VOICES.Charon;
     try {
-      return await synthesizeWithElevenLabs({
+      return await synthesizeWithElevenLabsVoice({
         text: cleanedText,
         apiKey: eleven.apiKey,
         voiceId: allowlistedId,
-        fastMode,
+        fastMode: resolvedQuality === 'fast_hd',
         engine: 'elevenlabs',
+        stylePreset,
       });
     } catch (err) {
       const safeMsg = String(err?.message || err || '').slice(0, 160);
-      console.warn('[CONAN LEARN TTS] ElevenLabs preset failed, falling back to Gemini Live:', safeMsg);
+      console.warn('[CONAN LEARN TTS] ElevenLabs preset failed, falling back:', safeMsg);
     }
   }
 
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    throw new Error('Neither ELEVENLABS_API_KEY nor GEMINI_API_KEY is configured on the server.');
-  }
-
-  const cleanStyle =
-    typeof stylePrompt === 'string' && stylePrompt.trim()
-      ? stylePrompt.replace(/\s+/g, ' ').trim().slice(0, 220)
-      : buildDefaultTutorStyle(language);
-
-  // 3. Primary Gemini engine: Gemini 4 Live (authentic native Indian Hinglish/Hindi/English + higher quota)
-  try {
-    const chunks = [];
-    const resolvedLiveVoice = resolveLiveVoiceId(liveVoiceId, safeVoice);
-    await streamGeminiLiveSpeech({
-      apiKey,
-      text: cleanedText,
-      voiceId: resolvedLiveVoice,
-      language,
-      stylePrompt: cleanStyle,
-      onAudioChunk: (b64) => chunks.push(Buffer.from(b64, 'base64')),
-    });
-    const pcm = Buffer.concat(chunks);
-    if (pcm.length > 0) {
-      const wav = pcmToWavBuffer(pcm, 24000, 1, 16);
-      return {
-        ok: true,
-        audioBase64: wav.toString('base64'),
-        mimeType: 'audio/wav',
-        engine: 'gemini_live',
-        voiceUsed: resolvedLiveVoice,
-      };
-    }
-  } catch (err) {
-    const safeMsg = String(err?.message || err || '').slice(0, 160);
-    console.warn('[CONAN LEARN TTS] Gemini Live unary fallback failed, trying legacy TTS:', safeMsg);
-  }
-
-  // 4. Legacy Gemini 3.8 TTS fallback
-  const ttsAi = await getTtsGenAiClient(apiKey);
-  const attemptOrder = fastMode
-    ? [
-        { model: TTS_FAST_MODEL, style: cleanStyle },
-        { model: TTS_FAST_MODEL, style: '' },
-      ]
-    : [
-        { model: TTS_STYLE_MODEL, style: cleanStyle },
-        { model: TTS_FAST_MODEL, style: cleanStyle },
-        { model: TTS_FAST_MODEL, style: '' },
-      ];
-
-  let lastErr = null;
-  for (const attempt of attemptOrder) {
-    try {
-      return await callGeminiTtsOnce({
-        ttsAi,
-        model: attempt.model,
-        text: cleanedText,
-        voiceName: safeVoice,
-        stylePrompt: attempt.style,
-      });
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-
-  throw lastErr || new Error('Neural voice synthesis failed.');
+  // 3. Unified human-grade Gemini 3.8 Flash TTS / Gemini 4 Live / Flash-Lite TTS with 429 cooldown failover + cache
+  return await synthesizeHumanSpeechWithFallback({
+    text: cleanedText,
+    persona,
+    stylePreset,
+    qualityMode: resolvedQuality,
+    language: language === 'hindi' || language === 'hinglish' || language === 'english' ? language : undefined,
+    customStyle: stylePrompt,
+    overrideGeminiVoice: voiceSource === 'my_match' ? safeVoice : undefined,
+    maxLen: 1400,
+    skipElevenLabs: true,
+  });
 }
