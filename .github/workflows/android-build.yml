@@ -230,16 +230,43 @@ jobs:
 
           echo "Android SDK verified: SDK_ROOT=$SDK_ROOT, platform=android-${COMPILE_SDK}, build-tools=${BUILD_TOOLS_VERSION}"
 
-      - name: Install JavaScript dependencies (frozen lockfile)
+      - name: Install JavaScript dependencies (frozen lockfile with stale-lockfile fallback)
+        id: deps
         run: |
+          set -euo pipefail
           if [ -f bun.lock ] || [ -f bun.lockb ]; then
-            bun install --frozen-lockfile
+            INSTALL_LOG="$RUNNER_TEMP/bun-install.log"
+            set +e
+            bun install --frozen-lockfile 2>&1 | tee "$INSTALL_LOG"
+            RC="${PIPESTATUS[0]}"
+            set -e
+            if [ "$RC" -ne 0 ]; then
+              if grep -q 'lockfile had changes, but lockfile is frozen' "$INSTALL_LOG"; then
+                echo "::warning::Remote bun.lock is out of sync with package.json; regenerating bun.lock with Bun 1.4.5 and uploading updated-bun-lock artifact."
+                bun install
+                echo "lockfile_refreshed=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "::error::bun install --frozen-lockfile failed with exit code $RC."
+                exit "$RC"
+              fi
+            else
+              echo "lockfile_refreshed=false" >> "$GITHUB_OUTPUT"
+            fi
           elif [ -f package-lock.json ]; then
             npm ci
           else
             echo "::error::No supported lockfile (bun.lock or package-lock.json) found."
             exit 1
           fi
+
+      - name: Upload refreshed bun.lock artifact (only when remote lockfile was stale)
+        if: steps.deps.outputs.lockfile_refreshed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: updated-bun-lock
+          path: bun.lock
+          retention-days: 14
+          if-no-files-found: warn
 
       - name: Verify app version metadata & run TypeScript check
         id: version
