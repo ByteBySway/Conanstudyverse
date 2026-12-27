@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Root cause fix: android-actions/setup-android@v3 defaults to installing the
+          # Root cause fix: the obsolete setup-android action defaulted to installing the
           # removed legacy 'tools' package, causing cmdline-tools/16.0/bin/sdkmanager
           # to fail with exit code 1. We configure SDK paths, licenses, and exact
           # required packages explicitly with full diagnostic logging.
