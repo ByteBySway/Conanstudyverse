@@ -133,7 +133,6 @@ export function trackPageView(pagePath: string, pageTitle?: string): void {
     page_path: pagePath,
     page_location: window.location.href,
     page_title: pageTitle || document.title,
-    send_to: activeMeasurementId,
   });
 }
 
