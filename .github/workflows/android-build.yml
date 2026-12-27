@@ -48,8 +48,187 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK (stable cmdline-tools, android-36, build-tools 36.0.0)
+        id: android-sdk
+        env:
+          CMDLINE_TOOLS_URL: https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+        run: |
+          set -euo pipefail
+
+          # Root cause fix: android-actions/setup-android@v3 defaults to installing the
+          # removed legacy 'tools' package, causing cmdline-tools/16.0/bin/sdkmanager
+          # to fail with exit code 1. We configure SDK paths, licenses, and exact
+          # required packages explicitly with full diagnostic logging.
+
+          # Read compileSdkVersion directly from android/variables.gradle (fallback only if missing)
+          COMPILE_SDK=$(grep -m1 -oE 'compileSdkVersion\s*=\s*[0-9]+' android/variables.gradle | grep -oE '[0-9]+' || true)
+          if [ -z "$COMPILE_SDK" ]; then
+            echo "::error::Could not determine compileSdkVersion from android/variables.gradle"
+            exit 1
+          fi
+          BUILD_TOOLS_VERSION="${COMPILE_SDK}.0.0"
+
+          # Resolve ANDROID_HOME / SDK_ROOT
+          SDK_ROOT=""
+          for candidate in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" "/usr/local/lib/android/sdk" "$HOME/android-sdk"; do
+            if [ -n "$candidate" ] && [ -d "$candidate" ]; then
+              SDK_ROOT="$candidate"
+              break
+            fi
+          done
+          if [ -z "$SDK_ROOT" ]; then
+            SDK_ROOT="$HOME/android-sdk"
+            mkdir -p "$SDK_ROOT"
+          fi
+
+          echo "::group::Android SDK environment diagnostics"
+          echo "SDK_ROOT=$SDK_ROOT"
+          echo "JAVA_HOME=${JAVA_HOME:-UNSET}"
+          java -version 2>&1 || true
+          echo "Required packages: platform-tools, platforms;android-${COMPILE_SDK}, build-tools;${BUILD_TOOLS_VERSION}"
+          echo "Existing cmdline-tools:" && ls -la "$SDK_ROOT/cmdline-tools" 2>&1 || true
+          echo "Existing platforms:" && ls -la "$SDK_ROOT/platforms" 2>&1 || true
+          echo "Existing build-tools:" && ls -la "$SDK_ROOT/build-tools" 2>&1 || true
+          echo "Existing platform-tools:" && ls -d "$SDK_ROOT/platform-tools" 2>&1 || true
+          df -h "$SDK_ROOT" 2>&1 || true
+          echo "::endgroup::"
+
+          # Helper: locate a working sdkmanager binary (prefers cmdline-tools/latest)
+          find_sdkmanager() {
+            if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+              echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+              return 0
+            fi
+            local found
+            found=$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -path '*/bin/sdkmanager' 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$found" ] && [ -x "$found" ]; then
+              echo "$found"
+              return 0
+            fi
+            return 1
+          }
+
+          # Helper: install official Google stable command-line tools into cmdline-tools/latest
+          install_stable_cmdline_tools() {
+            echo "Installing Android command-line tools from $CMDLINE_TOOLS_URL ..."
+            local tmp_dir="$RUNNER_TEMP/android-cmdline-tools"
+            rm -rf "$tmp_dir"
+            mkdir -p "$tmp_dir" "$SDK_ROOT/cmdline-tools"
+            curl -fsSL --retry 3 --retry-delay 5 -o "$tmp_dir/cmdline-tools.zip" "$CMDLINE_TOOLS_URL"
+            unzip -q "$tmp_dir/cmdline-tools.zip" -d "$tmp_dir/extract"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            cp -a "$tmp_dir/extract/cmdline-tools/." "$SDK_ROOT/cmdline-tools/latest/"
+            chmod +x "$SDK_ROOT/cmdline-tools/latest/bin/"*
+            rm -rf "$tmp_dir"
+          }
+
+          # Helper: accept SDK licenses cleanly (ignores SIGPIPE 141 from 'yes', checks sdkmanager status)
+          accept_licenses() {
+            local sm="$1"
+            local log_file="$RUNNER_TEMP/sdk-licenses.log"
+            echo "Accepting Android SDK licenses with $sm ..."
+            set +e +o pipefail
+            yes | "$sm" --sdk_root="$SDK_ROOT" --licenses >"$log_file" 2>&1
+            local pipe_rc=("${PIPESTATUS[@]}")
+            set -e -o pipefail
+            local sm_rc="${pipe_rc[1]:-1}"
+            if [ "$sm_rc" -ne 0 ]; then
+              echo "::warning::sdkmanager --licenses failed (exit code $sm_rc). Diagnostic output:"
+              cat "$log_file" || true
+              return "$sm_rc"
+            fi
+            echo "Android SDK licenses accepted."
+            return 0
+          }
+
+          # Helper: install only missing required packages with full diagnostic logging
+          install_missing_packages() {
+            local sm="$1"
+            local missing=()
+            [ -x "$SDK_ROOT/platform-tools/adb" ] || missing+=("platform-tools")
+            [ -d "$SDK_ROOT/platforms/android-${COMPILE_SDK}" ] || missing+=("platforms;android-${COMPILE_SDK}")
+            [ -d "$SDK_ROOT/build-tools/${BUILD_TOOLS_VERSION}" ] || missing+=("build-tools;${BUILD_TOOLS_VERSION}")
+
+            if [ "${#missing[@]}" -eq 0 ]; then
+              echo "All required Android SDK packages are already installed."
+              return 0
+            fi
+
+            local log_file="$RUNNER_TEMP/sdk-install.log"
+            echo "Installing missing Android SDK packages: ${missing[*]}"
+            set +e
+            "$sm" --sdk_root="$SDK_ROOT" --verbose "${missing[@]}" >"$log_file" 2>&1
+            local rc=$?
+            set -e
+            if [ "$rc" -ne 0 ]; then
+              echo "::warning::sdkmanager install failed (exit code $rc). Last 120 lines of output:"
+              tail -n 120 "$log_file" || true
+              return "$rc"
+            fi
+            echo "Installed Android SDK packages: ${missing[*]}"
+            return 0
+          }
+
+          SDKMANAGER=$(find_sdkmanager || true)
+          if [ -z "$SDKMANAGER" ]; then
+            install_stable_cmdline_tools
+            SDKMANAGER=$(find_sdkmanager)
+          fi
+
+          echo "Using sdkmanager: $SDKMANAGER"
+          set +e
+          SM_VERSION=$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --version 2>&1)
+          SM_VER_RC=$?
+          set -e
+          echo "sdkmanager --version (exit $SM_VER_RC): $SM_VERSION"
+
+          # Run license acceptance & required package installation; if preinstalled cmdline-tools fails,
+          # install fresh stable command-line tools and retry once with full diagnostic output.
+          SETUP_OK=false
+          if [ "$SM_VER_RC" -eq 0 ] && accept_licenses "$SDKMANAGER" && install_missing_packages "$SDKMANAGER"; then
+            SETUP_OK=true
+          else
+            echo "::warning::Initial Android SDK setup failed with $SDKMANAGER; installing stable command-line tools and retrying once..."
+            install_stable_cmdline_tools
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            echo "Retrying with sdkmanager: $SDKMANAGER"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --version
+            accept_licenses "$SDKMANAGER"
+            install_missing_packages "$SDKMANAGER"
+            SETUP_OK=true
+          fi
+
+          if [ "$SETUP_OK" != "true" ]; then
+            echo "::error::Android SDK setup failed after retry."
+            exit 1
+          fi
+
+          # Final verification of required SDK components (fail fast with clear message)
+          for req in \
+            "$SDK_ROOT/platform-tools/adb" \
+            "$SDK_ROOT/platforms/android-${COMPILE_SDK}/android.jar" \
+            "$SDK_ROOT/build-tools/${BUILD_TOOLS_VERSION}/apksigner"; do
+            if [ ! -e "$req" ]; then
+              echo "::error::Required Android SDK component missing after setup: $req"
+              echo "platforms:" && ls -la "$SDK_ROOT/platforms" 2>&1 || true
+              echo "build-tools:" && ls -la "$SDK_ROOT/build-tools" 2>&1 || true
+              exit 1
+            fi
+          done
+
+          # Export SDK paths for all subsequent steps
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$(dirname "$SDKMANAGER")"
+            echo "$SDK_ROOT/platform-tools"
+            echo "$SDK_ROOT/build-tools/${BUILD_TOOLS_VERSION}"
+          } >> "$GITHUB_PATH"
+
+          echo "Android SDK verified: SDK_ROOT=$SDK_ROOT, platform=android-${COMPILE_SDK}, build-tools=${BUILD_TOOLS_VERSION}"
 
       - name: Install JavaScript dependencies (frozen lockfile)
         run: |
@@ -195,9 +374,10 @@ jobs:
           fi
 
           # Locate apksigner inside Android SDK build-tools
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$APKSIGNER" ]; then
-            echo "::error::apksigner not found in ANDROID_HOME/build-tools."
+            echo "::error::apksigner not found in $SDK_DIR/build-tools."
             exit 1
           fi
 
