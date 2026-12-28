@@ -126,6 +126,12 @@ import { fetchMediaStudioCapabilities } from '../lib/mediaStudioClient';
 import type { ConanActiveSurface, MediaStudioCapabilities } from '../types/mediaStudio';
 import { useThemeMode } from '../hooks/useThemeMode';
 import { triggerHaptic } from '../lib/capacitorBridge';
+import { usePlatform } from '../lib/platform';
+import { AndroidBottomNav, type AndroidTabId } from './android/AndroidBottomNav';
+import { AndroidHomeView } from './android/AndroidHomeView';
+import { AndroidHistoryView } from './android/AndroidHistoryView';
+import { AndroidDiscoverView, type AndroidDiscoverSubView } from './android/AndroidDiscoverView';
+import { AndroidProfileView } from './android/AndroidProfileView';
 
 const WELCOME_SUGGESTIONS = [
   {
@@ -201,6 +207,9 @@ export function ConanChatWorkspace({
   onOpenMotion,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
+  const { isNativeAndroid } = usePlatform();
+  const [androidTab, setAndroidTab] = useState<AndroidTabId>('home');
+  const [androidDiscoverSub, setAndroidDiscoverSub] = useState<AndroidDiscoverSubView>('list');
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
@@ -470,8 +479,10 @@ export function ConanChatWorkspace({
       if (!vv) return;
       const nextHeight = Math.round(vv.height);
       const layoutHeight = window.innerHeight;
-      // Prevent Android WebView from panning the fixed top header out of view while keyboard animates
-      if (vv.offsetTop > 0 || window.scrollY > 0) {
+      // Prevent Android WebView from panning the fixed top header out of view while keyboard animates,
+      // but never fight native scroll-into-view when typing inside an open modal dialog.
+      const hasOpenModal = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+      if (!hasOpenModal && (vv.offsetTop > 0 || window.scrollY > 0)) {
         window.scrollTo(0, 0);
       }
       // Only override 100dvh when virtual keyboard materially shrinks the visual viewport
@@ -939,6 +950,7 @@ export function ConanChatWorkspace({
       pendingLocalMessagesRef.current.clear();
     }
     setActiveSurface('chat');
+    setAndroidTab('chat');
     setActiveConversationId(null);
     setMessages([]);
     setChatError('');
@@ -961,6 +973,7 @@ export function ConanChatWorkspace({
         setStreamingContent('');
       }
       setActiveSurface('chat');
+      setAndroidTab('chat');
       setActiveConversationId(convId);
       setChatError('');
       setConfirmDeleteConvId(null);
@@ -1637,13 +1650,543 @@ export function ConanChatWorkspace({
   const currentWeeklyStars =
     studentHub && studentHub.currentWeekKey === weekInfo.weekKey ? studentHub.weeklyStars : 0;
 
+  // Native Android hardware back button: step out of studio sub-views or return to Home tab
+  useEffect(() => {
+    if (!isNativeAndroid) return;
+    const onAndroidBack = (e: Event) => {
+      if (androidTab === 'discover' && androidDiscoverSub !== 'list') {
+        e.preventDefault();
+        setAndroidDiscoverSub('list');
+        return;
+      }
+      if (androidTab !== 'home') {
+        e.preventDefault();
+        setAndroidTab('home');
+      }
+    };
+    window.addEventListener('conan:android-back', onAndroidBack);
+    return () => window.removeEventListener('conan:android-back', onAndroidBack);
+  }, [isNativeAndroid, androidTab, androidDiscoverSub]);
+
+  const handleAndroidHomePrompt = useCallback(
+    (promptText: string) => {
+      const trimmed = promptText.trim();
+      if (!trimmed) return;
+      if (isStreamingRef.current) {
+        abortControllerRef.current?.abort();
+        cancelScheduledStreamFlush();
+        setIsStreaming(false);
+        setStreamingContent('');
+      }
+      setActiveSurface('chat');
+      setAndroidTab('chat');
+      activeConversationIdRef.current = null;
+      setActiveConversationId(null);
+      setMessages([]);
+      setChatError('');
+      isNearBottomRef.current = true;
+      setShowScrollToBottom(false);
+
+      // Starter prompts ending with ':' let the student finish typing before sending
+      if (trimmed.endsWith(':')) {
+        window.setTimeout(() => {
+          composerRef.current?.setTextAndFocus(`${trimmed} `);
+        }, 40);
+      } else {
+        void handleSend(trimmed, null);
+      }
+    },
+    [cancelScheduledStreamFlush, handleSend],
+  );
+
   const isEmptyHome = messages.length === 0 && !isStreaming && !messagesLoading;
+  const isKeyboardOpen =
+    mobileViewportHeight !== null &&
+    typeof window !== 'undefined' &&
+    window.innerHeight - mobileViewportHeight > 120;
+  const showAndroidBottomNav = isNativeAndroid && !isKeyboardOpen;
+  const androidDaysLeftLabel = activeValidityTrack
+    ? `${activeValidityTrack.daysLeft}d left`
+    : `${dailyTurnsRemaining} left today`;
+  const activeMemoryCount = useMemo(
+    () => memories.filter((m) => m.enabled).length,
+    [memories],
+  );
+
+  const renderPlanBanners = () => (
+    <>
+      {!isGuest && (() => {
+        const planMeta = FALLBACK_PLANS.find((p) => p.id === effectivePlanId) || FALLBACK_PLANS[0];
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const usedToday =
+          billingAccount?.dailyResetDate === todayKey ? (billingAccount?.dailyTurnsUsed ?? 0) : 0;
+        const remainingTurns = Math.max(0, planMeta.dailyTurnLimit - usedToday);
+        const resolvedExpiryIso =
+          activePlanExpiresAtIso ||
+          (effectivePlanId === 'trial'
+            ? billingAccount?.trialExpiresAtIso
+            : planMeta.isPaidPlan
+              ? billingAccount?.planExpiresAtIso
+              : null);
+        return (
+          <PlanExpiryBanner
+            variant="workspace"
+            planId={effectivePlanId}
+            planName={activePlanLabel || planMeta.name}
+            expiresAtIso={resolvedExpiryIso}
+            videoAllowance={activeVideoAllowance}
+            dailyTurnsRemaining={remainingTurns}
+            dailyTurnLimit={planMeta.dailyTurnLimit}
+            onRenew={() => setBillingModalOpen(true)}
+          />
+        );
+      })()}
+
+      {expiryNotice && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+          <span>{expiryNotice}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBillingModalOpen(true)}
+              className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-600"
+            >
+              View Plans
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpiryNotice('')}
+              aria-label="Dismiss notice"
+              className="rounded p-1 hover:bg-amber-500/15"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  const renderChatMainAndComposer = (hasBottomNavBelow: boolean) => (
+    <>
+      {/* Scrollable Conversation Area / Clean Empty State */}
+      <main
+        ref={scrollContainerRef}
+        onScroll={handleMainScroll}
+        onWheel={(e) => {
+          if (e.deltaY < 0) {
+            isNearBottomRef.current = false;
+            if (messagesRef.current.length > 0 || isStreamingRef.current) {
+              setShowScrollToBottom(true);
+            }
+          }
+        }}
+        className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 sm:px-5"
+      >
+        <div
+          className={`mx-auto flex w-full max-w-3xl min-w-0 flex-col ${
+            isEmptyHome ? 'min-h-full justify-center py-6' : 'pt-4 pb-6'
+          }`}
+        >
+          {messagesLoading ? (
+            <div className="space-y-6 py-4" aria-label="Loading conversation">
+              <div className="conan-skeleton ml-auto h-12 w-2/3 rounded-2xl" />
+              <div className="flex items-start gap-3.5">
+                <div className="conan-skeleton h-8 w-8 shrink-0 rounded-lg" />
+                <div className="flex-1 space-y-2.5 pt-1">
+                  <div className="conan-skeleton h-3.5 w-5/6 rounded" />
+                  <div className="conan-skeleton h-3.5 w-2/3 rounded" />
+                  <div className="conan-skeleton h-3.5 w-3/4 rounded" />
+                </div>
+              </div>
+            </div>
+          ) : isEmptyHome ? (
+            <div className="conan-msg-enter flex flex-col items-center py-2 text-center">
+              <ConanLogoMark className="mb-4 h-10 w-10" />
+              <h1
+                className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white"
+                style={{ textWrap: 'balance' }}
+              >
+                {getHumanGreeting(profile.displayName, isGuest)}
+              </h1>
+              <p className="mt-2 max-w-md text-xs text-slate-600 sm:text-sm dark:text-slate-400">
+                {isGuest
+                  ? `Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images remaining`
+                  : 'Fast, clear answers for study, coding, writing, and everyday thinking.'}
+              </p>
+
+              <div className="mt-6 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
+                {WELCOME_SUGGESTIONS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.title}
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('light');
+                        composerRef.current?.setTextAndFocus(item.prompt);
+                      }}
+                      className="conan-press flex min-h-[56px] min-w-0 items-start gap-2.5 rounded-xl border border-slate-900/10 bg-white px-3.5 py-3 text-left transition-colors hover:border-blue-500/45 dark:border-white/8 dark:bg-[#12151c] dark:hover:border-blue-400/40"
+                    >
+                      <Icon
+                        className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                          {item.subtitle}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6 pb-2">
+              {messages.map((msg, idx) => {
+                if (msg.id === regeneratingMsgId) {
+                  return null;
+                }
+                const isLastAssistant =
+                  msg.role === 'assistant' && idx === messages.length - 1 && !isStreaming;
+                const localPreview =
+                  msg.role === 'user' && msg.attachmentName && activeConversationId
+                    ? sentImagePreviews[
+                        makePreviewKey(activeConversationId, msg.attachmentName, msg.content)
+                      ]
+                    : undefined;
+
+                return (
+                  <ChatMessageRow
+                    key={msg.id}
+                    message={msg}
+                    isLastAssistant={isLastAssistant}
+                    isStreaming={isStreaming}
+                    localImagePreviewUrl={localPreview}
+                    onRegenerate={handleRegenerate}
+                    onEditUserMessage={handleEditUserMessage}
+                    onPreviewImage={handlePreviewImage}
+                    onCreateVisualNotes={handleOpenVisualNotesFromMessage}
+                    onCopied={() => pushToast('Copied to clipboard', 'success')}
+                  />
+                );
+              })}
+
+              {isStreaming && (
+                <div className="conan-msg-enter flex items-start gap-3.5">
+                  <ConanLogoMark className="mt-0.5 h-8 w-8 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    {streamingContent ? (
+                      <ConanMarkdownRenderer content={streamingContent} />
+                    ) : (
+                      <div className="flex items-center gap-2 py-2 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+                        <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 [animation-delay:150ms] dark:bg-blue-400" />
+                        <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 [animation-delay:300ms] dark:bg-blue-400" />
+                        <span className="ml-1">Thinking…</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {chatError && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:bg-rose-500/10 dark:text-rose-100"
+                >
+                  <span>{chatError}</span>
+                  {messages.length > 0 && messages[messages.length - 1]?.role === 'user' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!activeConversationId) return;
+                        void runAssistantTurn({
+                          conversationId: activeConversationId,
+                          historyForAi: messages.map((m) => ({
+                            role: m.role,
+                            content: m.content,
+                          })),
+                          nextCount: messages.length + 1,
+                          currentAttachment: lastFailedAttachmentRef.current,
+                        });
+                      }}
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-500"
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+
+      {showScrollToBottom && !isEmptyHome && (
+        <div className="pointer-events-none relative z-20 flex h-0 justify-center">
+          <button
+            type="button"
+            onClick={() => scrollToBottom('smooth')}
+            className="pointer-events-auto inline-flex h-8 -translate-y-10 items-center gap-1.5 rounded-full border border-slate-900/12 bg-white px-3 text-xs font-medium text-slate-800 shadow-md transition-colors hover:border-blue-500/45 dark:border-white/15 dark:bg-[#141822] dark:text-slate-100"
+          >
+            <ArrowDown className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span>Latest</span>
+          </button>
+        </div>
+      )}
+
+      <ChatComposer
+        ref={composerRef}
+        selectedClass={profile.selectedClass}
+        board={profile.board}
+        isStreaming={isStreaming}
+        isGuest={isGuest}
+        hasBottomNavBelow={hasBottomNavBelow}
+        onSend={handleSend}
+        onStop={handleStopStreaming}
+        onPreviewImage={handlePreviewImage}
+      />
+    </>
+  );
+
+  const androidTopBarTitle =
+    androidTab === 'home'
+      ? 'CONAN'
+      : androidTab === 'chat'
+        ? 'Chat'
+        : androidTab === 'history'
+          ? 'History'
+          : androidTab === 'discover'
+            ? 'Discover'
+            : 'Profile';
 
   return (
     <div
       style={mobileViewportHeight ? { height: `${mobileViewportHeight}px` } : undefined}
       className="conan-ambient-bg flex h-dvh w-full max-w-full overflow-hidden text-slate-900 dark:text-[#f3f5f8]"
     >
+      {isNativeAndroid ? (
+        /* DEDICATED NATIVE ANDROID SHELL — No desktop sidebar, mobile-first bottom navigation */
+        <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <header
+            style={{ paddingTop: 'env(safe-area-inset-top)' }}
+            className="shrink-0 border-b border-slate-900/8 bg-[#f6f7f9] dark:border-white/8 dark:bg-[#090a0d]"
+          >
+            <div className="flex h-[52px] items-center justify-between gap-2 px-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                {androidTab === 'home' && <ConanLogoMark className="h-7 w-7 shrink-0" />}
+                <span
+                  className={`truncate font-display text-sm font-semibold text-slate-950 dark:text-white ${
+                    androidTab === 'home' ? 'tracking-[0.18em]' : 'tracking-tight'
+                  }`}
+                >
+                  {androidTopBarTitle}
+                </span>
+                {!isGuest && androidTab === 'chat' && (
+                  <select
+                    aria-label="Choose AI model"
+                    value={selectedModel}
+                    onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
+                    className="h-8 max-w-[144px] truncate rounded-lg border border-slate-900/10 bg-white px-2 text-xs font-medium text-slate-800 focus:border-blue-500/60 focus:outline-none dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100"
+                  >
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {isGuest && androidTab !== 'profile' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      onRequireAuth?.();
+                    }}
+                    className="conan-press inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white dark:bg-white dark:text-slate-950"
+                  >
+                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Sign In</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      handleNewChat();
+                    }}
+                    aria-label="New chat"
+                    className="conan-press flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 active:bg-slate-900/8 dark:text-slate-200 dark:active:bg-white/10"
+                  >
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {renderPlanBanners()}
+
+          {androidTab === 'home' ? (
+            <AndroidHomeView
+              displayName={profile.displayName}
+              isGuest={isGuest}
+              guestTurnsRemaining={guestQuota.chatTurnsRemaining}
+              guestTurnLimit={guestQuota.chatTurnLimit}
+              conversations={conversations}
+              onSubmitPrompt={handleAndroidHomePrompt}
+              onSelectConversation={handleSelectConversation}
+              onOpenHistory={() => setAndroidTab('history')}
+              onOpenImageStudio={() => {
+                setAndroidDiscoverSub('image');
+                setAndroidTab('discover');
+              }}
+              onOpenVideoStudio={() => {
+                setAndroidDiscoverSub('video');
+                setAndroidTab('discover');
+              }}
+              onOpenStudyMode={onOpenLearn}
+              onOpenVoiceStudio={() => setVoiceModalOpen(true)}
+              onRequireAuth={onRequireAuth}
+            />
+          ) : androidTab === 'history' ? (
+            <AndroidHistoryView
+              isGuest={isGuest}
+              conversations={filteredConversations}
+              loading={conversationsLoading}
+              activeConversationId={activeConversationId}
+              searchQuery={searchQuery}
+              onChangeSearch={setSearchQuery}
+              editingConvId={editingConvId}
+              editingTitle={editingTitle}
+              onStartRename={(conv) => {
+                setEditingConvId(conv.id);
+                setEditingTitle(conv.title);
+              }}
+              onChangeEditingTitle={setEditingTitle}
+              onSaveRename={(convId) => void handleSaveRename(convId)}
+              onCancelRename={() => setEditingConvId(null)}
+              confirmDeleteConvId={confirmDeleteConvId}
+              onRequestDelete={setConfirmDeleteConvId}
+              onConfirmDelete={(convId) => void handleConfirmDeleteConversation(convId)}
+              onCancelDelete={() => setConfirmDeleteConvId(null)}
+              onSelectConversation={handleSelectConversation}
+              onNewChat={handleNewChat}
+              onRequireAuth={onRequireAuth}
+            />
+          ) : androidTab === 'discover' ? (
+            <AndroidDiscoverView
+              subView={androidDiscoverSub}
+              onChangeSubView={setAndroidDiscoverSub}
+              userId={user?.uid || null}
+              profile={profile}
+              effectivePlanId={effectivePlanId}
+              isAdminUser={isAdminUser}
+              isGuest={isGuest}
+              guestImagesRemaining={guestQuota.imageGensRemaining}
+              guestImageLimit={guestQuota.imageGenLimit}
+              entitlementToken={isGuest ? undefined : billingAccount?.entitlementToken}
+              mediaCapabilities={mediaCapabilities}
+              activeMemoryCount={activeMemoryCount}
+              weeklyStars={currentWeeklyStars}
+              onRequireAuth={onRequireAuth}
+              onOpenBilling={() => {
+                if (isGuest) onRequireAuth?.();
+                else setBillingModalOpen(true);
+              }}
+              onGuestQuotaUpdate={(used, remaining) =>
+                setGuestQuota((prev) => ({
+                  ...prev,
+                  imageGensUsed: used,
+                  imageGensRemaining: remaining,
+                }))
+              }
+              onPreviewImage={handlePreviewImage}
+              onToast={pushToast}
+              onOpenLearn={onOpenLearn}
+              onOpenMotion={onOpenMotion}
+              onOpenVisualNotes={() => {
+                setVisualNotesTopic('');
+                setVisualNotesOpen(true);
+              }}
+              onOpenQuizzes={() => {
+                setStudentHubInitialTab('quizzes');
+                setStudentHubInitialQuizView('library');
+                setStudentHubOpen(true);
+              }}
+              onOpenAiQuizGenerator={() => {
+                setStudentHubInitialTab('quizzes');
+                setStudentHubInitialQuizView('ai-generator');
+                setStudentHubOpen(true);
+              }}
+              onOpenStudentHub={() => {
+                setStudentHubInitialTab('leaderboard');
+                setStudentHubOpen(true);
+              }}
+              onOpenMemory={() => setMemoryModalOpen(true)}
+            />
+          ) : androidTab === 'profile' ? (
+            <AndroidProfileView
+              profile={profile}
+              userEmail={user?.email}
+              photoUrl={activePhotoUrl}
+              badgeTier={badgeTier}
+              isGuest={isGuest}
+              guestTurnsRemaining={guestQuota.chatTurnsRemaining}
+              guestTurnLimit={guestQuota.chatTurnLimit}
+              guestImagesRemaining={guestQuota.imageGensRemaining}
+              guestImageLimit={guestQuota.imageGenLimit}
+              activePlanName={activePlanMeta.name}
+              activePlanShortName={activePlanMeta.shortName}
+              daysLeftLabel={androidDaysLeftLabel}
+              weeklyStars={currentWeeklyStars}
+              latestPendingTx={latestPendingTx}
+              isDark={isDark}
+              models={models}
+              selectedModel={selectedModel}
+              onChangeModel={(m) => void handleModelSwitch(m)}
+              onToggleTheme={() => {
+                toggleThemeMode();
+                pushToast(isDark ? 'Switched to Light mode' : 'Switched to Dark mode', 'info');
+              }}
+              onOpenVoiceStudio={() => setVoiceModalOpen(true)}
+              onOpenBilling={() => {
+                trackEvent('upgrade_clicked', { source: 'android_profile' });
+                setBillingModalOpen(true);
+              }}
+              onOpenStudentHub={() => {
+                setStudentHubInitialTab('leaderboard');
+                setStudentHubOpen(true);
+              }}
+              onOpenAccountSettings={() => setAccountModalOpen(true)}
+              onRequireAuth={onRequireAuth}
+            />
+          ) : (
+            renderChatMainAndComposer(showAndroidBottomNav)
+          )}
+
+          {showAndroidBottomNav && (
+            <AndroidBottomNav
+              activeTab={androidTab}
+              onSelectTab={(tab) => {
+                if (tab === 'discover' && androidTab !== 'discover') {
+                  setAndroidDiscoverSub('list');
+                }
+                setAndroidTab(tab);
+              }}
+            />
+          )}
+        </div>
+      ) : (
+        <>
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -2269,55 +2812,7 @@ export function ConanChatWorkspace({
           />
         </div>
 
-        {!isGuest && (() => {
-          const planMeta = FALLBACK_PLANS.find((p) => p.id === effectivePlanId) || FALLBACK_PLANS[0];
-          const todayKey = new Date().toISOString().slice(0, 10);
-          const usedToday =
-            billingAccount?.dailyResetDate === todayKey ? (billingAccount?.dailyTurnsUsed ?? 0) : 0;
-          const remainingTurns = Math.max(0, planMeta.dailyTurnLimit - usedToday);
-          const resolvedExpiryIso =
-            activePlanExpiresAtIso ||
-            (effectivePlanId === 'trial'
-              ? billingAccount?.trialExpiresAtIso
-              : planMeta.isPaidPlan
-                ? billingAccount?.planExpiresAtIso
-                : null);
-          return (
-            <PlanExpiryBanner
-              variant="workspace"
-              planId={effectivePlanId}
-              planName={activePlanLabel || planMeta.name}
-              expiresAtIso={resolvedExpiryIso}
-              videoAllowance={activeVideoAllowance}
-              dailyTurnsRemaining={remainingTurns}
-              dailyTurnLimit={planMeta.dailyTurnLimit}
-              onRenew={() => setBillingModalOpen(true)}
-            />
-          );
-        })()}
-
-        {expiryNotice && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/25 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
-            <span>{expiryNotice}</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setBillingModalOpen(true)}
-                className="rounded-md bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-600"
-              >
-                View Plans
-              </button>
-              <button
-                type="button"
-                onClick={() => setExpiryNotice('')}
-                aria-label="Dismiss notice"
-                className="rounded p-1 hover:bg-amber-500/15"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        {renderPlanBanners()}
 
         {activeSurface === 'image' ? (
           <ImageStudioView
@@ -2352,194 +2847,11 @@ export function ConanChatWorkspace({
             onOpenMotion={onOpenMotion}
           />
         ) : (
-        <>
-        {/* Scrollable Conversation Area / Clean Empty State */}
-        <main
-          ref={scrollContainerRef}
-          onScroll={handleMainScroll}
-          onWheel={(e) => {
-            if (e.deltaY < 0) {
-              isNearBottomRef.current = false;
-              if (messagesRef.current.length > 0 || isStreamingRef.current) {
-                setShowScrollToBottom(true);
-              }
-            }
-          }}
-          className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3 sm:px-5"
-        >
-          <div
-            className={`mx-auto flex w-full max-w-3xl min-w-0 flex-col ${
-              isEmptyHome ? 'min-h-full justify-center py-6' : 'pt-4 pb-6'
-            }`}
-          >
-            {messagesLoading ? (
-              <div className="space-y-6 py-4" aria-label="Loading conversation">
-                <div className="conan-skeleton ml-auto h-12 w-2/3 rounded-2xl" />
-                <div className="flex items-start gap-3.5">
-                  <div className="conan-skeleton h-8 w-8 shrink-0 rounded-lg" />
-                  <div className="flex-1 space-y-2.5 pt-1">
-                    <div className="conan-skeleton h-3.5 w-5/6 rounded" />
-                    <div className="conan-skeleton h-3.5 w-2/3 rounded" />
-                    <div className="conan-skeleton h-3.5 w-3/4 rounded" />
-                  </div>
-                </div>
-              </div>
-            ) : isEmptyHome ? (
-              <div className="conan-msg-enter flex flex-col items-center py-2 text-center">
-                <ConanLogoMark className="mb-4 h-10 w-10" />
-                <h1
-                  className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white"
-                  style={{ textWrap: 'balance' }}
-                >
-                  {getHumanGreeting(profile.displayName, isGuest)}
-                </h1>
-                <p className="mt-2 max-w-md text-xs text-slate-600 sm:text-sm dark:text-slate-400">
-                  {isGuest
-                    ? `Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images remaining`
-                    : 'Fast, clear answers for study, coding, writing, and everyday thinking.'}
-                </p>
-
-                {/* Clean Suggested Prompt Cards */}
-                <div className="mt-6 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
-                  {WELCOME_SUGGESTIONS.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.title}
-                        type="button"
-                        onClick={() => {
-                          triggerHaptic('light');
-                          composerRef.current?.setTextAndFocus(item.prompt);
-                        }}
-                        className="conan-press flex min-h-[56px] min-w-0 items-start gap-2.5 rounded-xl border border-slate-900/10 bg-white px-3.5 py-3 text-left transition-colors hover:border-blue-500/45 dark:border-white/8 dark:bg-[#12151c] dark:hover:border-blue-400/40"
-                      >
-                        <Icon
-                          className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {item.title}
-                          </p>
-                          <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                            {item.subtitle}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-6 pb-2">
-                {messages.map((msg, idx) => {
-                  if (msg.id === regeneratingMsgId) {
-                    return null;
-                  }
-                  const isLastAssistant =
-                    msg.role === 'assistant' && idx === messages.length - 1 && !isStreaming;
-                  const localPreview =
-                    msg.role === 'user' && msg.attachmentName && activeConversationId
-                      ? sentImagePreviews[
-                          makePreviewKey(activeConversationId, msg.attachmentName, msg.content)
-                        ]
-                      : undefined;
-
-                  return (
-                    <ChatMessageRow
-                      key={msg.id}
-                      message={msg}
-                      isLastAssistant={isLastAssistant}
-                      isStreaming={isStreaming}
-                      localImagePreviewUrl={localPreview}
-                      onRegenerate={handleRegenerate}
-                      onEditUserMessage={handleEditUserMessage}
-                      onPreviewImage={handlePreviewImage}
-                      onCreateVisualNotes={handleOpenVisualNotesFromMessage}
-                      onCopied={() => pushToast('Copied to clipboard', 'success')}
-                    />
-                  );
-                })}
-
-                {isStreaming && (
-                  <div className="conan-msg-enter flex items-start gap-3.5">
-                    <ConanLogoMark className="mt-0.5 h-8 w-8 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      {streamingContent ? (
-                        <ConanMarkdownRenderer content={streamingContent} />
-                      ) : (
-                        <div className="flex items-center gap-2 py-2 text-xs text-slate-500 dark:text-slate-400">
-                          <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
-                          <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 [animation-delay:150ms] dark:bg-blue-400" />
-                          <span className="conan-typing-dot h-1.5 w-1.5 rounded-full bg-blue-600 [animation-delay:300ms] dark:bg-blue-400" />
-                          <span className="ml-1">Thinking…</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {chatError && (
-                  <div
-                    role="alert"
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:bg-rose-500/10 dark:text-rose-100"
-                  >
-                    <span>{chatError}</span>
-                    {messages.length > 0 && messages[messages.length - 1]?.role === 'user' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!activeConversationId) return;
-                          void runAssistantTurn({
-                            conversationId: activeConversationId,
-                            historyForAi: messages.map((m) => ({
-                              role: m.role,
-                              content: m.content,
-                            })),
-                            nextCount: messages.length + 1,
-                            currentAttachment: lastFailedAttachmentRef.current,
-                          });
-                        }}
-                        className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-500"
-                      >
-                        Retry
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </main>
-
-        {/* Jump-to-Latest anchored cleanly above the composer */}
-        {showScrollToBottom && !isEmptyHome && (
-          <div className="pointer-events-none relative z-20 flex h-0 justify-center">
-            <button
-              type="button"
-              onClick={() => scrollToBottom('smooth')}
-              className="pointer-events-auto inline-flex h-8 -translate-y-10 items-center gap-1.5 rounded-full border border-slate-900/12 bg-white px-3 text-xs font-medium text-slate-800 shadow-md transition-colors hover:border-blue-500/45 dark:border-white/15 dark:bg-[#141822] dark:text-slate-100"
-            >
-              <ArrowDown className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span>Latest</span>
-            </button>
-          </div>
-        )}
-
-        {/* Single Persistent Bottom Composer */}
-        <ChatComposer
-          ref={composerRef}
-          selectedClass={profile.selectedClass}
-          board={profile.board}
-          isStreaming={isStreaming}
-          isGuest={isGuest}
-          onSend={handleSend}
-          onStop={handleStopStreaming}
-          onPreviewImage={handlePreviewImage}
-        />
-        </>
+          renderChatMainAndComposer(false)
         )}
       </div>
+        </>
+      )}
 
       {/* Full-Screen Photo Lightbox Modal */}
       {lightboxImage && (

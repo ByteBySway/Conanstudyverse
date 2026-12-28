@@ -469,7 +469,7 @@
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
@@ -590,12 +590,47 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
-/* Native Capacitor Android shell ergonomics & low-RAM GPU performance tuning */
+/* Native Capacitor Android shell ergonomics & WebView input compositing fixes */
 html.conan-native-android,
 html.conan-native-android body {
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Prevent WebView tile-compositing artifacts around inputs inside blurred modal overlays */
+html.conan-native-android [role="dialog"][aria-modal="true"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Keep form text, carets, and selection clearly visible on Android WebView */
+html.conan-native-android input,
+html.conan-native-android textarea,
+html.conan-native-android select {
+  opacity: 1;
+}
+
+.conan-dark-input:-webkit-autofill,
+.conan-dark-input:-webkit-autofill:hover,
+.conan-dark-input:-webkit-autofill:focus,
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f8fafc;
+  caret-color: #60a5fa;
+  -webkit-box-shadow: 0 0 0 1000px #06080f inset;
+  box-shadow: 0 0 0 1000px #06080f inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0d1117;
+  caret-color: #2563eb;
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+  box-shadow: 0 0 0 1000px #ffffff inset;
 }
 
 html.conan-native-android .conan-badge-gold,

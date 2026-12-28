@@ -24,7 +24,10 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    captureInput: true,
+    // Keep false so Android WebView uses Chromium's native ThreadedInputConnection.
+    // Setting captureInput: true swaps in BaseInputConnection(this, false), breaking
+    // visible typing, backspace, paste, password/email EditorInfo, and IME compositing.
+    captureInput: false,
     webContentsDebuggingEnabled: false,
     backgroundColor: '#05070E',
   },

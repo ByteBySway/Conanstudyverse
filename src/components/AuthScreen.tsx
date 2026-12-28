@@ -171,7 +171,10 @@ export function AuthScreen({
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col justify-between bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6">
+    <div
+      style={{ colorScheme: 'dark' }}
+      className="relative flex min-h-dvh flex-col justify-between overflow-y-auto overscroll-y-contain bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6"
+    >
       {/* Subtle obsidian depth */}
       <div
         aria-hidden="true"
@@ -204,10 +207,10 @@ export function AuthScreen({
 
       <main className="relative z-10 mx-auto my-6 w-full max-w-md sm:my-8">
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-          className="rounded-3xl border border-white/10 bg-[#0d0f14]/96 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18, ease: 'easeOut' }}
+          className="rounded-3xl border border-white/10 bg-[#0d0f14] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
         >
           <div className="text-center">
             <div className="mb-4 flex justify-center">
@@ -313,12 +316,13 @@ export function AuthScreen({
                     id="conan-auth-name"
                     type="text"
                     autoComplete="name"
+                    autoCapitalize="words"
                     required
                     maxLength={80}
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Your name"
-                    className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] px-3.5 py-2.5 text-base text-white placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
+                    className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] px-3.5 py-2.5 text-base text-white caret-indigo-400 placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -360,12 +364,16 @@ export function AuthScreen({
                 <input
                   id="conan-auth-email"
                   type="email"
+                  inputMode="email"
                   autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-base text-white placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
+                  className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-base text-white caret-indigo-400 placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                 />
               </div>
             </div>
@@ -394,12 +402,15 @@ export function AuthScreen({
                     id="conan-auth-password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     required
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    className="min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-11 pl-3.5 text-base text-white placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
+                    className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-11 pl-3.5 text-base text-white caret-indigo-400 placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                   <button
                     type="button"

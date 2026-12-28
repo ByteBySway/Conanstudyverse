@@ -132,7 +132,12 @@ public class MainActivity extends BridgeActivity {
             );
             Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
             int bottomInset = Math.max(systemBars.bottom, ime.bottom);
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset);
+            if (view.getPaddingLeft() != systemBars.left
+                    || view.getPaddingTop() != systemBars.top
+                    || view.getPaddingRight() != systemBars.right
+                    || view.getPaddingBottom() != bottomInset) {
+                view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset);
+            }
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(contentView);

@@ -172,6 +172,13 @@ export async function initCapacitorBridge(): Promise<void> {
         }
       }
 
+      // 2b. Let the dedicated native Android shell step back from sub-views or non-home tabs
+      const androidBackEvent = new CustomEvent('conan:android-back', { cancelable: true });
+      window.dispatchEvent(androidBackEvent);
+      if (androidBackEvent.defaultPrevented) {
+        return;
+      }
+
       const path = window.location.pathname || '/';
       const isRootScreen = path === '/' || path === '/chat' || path === '/auth';
 

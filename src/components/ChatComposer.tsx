@@ -47,6 +47,7 @@ interface ChatComposerProps {
   board?: string;
   isStreaming: boolean;
   isGuest?: boolean;
+  hasBottomNavBelow?: boolean;
   onSend: (text: string, attachment: ConanAttachment | null) => Promise<void> | void;
   onStop: () => void;
   onPreviewImage: (src: string, name: string) => void;
@@ -59,6 +60,7 @@ export const ChatComposer = memo(
       board = 'CBSE',
       isStreaming,
       isGuest = false,
+      hasBottomNavBelow = false,
       onSend,
       onStop,
       onPreviewImage,
@@ -98,8 +100,15 @@ export const ChatComposer = memo(
         resizeRafRef.current = null;
         const el = textareaRef.current;
         if (!el) return;
+        if (!el.value) {
+          if (el.style.height !== '44px') el.style.height = '44px';
+          return;
+        }
         el.style.height = 'auto';
-        el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+        const nextHeight = `${Math.max(44, Math.min(el.scrollHeight, 144))}px`;
+        if (el.style.height !== nextHeight) {
+          el.style.height = nextHeight;
+        }
       });
     }, []);
 
@@ -310,7 +319,11 @@ export const ChatComposer = memo(
     const showVoiceBubble = isListening || isAnalyzingVoice;
 
     return (
-      <div className="w-full shrink-0 border-t border-slate-900/6 bg-[#f6f7f9] px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 dark:border-white/[0.06] dark:bg-[#090a0d]">
+      <div
+        className={`w-full shrink-0 border-t border-slate-900/6 bg-[#f6f7f9] px-3 pt-2.5 sm:px-5 dark:border-white/[0.06] dark:bg-[#090a0d] ${
+          hasBottomNavBelow ? 'pb-2.5' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+        }`}
+      >
         {showVoiceBubble && (
           <ConanVoiceBubble
             phase={isAnalyzingVoice ? 'analyzing' : 'listening'}
@@ -454,7 +467,7 @@ export const ChatComposer = memo(
                     : 'Message CONAN…'
               }
               aria-label="Message CONAN AI"
-              className="max-h-36 min-h-[44px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 px-1 text-base leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="max-h-36 min-h-[44px] min-w-0 flex-1 resize-none appearance-none overflow-y-auto bg-transparent py-2.5 px-1 text-base leading-6 text-slate-900 caret-blue-600 placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-slate-100 dark:caret-blue-400 dark:placeholder:text-slate-500"
             />
 
             <button
