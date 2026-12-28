@@ -28,3 +28,8 @@
     @com.getcapacitor.PluginMethod public *;
 }
 
+# Preserve native Google Sign-In (Credential Manager + @capacitor-firebase/authentication) in release builds
+-keep class io.capawesome.capacitorjs.plugins.firebase.authentication.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn androidx.credentials.**

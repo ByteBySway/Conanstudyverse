@@ -1,3 +1,4 @@
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
@@ -9,6 +10,7 @@ import {
   signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
+  signOut,
   type UserCredential,
 } from 'firebase/auth';
 import {
@@ -20,7 +22,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
-import { isNativeAndroidApp } from './platform';
+import { isNativeAndroidApp, isNativeApp } from './platform';
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
@@ -56,46 +58,14 @@ function createFirestoreClient(): Firestore {
 export const db = createFirestoreClient();
 export const auth = getAuth(app);
 
-// Keep sessions persistent across WebView/browser restarts without fragile session-only storage
+// Keep sessions persistent across app and browser restarts
 void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
 
 export const googleProvider = new GoogleAuthProvider();
-// Keep only standard prompt parameter — never append duplicate or malformed redirect_uri params
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export const WEBVIEW_GOOGLE_BLOCKED_CODE = 'auth/webview-google-blocked';
-
-type NativeBridgeWindow = Window & {
-  Android?: {
-    getGoogleIdToken?: () => string | null | undefined | Promise<string | null | undefined>;
-    signInWithGoogle?: () => unknown | Promise<unknown>;
-  };
-  Capacitor?: {
-    isNativePlatform?: () => boolean;
-    Plugins?: {
-      GoogleAuth?: {
-        signIn?: () => Promise<{ authentication?: { idToken?: string }; idToken?: string }>;
-      };
-    };
-  };
-  ReactNativeWebView?: unknown;
-  cordova?: unknown;
-  conanAndroidGoogleSignIn?: () => Promise<string | { idToken?: string } | null | undefined>;
-};
-
 export function isEmbeddedAndroidWebView(): boolean {
-  if (isNativeAndroidApp()) return true;
-  if (typeof window === 'undefined') return false;
-  const win = window as NativeBridgeWindow;
-  if (win.Capacitor?.isNativePlatform?.()) return true;
-  if (
-    Boolean(win.Android) ||
-    Boolean(win.ReactNativeWebView) ||
-    Boolean(win.cordova) ||
-    typeof win.conanAndroidGoogleSignIn === 'function'
-  ) {
-    return true;
-  }
+  if (isNativeAndroidApp() || isNativeApp()) return true;
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
   return /;\s*wv\)|Version\/\d+\.\d+.*Chrome\/|Capacitor|\bWebView\b/i.test(ua);
@@ -108,92 +78,28 @@ export function isLikelyMobileWebView(): boolean {
   return isEmbeddedAndroidWebView();
 }
 
-function createWebViewBlockedError(): Error & { code: string } {
-  const err = new Error(
-    'Google Sign-In is blocked inside embedded Android WebView. Use Email & Password, Guest Mode, or open conanstudy.co.in in your browser.',
-  ) as Error & { code: string };
-  err.code = WEBVIEW_GOOGLE_BLOCKED_CODE;
-  return err;
-}
-
-function extractIdToken(result: unknown): string | null {
-  if (typeof result === 'string' && result.trim()) {
-    return result.trim();
-  }
-  if (result && typeof result === 'object') {
-    const obj = result as {
-      idToken?: unknown;
-      authentication?: { idToken?: unknown };
-    };
-    if (typeof obj.authentication?.idToken === 'string' && obj.authentication.idToken.trim()) {
-      return obj.authentication.idToken.trim();
-    }
-    if (typeof obj.idToken === 'string' && obj.idToken.trim()) {
-      return obj.idToken.trim();
-    }
-  }
-  return null;
-}
-
 /**
- * Returns true if a native Google Sign-In plugin or Android JavaScript bridge is present.
- */
-export function hasNativeGoogleSignInBridge(): boolean {
-  if (typeof window === 'undefined') return false;
-  const win = window as NativeBridgeWindow;
-  return Boolean(
-    win.Capacitor?.Plugins?.GoogleAuth?.signIn ||
-      typeof win.conanAndroidGoogleSignIn === 'function' ||
-      win.Android?.getGoogleIdToken ||
-      win.Android?.signInWithGoogle,
-  );
-}
-
-/**
- * Attempts native Google Sign-In when a Capacitor plugin or Android bridge is installed,
- * exchanging the returned ID token with Firebase via signInWithCredential.
- */
-export async function tryNativeGoogleSignIn(): Promise<UserCredential | null> {
-  if (typeof window === 'undefined') return null;
-  const win = window as NativeBridgeWindow;
-  const pluginSignIn = win.Capacitor?.Plugins?.GoogleAuth?.signIn;
-  const customBridge = win.conanAndroidGoogleSignIn;
-  const androidBridge = win.Android?.getGoogleIdToken ?? win.Android?.signInWithGoogle;
-
-  if (!pluginSignIn && !customBridge && !androidBridge) {
-    return null;
-  }
-
-  const rawResult = pluginSignIn
-    ? await pluginSignIn()
-    : customBridge
-      ? await customBridge()
-      : await androidBridge!.call(win.Android);
-
-  const idToken = extractIdToken(rawResult);
-  if (!idToken) {
-    throw createWebViewBlockedError();
-  }
-  const credential = GoogleAuthProvider.credential(idToken);
-  return signInWithCredential(auth, credential);
-}
-
-/**
- * Signs in with Google safely across desktop browsers, mobile browsers, and Android APK/WebView.
- * Inside embedded Android WebView:
- *   1. Uses native Google Sign-In + signInWithCredential if a native plugin/bridge is present.
- *   2. Never invokes signInWithPopup or raw WebView signInWithRedirect (which trigger Google 400).
- * On normal web browsers: uses signInWithPopup with redirect fallback only if popups are blocked.
+ * Signs in with Google seamlessly on both Android APK and web browsers:
+ *   - On Capacitor native (Android APK): opens the native Google account chooser
+ *     via @capacitor-firebase/authentication, obtains the idToken, and signs into
+ *     Firebase JS Auth with signInWithCredential (zero browser redirect).
+ *   - On web browsers: uses signInWithPopup with redirect fallback if blocked.
  */
 export async function signInWithGoogleSmart(
   preferRedirect = false,
 ): Promise<UserCredential | null> {
-  if (isEmbeddedAndroidWebView()) {
-    const nativeCredential = await tryNativeGoogleSignIn();
-    if (nativeCredential) {
-      return nativeCredential;
+  if (isNativeApp() || isNativeAndroidApp()) {
+    const result = await FirebaseAuthentication.signInWithGoogle();
+    const idToken = result.credential?.idToken;
+    if (!idToken) {
+      const err = new Error(
+        'Could not complete Google Sign-In. Please try again.',
+      ) as Error & { code: string };
+      err.code = 'auth/missing-id-token';
+      throw err;
     }
-    throw createWebViewBlockedError();
+    const credential = GoogleAuthProvider.credential(idToken);
+    return signInWithCredential(auth, credential);
   }
 
   if (preferRedirect) {
@@ -219,6 +125,17 @@ export async function signInWithGoogleSmart(
   }
 }
 
+/**
+ * Signs out from both Firebase Web Auth and the native Capacitor plugin (when running inside the APK)
+ * so the Google account chooser appears cleanly the next time a user taps Continue with Google.
+ */
+export async function signOutConan(): Promise<void> {
+  if (isNativeApp() || isNativeAndroidApp()) {
+    await FirebaseAuthentication.signOut().catch(() => undefined);
+  }
+  await signOut(auth);
+}
+
 let pendingRedirectResultPromise: Promise<{
   credential: UserCredential;
   isNewUser: boolean;
@@ -228,7 +145,7 @@ export function consumeGoogleRedirectResult(): Promise<{
   credential: UserCredential;
   isNewUser: boolean;
 } | null> {
-  if (isEmbeddedAndroidWebView()) {
+  if (isNativeApp() || isNativeAndroidApp()) {
     return Promise.resolve(null);
   }
   if (!pendingRedirectResultPromise) {

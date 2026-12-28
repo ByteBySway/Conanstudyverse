@@ -5,16 +5,13 @@ import {
   signInWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth';
-import { ArrowLeft, CheckCircle2, ExternalLink, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
 import { ensureConanProfile } from '../lib/conanFirestore';
 import {
-  WEBVIEW_GOOGLE_BLOCKED_CODE,
   auth,
   consumeGoogleRedirectResult,
   formatFirestoreErrorForUi,
-  hasNativeGoogleSignInBridge,
-  isEmbeddedAndroidWebView,
   signInWithGoogleSmart,
 } from '../lib/firebaseClient';
 import { isNativeAndroidApp } from '../lib/platform';
@@ -61,10 +58,23 @@ function formatFirebaseAuthError(err: unknown): string {
       return 'Too many attempts right now. Please wait a minute before trying again.';
     case 'auth/operation-not-allowed':
       return 'Email & Password sign-in is not yet enabled in Firebase Authentication. Use "Continue with Google" below, or enable the Email/Password provider in Firebase Console > Authentication > Sign-in method.';
-    case WEBVIEW_GOOGLE_BLOCKED_CODE:
-      return 'Google Sign-In is disabled inside the Android WebView to prevent Google 400 errors. Please sign in with Email & Password, continue as a Guest, or open conanstudy.co.in in Chrome.';
-    default:
+    case 'auth/missing-id-token':
+      return 'Could not complete Google Sign-In. Please try again.';
+    default: {
+      const lower = msg.toLowerCase();
+      if (lower.includes('cancel')) {
+        return 'Google sign-in was canceled before finishing.';
+      }
+      if (
+        lower.includes('developer_error') ||
+        lower.includes('no credential') ||
+        lower.includes('getcredentialexception') ||
+        lower.includes('10:')
+      ) {
+        return 'Google Sign-In is still finishing setup for this Android app. Please add your app fingerprint and google-services.json in Firebase Console, then rebuild the APK.';
+      }
       return formatFirestoreErrorForUi(err, msg || 'Authentication failed. Please try again.');
+    }
   }
 }
 
@@ -82,8 +92,6 @@ export function AuthScreen({
   onNavigatePage,
 }: AuthScreenProps) {
   const isNativeAndroid = isNativeAndroidApp();
-  const isEmbeddedWebView = isNativeAndroid || isEmbeddedAndroidWebView();
-  const showWebViewFallbackOnly = isEmbeddedWebView && !hasNativeGoogleSignInBridge();
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>('Class 10');
@@ -103,7 +111,7 @@ export function AuthScreen({
   };
 
   useEffect(() => {
-    if (isEmbeddedWebView) return;
+    if (isNativeAndroid) return;
     let active = true;
     void consumeGoogleRedirectResult()
       .then(async (res) => {
@@ -126,7 +134,7 @@ export function AuthScreen({
     return () => {
       active = false;
     };
-  }, [isEmbeddedWebView, onAuthenticated]);
+  }, [isNativeAndroid, onAuthenticated]);
 
   const handleGoogleSignIn = async () => {
     if (isGoogleLoading || isSubmitting) return;
@@ -269,44 +277,24 @@ export function AuthScreen({
 
           {mode !== 'forgot' && (
             <>
-              {showWebViewFallbackOnly ? (
-                <div className="mt-6 rounded-2xl border border-emerald-400/25 bg-emerald-500/8 p-3.5 text-left">
-                  <p className="text-xs font-semibold text-emerald-200">
-                    Fastest sign-in inside the Android app
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                    Google blocks embedded WebView logins (Error 400). Use{' '}
-                    <span className="font-medium text-white">Email &amp; Password</span> below or{' '}
-                    <span className="font-medium text-white">Guest Mode</span> right away.
-                  </p>
-                  <a
-                    href="https://conanstudy.co.in/auth?open_external=1"
-                    className="mt-2.5 inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-[#09120f] px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/60 hover:text-white"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Open Google Sign-In in Browser</span>
-                  </a>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={isGoogleLoading || isSubmitting}
-                  className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 disabled:opacity-50"
-                >
-                  {isGoogleLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-                      <path
-                        fill="#EA4335"
-                        d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z"
-                      />
-                    </svg>
-                  )}
-                  <span>Continue with Google (Easiest)</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isGoogleLoading || isSubmitting}
+                className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#05060b] transition-colors hover:bg-indigo-100 disabled:opacity-50"
+              >
+                {isGoogleLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                    <path
+                      fill="#EA4335"
+                      d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12S6.8 21.5 12 21.5c6.9 0 9.1-4.8 9.1-7.3 0-.5-.1-.9-.1-1.3H12z"
+                    />
+                  </svg>
+                )}
+                <span>Continue with Google (Easiest)</span>
+              </button>
 
               {onContinueAsGuest && (
                 <div className="mt-3">

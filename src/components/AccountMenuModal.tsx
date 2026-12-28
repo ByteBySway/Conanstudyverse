@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { signOut, type User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -23,7 +23,7 @@ import {
   deleteUserAccountAndData,
   updateConanProfile,
 } from '../lib/conanFirestore';
-import { auth, formatFirestoreErrorForUi } from '../lib/firebaseClient';
+import { formatFirestoreErrorForUi, signOutConan } from '../lib/firebaseClient';
 import type {
   ConanBoard,
   ConanClassLevel,
@@ -183,7 +183,7 @@ export function AccountMenuModal({
   const handleSignOut = async () => {
     setErrorText('');
     try {
-      await signOut(auth);
+      await signOutConan();
       onSignedOut();
     } catch (err) {
       setErrorText(formatFirestoreErrorForUi(err, 'Unable to sign out right now.'));

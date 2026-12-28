@@ -360,6 +360,45 @@ jobs:
           cp "$DEBUG_SRC" "$DEBUG_DEST"
           (cd "$RUNNER_TEMP/artifacts" && sha256sum "CONAN-AI-v${VER}-debug.apk" > "CONAN-AI-v${VER}-debug.apk.sha256")
 
+      - name: Print Debug APK SHA-1 & SHA-256 fingerprints (for Firebase Console)
+        run: |
+          set -euo pipefail
+          DEBUG_SRC="android/app/build/outputs/apk/debug/app-debug.apk"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+
+          echo "================================================================"
+          echo "DEBUG APK SIGNING FINGERPRINTS (copy into Firebase Console)"
+          echo "================================================================"
+          DEBUG_SHA1=""
+          DEBUG_SHA256=""
+
+          KEYTOOL_OUT=$(keytool -printcert -jarfile "$DEBUG_SRC" 2>/dev/null || true)
+          if echo "$KEYTOOL_OUT" | grep -q 'SHA1:'; then
+            echo "$KEYTOOL_OUT" | grep -E 'SHA1:|SHA256:'
+            DEBUG_SHA1=$(echo "$KEYTOOL_OUT" | awk '/SHA1:/ {print $2; exit}')
+            DEBUG_SHA256=$(echo "$KEYTOOL_OUT" | awk '/SHA256:/ {print $2; exit}')
+          elif [ -n "$APKSIGNER" ]; then
+            CERT_OUT=$("$APKSIGNER" verify --print-certs "$DEBUG_SRC")
+            RAW_SHA1=$(echo "$CERT_OUT" | awk '/Signer #1 certificate SHA-1 digest:/ {print toupper($NF); exit}')
+            RAW_SHA256=$(echo "$CERT_OUT" | awk '/Signer #1 certificate SHA-256 digest:/ {print toupper($NF); exit}')
+            DEBUG_SHA1=$(echo "$RAW_SHA1" | sed 's/../&:/g; s/:$//')
+            DEBUG_SHA256=$(echo "$RAW_SHA256" | sed 's/../&:/g; s/:$//')
+            echo "SHA1:   $DEBUG_SHA1"
+            echo "SHA256: $DEBUG_SHA256"
+          else
+            echo "::warning::Could not extract Debug APK certificate fingerprints."
+          fi
+          echo "================================================================"
+
+          if [ -n "$DEBUG_SHA1" ] || [ -n "$DEBUG_SHA256" ]; then
+            {
+              echo "### Debug APK Fingerprints (for Firebase Console)"
+              echo "- **SHA-1**: \`${DEBUG_SHA1}\`"
+              echo "- **SHA-256**: \`${DEBUG_SHA256}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -408,10 +447,20 @@ jobs:
             exit 1
           fi
 
-          # Verify APK signature cryptographically and extract signer SHA-256 fingerprint
+          # Verify APK signature cryptographically and extract signer SHA-1 & SHA-256 fingerprints
           CERT_OUTPUT=$("$APKSIGNER" verify --verbose --print-certs "$RELEASE_SRC")
-          echo "$CERT_OUTPUT" | grep -E 'Verified using|Number of signers|Signer #1 certificate SHA-256 digest'
+          echo "$CERT_OUTPUT" | grep -E 'Verified using|Number of signers|Signer #1 certificate SHA-1 digest|Signer #1 certificate SHA-256 digest'
+          SIGNING_CERT_SHA1_RAW=$(echo "$CERT_OUTPUT" | awk '/Signer #1 certificate SHA-1 digest:/ {print toupper($NF); exit}')
           SIGNING_CERT_SHA256=$(echo "$CERT_OUTPUT" | awk '/Signer #1 certificate SHA-256 digest:/ {print tolower($NF); exit}')
+          SIGNING_CERT_SHA1_COLON=$(echo "$SIGNING_CERT_SHA1_RAW" | sed 's/../&:/g; s/:$//')
+          SIGNING_CERT_SHA256_COLON=$(echo "$SIGNING_CERT_SHA256" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+
+          echo "================================================================"
+          echo "RELEASE APK SIGNING FINGERPRINTS (copy into Firebase Console)"
+          echo "SHA1:   $SIGNING_CERT_SHA1_COLON"
+          echo "SHA256: $SIGNING_CERT_SHA256_COLON"
+          echo "================================================================"
+          keytool -printcert -jarfile "$RELEASE_SRC" 2>/dev/null | grep -E 'SHA1:|SHA256:' || true
 
           if [ -z "$SIGNING_CERT_SHA256" ]; then
             echo "::error::Could not extract signing certificate SHA-256 fingerprint."
@@ -444,6 +493,7 @@ jobs:
             "aabSizeBytes": ${AAB_SIZE},
             "sha256": "${APK_SHA256}",
             "aabSha256": "${AAB_SHA256}",
+            "signingCertSha1": "${SIGNING_CERT_SHA1_COLON}",
             "signingCertSha256": "${SIGNING_CERT_SHA256}",
             "signed": true,
             "buildDate": "$(date -u +%Y-%m-%d)"
@@ -456,7 +506,8 @@ jobs:
             echo "- **Version**: \`v${VER}\` (\`versionCode ${VCODE}\`)"
             echo "- **Release APK**: \`${APK_NAME}\` (${APK_SIZE} bytes)"
             echo "- **APK SHA-256**: \`${APK_SHA256}\`"
-            echo "- **Signing Cert SHA-256**: \`${SIGNING_CERT_SHA256}\`"
+            echo "- **Signing Cert SHA-1 (Firebase Console)**: \`${SIGNING_CERT_SHA1_COLON}\`"
+            echo "- **Signing Cert SHA-256 (Firebase Console)**: \`${SIGNING_CERT_SHA256_COLON}\`"
             echo "- **Play Store AAB**: \`${AAB_NAME}\` (${AAB_SIZE} bytes)"
             echo "- **AAB SHA-256**: \`${AAB_SHA256}\`"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -46,7 +46,7 @@ public class MainActivity extends BridgeActivity {
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setJavaScriptEnabled(true);
 
-        // Handle safe external UPI (Google Pay, PhonePe), Google OAuth, and contact intents without breaking WebView
+        // Handle safe external UPI (Google Pay, PhonePe) and contact intents without breaking WebView
         this.bridge.setWebViewClient(new BridgeWebViewClient(this.bridge) {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -149,19 +149,10 @@ public class MainActivity extends BridgeActivity {
         if (uri == null) return false;
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
         String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
-        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase();
 
-        // Always open Google OAuth & explicit external-browser auth links outside the embedded WebView
-        boolean isExternalGoogleOAuth = "https".equals(scheme) && (
-            "accounts.google.com".equals(host)
-            || (host.endsWith(".firebaseapp.com") && path.startsWith("/__/auth/handler"))
-            || "1".equals(uri.getQueryParameter("open_external"))
-        );
-
-        // Launch GPay, PhonePe, generic UPI, WhatsApp support, email, phone, and OAuth safely outside WebView
+        // Launch GPay, PhonePe, generic UPI, WhatsApp support, email, and phone safely outside WebView
         boolean isWhatsAppHttps = "https".equals(scheme) && ("wa.me".equals(host) || "api.whatsapp.com".equals(host));
-        if (isExternalGoogleOAuth
-                || "upi".equals(scheme) || "tez".equals(scheme) || "phonepe".equals(scheme)
+        if ("upi".equals(scheme) || "tez".equals(scheme) || "phonepe".equals(scheme)
                 || "whatsapp".equals(scheme) || isWhatsAppHttps
                 || "mailto".equals(scheme) || "tel".equals(scheme)) {
             try {
@@ -171,9 +162,7 @@ public class MainActivity extends BridgeActivity {
             } catch (ActivityNotFoundException e) {
                 Toast.makeText(
                     this,
-                    isExternalGoogleOAuth
-                        ? "No browser app found to open Google Sign-In."
-                        : "No compatible app found on this device. Please use the QR payment option.",
+                    "No compatible app found on this device. Please use the QR payment option.",
                     Toast.LENGTH_LONG
                 ).show();
             }
