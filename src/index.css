@@ -601,11 +601,19 @@ html.conan-workspace-lock body {
 
 /* Native Capacitor Android shell ergonomics & WebView input compositing fixes */
 html.conan-native-android,
-html.conan-native-android body {
+html.conan-native-android body,
+html.conan-native-android #root {
+  min-height: 100dvh;
   overscroll-behavior-y: none;
   scroll-behavior: auto !important;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
+}
+
+html.dark.conan-native-android,
+html.dark.conan-native-android body,
+html.dark.conan-native-android #root {
+  background-color: #06070b;
 }
 
 /* Prevent WebView tile-compositing artifacts (black rectangles) on blurred overlays, headers, nav bars, and badges */

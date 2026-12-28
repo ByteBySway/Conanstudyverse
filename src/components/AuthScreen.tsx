@@ -65,6 +65,9 @@ function formatFirebaseAuthError(err: unknown): string {
       if (lower.includes('cancel')) {
         return 'Google sign-in was canceled before finishing.';
       }
+      if (lower.includes('not implemented')) {
+        return 'Please install the latest CONAN AI Android APK update to enable Google Sign-In.';
+      }
       if (
         lower.includes('developer_error') ||
         lower.includes('no credential') ||

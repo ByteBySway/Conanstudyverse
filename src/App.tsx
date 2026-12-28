@@ -137,7 +137,7 @@ function SectionSkeleton({ heightClass }: { heightClass: string }) {
 function NativeAppBootSplash({ label }: { label: string }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-[#06070b] px-6 text-center text-slate-200">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-400/25 bg-black shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/20 bg-[#0b1220]">
         <ConanLogoMark className="h-12 w-12" />
       </div>
       <p className="font-display text-lg font-semibold tracking-[0.22em] text-white">CONAN AI</p>
@@ -253,7 +253,15 @@ export default function App() {
   }, [isNativeAndroid]);
 
   useEffect(() => {
+    let resolved = false;
+    const readyTimer = window.setTimeout(() => {
+      if (!resolved) {
+        setAuthReady(true);
+      }
+    }, 8000);
     const unsub = onAuthStateChanged(auth, (user) => {
+      resolved = true;
+      window.clearTimeout(readyTimer);
       setAuthUser(user);
       setAuthReady(true);
       if (user) {
@@ -274,7 +282,10 @@ export default function App() {
       .catch(() => {
         // AuthScreen displays detailed redirect errors when mounted
       });
-    return () => unsub();
+    return () => {
+      window.clearTimeout(readyTimer);
+      unsub();
+    };
   }, []);
 
   useEffect(() => {

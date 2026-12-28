@@ -52,7 +52,7 @@ export async function syncNativeStatusBarTheme(isDark: boolean): Promise<void> {
   try {
     // In Capacitor StatusBar, Style.Dark renders light icons for dark backgrounds.
     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
-    await StatusBar.setBackgroundColor({ color: isDark ? '#090a0d' : '#f6f7f9' });
+    await StatusBar.setBackgroundColor({ color: isDark ? '#06070b' : '#f6f7f9' });
   } catch {
     // Ignore on platforms/versions that do not support StatusBar styling
   }

@@ -289,8 +289,22 @@ jobs:
 
       - name: Build production web app and sync Capacitor Android
         run: |
+          set -euo pipefail
           bun run build
           npx cap sync android
+          grep -q 'FirebaseAuthenticationPlugin' android/app/src/main/assets/capacitor.plugins.json || {
+            echo "::error::FirebaseAuthenticationPlugin missing from android/app/src/main/assets/capacitor.plugins.json"
+            exit 1
+          }
+          grep -q 'capacitor-firebase-authentication' android/app/capacitor.build.gradle || {
+            echo "::error::capacitor-firebase-authentication missing from android/app/capacitor.build.gradle"
+            exit 1
+          }
+          if [ ! -f android/app/google-services.json ] || ! grep -q 'in.co.conanstudy.app' android/app/google-services.json; then
+            echo "::error::android/app/google-services.json missing or does not contain package name in.co.conanstudy.app"
+            exit 1
+          fi
+          echo "Verified: FirebaseAuthenticationPlugin synced & google-services.json matches in.co.conanstudy.app"
 
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4

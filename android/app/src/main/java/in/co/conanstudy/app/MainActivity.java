@@ -11,7 +11,9 @@ import android.os.Environment;
 import android.view.View;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.URLUtil;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -24,6 +26,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import io.capawesome.capacitorjs.plugins.firebase.authentication.FirebaseAuthenticationPlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -32,6 +35,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ConanUpdaterPlugin.class);
+        registerPlugin(FirebaseAuthenticationPlugin.class);
         super.onCreate(savedInstanceState);
 
         configureNativeWindowAndInsets();
@@ -46,7 +50,7 @@ public class MainActivity extends BridgeActivity {
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setJavaScriptEnabled(true);
 
-        // Handle safe external UPI (Google Pay, PhonePe) and contact intents without breaking WebView
+        // Handle safe external UPI (Google Pay, PhonePe), contact intents, and main-frame error recovery
         this.bridge.setWebViewClient(new BridgeWebViewClient(this.bridge) {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -55,6 +59,22 @@ public class MainActivity extends BridgeActivity {
                     return true;
                 }
                 return super.shouldOverrideUrlLoading(view, request);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame()) {
+                    view.loadUrl("file:///android_asset/public/offline.html");
+                }
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != null) {
+                    view.post(view::reload);
+                }
+                return true;
             }
         });
 
