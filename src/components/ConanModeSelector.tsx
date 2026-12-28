@@ -1,4 +1,4 @@
-import { BookOpen, Clapperboard, Image as ImageIcon, MessageSquare } from 'lucide-react';
+import { Clapperboard, MessageSquare } from 'lucide-react';
 
 export type ConanWorkspaceMode = 'chat' | 'image' | 'video' | 'study' | 'learn' | 'motion';
 
@@ -8,28 +8,23 @@ interface ConanModeSelectorProps {
   onSelectImage?: () => void;
   onSelectVideo?: () => void;
   onSelectStudy?: () => void;
-  // Backward-compatible callbacks used by ConanLearnWorkspace / ConanMotionWorkspace
-  onSelectLearn?: () => void;
+  // Backward-compatible callback used by ConanMotionWorkspace
   onSelectMotion?: () => void;
   compact?: boolean;
   fullWidthMobile?: boolean;
 }
 
-type CanonicalMode = 'chat' | 'image' | 'video' | 'study';
+type CanonicalMode = 'chat' | 'motion';
 
 function normalizeMode(mode: ConanWorkspaceMode): CanonicalMode {
-  if (mode === 'learn') return 'study';
-  if (mode === 'motion') return 'video';
-  return mode;
+  if (mode === 'motion' || mode === 'video') return 'motion';
+  return 'chat';
 }
 
 export function ConanModeSelector({
   activeMode,
   onSelectChat,
-  onSelectImage,
   onSelectVideo,
-  onSelectStudy,
-  onSelectLearn,
   onSelectMotion,
   compact = false,
   fullWidthMobile = false,
@@ -48,27 +43,11 @@ export function ConanModeSelector({
       icon: MessageSquare,
       onClick: onSelectChat,
     },
-    ...(onSelectImage
-      ? [
-          {
-            id: 'image' as const,
-            label: 'Image',
-            icon: ImageIcon,
-            onClick: onSelectImage,
-          },
-        ]
-      : []),
     {
-      id: 'video',
-      label: 'Video',
+      id: 'motion',
+      label: 'Motion',
       icon: Clapperboard,
-      onClick: onSelectVideo ?? onSelectMotion,
-    },
-    {
-      id: 'study',
-      label: 'Study',
-      icon: BookOpen,
-      onClick: onSelectStudy ?? onSelectLearn,
+      onClick: onSelectMotion ?? onSelectVideo,
     },
   ];
 

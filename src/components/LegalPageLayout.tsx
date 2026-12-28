@@ -172,7 +172,7 @@ export function LegalPageLayout({
   }, [currentView, prefersReducedMotion, toc.length]);
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-clip bg-[#010205] text-[#f5f7ff]">
+    <div className="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#010205] text-[#f5f7ff]">
       <ConanNavbar
         activeView={currentView}
         onNavigatePage={onNavigatePage}

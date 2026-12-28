@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  BookOpen,
   Brain,
   ChevronRight,
   Clapperboard,
@@ -37,7 +36,6 @@ interface AndroidDiscoverViewProps {
   onGuestQuotaUpdate: (used: number, remaining: number) => void;
   onPreviewImage: (src: string, name: string) => void;
   onToast: (message: string, kind?: 'info' | 'success' | 'error') => void;
-  onOpenLearn?: () => void;
   onOpenMotion?: () => void;
   onOpenVisualNotes: () => void;
   onOpenQuizzes: () => void;
@@ -65,7 +63,6 @@ export function AndroidDiscoverView({
   onGuestQuotaUpdate,
   onPreviewImage,
   onToast,
-  onOpenLearn,
   onOpenMotion,
   onOpenVisualNotes,
   onOpenQuizzes,
@@ -184,18 +181,6 @@ export function AndroidDiscoverView({
   ];
 
   const studyItems = [
-    ...(onOpenLearn
-      ? [
-          {
-            id: 'tutor',
-            title: 'Tutor Display Mode',
-            subtitle: 'Guided whiteboard-style learning',
-            icon: BookOpen,
-            accent: 'text-emerald-600 dark:text-emerald-400',
-            onClick: onOpenLearn,
-          },
-        ]
-      : []),
     ...(!isGuest
       ? [
           {

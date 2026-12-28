@@ -450,8 +450,10 @@ export const ChatComposer = memo(
               rows={1}
               maxLength={isGuest ? 1500 : undefined}
               enterKeyHint="send"
-              autoCorrect="on"
-              autoCapitalize="sentences"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              autoCapitalize="none"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -467,7 +469,7 @@ export const ChatComposer = memo(
                     : 'Message CONAN…'
               }
               aria-label="Message CONAN AI"
-              className="max-h-36 min-h-[44px] min-w-0 flex-1 resize-none appearance-none overflow-y-auto bg-transparent py-2.5 px-1 text-base leading-6 text-slate-900 caret-blue-600 placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-slate-100 dark:caret-blue-400 dark:placeholder:text-slate-500"
+              className="conan-bare-input max-h-36 min-h-[44px] min-w-0 flex-1 resize-none appearance-none overflow-y-auto bg-transparent py-2.5 px-1 text-base leading-6 text-slate-900 caret-[#10b981] placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-white dark:placeholder:text-slate-500"
             />
 
             <button

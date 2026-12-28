@@ -9,7 +9,6 @@ import {
 import type { User } from 'firebase/auth';
 import {
   ArrowDown,
-  BookOpen,
   Brain,
   Calculator,
   Check,
@@ -190,7 +189,6 @@ interface ConanChatWorkspaceProps {
   initialBillingPlanId?: AnyPaidPlanId | null;
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
-  onOpenLearn?: () => void;
   onOpenMotion?: () => void;
   onSignedOut: () => void;
 }
@@ -203,7 +201,6 @@ export function ConanChatWorkspace({
   initialBillingPlanId = null,
   onInitialBillingPlanConsumed,
   onGoHome,
-  onOpenLearn,
   onOpenMotion,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
@@ -1968,7 +1965,7 @@ export function ConanChatWorkspace({
   return (
     <div
       style={mobileViewportHeight ? { height: `${mobileViewportHeight}px` } : undefined}
-      className="conan-ambient-bg flex h-dvh w-full max-w-full overflow-hidden text-slate-900 dark:text-[#f3f5f8]"
+      className="conan-ambient-bg flex h-[100dvh] w-full max-w-full overflow-hidden text-slate-900 dark:text-[#f3f5f8]"
     >
       {isNativeAndroid ? (
         /* DEDICATED NATIVE ANDROID SHELL — No desktop sidebar, mobile-first bottom navigation */
@@ -2053,7 +2050,7 @@ export function ConanChatWorkspace({
                 setAndroidDiscoverSub('video');
                 setAndroidTab('discover');
               }}
-              onOpenStudyMode={onOpenLearn}
+              onOpenMotion={onOpenMotion}
               onOpenVoiceStudio={() => setVoiceModalOpen(true)}
               onRequireAuth={onRequireAuth}
             />
@@ -2111,7 +2108,6 @@ export function ConanChatWorkspace({
               }
               onPreviewImage={handlePreviewImage}
               onToast={pushToast}
-              onOpenLearn={onOpenLearn}
               onOpenMotion={onOpenMotion}
               onOpenVisualNotes={() => {
                 setVisualNotesTopic('');
@@ -2200,7 +2196,7 @@ export function ConanChatWorkspace({
       <aside
         aria-label="Conversation sidebar"
         aria-hidden={!sidebarOpen}
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(84vw,288px)] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden border-r border-slate-900/10 bg-[#eef0f4] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] transition-transform duration-200 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:translate-x-0 lg:pt-0 lg:pb-0 lg:pl-0 lg:transition-[width] lg:duration-200 dark:border-white/8 dark:bg-[#0d0f14] ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(84vw,288px)] max-w-[calc(100vw-2.5rem)] flex-col overflow-hidden border-r border-slate-900/10 bg-[#eef0f4] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] transition-transform duration-200 ease-out lg:static lg:z-auto lg:h-full lg:max-w-none lg:translate-x-0 lg:pt-0 lg:pb-0 lg:pl-0 lg:transition-[width] lg:duration-200 dark:border-white/8 dark:bg-[#0d0f14] ${
           sidebarOpen
             ? 'translate-x-0 lg:w-[272px] lg:shrink-0'
             : 'pointer-events-none -translate-x-full lg:invisible lg:w-0 lg:shrink-0 lg:border-r-0'
@@ -2280,20 +2276,6 @@ export function ConanChatWorkspace({
 
               {toolsExpanded && (
                 <div className="mt-1 max-h-[34dvh] space-y-0.5 overflow-y-auto overscroll-y-contain pl-1">
-                  {onOpenLearn && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.innerWidth < 1024) setSidebarOpen(false);
-                        onOpenLearn();
-                      }}
-                      className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
-                    >
-                      <BookOpen className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                      <span className="min-w-0 truncate">Tutor Display Mode</span>
-                    </button>
-                  )}
-
                   {onOpenMotion && (
                     <button
                       type="button"
@@ -2754,9 +2736,7 @@ export function ConanChatWorkspace({
               activeMode={activeSurface}
               compact
               onSelectChat={() => setActiveSurface('chat')}
-              onSelectImage={() => setActiveSurface('image')}
-              onSelectVideo={() => setActiveSurface('video')}
-              onSelectStudy={onOpenLearn}
+              onSelectMotion={onOpenMotion}
             />
           </div>
 
@@ -2800,15 +2780,10 @@ export function ConanChatWorkspace({
               triggerHaptic('light');
               setActiveSurface('chat');
             }}
-            onSelectImage={() => {
+            onSelectMotion={() => {
               triggerHaptic('light');
-              setActiveSurface('image');
+              onOpenMotion?.();
             }}
-            onSelectVideo={() => {
-              triggerHaptic('light');
-              setActiveSurface('video');
-            }}
-            onSelectStudy={onOpenLearn}
           />
         </div>
 

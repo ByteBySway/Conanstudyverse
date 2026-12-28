@@ -115,7 +115,6 @@ interface ConanMotionWorkspaceProps {
   isGuest?: boolean;
   onGoHome: () => void;
   onOpenChat: () => void;
-  onOpenLearn: () => void;
 }
 
 export function ConanMotionWorkspace({
@@ -123,7 +122,6 @@ export function ConanMotionWorkspace({
   isGuest = true,
   onGoHome,
   onOpenChat,
-  onOpenLearn,
 }: ConanMotionWorkspaceProps) {
   const [studioMode, setStudioMode] = useState<'explainer' | 'character'>('explainer');
   const [prompt, setPrompt] = useState('');
@@ -683,10 +681,6 @@ export function ConanMotionWorkspace({
             onSelectChat={() => {
               stopSpeech();
               onOpenChat();
-            }}
-            onSelectLearn={() => {
-              stopSpeech();
-              onOpenLearn();
             }}
             compact={false}
           />

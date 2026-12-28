@@ -11,8 +11,12 @@ import {
   subscribeConanBillingAccount,
   subscribeConanProfile,
 } from './lib/conanFirestore';
-import { trackPageView } from './lib/analytics';
-import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
+import { trackEvent, trackPageView } from './lib/analytics';
+import {
+  auth,
+  consumeGoogleRedirectResult,
+  formatFirestoreErrorForUi,
+} from './lib/firebaseClient';
 import { isNativeAndroidApp } from './lib/platform';
 import {
   applySeoToDocument,
@@ -72,11 +76,6 @@ const loadAuthScreen = () =>
 const loadConanChatWorkspace = () =>
   import('./components/ConanChatWorkspace').then((m) => ({ default: m.ConanChatWorkspace }));
 
-const loadConanLearnWorkspace = () =>
-  import('./components/learn/ConanLearnWorkspace').then((m) => ({
-    default: m.ConanLearnWorkspace,
-  }));
-
 const loadConanMotionWorkspace = () =>
   import('./components/motion/ConanMotionWorkspace').then((m) => ({
     default: m.ConanMotionWorkspace,
@@ -84,7 +83,6 @@ const loadConanMotionWorkspace = () =>
 
 const AuthScreen = lazyWithRetry(loadAuthScreen);
 const ConanChatWorkspace = lazyWithRetry(loadConanChatWorkspace);
-const ConanLearnWorkspace = lazyWithRetry(loadConanLearnWorkspace);
 const ConanMotionWorkspace = lazyWithRetry(loadConanMotionWorkspace);
 const ConanVerseSection = lazyWithRetry(loadConanVerseSection);
 const AcademicTrustSection = lazyWithRetry(loadAcademicTrustSection);
@@ -130,7 +128,7 @@ const DownloadPage = lazyWithRetry(() =>
   import('./components/pages/DownloadPage').then((m) => ({ default: m.DownloadPage })),
 );
 
-type NavigableView = PublicPageView | 'auth' | 'chat' | 'learn' | 'motion';
+type NavigableView = PublicPageView | 'auth' | 'chat' | 'motion';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
   return <div aria-hidden="true" className={`w-full bg-[#010205] ${heightClass}`} />;
@@ -178,11 +176,9 @@ export default function App() {
           ? { view: 'auth' }
           : nextView === 'chat'
             ? { view: 'chat' }
-            : nextView === 'learn'
-              ? { view: 'learn' }
-              : nextView === 'motion'
-                ? { view: 'motion' }
-                : { view: nextView };
+            : nextView === 'motion'
+              ? { view: 'motion' }
+              : { view: nextView };
       const targetPath = routeToPath(nextRoute);
       setRoute(nextRoute);
       if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
@@ -267,6 +263,17 @@ export default function App() {
         setProfileError('');
       }
     });
+    void consumeGoogleRedirectResult()
+      .then((res) => {
+        if (!res) return;
+        void ensureConanProfile(res.credential.user).catch(() => undefined);
+        if (res.isNewUser) {
+          trackEvent('sign_up', { method: 'google' });
+        }
+      })
+      .catch(() => {
+        // AuthScreen displays detailed redirect errors when mounted
+      });
     return () => unsub();
   }, []);
 
@@ -392,11 +399,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [navigateToView]);
 
-  const handleOpenLearn = useCallback(() => {
-    navigateToView('learn');
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [navigateToView]);
-
   const handleOpenMotion = useCallback(() => {
     navigateToView('motion');
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -447,7 +449,7 @@ export default function App() {
   if (route.view === 'not-found') {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <div className="flex min-h-screen flex-col items-center justify-center bg-[#03050c] px-4 text-center text-[#f5f7ff]">
+        <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#03050c] px-4 text-center text-[#f5f7ff]">
           <p className="font-mono text-xs uppercase tracking-[0.22em] text-indigo-300/80">
             404 · Page Not Found
           </p>
@@ -546,16 +548,6 @@ export default function App() {
               className="hover:text-white"
             >
               AI Study Assistant
-            </a>
-            <a
-              href="/learn"
-              onClick={(e) => {
-                e.preventDefault();
-                handleOpenLearn();
-              }}
-              className="hover:text-white"
-            >
-              Tutor Display Mode
             </a>
             <a
               href="/ai-for-developers"
@@ -671,39 +663,12 @@ export default function App() {
     );
   }
 
-  if (route.view === 'learn') {
-    return (
-      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <Suspense
-          fallback={
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-blue-400" />
-              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
-                Opening Tutor Display Mode...
-              </p>
-            </div>
-          }
-        >
-          <ConanLearnWorkspace
-            initialClass={profile?.selectedClass || 'Class 10'}
-            initialBoard={profile?.board || 'CBSE'}
-            isGuest={!authUser}
-            onGoHome={() => navigateToPublicPage('home')}
-            onOpenChat={handleGoWithConan}
-            onOpenMotion={handleOpenMotion}
-            onRequireAuth={() => navigateToView('auth')}
-          />
-        </Suspense>
-      </MotionConfig>
-    );
-  }
-
   if (route.view === 'motion') {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense
           fallback={
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
+            <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-400" />
               <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
                 Opening CONAN MOTION...
@@ -716,7 +681,6 @@ export default function App() {
             isGuest={!authUser}
             onGoHome={() => navigateToPublicPage('home')}
             onOpenChat={handleGoWithConan}
-            onOpenLearn={handleOpenLearn}
           />
         </Suspense>
       </MotionConfig>
@@ -738,7 +702,7 @@ export default function App() {
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense
           fallback={
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+            <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
               <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
                 Opening Guest Mode...
@@ -751,7 +715,6 @@ export default function App() {
             user={null}
             profile={guestProfile}
             onGoHome={() => navigateToPublicPage('home')}
-            onOpenLearn={handleOpenLearn}
             onOpenMotion={handleOpenMotion}
             onRequireAuth={handleRequireAuthFromGuest}
             onSignedOut={() => {
@@ -769,7 +732,7 @@ export default function App() {
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense
           fallback={
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+            <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
               <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
                 Opening CONAN AI...
@@ -783,7 +746,6 @@ export default function App() {
             initialBillingPlanId={pendingCheckoutAfterAuth}
             onInitialBillingPlanConsumed={() => setPendingCheckoutAfterAuth(null)}
             onGoHome={() => navigateToPublicPage('home')}
-            onOpenLearn={handleOpenLearn}
             onOpenMotion={handleOpenMotion}
             onSignedOut={() => navigateToView('home', { replace: true })}
           />
@@ -814,7 +776,7 @@ export default function App() {
   ) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <Suspense fallback={<SectionSkeleton heightClass="min-h-screen" />}>
+        <Suspense fallback={<SectionSkeleton heightClass="min-h-[100dvh]" />}>
           <motion.div
             key={route.view}
             initial={reducedMotion ? false : { opacity: 0, y: 6 }}
@@ -854,7 +816,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-      <div className="min-h-screen bg-[#010205] text-[#f5f7ff]">
+      <div className="min-h-[100dvh] bg-[#010205] text-[#f5f7ff]">
         <ConanNavbar
           activeView="home"
           onNavigatePage={navigateToPublicPage}

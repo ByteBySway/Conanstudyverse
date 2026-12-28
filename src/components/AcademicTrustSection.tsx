@@ -351,7 +351,7 @@ export function AcademicTrustSection({
                 <strong className="text-white">CONAN AI</strong> is an Indian educational AI
                 assistant and free online tutor for students in Classes 6–12, educators, and JEE,
                 NEET, and CUET aspirants. It combines step-by-step LaTeX doubt solving in English,
-                Hindi, and Hinglish, direct PDF question solving in Tutor Display Mode, 93+ curated
+                Hindi, and Hinglish, PDF and photo question solving in chat, 93+ curated
                 NCERT quizzes, and a rationalised Class 10 AI MCQ generator across 75 chapters.
               </p>
               <div className="mt-5 flex flex-wrap gap-2.5">

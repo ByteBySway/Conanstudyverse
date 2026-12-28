@@ -272,7 +272,7 @@ export function DownloadPage({
   const isBusy = phase === 'downloading' || phase === 'verifying';
 
   return (
-    <div className="min-h-screen bg-[#010205] text-[#f5f7ff]">
+    <div className="min-h-[100dvh] bg-[#010205] text-[#f5f7ff]">
       <ConanNavbar
         activeView="download"
         onNavigatePage={onNavigatePage}

@@ -94,9 +94,12 @@ export function AndroidHistoryView({
               type="search"
               value={searchQuery}
               onChange={(e) => onChangeSearch(e.target.value)}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="Search conversations…"
               aria-label="Search conversations"
-              className="h-11 w-full rounded-xl border border-slate-900/10 bg-white pr-3.5 pl-10 text-sm text-slate-900 caret-blue-600 placeholder:text-slate-400 focus:border-blue-500/60 focus:outline-none dark:border-white/10 dark:bg-[#11141c] dark:text-white dark:caret-blue-400 dark:placeholder:text-slate-500"
+              className="h-11 w-full rounded-xl border border-slate-900/10 bg-white pr-3.5 pl-10 text-sm text-slate-900 caret-[#10b981] placeholder:text-slate-400 focus:border-blue-500/60 focus:outline-none dark:border-white/10 dark:bg-[#11141c] dark:text-white dark:placeholder:text-slate-500"
             />
           </div>
           <button
@@ -161,7 +164,7 @@ export function AndroidHistoryView({
                           if (e.key === 'Enter') onSaveRename(conv.id);
                           if (e.key === 'Escape') onCancelRename();
                         }}
-                        className="h-10 min-w-0 flex-1 rounded-lg border border-blue-500/50 bg-white px-3 text-sm text-slate-900 caret-blue-600 focus:outline-none dark:bg-[#0b0d12] dark:text-white dark:caret-blue-400"
+                        className="h-10 min-w-0 flex-1 rounded-lg border border-blue-500/50 bg-white px-3 text-sm text-slate-900 caret-[#10b981] focus:outline-none dark:bg-[#0b0d12] dark:text-white"
                       />
                       <button
                         type="button"

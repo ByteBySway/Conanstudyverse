@@ -26,7 +26,7 @@ export class ErrorBoundary extends React.Component<
   override render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#03050c] p-6 text-[#f5f7ff]">
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[#03050c] p-6 text-[#f5f7ff]">
           <div className="max-w-md rounded-2xl border border-white/15 bg-[#080d1c] p-6 text-center shadow-2xl">
             <AlertTriangle className="mx-auto h-8 w-8 text-indigo-300" aria-hidden="true" />
             <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight">CONAN AI</h1>

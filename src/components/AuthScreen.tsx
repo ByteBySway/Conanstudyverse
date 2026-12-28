@@ -1,17 +1,20 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { motion } from 'motion/react';
 import {
   createUserWithEmailAndPassword,
-  getAdditionalUserInfo,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
   updateProfile,
 } from 'firebase/auth';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
 import { ensureConanProfile } from '../lib/conanFirestore';
-import { auth, formatFirestoreErrorForUi, googleProvider } from '../lib/firebaseClient';
+import {
+  auth,
+  consumeGoogleRedirectResult,
+  formatFirestoreErrorForUi,
+  signInWithGoogleSmart,
+} from '../lib/firebaseClient';
 import { isNativeAndroidApp } from '../lib/platform';
 import type { PublicPageView } from '../lib/seo';
 import type { ConanClassLevel } from '../types/conan';
@@ -93,21 +96,50 @@ export function AuthScreen({
     setResetSentMessage('');
   };
 
+  useEffect(() => {
+    let active = true;
+    void consumeGoogleRedirectResult()
+      .then(async (res) => {
+        if (!active || !res) return;
+        setIsGoogleLoading(true);
+        await ensureConanProfile(res.credential.user);
+        if (res.isNewUser) {
+          trackEvent('sign_up', { method: 'google' });
+        }
+        onAuthenticated();
+      })
+      .catch((err) => {
+        if (active) {
+          setErrorMessage(formatFirebaseAuthError(err));
+        }
+      })
+      .finally(() => {
+        if (active) setIsGoogleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [onAuthenticated]);
+
   const handleGoogleSignIn = async () => {
     setErrorMessage('');
     setResetSentMessage('');
     setIsGoogleLoading(true);
     try {
-      const cred = await signInWithPopup(auth, googleProvider);
-      await ensureConanProfile(cred.user);
-      if (getAdditionalUserInfo(cred)?.isNewUser) {
-        trackEvent('sign_up', { method: 'google' });
+      const cred = await signInWithGoogleSmart(isNativeAndroid);
+      if (!cred) {
+        // Redirect initiated — browser/WebView is navigating to Google Sign-In
+        return;
       }
+      await ensureConanProfile(cred.user);
       onAuthenticated();
     } catch (err) {
       setErrorMessage(formatFirebaseAuthError(err));
-    } finally {
       setIsGoogleLoading(false);
+    } finally {
+      if (!isNativeAndroid) {
+        setIsGoogleLoading(false);
+      }
     }
   };
 
@@ -322,7 +354,7 @@ export function AuthScreen({
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Your name"
-                    className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] px-3.5 py-2.5 text-base text-white caret-indigo-400 placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
+                    className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] px-3.5 py-2.5 text-base text-white caret-[#10b981] placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -373,7 +405,7 @@ export function AuthScreen({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-base text-white caret-indigo-400 placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
+                  className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-3.5 pl-10 text-base text-white caret-[#10b981] placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                 />
               </div>
             </div>
@@ -410,7 +442,7 @@ export function AuthScreen({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 6 characters"
-                    className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-11 pl-3.5 text-base text-white caret-indigo-400 placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
+                    className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-11 pl-3.5 text-base text-white caret-[#10b981] placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                   <button
                     type="button"

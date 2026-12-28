@@ -134,7 +134,7 @@ export function CbseAiTutorPage(props: PageCommonProps) {
               {
                 view: 'ai-pdf-question-solver' as PublicPageView,
                 title: 'AI PDF Question Solver',
-                desc: 'Upload NCERT PDFs or worksheets in Tutor Display Mode & highlight any question.',
+                desc: 'Upload NCERT PDFs or textbook photos in chat for step-by-step solutions.',
               },
               {
                 view: 'cbse-class-10-ai' as PublicPageView,

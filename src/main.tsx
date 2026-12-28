@@ -18,7 +18,7 @@ function renderBootFallback(reason: string) {
 
   const wrapper = document.createElement('div');
   wrapper.style.cssText =
-    'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#03050c;color:#f5f7ff;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;';
+    'min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#03050c;color:#f5f7ff;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;';
 
   const card = document.createElement('div');
   card.style.cssText =

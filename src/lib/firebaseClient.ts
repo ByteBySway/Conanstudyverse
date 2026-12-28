@@ -1,5 +1,13 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  getAdditionalUserInfo,
+  getAuth,
+  getRedirectResult,
+  signInWithPopup,
+  signInWithRedirect,
+  type UserCredential,
+} from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
@@ -45,6 +53,64 @@ export const db = createFirestoreClient();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function isLikelyMobileWebView(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /;\s*wv\)|Version\/\d+\.\d+.*Chrome\/|Capacitor/i.test(ua);
+}
+
+/**
+ * Signs in with Google reliably across desktop browsers, mobile browsers, and Android WebView.
+ * Uses redirect directly in native Android/WebView (where popups often open blank windows) and
+ * falls back from popup to redirect if a browser blocks popups or does not support them.
+ * Returns null when a redirect navigation has been initiated.
+ */
+export async function signInWithGoogleSmart(
+  preferRedirect = false,
+): Promise<UserCredential | null> {
+  if (preferRedirect || isLikelyMobileWebView()) {
+    await signInWithRedirect(auth, googleProvider);
+    return null;
+  }
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+let pendingRedirectResultPromise: Promise<{
+  credential: UserCredential;
+  isNewUser: boolean;
+} | null> | null = null;
+
+export function consumeGoogleRedirectResult(): Promise<{
+  credential: UserCredential;
+  isNewUser: boolean;
+} | null> {
+  if (!pendingRedirectResultPromise) {
+    pendingRedirectResultPromise = getRedirectResult(auth).then((credential) => {
+      if (!credential) return null;
+      return {
+        credential,
+        isNewUser: Boolean(getAdditionalUserInfo(credential)?.isNewUser),
+      };
+    });
+  }
+  return pendingRedirectResultPromise;
+}
 
 export enum OperationType {
   CREATE = 'create',

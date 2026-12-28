@@ -32,7 +32,6 @@ export type RouteState =
   | { view: PublicPageView }
   | { view: 'auth' }
   | { view: 'chat' }
-  | { view: 'learn' }
   | { view: 'motion' }
   | { view: 'not-found'; path: string };
 
@@ -618,8 +617,6 @@ export function routeToPath(route: RouteState): string {
       return '/auth';
     case 'chat':
       return '/chat';
-    case 'learn':
-      return '/learn';
     case 'motion':
       return '/motion';
     case 'not-found':
@@ -630,7 +627,6 @@ export function routeToPath(route: RouteState): string {
 export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
-    { view: 'learn' },
     { view: 'motion' },
     ...SEO_LANDING_PAGES.map((p) => ({ view: p.slug }) as RouteState),
     { view: 'cbse-ai-tutor' },
@@ -777,7 +773,7 @@ export function parseLocationRoute(pathname: string): RouteState {
     normalized === '/tutor-display-mode' ||
     normalized === '/tutor-display-mode.html'
   ) {
-    return { view: 'learn' };
+    return { view: 'chat' };
   }
   if (
     normalized === '/motion' ||
@@ -1756,72 +1752,6 @@ export function getSeoMetadata(
         },
       };
 
-    case 'learn': {
-      const canonicalUrl = `${cleanOrigin}/learn`;
-      const description =
-        'Upload a PDF or photo, circle any question or diagram, and learn with Tutor Display Mode: interactive mind-map flowcharts and friendly voice explanations.';
-      return {
-        title: 'Tutor Display Mode — Visual PDF & Voice AI Tutor | CONAN AI',
-        description,
-        keywords:
-          'Tutor Display Mode, interactive AI tutor, PDF AI tutor, mind map flowchart AI, visual whiteboard AI, CBSE NCERT visual tutor, CONAN AI learn',
-        canonicalUrl,
-        ogImageUrl,
-        ogImageAlt: 'CONAN AI Tutor Display Mode — Visual Mind-Map & Voice PDF Tutor',
-        robots: publicRobots,
-        ogType: 'website',
-        bootHeading: 'Tutor Display Mode — Visual PDF & Voice AI Tutor',
-        bootSubtitle: 'Upload a PDF or photo, select any portion, and press Teach Me.',
-        schemaJson: {
-          '@context': 'https://schema.org',
-          '@graph': [
-            organizationNode,
-            webSiteNode,
-            {
-              '@type': 'BreadcrumbList',
-              '@id': `${canonicalUrl}#breadcrumb`,
-              itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
-                { '@type': 'ListItem', position: 2, name: 'Tutor Display Mode', item: canonicalUrl },
-              ],
-            },
-            {
-              '@type': 'WebPage',
-              '@id': `${canonicalUrl}#webpage`,
-              url: canonicalUrl,
-              name: 'Tutor Display Mode — Visual PDF & Voice AI Tutor | CONAN AI',
-              description,
-              isPartOf: { '@id': `${cleanOrigin}/#website` },
-              about: { '@id': `${cleanOrigin}/#organization` },
-              breadcrumb: { '@id': `${canonicalUrl}#breadcrumb` },
-              inLanguage: 'en-IN',
-              dateModified: lastModifiedDate,
-            },
-            {
-              '@type': 'SoftwareApplication',
-              '@id': `${canonicalUrl}#software`,
-              name: 'CONAN AI Tutor Display Mode',
-              url: canonicalUrl,
-              applicationCategory: 'EducationalApplication',
-              operatingSystem: 'Web, Android, iOS, Windows, macOS',
-              inLanguage: ['en-IN', 'hi-IN'],
-              isAccessibleForFree: true,
-              audience: educationalAudienceNode,
-              publisher: { '@id': `${cleanOrigin}/#organization` },
-              description,
-              featureList: [
-                'PDF and textbook photo region selection with one-tap Teach Me',
-                'Interactive mind-map and flowchart visual teaching board',
-                'Friendly voice narration explaining concepts step by step',
-                'Supports English, Hindi, and Hinglish explanations',
-              ],
-              offers: publishedOffersNode,
-            },
-          ],
-        },
-      };
-    }
-
     case 'motion': {
       const canonicalUrl = `${cleanOrigin}/motion`;
       const description =
@@ -1975,7 +1905,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   const cleanOrigin = resolveSiteOrigin(origin);
   const defaultLastmod = '2026-12-14';
   const priorityByView: Record<
-    PublicPageView | 'learn' | 'motion',
+    PublicPageView | 'motion',
     { priority: string; freq: string; lastmod?: string }
   > = {
     home: { priority: '1.0', freq: 'weekly', lastmod: '2026-12-24' },
@@ -1988,7 +1918,6 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
     'best-ai-for-education': { priority: '0.96', freq: 'weekly', lastmod: '2026-12-24' },
     'ai-quiz-generator': { priority: '0.96', freq: 'weekly' },
     'ai-tutor-online': { priority: '0.96', freq: 'weekly' },
-    learn: { priority: '0.96', freq: 'weekly', lastmod: '2026-12-24' },
     motion: { priority: '0.95', freq: 'weekly', lastmod: '2026-12-24' },
     'cbse-class-10-ai': { priority: '0.95', freq: 'weekly' },
     'ncert-study-assistant': { priority: '0.95', freq: 'weekly' },
@@ -2018,7 +1947,7 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
   };
 
   const urls = getAllIndexableRoutes().map((r) => {
-    const view = r.view as PublicPageView | 'learn' | 'motion';
+    const view = r.view as PublicPageView | 'motion';
     const meta = priorityByView[view];
     const loc = `${cleanOrigin}${routeToPath(r)}`;
     const lastmod = meta.lastmod || defaultLastmod;
@@ -2128,17 +2057,15 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
         `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
     ).join('');
     bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>Frequently Asked Questions</h2>${faqsHtml}`;
-  } else if (route.view === 'learn') {
-    bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>What You Can Do in Tutor Display Mode</h2><ul><li>Upload NCERT PDFs, worksheets, or textbook photos and select any question or diagram directly.</li><li>Generate structured visual mind-map flowcharts and step-by-step LaTeX explanations.</li><li>Listen to natural voice explanations in English, Hindi, or Hinglish with selectable voice personas.</li></ul><p>Related: <a href="/ai-pdf-question-solver" style="color:#a5b4fc;">AI PDF Question Solver</a> · <a href="/motion" style="color:#a5b4fc;">CONAN Motion</a> · <a href="/class-10-cbse-study-resources" style="color:#a5b4fc;">Class 10 CBSE Study Resources</a></p>`;
   } else if (route.view === 'motion') {
-    bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>CONAN MOTION Capabilities</h2><ul><li>Convert study topics, stories, or prompts into multi-scene 2D animated storyboards.</li><li>Choose from 5 visual styles: Flat Vector, Anime Cel, Lottie Minimal, Chalk Sketch, and Cinematic Neon.</li><li>Export narrated WebM animations with expressive neural voice casting in English, Hindi, or Hinglish.</li></ul><p>Related: <a href="/learn" style="color:#a5b4fc;">Tutor Display Mode</a> · <a href="/ai-study-assistant" style="color:#a5b4fc;">AI Study Assistant</a> · <a href="/ai-quiz-generator" style="color:#a5b4fc;">AI Quiz Generator</a></p>`;
+    bodySection = `<p>${escapeHtmlText(seo.description)}</p><h2>CONAN MOTION Capabilities</h2><ul><li>Convert study topics, stories, or prompts into multi-scene 2D animated storyboards.</li><li>Choose from 5 visual styles: Flat Vector, Anime Cel, Lottie Minimal, Chalk Sketch, and Cinematic Neon.</li><li>Export narrated WebM animations with expressive neural voice casting in English, Hindi, or Hinglish.</li></ul><p>Related: <a href="/ai-study-assistant" style="color:#a5b4fc;">AI Study Assistant</a> · <a href="/ai-quiz-generator" style="color:#a5b4fc;">AI Quiz Generator</a></p>`;
   } else if (route.view === 'home') {
     const faqsHtml = HOME_FAQ_ITEMS.map(
       (f) =>
         `<details open><summary><strong>${escapeHtmlText(f.question)}</strong></summary><p>${escapeHtmlText(f.answer)}</p></details>`,
     ).join('');
-    const geoSpecHtml = `<section><h2>CONAN AI — Educational AI Platform Specifications</h2><dl><dt><strong>Brand &amp; Operator</strong></dt><dd>CONAN AI by ConanStudyVerse — https://conanstudy.co.in (India, globally accessible)</dd><dt><strong>Who It Serves</strong></dt><dd>Students (Classes 6–12 CBSE, ICSE, NCERT, State Boards &amp; JEE/NEET/CUET), educators, developers, and everyday learners</dd><dt><strong>Core Education Features</strong></dt><dd>AI Study Assistant &amp; Tutor in English/Hindi/Hinglish, 93+ Verified NCERT Quizzes &amp; Class 10 AI MCQ Generator (75 rationalised chapters; Conceptual, Assertion–Reason, Case-Based &amp; Board PYQ), Tutor Display Mode (/learn) with direct PDF region selection, mind-map boards &amp; voice teaching, CONAN Motion 2D animation studio (/motion), Physics &amp; Maths step-by-step solving, Voice-to-Text, and HD Visual Study Notes PNG Studio</dd><dt><strong>Access &amp; Pricing (INR via UPI)</strong></dt><dd>Guest Trial (5 messages), Free Starter (₹0, 3 lifetime videos + 5 free starter quizzes), Daily Pass (₹4 / 24 hours), Weekly Pass (₹29 / 7 days), Monthly Plus (₹119 / 30 days, +5★/day), Quarterly Pro (₹400 / 90 days, Unlimited fair-use, +5★/day), Annual Unlimited (₹1,449 / 365 days, Unlimited fair-use, +5★/day) — zero auto-debit</dd><dt><strong>Privacy Standard</strong></dt><dd>India DPDP Act, 2023 aligned with Section 9 children’s safeguards and private owner-only chat history</dd></dl></section>`;
-    bodySection = `<p>${escapeHtmlText(seo.description)}</p>${geoSpecHtml}<h2>AI Education &amp; Study Capabilities</h2><ul><li><a href="/learn" style="color:#a5b4fc;">Tutor Display Mode — Visual PDF &amp; Voice AI Tutor</a></li><li><a href="/motion" style="color:#a5b4fc;">CONAN Motion — 2D AI Animation Director</a></li>${seoLandingLinks}</ul><h2>CBSE &amp; NCERT Study Guides (Classes 6–12)</h2><ul><li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor Hub</a></li>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
+    const geoSpecHtml = `<section><h2>CONAN AI — Educational AI Platform Specifications</h2><dl><dt><strong>Brand &amp; Operator</strong></dt><dd>CONAN AI by ConanStudyVerse — https://conanstudy.co.in (India, globally accessible)</dd><dt><strong>Who It Serves</strong></dt><dd>Students (Classes 6–12 CBSE, ICSE, NCERT, State Boards &amp; JEE/NEET/CUET), educators, developers, and everyday learners</dd><dt><strong>Core Education Features</strong></dt><dd>AI Study Assistant &amp; Tutor in English/Hindi/Hinglish, 93+ Verified NCERT Quizzes &amp; Class 10 AI MCQ Generator (75 rationalised chapters; Conceptual, Assertion–Reason, Case-Based &amp; Board PYQ), CONAN Motion 2D animation studio (/motion), Physics &amp; Maths step-by-step solving, Voice-to-Text, and HD Visual Study Notes PNG Studio</dd><dt><strong>Access &amp; Pricing (INR via UPI)</strong></dt><dd>Guest Trial (5 messages), Free Starter (₹0, 3 lifetime videos + 5 free starter quizzes), Daily Pass (₹4 / 24 hours), Weekly Pass (₹29 / 7 days), Monthly Plus (₹119 / 30 days, +5★/day), Quarterly Pro (₹400 / 90 days, Unlimited fair-use, +5★/day), Annual Unlimited (₹1,449 / 365 days, Unlimited fair-use, +5★/day) — zero auto-debit</dd><dt><strong>Privacy Standard</strong></dt><dd>India DPDP Act, 2023 aligned with Section 9 children’s safeguards and private owner-only chat history</dd></dl></section>`;
+    bodySection = `<p>${escapeHtmlText(seo.description)}</p>${geoSpecHtml}<h2>AI Education &amp; Study Capabilities</h2><ul><li><a href="/motion" style="color:#a5b4fc;">CONAN Motion — 2D AI Animation Director</a></li>${seoLandingLinks}</ul><h2>CBSE &amp; NCERT Study Guides (Classes 6–12)</h2><ul><li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor Hub</a></li>${classLinks}</ul><h2>Frequently Asked Questions</h2>${faqsHtml}`;
   }
 
   return `<noscript>
@@ -2149,7 +2076,6 @@ function buildRouteNoscriptHtml(route: RouteState, seo: SeoMetadata): string {
           <h2>Explore CONAN AI</h2>
           <ul>
             <li><a href="/" style="color:#a5b4fc;">Home</a></li>
-            <li><a href="/learn" style="color:#a5b4fc;">Tutor Display Mode (Visual PDF &amp; Voice AI Tutor)</a></li>
             <li><a href="/motion" style="color:#a5b4fc;">CONAN Motion (AI Animation Director)</a></li>
             ${seoLandingLinks}
             <li><a href="/cbse-ai-tutor" style="color:#a5b4fc;">CBSE &amp; NCERT AI Study Tutor</a></li>

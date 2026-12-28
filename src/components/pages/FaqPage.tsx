@@ -24,7 +24,7 @@ export function FaqPage(props: FaqPageProps) {
     <LegalPageLayout
       currentView="faq"
       title="CONAN AI Frequently Asked Questions"
-      subtitle="Clear, factual answers about what CONAN AI is, how free access and UPI plans work, Hinglish support, Tutor Display Mode, developer tools, and India DPDP Act 2023 privacy."
+      subtitle="Clear, factual answers about what CONAN AI is, how free access and UPI plans work, Hinglish support, developer tools, and India DPDP Act 2023 privacy."
       metaItems={[
         SITE_LEGAL_CONFIG.brandName,
         `${FAQ_PAGE_ITEMS.length} Verified Answers`,
@@ -44,7 +44,7 @@ export function FaqPage(props: FaqPageProps) {
           <span className="text-indigo-200">{SITE_LEGAL_CONFIG.origin}</span>) is an Indian-first,
           globally accessible AI assistant built for students, developers, creators, and everyday
           users. You can ask questions in English, Hindi, or Hinglish, solve textbook and coding
-          doubts, upload photos or PDFs in Tutor Display Mode for visual mind-map and voice
+          doubts, upload photos or PDFs in chat for step-by-step and voice
           explanations, or try chat immediately with zero credit card required.
         </p>
         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -56,18 +56,6 @@ export function FaqPage(props: FaqPageProps) {
             <span>Open CONAN AI</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </button>
-          <a
-            href="/learn"
-            onClick={(e) => {
-              e.preventDefault();
-              window.history.pushState(null, '', '/learn');
-              window.dispatchEvent(new PopStateEvent('popstate'));
-              window.scrollTo({ top: 0, behavior: 'auto' });
-            }}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
-          >
-            <span>Try Tutor Display Mode</span>
-          </a>
         </div>
       </section>
 

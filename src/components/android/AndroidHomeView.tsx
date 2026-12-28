@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import {
   ArrowRight,
   ArrowUp,
-  BookOpen,
   Brain,
   Calculator,
   Clapperboard,
@@ -11,6 +10,7 @@ import {
   LogIn,
   MessageSquare,
   Pencil,
+  Sparkles,
   Volume2,
 } from 'lucide-react';
 import type { ConanConversation } from '../../types/conan';
@@ -28,7 +28,7 @@ interface AndroidHomeViewProps {
   onOpenHistory: () => void;
   onOpenImageStudio: () => void;
   onOpenVideoStudio: () => void;
-  onOpenStudyMode?: () => void;
+  onOpenMotion?: () => void;
   onOpenVoiceStudio: () => void;
   onRequireAuth?: () => void;
 }
@@ -80,7 +80,7 @@ export function AndroidHomeView({
   onOpenHistory,
   onOpenImageStudio,
   onOpenVideoStudio,
-  onOpenStudyMode,
+  onOpenMotion,
   onOpenVoiceStudio,
   onRequireAuth,
 }: AndroidHomeViewProps) {
@@ -132,9 +132,12 @@ export function AndroidHomeView({
               value={quickDraft}
               onChange={(e) => setQuickDraft(e.target.value)}
               enterKeyHint="send"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="Ask CONAN anything…"
               aria-label="Ask CONAN anything"
-              className="min-h-[44px] min-w-0 flex-1 bg-transparent px-2.5 text-[15px] text-slate-900 caret-blue-600 placeholder:text-slate-400 focus:outline-none dark:text-white dark:caret-blue-400 dark:placeholder:text-slate-500"
+              className="conan-bare-input min-h-[44px] min-w-0 flex-1 bg-transparent px-2.5 text-[15px] text-slate-900 caret-[#10b981] placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
             />
             <button
               type="submit"
@@ -191,22 +194,22 @@ export function AndroidHomeView({
               </div>
             </button>
 
-            {onOpenStudyMode && (
+            {onOpenMotion && (
               <button
                 type="button"
                 onClick={() => {
                   triggerHaptic('light');
-                  onOpenStudyMode();
+                  onOpenMotion();
                 }}
-                className="conan-press flex min-h-[76px] flex-col items-start justify-between rounded-2xl border border-slate-900/8 bg-white p-3.5 text-left transition-colors hover:border-emerald-500/40 dark:border-white/8 dark:bg-[#11141c]"
+                className="conan-press flex min-h-[76px] flex-col items-start justify-between rounded-2xl border border-slate-900/8 bg-white p-3.5 text-left transition-colors hover:border-violet-500/40 dark:border-white/8 dark:bg-[#11141c]"
               >
-                <BookOpen className="h-5 w-5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" aria-hidden="true" />
                 <div className="min-w-0 pt-2">
                   <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                    Study Tutor
+                    CONAN Motion
                   </p>
                   <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                    Guided lessons
+                    Storyboards
                   </p>
                 </div>
               </button>

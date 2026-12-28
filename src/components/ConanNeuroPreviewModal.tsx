@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Brain, Cpu, Globe, Layers, X } from 'lucide-react';
+import { ArrowRight, Brain, Cpu, Globe, Layers, X } from 'lucide-react';
 import { fetchCoreCapabilities, type ConanCapabilitiesManifest } from '../lib/conanCore';
 import type { ConanCoreMode } from '../types/conan';
 import { ConanLogoMark } from './ConanLogoMark';
@@ -7,7 +7,6 @@ import { ConanLogoMark } from './ConanLogoMark';
 interface ConanNeuroPreviewModalProps {
   open: boolean;
   onClose: () => void;
-  onOpenLearn?: () => void;
   onSelectCoreMode: (mode: ConanCoreMode) => void;
   onOpenMemory: () => void;
   isGuest?: boolean;
@@ -16,7 +15,6 @@ interface ConanNeuroPreviewModalProps {
 export function ConanNeuroPreviewModal({
   open,
   onClose,
-  onOpenLearn,
   onSelectCoreMode,
   onOpenMemory,
   isGuest = false,
@@ -82,31 +80,10 @@ export function ConanNeuroPreviewModal({
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             The interactive visual teaching workspace is designed to run on top of your active
             CONAN Core 1.0 pipeline. You can already use every underlying intelligence module
-            directly inside chat and Tutor Display Mode right now.
+            directly inside chat right now.
           </p>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {onOpenLearn && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenLearn();
-                }}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-900/10 bg-slate-50 p-3.5 text-left transition-colors hover:border-blue-500/45 hover:bg-blue-50/50 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-blue-400/45 dark:hover:bg-blue-500/10"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-900 dark:text-white">
-                    <BookOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                    <span>Tutor Display Mode</span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                    Live voice &amp; visual study board
-                  </p>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-              </button>
-            )}
 
             <button
               type="button"
