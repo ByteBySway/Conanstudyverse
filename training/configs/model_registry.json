@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "note": "No adapters have been trained yet. Promote only after evaluate_model.py passes regression checks and manual approval.",
+  "active": {
+    "model_id": "gemini-fallback-only",
+    "provider": "gemini",
+    "adapter_version": null,
+    "status": "external_api_active"
+  },
+  "candidate": {
+    "model_id": "Qwen/Qwen3-8B",
+    "provider": "conan-neuro",
+    "adapter_version": "untrained-base",
+    "status": "awaiting_gpu_training",
+    "license": "Apache-2.0"
+  },
+  "previous": null,
+  "history": []
+}

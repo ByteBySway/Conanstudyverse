@@ -1,0 +1,54 @@
+# CONAN NEURO — QLoRA Fine-Tuning Configuration
+# Target hardware: Single 24 GB GPU (RTX 3090 / RTX 4090 / L4 / A10G)
+# Foundation license: Apache 2.0 (Qwen/Qwen3-8B)
+
+base_model: Qwen/Qwen3-8B
+license: Apache-2.0
+output_root: training/artifacts
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_use_double_quant: true
+  bnb_4bit_compute_dtype: bfloat16
+
+lora:
+  r: 16
+  lora_alpha: 32
+  lora_dropout: 0.05
+  bias: none
+  task_type: CAUSAL_LM
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+
+training:
+  max_seq_length: 2048
+  num_train_epochs: 2
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 1.5e-4
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  bf16: true
+  gradient_checkpointing: true
+  optim: paged_adamw_8bit
+  logging_steps: 10
+  save_strategy: epoch
+  seed: 42
+
+modules:
+  reasoning: "Module A: step-by-step math, logic & verification"
+  memory: "Module B: contextual conversation continuity"
+  creative: "Module C: original storytelling & natural writing"
+  motion_json: "Module D: structured animation/storyboard JSON"
+  coding: "Module E: clean software engineering & debugging"
+  tutoring: "Module F: NCERT/CBSE/ICSE Classes 6-12 tutoring"
+  hinglish: "Module G: natural Hindi, Hinglish & English switching"
+  multimodal_prep: "Module H: document/OCR grounded QA"

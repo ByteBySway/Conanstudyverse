@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 import { calculateGeminiRequestCost, MODEL_RATE_CARD } from './pricingAndModels.js';
 import { estimateTokens } from './contextOptimizer.js';
 import { extractGroundedSources, shouldRunResearch } from './conanCore/index.js';
+import {
+  ConanNeuroProviderAdapter,
+  getConanNeuroConfig,
+  shouldRouteToConanNeuro,
+} from './conanNeuroAdapter.js';
 
 let cachedGenAiModule = undefined;
 let genAiLoadPromise = null;
@@ -817,10 +822,11 @@ export class GeminiProviderAdapter {
 export class MultiModelRouter {
   constructor() {
     this.geminiAdapter = new GeminiProviderAdapter();
+    this.neuroAdapter = new ConanNeuroProviderAdapter();
   }
 
   isConfigured() {
-    return this.geminiAdapter.isAvailable();
+    return this.geminiAdapter.isAvailable() || this.neuroAdapter.isAvailable();
   }
 
   getAdapter() {
@@ -861,6 +867,92 @@ export class MultiModelRouter {
         preferEconomy: params.preferEconomy,
       });
 
+    const neuroConfig = getConanNeuroConfig();
+    const tryNeuroFirst =
+      !plan.enableSearch &&
+      this.neuroAdapter.isAvailable() &&
+      shouldRouteToConanNeuro(requestId, Boolean(params.hasAttachment));
+
+    let neuroFallbackUsed = false;
+    let fallbackFromProvider = null;
+
+    if (tryNeuroFirst) {
+      let emittedFromNeuro = false;
+      try {
+        const neuroRes = await this.neuroAdapter.generateStream({
+          thinkingTier: plan.thinkingTier,
+          systemInstruction: params.systemInstruction,
+          contents: params.contents,
+          externalSignal: params.signal,
+          onDelta: (delta) => {
+            emittedFromNeuro = true;
+            params.onDelta(delta);
+          },
+        });
+        const latencyMs = Date.now() - startMs;
+        const zeroCostUsage = {
+          modelId: neuroRes.modelUsed,
+          promptTokens: neuroRes.promptTokens,
+          cachedInputTokens: 0,
+          candidatesTokens: neuroRes.candidatesTokens,
+          thoughtsTokens: 0,
+          totalTokens: neuroRes.promptTokens + neuroRes.candidatesTokens,
+          cacheHit: false,
+          estimatedCostUsd: 0,
+          estimatedCostInr: 0,
+        };
+        recordAiTelemetry({
+          requestId,
+          userId: params.userId,
+          providerUsed: 'conan-neuro',
+          modelVersion: neuroRes.modelVersion,
+          fallbackUsed: false,
+          requestedMode: plan.requestedMode,
+          modelUsed: neuroRes.modelUsed,
+          taskCategory: plan.taskCategory,
+          complexity: plan.complexity,
+          thinkingTier: neuroRes.thinkingTierUsed,
+          finishReason: neuroRes.finishReason,
+          usage: zeroCostUsage,
+          latencyMs,
+          timestampIso: new Date().toISOString(),
+          status: 'success',
+        });
+        return {
+          requestId,
+          fullText: neuroRes.fullText,
+          providerUsed: 'conan-neuro',
+          modelUsed: neuroRes.modelUsed,
+          modelVersion: neuroRes.modelVersion,
+          fallbackUsed: false,
+          fallbackFromProvider: null,
+          requestedMode: plan.requestedMode,
+          taskCategory: plan.taskCategory,
+          complexity: plan.complexity,
+          thinkingTier: neuroRes.thinkingTierUsed,
+          finishReason: neuroRes.finishReason,
+          usage: zeroCostUsage,
+          latencyMs,
+          sources: [],
+          searchFallback: false,
+        };
+      } catch (neuroErr) {
+        if (
+          emittedFromNeuro ||
+          params.signal?.aborted ||
+          !neuroConfig.allowGeminiFallback ||
+          !this.geminiAdapter.isAvailable()
+        ) {
+          throw neuroErr;
+        }
+        neuroFallbackUsed = true;
+        fallbackFromProvider = 'conan-neuro';
+        console.warn(
+          `[CONAN NEURO FALLBACK] Falling back honestly to Gemini: ${neuroErr instanceof Error ? neuroErr.message.slice(0, 180) : String(neuroErr)}`,
+        );
+      }
+    }
+
     const adapter = this.getAdapter();
     let attempts = 0;
     let lastError = null;
@@ -895,6 +987,10 @@ export class MultiModelRouter {
         recordAiTelemetry({
           requestId,
           userId: params.userId,
+          providerUsed: 'gemini',
+          modelVersion: streamRes.modelUsed,
+          fallbackUsed: neuroFallbackUsed,
+          fallbackFromProvider,
           requestedMode: plan.requestedMode,
           modelUsed: streamRes.modelUsed,
           taskCategory: plan.taskCategory,
@@ -910,7 +1006,11 @@ export class MultiModelRouter {
         return {
           requestId,
           fullText: streamRes.fullText,
+          providerUsed: 'gemini',
           modelUsed: streamRes.modelUsed,
+          modelVersion: streamRes.modelUsed,
+          fallbackUsed: neuroFallbackUsed,
+          fallbackFromProvider,
           requestedMode: plan.requestedMode,
           taskCategory: plan.taskCategory,
           complexity: plan.complexity,

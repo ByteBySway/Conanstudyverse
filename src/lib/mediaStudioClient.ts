@@ -93,8 +93,9 @@ export async function downloadDataUrlImage(
           error: data.error || 'Could not prepare image for Android download.',
         };
       }
+      const absoluteDownloadUrl = new URL(data.downloadUrl, window.location.origin).href;
       const a = document.createElement('a');
-      a.href = data.downloadUrl;
+      a.href = absoluteDownloadUrl;
       document.body.appendChild(a);
       a.click();
       a.remove();

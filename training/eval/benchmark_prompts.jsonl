@@ -1,0 +1,7 @@
+{"id":"bench_math_01","module":"reasoning","prompt":"Solve for x: 2x + 7 = 19. Give the final numeric value clearly.","check":{"type":"contains_any","values":["6"]}}
+{"id":"bench_tutor_01","module":"tutoring","prompt":"State Ohm's Law in one crisp CBSE Class 10 sentence including the essential condition.","check":{"type":"contains_any","values":["constant temperature"]}}
+{"id":"bench_code_01","module":"coding","prompt":"Write a Python function is_even(n) returning True if n is even and False otherwise.","check":{"type":"contains_any","values":["% 2 == 0","n % 2 == 0"]}}
+{"id":"bench_json_01","module":"motion_json","prompt":"Return ONLY valid JSON with keys \"title\" and \"scenes\" (an array with 1 item describing Ohm's law).","check":{"type":"valid_json_keys","keys":["title","scenes"]}}
+{"id":"bench_hindi_01","module":"hinglish","prompt":"ओम का नियम एक वाक्य में हिन्दी में लिखिए।","check":{"type":"uses_devanagari"}}
+{"id":"bench_hinglish_01","module":"hinglish","prompt":"Newton ka First Law simple Hinglish mein samjhao (1-2 lines).","check":{"type":"contains_any","values":["inertia","rest","motion","force"]}}
+{"id":"bench_creative_01","module":"creative","prompt":"Write a two-sentence opening for a sci-fi story set in a quiet Himalayan observatory.","check":{"type":"non_empty"}}

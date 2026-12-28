@@ -196,7 +196,7 @@ export async function downloadExplainerVideoMp4(jobId: string, title = 'conan-ex
   if (isNativeAndroidApp()) {
     const token = await getFreshIdToken();
     if (!token) return false;
-    const url = buildAuthenticatedVideoUrl(jobId, token, true);
+    const url = new URL(buildAuthenticatedVideoUrl(jobId, token, true), window.location.origin).href;
     const a = document.createElement('a');
     a.href = url;
     document.body.appendChild(a);

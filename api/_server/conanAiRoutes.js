@@ -889,7 +889,11 @@ export function createConanAiRouter() {
             sendEvent({
               done: true,
               requestId: routingResult.requestId,
+              providerUsed: routingResult.providerUsed || 'gemini',
               model: routingResult.modelUsed,
+              modelVersion: routingResult.modelVersion || routingResult.modelUsed,
+              fallbackUsed: Boolean(routingResult.fallbackUsed),
+              fallbackFromProvider: routingResult.fallbackFromProvider || null,
               task: routingResult.taskCategory,
               complexity: routingResult.complexity,
               finishReason: routingResult.finishReason,
@@ -910,6 +914,8 @@ export function createConanAiRouter() {
                 reasoningTier: routingResult.thinkingTier,
                 sourceCount: verifiedSources.length,
                 researchFallback: Boolean(routingResult.searchFallback),
+                providerUsed: routingResult.providerUsed || 'gemini',
+                fallbackUsed: Boolean(routingResult.fallbackUsed),
               },
               usage: {
                 promptTokens: routingResult.usage.promptTokens,

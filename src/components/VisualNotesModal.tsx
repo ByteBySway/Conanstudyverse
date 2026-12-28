@@ -15,10 +15,8 @@ import {
   VisualNotesApiError,
 } from '../lib/conanVisualNotesClient';
 import { formatFileSize, optimizeImageAttachment } from '../lib/imageUploadOptimizer';
-import {
-  downloadVisualNotesPng,
-  renderVisualNotesToPngDataUrl,
-} from '../lib/visualNotesCanvasRenderer';
+import { downloadDataUrlImage } from '../lib/mediaStudioClient';
+import { renderVisualNotesToPngDataUrl } from '../lib/visualNotesCanvasRenderer';
 import type {
   ConanAttachment,
   ConanProfile,
@@ -536,7 +534,13 @@ export function VisualNotesModal({
                 {renderedPngUrl && (hasPremiumAccess || (isGuest && !isSampleSheet)) && (
                   <button
                     type="button"
-                    onClick={() => downloadVisualNotesPng(renderedPngUrl, activeSheet.title)}
+                    onClick={() => {
+                      void downloadDataUrlImage(renderedPngUrl, activeSheet.title).then((res) => {
+                        if (!res.ok) {
+                          setErrorMsg(res.error || 'Could not save image on this device.');
+                        }
+                      });
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg bg-indigo-500 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-indigo-400"
                   >
                     <Download className="h-3 w-3" aria-hidden="true" />

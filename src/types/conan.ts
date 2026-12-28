@@ -12,6 +12,16 @@ export type ConanBoard = 'CBSE' | 'ICSE' | 'State Board' | 'Competitive';
 
 export type ConanTheme = 'midnight' | 'obsidian' | 'graphite';
 
+export type ConanProviderId = 'conan-neuro' | 'gemini';
+
+export interface ConanProviderProvenance {
+  providerUsed: ConanProviderId;
+  modelId: string;
+  modelVersion?: string;
+  fallbackUsed?: boolean;
+  fallbackFromProvider?: ConanProviderId | null;
+}
+
 export type ConanProfileStoredModelId =
   | 'conan-auto'
   | 'gemini-4-hydrogen'

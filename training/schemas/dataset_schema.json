@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CONAN NEURO Training Example",
+  "type": "object",
+  "required": ["id", "module", "language", "messages", "source", "human_reviewed", "approved_for_training"],
+  "properties": {
+    "id": { "type": "string", "minLength": 3, "maxLength": 120 },
+    "module": {
+      "type": "string",
+      "enum": ["reasoning", "memory", "creative", "motion_json", "coding", "tutoring", "hinglish", "multimodal_prep"]
+    },
+    "language": { "type": "string", "enum": ["english", "hindi", "hinglish"] },
+    "class_level": { "type": "string" },
+    "board": { "type": "string" },
+    "source": {
+      "type": "string",
+      "enum": ["human_authored", "ncert_curated", "verified_synthetic", "opted_in_feedback"]
+    },
+    "human_reviewed": { "type": "boolean" },
+    "approved_for_training": { "type": "boolean" },
+    "verifier_passed": { "type": "boolean" },
+    "messages": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["role", "content"],
+        "properties": {
+          "role": { "type": "string", "enum": ["system", "user", "assistant"] },
+          "content": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

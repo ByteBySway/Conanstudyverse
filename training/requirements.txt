@@ -1,0 +1,10 @@
+# Open-source QLoRA training stack (install on GPU machine only — NOT required for the web/Android app)
+torch>=2.4.0
+transformers>=4.51.0
+peft>=0.14.0
+trl>=0.15.0
+bitsandbytes>=0.45.0
+datasets>=3.2.0
+accelerate>=1.3.0
+pyyaml>=6.0.2
+safetensors>=0.4.5
