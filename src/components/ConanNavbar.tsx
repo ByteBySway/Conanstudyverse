@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowUpRight, Download, Menu, X } from 'lucide-react';
+import { usePlatform } from '../lib/platform';
 import { isCbseClassSlug, type PublicPageView } from '../lib/seo';
 import { ConanLogoMark } from './ConanLogoMark';
 import { PWAInstallButton } from './PWAInstallPrompt';
@@ -24,6 +25,7 @@ export function ConanNavbar({
   isSignedIn = false,
 }: ConanNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isNativeAndroid } = usePlatform();
 
   const handleLinkPage = (view: PublicPageView) => {
     setMobileMenuOpen(false);
@@ -66,26 +68,28 @@ export function ConanNavbar({
 
         {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav aria-label="Primary navigation" className="hidden items-center gap-4 md:flex lg:gap-7">
-          <a
-            href="/download"
-            onClick={(e) => {
-              e.preventDefault();
-              setMobileMenuOpen(false);
-              if (onOpenDownload) {
-                onOpenDownload();
-              } else {
-                onNavigatePage('download');
-              }
-            }}
-            className={`min-h-[44px] inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 lg:text-sm ${
-              activeView === 'download'
-                ? 'text-emerald-200 underline underline-offset-8 decoration-emerald-400'
-                : 'text-emerald-300 hover:text-white'
-            }`}
-          >
-            <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Download App</span>
-          </a>
+          {!isNativeAndroid && (
+            <a
+              href="/download"
+              onClick={(e) => {
+                e.preventDefault();
+                setMobileMenuOpen(false);
+                if (onOpenDownload) {
+                  onOpenDownload();
+                } else {
+                  onNavigatePage('download');
+                }
+              }}
+              className={`min-h-[44px] inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 lg:text-sm ${
+                activeView === 'download'
+                  ? 'text-emerald-200 underline underline-offset-8 decoration-emerald-400'
+                  : 'text-emerald-300 hover:text-white'
+              }`}
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Download App</span>
+            </a>
+          )}
           <a
             href="/motion"
             onClick={(e) => {
@@ -173,22 +177,24 @@ export function ConanNavbar({
           className="border-t border-white/10 bg-[#010205]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
-            <a
-              href="/download"
-              onClick={(e) => {
-                e.preventDefault();
-                setMobileMenuOpen(false);
-                if (onOpenDownload) {
-                  onOpenDownload();
-                } else {
-                  onNavigatePage('download');
-                }
-              }}
-              className="flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-emerald-300 hover:bg-white/[0.06] hover:text-white"
-            >
-              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Download for Android</span>
-            </a>
+            {!isNativeAndroid && (
+              <a
+                href="/download"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setMobileMenuOpen(false);
+                  if (onOpenDownload) {
+                    onOpenDownload();
+                  } else {
+                    onNavigatePage('download');
+                  }
+                }}
+                className="flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-emerald-300 hover:bg-white/[0.06] hover:text-white"
+              >
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Download for Android</span>
+              </a>
+            )}
             <a
               href="/motion"
               onClick={(e) => {

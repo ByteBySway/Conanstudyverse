@@ -267,9 +267,10 @@ export function AccountMenuModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-sm dark:bg-black/75"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 p-0 backdrop-blur-sm sm:items-center sm:p-4 dark:bg-black/75"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-white/12 dark:bg-[#0d0f14] dark:text-slate-100">
+      <div className="conan-sheet-enter max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-y-contain rounded-t-3xl border border-slate-200 bg-white px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl sm:rounded-3xl sm:p-6 dark:border-white/12 dark:bg-[#0d0f14] dark:text-slate-100">
+        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300/80 sm:hidden dark:bg-white/20" />
         <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-white/10">
           <div className="flex min-w-0 items-center gap-3">
             <StudentAvatar

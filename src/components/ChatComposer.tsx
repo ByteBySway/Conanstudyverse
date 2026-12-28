@@ -427,19 +427,25 @@ export const ChatComposer = memo(
               disabled={isStreaming || isProcessingFile || showVoiceBubble}
               aria-label="Attach photo, PDF, or file"
               title={isGuest ? 'Sign in free to attach files' : 'Attach photo, PDF, or notes'}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-900/6 hover:text-slate-950 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
+              className="conan-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-900/6 hover:text-slate-950 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
             >
-              <Paperclip className="h-[18px] w-[18px]" aria-hidden="true" />
+              <Paperclip className="h-[19px] w-[19px]" aria-hidden="true" />
             </button>
 
             <textarea
               ref={textareaRef}
               rows={1}
               maxLength={isGuest ? 1500 : undefined}
+              enterKeyHint="send"
+              autoCorrect="on"
+              autoCapitalize="sentences"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
+              onFocus={() => {
+                window.dispatchEvent(new CustomEvent('conan:composer-focus'));
+              }}
               placeholder={
                 attachment?.kind === 'image'
                   ? 'Ask about this image…'
@@ -448,7 +454,7 @@ export const ChatComposer = memo(
                     : 'Message CONAN…'
               }
               aria-label="Message CONAN AI"
-              className="max-h-36 min-h-[40px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2 px-1 text-base leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="max-h-36 min-h-[44px] min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 px-1 text-base leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-[15px] dark:text-slate-100 dark:placeholder:text-slate-500"
             />
 
             <button
@@ -461,9 +467,9 @@ export const ChatComposer = memo(
                   ? 'Voice typing works in Chrome, Edge, or Safari'
                   : 'Speak your question'
               }
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-900/6 hover:text-slate-950 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
+              className="conan-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-900/6 hover:text-slate-950 disabled:opacity-40 dark:text-slate-400 dark:hover:bg-white/8 dark:hover:text-white"
             >
-              <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+              <Mic className="h-[19px] w-[19px]" aria-hidden="true" />
             </button>
 
             {isStreaming ? (
@@ -471,7 +477,7 @@ export const ChatComposer = memo(
                 type="button"
                 onClick={onStop}
                 aria-label="Stop response"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                className="conan-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
               >
                 <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               </button>
@@ -481,9 +487,9 @@ export const ChatComposer = memo(
                 onClick={triggerSend}
                 disabled={!canSend}
                 aria-label="Send message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition-colors hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10 dark:disabled:text-slate-500"
+                className="conan-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition-colors hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10 dark:disabled:text-slate-500"
               >
-                <ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" />
+                <ArrowUp className="h-[19px] w-[19px]" aria-hidden="true" />
               </button>
             )}
           </div>

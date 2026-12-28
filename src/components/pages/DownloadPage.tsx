@@ -322,11 +322,12 @@ export function DownloadPage({
                     <span>{deviceLabel}</span>
                   </div>
                   <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-white sm:text-4xl">
-                    Download CONAN AI for Android
+                    {isNativeApp ? 'CONAN AI Android App' : 'Download CONAN AI for Android'}
                   </h1>
                   <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-                    Your AI assistant, just one tap away. Full-screen app experience with instant
-                    chats, PDF uploads, video explanations, voice input, and secure UPI passes.
+                    {isNativeApp
+                      ? 'You are running the native CONAN AI Android app. Check for verified updates anytime — your chats, account, and active pass stay intact.'
+                      : 'Your AI assistant, just one tap away. Full-screen app experience with instant chats, PDF uploads, video explanations, voice input, and secure UPI passes.'}
                   </p>
                   <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
                     <span>Version {displayVersion} (code {displayVersionCode})</span>
@@ -397,7 +398,7 @@ export function DownloadPage({
                 onClick={onOpenWorkspace}
                 className="inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.04] px-6 py-3 text-sm font-medium text-slate-200 transition hover:border-white/30 hover:text-white sm:w-auto"
               >
-                <span>Open in Browser</span>
+                <span>{isNativeApp ? 'Back to Chat' : 'Open in Browser'}</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

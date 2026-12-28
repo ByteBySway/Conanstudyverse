@@ -590,6 +590,23 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+/* Native Capacitor Android shell ergonomics & low-RAM GPU performance tuning */
+html.conan-native-android,
+html.conan-native-android body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+html.conan-native-android .conan-badge-gold,
+html.conan-native-android .conan-badge-platinum {
+  animation: none;
+}
+
+html.conan-native-android .conan-badge-sheen {
+  display: none;
+}
+
 /* Smooth dual-theme transition when toggled */
 html.conan-theme-switching,
 html.conan-theme-switching body {

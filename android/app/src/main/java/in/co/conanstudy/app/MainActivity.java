@@ -4,30 +4,45 @@ import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.View;
+import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.URLUtil;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.widget.Toast;
 
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
+
+    private static final int CONAN_DARK_BG = Color.parseColor("#090a0d");
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(ConanUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
+        configureNativeWindowAndInsets();
+
         if (this.bridge == null || this.bridge.getWebView() == null) {
             return;
         }
 
         WebView webView = this.bridge.getWebView();
+        webView.setBackgroundColor(CONAN_DARK_BG);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         // Handle safe external UPI (Google Pay, PhonePe) and contact intents without breaking WebView
         this.bridge.setWebViewClient(new BridgeWebViewClient(this.bridge) {
@@ -86,6 +101,41 @@ public class MainActivity extends BridgeActivity {
                 ).show();
             }
         });
+    }
+
+    /**
+     * Ensures CONAN AI renders edge-to-edge on dark obsidian surfaces and resizes
+     * the WebView cleanly above the soft keyboard across Android versions (including
+     * Android 15/16 API 35-36 where edge-to-edge is enforced by default).
+     */
+    private void configureNativeWindowAndInsets() {
+        Window window = getWindow();
+        if (window == null) {
+            return;
+        }
+        window.getDecorView().setBackgroundColor(CONAN_DARK_BG);
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+
+        WindowInsetsControllerCompat controller =
+            WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightNavigationBars(false);
+
+        View contentView = findViewById(android.R.id.content);
+        if (contentView == null) {
+            return;
+        }
+        contentView.setBackgroundColor(CONAN_DARK_BG);
+        ViewCompat.setOnApplyWindowInsetsListener(contentView, (view, windowInsets) -> {
+            Insets systemBars = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            int bottomInset = Math.max(systemBars.bottom, ime.bottom);
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(contentView);
     }
 
     private boolean handleExternalScheme(Uri uri) {

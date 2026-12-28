@@ -97,9 +97,10 @@ export function AppUpdateModal({ open, installed, release, onDismiss }: AppUpdat
       role="dialog"
       aria-modal="true"
       aria-labelledby="conan-update-title"
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/75 p-4 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <div className="conan-sheet-enter w-full max-w-md rounded-3xl border border-white/12 bg-[#090c15] p-5 text-slate-100 shadow-2xl sm:p-6 pb-safe">
+      <div className="conan-sheet-enter w-full max-w-md rounded-t-3xl border border-white/12 bg-[#0d0f14] px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-100 shadow-2xl sm:rounded-3xl sm:p-6">
+        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <img

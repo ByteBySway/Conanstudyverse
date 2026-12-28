@@ -40,7 +40,7 @@ const config: CapacitorConfig = {
       splashImmersive: true,
     },
     StatusBar: {
-      overlaysWebView: false,
+      overlaysWebView: true,
       backgroundColor: '#05070E',
       style: 'DARK',
     },

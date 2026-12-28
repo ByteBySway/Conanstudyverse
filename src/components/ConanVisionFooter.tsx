@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { ArrowUp } from 'lucide-react';
+import { isNativeAndroidApp } from '../lib/platform';
 import type { PublicPageView } from '../lib/seo';
 import { SITE_LEGAL_CONFIG } from '../lib/siteConfig';
 import { ConanLogoMark } from './ConanLogoMark';
@@ -13,6 +14,7 @@ interface ConanSiteFooterProps {
 export function ConanSiteFooter({
   onNavigatePage,
 }: ConanSiteFooterProps) {
+  const isNativeAndroid = isNativeAndroidApp();
   const linkClass =
     'text-sm text-slate-400 transition-colors hover:text-white';
 
@@ -85,18 +87,20 @@ export function ConanSiteFooter({
                   </a>
                 </li>
               ))}
-              <li>
-                <a
-                  href="/download"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigatePage('download');
-                  }}
-                  className="text-sm font-medium text-emerald-300 transition-colors hover:text-white"
-                >
-                  Download for Android
-                </a>
-              </li>
+              {!isNativeAndroid && (
+                <li>
+                  <a
+                    href="/download"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigatePage('download');
+                    }}
+                    className="text-sm font-medium text-emerald-300 transition-colors hover:text-white"
+                  >
+                    Download for Android
+                  </a>
+                </li>
+              )}
               <li>
                 <a
                   href="/motion"

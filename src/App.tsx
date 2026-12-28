@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { motion, MotionConfig } from 'motion/react';
+import { ConanLogoMark } from './components/ConanLogoMark';
 import { ConanNavbar } from './components/ConanNavbar';
 import { DpdpConsentBanner } from './components/DpdpConsentBanner';
 import { GalaxyHeroSection } from './components/GalaxyHeroSection';
@@ -12,6 +13,7 @@ import {
 } from './lib/conanFirestore';
 import { trackPageView } from './lib/analytics';
 import { auth, formatFirestoreErrorForUi } from './lib/firebaseClient';
+import { isNativeAndroidApp } from './lib/platform';
 import {
   applySeoToDocument,
   isCbseClassSlug,
@@ -134,8 +136,24 @@ function SectionSkeleton({ heightClass }: { heightClass: string }) {
   return <div aria-hidden="true" className={`w-full bg-[#010205] ${heightClass}`} />;
 }
 
+function NativeAppBootSplash({ label }: { label: string }) {
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#06070b] px-6 text-center text-slate-200">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-400/25 bg-black shadow-[0_12px_40px_rgba(0,0,0,0.6)]">
+        <ConanLogoMark className="h-12 w-12" />
+      </div>
+      <p className="font-display text-lg font-semibold tracking-[0.22em] text-white">CONAN AI</p>
+      <div className="mt-4 h-0.5 w-24 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full w-1/2 animate-[conan-skeleton-sweep_1.2s_ease-in-out_infinite] rounded-full bg-indigo-400" />
+      </div>
+      <p className="mt-3 text-xs text-slate-400">{label}</p>
+    </div>
+  );
+}
+
 export default function App() {
   const [reducedMotion, setReducedMotion] = useState(false);
+  const isNativeAndroid = isNativeAndroidApp();
 
   const [route, setRoute] = useState<RouteState>(() => {
     if (typeof window === 'undefined') return { view: 'home' };
@@ -210,9 +228,14 @@ export default function App() {
     return () => media.removeEventListener('change', sync);
   }, []);
 
-  // Warm below-the-fold sections and primary nav routes during browser idle time for instant transitions
+  // Warm routes during idle time: native APK preloads only core app screens to save RAM & battery
   useEffect(() => {
     const prefetch = () => {
+      if (isNativeAndroid) {
+        void loadAuthScreen().catch(() => undefined);
+        void loadConanChatWorkspace().catch(() => undefined);
+        return;
+      }
       void loadConanVerseSection().catch(() => undefined);
       void loadAcademicTrustSection().catch(() => undefined);
       void loadConanVisionFooter().catch(() => undefined);
@@ -231,7 +254,7 @@ export default function App() {
     }
     const timer = window.setTimeout(prefetch, 220);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [isNativeAndroid]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -249,12 +272,16 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
+    if (isNativeAndroid && route.view === 'home') {
+      navigateToView(authUser || guestMode ? 'chat' : 'auth', { replace: true });
+      return;
+    }
     if (route.view === 'chat' && !authUser && !guestMode) {
       navigateToView('auth', { replace: true });
     } else if (route.view === 'auth' && authUser) {
       navigateToView('chat', { replace: true });
     }
-  }, [authReady, authUser, guestMode, navigateToView, route.view]);
+  }, [authReady, authUser, guestMode, isNativeAndroid, navigateToView, route.view]);
 
   // Subscribe to owner-only CONAN AI profile once authenticated
   useEffect(() => {
@@ -599,16 +626,7 @@ export default function App() {
   if (route.view === 'auth' && !authUser) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <Suspense
-          fallback={
-            <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
-              <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
-                Loading Sign In...
-              </p>
-            </div>
-          }
-        >
+        <Suspense fallback={<NativeAppBootSplash label="Loading sign in…" />}>
           <AuthScreen
             onBackToHome={() => navigateToPublicPage('home')}
             onAuthenticated={() => navigateToView('chat')}
@@ -622,7 +640,7 @@ export default function App() {
 
   if ((route.view === 'chat' || route.view === 'auth') && authUser && !profile) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#060810] px-4 text-center text-slate-300">
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
         {profileError ? (
           <div className="max-w-sm rounded-2xl border border-rose-400/30 bg-rose-500/10 p-6">
             <p className="text-sm font-medium text-rose-100">Could not load your study workspace</p>
@@ -631,26 +649,23 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setProfileRetrySeed((n) => n + 1)}
-                className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] hover:bg-indigo-100"
+                className="min-h-[44px] rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] hover:bg-indigo-100"
               >
                 Retry
               </button>
-              <button
-                type="button"
-                onClick={() => navigateToPublicPage('home')}
-                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
-              >
-                Back Home
-              </button>
+              {!isNativeAndroid && (
+                <button
+                  type="button"
+                  onClick={() => navigateToPublicPage('home')}
+                  className="min-h-[44px] rounded-xl border border-white/15 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+                >
+                  Back Home
+                </button>
+              )}
             </div>
           </div>
         ) : (
-          <>
-            <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-300" />
-            <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
-              Opening CONAN AI...
-            </p>
-          </>
+          <NativeAppBootSplash label="Opening your study workspace…" />
         )}
       </div>
     );
@@ -828,6 +843,15 @@ export default function App() {
     );
   }
 
+  // Inside the native Android APK, never flash the marketing homepage or download Three.js on startup.
+  if (isNativeAndroid && route.view === 'home') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <NativeAppBootSplash label="Starting CONAN AI…" />
+      </MotionConfig>
+    );
+  }
+
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
       <div className="min-h-screen bg-[#010205] text-[#f5f7ff]">
@@ -836,7 +860,7 @@ export default function App() {
           onNavigatePage={navigateToPublicPage}
           onNavigateToSection={navigateToHomeSection}
           onOpenWorkspace={handleGoWithConan}
-          onOpenDownload={handleOpenDownload}
+          onOpenDownload={isNativeAndroid ? undefined : handleOpenDownload}
           onOpenMotion={handleOpenMotion}
           isSignedIn={Boolean(authUser)}
         />
@@ -845,7 +869,7 @@ export default function App() {
           <GalaxyHeroSection
             reducedMotion={reducedMotion}
             onGoWithConan={handleGoWithConan}
-            onOpenDownload={handleOpenDownload}
+            onOpenDownload={isNativeAndroid ? undefined : handleOpenDownload}
             onOpenMotion={handleOpenMotion}
           />
 

@@ -918,9 +918,10 @@ export function BillingDashboardModal({
       onClick={(e) => {
         if (e.target === e.currentTarget && !busyAction) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm sm:p-5"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-sm sm:items-center sm:p-5"
     >
-      <div className="conan-sheet-enter max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-white/12 bg-[#090c15] p-5 text-slate-100 shadow-2xl sm:p-7 pb-safe">
+      <div className="conan-sheet-enter max-h-[92dvh] w-full max-w-4xl overflow-y-auto overscroll-y-contain rounded-t-3xl border border-white/12 bg-[#0d0f14] px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-slate-100 shadow-2xl sm:rounded-3xl sm:p-7">
+        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
           <div>

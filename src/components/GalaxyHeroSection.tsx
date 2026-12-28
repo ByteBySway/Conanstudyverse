@@ -1,3 +1,4 @@
+import { isNativeAndroidApp } from '../lib/platform';
 import { Component, lazy, Suspense, useRef, type ComponentType, type ReactNode } from 'react';
 import { motion, useScroll, useTransform, type MotionValue } from 'motion/react';
 import { ArrowDown, ChevronRight, Download } from 'lucide-react';
@@ -142,7 +143,7 @@ export function GalaxyHeroSection({
                 />
               </button>
 
-              {onOpenDownload && (
+              {onOpenDownload && !isNativeAndroidApp() && (
                 <button
                   type="button"
                   onClick={onOpenDownload}

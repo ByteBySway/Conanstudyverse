@@ -438,32 +438,68 @@ export function ConanChatWorkspace({
     return () => window.removeEventListener('keydown', onEsc);
   }, [sidebarOpen]);
 
-  // Keep chat composer pinned cleanly above Android/iOS virtual keyboards
+  // Keep chat composer pinned cleanly above Android/iOS virtual keyboards without panning header away
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const vv = window.visualViewport;
-    if (!vv) return;
+    const rootEl = document.documentElement;
+    let focusTimer: number | null = null;
+
+    const resetViewportVar = () => {
+      rootEl.style.removeProperty('--conan-vvh');
+    };
 
     const updateHeight = () => {
+      if (!vv) return;
       const nextHeight = Math.round(vv.height);
       const layoutHeight = window.innerHeight;
+      // Prevent Android WebView from panning the fixed top header out of view while keyboard animates
+      if (vv.offsetTop > 0 || window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
       // Only override 100dvh when virtual keyboard materially shrinks the visual viewport
       if (layoutHeight - nextHeight > 80) {
         setMobileViewportHeight(nextHeight);
+        rootEl.style.setProperty('--conan-vvh', `${nextHeight}px`);
         if (isNearBottomRef.current) {
           const el = scrollContainerRef.current;
-          if (el) el.scrollTop = el.scrollHeight;
+          if (el) {
+            el.scrollTop = el.scrollHeight;
+            lastScrollTopRef.current = el.scrollTop;
+          }
         }
       } else {
         setMobileViewportHeight(null);
+        resetViewportVar();
       }
     };
 
-    vv.addEventListener('resize', updateHeight);
-    vv.addEventListener('scroll', updateHeight);
+    const handleComposerFocus = () => {
+      if (focusTimer !== null) window.clearTimeout(focusTimer);
+      // Re-sync after Android soft keyboard animation finishes
+      focusTimer = window.setTimeout(() => {
+        updateHeight();
+        if (isNearBottomRef.current) {
+          const el = scrollContainerRef.current;
+          if (el) {
+            el.scrollTop = el.scrollHeight;
+            lastScrollTopRef.current = el.scrollTop;
+          }
+        }
+      }, 220);
+    };
+
+    vv?.addEventListener('resize', updateHeight);
+    vv?.addEventListener('scroll', updateHeight);
+    window.addEventListener('conan:composer-focus', handleComposerFocus);
+    window.addEventListener('orientationchange', updateHeight, { passive: true });
     return () => {
-      vv.removeEventListener('resize', updateHeight);
-      vv.removeEventListener('scroll', updateHeight);
+      if (focusTimer !== null) window.clearTimeout(focusTimer);
+      vv?.removeEventListener('resize', updateHeight);
+      vv?.removeEventListener('scroll', updateHeight);
+      window.removeEventListener('conan:composer-focus', handleComposerFocus);
+      window.removeEventListener('orientationchange', updateHeight);
+      resetViewportVar();
     };
   }, []);
 
@@ -891,8 +927,11 @@ export function ConanChatWorkspace({
     setShowScrollToBottom(false);
     isNearBottomRef.current = true;
     composerRef.current?.clear();
-    if (window.innerWidth < 1024) setSidebarOpen(false);
-    composerRef.current?.focus();
+    if (window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    } else {
+      composerRef.current?.focus();
+    }
   }, [cancelScheduledStreamFlush, isGuest]);
 
   const handleSelectConversation = useCallback(
@@ -2087,7 +2126,7 @@ export function ConanChatWorkspace({
               onClick={() => setSidebarOpen((prev) => !prev)}
               aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
               title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
+              className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
             >
               <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>

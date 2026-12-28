@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isNativeApp as checkIsNativeApp } from '../lib/platform';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -11,6 +12,7 @@ const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 
 function detectNativeCapacitor(): boolean {
   if (typeof window === 'undefined') return false;
+  if (checkIsNativeApp()) return true;
   const w = window as unknown as {
     Capacitor?: { isNativePlatform?: () => boolean };
   };

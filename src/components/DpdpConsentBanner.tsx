@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { syncAnalyticsConsent } from '../lib/analytics';
+import { isNativeAndroidApp } from '../lib/platform';
 import type { PublicPageView } from '../lib/seo';
 
 const CONSENT_STORAGE_KEY = 'conan_dpdp_consent_v1';
@@ -12,6 +13,7 @@ export function DpdpConsentBanner({ onNavigatePage }: DpdpConsentBannerProps) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (isNativeAndroidApp()) return undefined;
     try {
       const saved = window.localStorage.getItem(CONSENT_STORAGE_KEY);
       if (!saved) {

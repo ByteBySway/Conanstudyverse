@@ -12,6 +12,7 @@ import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-reac
 import { trackEvent } from '../lib/analytics';
 import { ensureConanProfile } from '../lib/conanFirestore';
 import { auth, formatFirestoreErrorForUi, googleProvider } from '../lib/firebaseClient';
+import { isNativeAndroidApp } from '../lib/platform';
 import type { PublicPageView } from '../lib/seo';
 import type { ConanClassLevel } from '../types/conan';
 import { ConanLogoMark } from './ConanLogoMark';
@@ -73,6 +74,7 @@ export function AuthScreen({
   onContinueAsGuest,
   onNavigatePage,
 }: AuthScreenProps) {
+  const isNativeAndroid = isNativeAndroidApp();
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>('Class 10');
@@ -169,22 +171,28 @@ export function AuthScreen({
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between bg-[#05060b] px-4 py-6 text-[#f5f7ff] sm:px-6">
-      {/* Subtle cosmic radial background */}
+    <div className="relative flex min-h-dvh flex-col justify-between bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6">
+      {/* Subtle obsidian depth */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_10%,rgba(99,102,241,0.12),rgba(59,130,246,0.05)_48%,transparent_75%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_10%,rgba(99,102,241,0.11),rgba(59,130,246,0.04)_48%,transparent_75%)]"
       />
 
-      <div className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between">
-        <button
-          type="button"
-          onClick={onBackToHome}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Home</span>
-        </button>
+      <div
+        className={`relative z-10 mx-auto flex w-full max-w-5xl items-center ${
+          isNativeAndroid ? 'justify-center' : 'justify-between'
+        }`}
+      >
+        {!isNativeAndroid && (
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="conan-press inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-xs font-medium text-slate-300 transition-colors hover:border-white/25 hover:text-white"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Back to Home</span>
+          </button>
+        )}
 
         <div className="inline-flex items-center gap-2.5">
           <ConanLogoMark className="h-8 w-8" />
@@ -194,12 +202,12 @@ export function AuthScreen({
         </div>
       </div>
 
-      <main className="relative z-10 mx-auto my-8 w-full max-w-md">
+      <main className="relative z-10 mx-auto my-6 w-full max-w-md sm:my-8">
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
-          className="rounded-3xl border border-white/12 bg-[#0b0e17]/95 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
+          className="rounded-3xl border border-white/10 bg-[#0d0f14]/96 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] sm:p-8"
         >
           <div className="text-center">
             <div className="mb-4 flex justify-center">
