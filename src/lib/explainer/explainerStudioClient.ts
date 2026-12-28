@@ -5,6 +5,7 @@
  */
 
 import { auth } from '../firebaseClient';
+import { isNativeAndroidApp } from '../platform';
 import type {
   CreateExplainerJobInput,
   ExplainerCapabilities,
@@ -192,6 +193,18 @@ export async function downloadExplainerCaptionsSrt(jobId: string, filename = 'ca
 }
 
 export async function downloadExplainerVideoMp4(jobId: string, title = 'conan-explainer'): Promise<boolean> {
+  if (isNativeAndroidApp()) {
+    const token = await getFreshIdToken();
+    if (!token) return false;
+    const url = buildAuthenticatedVideoUrl(jobId, token, true);
+    const a = document.createElement('a');
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return true;
+  }
+
   const headers = await getAuthHeaders();
   if (!headers.Authorization) return false;
   try {

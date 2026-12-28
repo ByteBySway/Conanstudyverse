@@ -4,6 +4,7 @@ import { createConanAiRouter } from './conanAiRoutes.js';
 import { createConanLearnRouter } from './conanLearnRoutes.js';
 import { createConanMotionRouter } from './conanMotionRoutes.js';
 import { createExplainerStudioRouter } from './explainer/explainerRoutes.js';
+import { createMediaStudioRouter } from './mediaStudioRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
 import { createReleaseRouter } from './releaseRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
@@ -121,6 +122,7 @@ export function attachApiMiddleware(app) {
   app.use('/api', createConanLearnRouter());
   app.use('/api', createConanMotionRouter());
   app.use('/api', createExplainerStudioRouter());
+  app.use('/api', createMediaStudioRouter());
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
   app.use('/api', createQuizRouter());

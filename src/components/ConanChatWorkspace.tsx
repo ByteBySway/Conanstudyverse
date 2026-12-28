@@ -114,11 +114,16 @@ import { ChatMessageRow } from './ChatMessageRow';
 import { ConanLogoMark } from './ConanLogoMark';
 import { ConanMarkdownRenderer } from './ConanMarkdownRenderer';
 import { ConanMemoryModal } from './ConanMemoryModal';
+import { ConanModeSelector } from './ConanModeSelector';
 import { ConanToastStack, type ConanToastItem, type ConanToastKind } from './ConanToast';
 import { StudentHubModal } from './StudentHubModal';
 import { PlanExpiryBanner } from './PlanExpiryBanner';
 import { StudentAvatar, SubscriptionBadge } from './SubscriptionBadge';
 import { VisualNotesModal } from './VisualNotesModal';
+import { ImageStudioView } from './studio/ImageStudioView';
+import { VideoStudioView } from './studio/VideoStudioView';
+import { fetchMediaStudioCapabilities } from '../lib/mediaStudioClient';
+import type { ConanActiveSurface, MediaStudioCapabilities } from '../types/mediaStudio';
 import { useThemeMode } from '../hooks/useThemeMode';
 import { triggerHaptic } from '../lib/capacitorBridge';
 
@@ -264,6 +269,8 @@ export function ConanChatWorkspace({
   const [visualNotesOpen, setVisualNotesOpen] = useState(false);
   const [visualNotesTopic, setVisualNotesTopic] = useState('');
   const [coreMode] = useState<ConanCoreMode>('auto');
+  const [activeSurface, setActiveSurface] = useState<ConanActiveSurface>('chat');
+  const [mediaCapabilities, setMediaCapabilities] = useState<MediaStudioCapabilities | null>(null);
   const [memoryModalOpen, setMemoryModalOpen] = useState(false);
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
   const chatSpeech = useLearnSpeech('hinglish');
@@ -293,6 +300,16 @@ export function ConanChatWorkspace({
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchMediaStudioCapabilities().then((caps) => {
+      if (!cancelled) setMediaCapabilities(caps);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -921,6 +938,7 @@ export function ConanChatWorkspace({
     if (isGuest) {
       pendingLocalMessagesRef.current.clear();
     }
+    setActiveSurface('chat');
     setActiveConversationId(null);
     setMessages([]);
     setChatError('');
@@ -942,6 +960,7 @@ export function ConanChatWorkspace({
         setIsStreaming(false);
         setStreamingContent('');
       }
+      setActiveSurface('chat');
       setActiveConversationId(convId);
       setChatError('');
       setConfirmDeleteConvId(null);
@@ -2025,9 +2044,41 @@ export function ConanChatWorkspace({
           </div>
         )}
 
+        {/* Sidebar Quick Controls: Voice Studio & Theme (keeps main chat header clutter-free) */}
+        <div className="shrink-0 grid grid-cols-2 gap-1.5 border-t border-slate-900/8 px-3 pt-2.5 pb-1 dark:border-white/8">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              if (window.innerWidth < 1024) setSidebarOpen(false);
+              setVoiceModalOpen(true);
+            }}
+            className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/40 hover:text-slate-950 dark:border-white/8 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-blue-400/40 dark:hover:text-white"
+          >
+            <Volume2 className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span className="truncate">Voice</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              toggleThemeMode();
+              pushToast(isDark ? 'Switched to Light mode' : 'Switched to Dark mode', 'info');
+            }}
+            className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-900/8 bg-white px-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-900/20 hover:text-slate-950 dark:border-white/8 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
+          >
+            {isDark ? (
+              <Sun className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden="true" />
+            )}
+            <span className="truncate">{isDark ? 'Light' : 'Dark'}</span>
+          </button>
+        </div>
+
         {/* Sidebar Footer: Guest Sign-In OR Clean Profile + Settings (fixed bottom) */}
         {isGuest ? (
-          <div className="shrink-0 space-y-2 border-t border-slate-900/8 p-3 dark:border-white/8">
+          <div className="shrink-0 space-y-2 p-3 pt-1.5">
             <button
               type="button"
               onClick={() => onRequireAuth?.()}
@@ -2046,7 +2097,7 @@ export function ConanChatWorkspace({
             </button>
           </div>
         ) : (
-          <div className="shrink-0 border-t border-slate-900/8 p-3 dark:border-white/8">
+          <div className="shrink-0 p-3 pt-1.5">
             {latestPendingTx && (
               <button
                 type="button"
@@ -2118,39 +2169,33 @@ export function ConanChatWorkspace({
           </div>
         )}
 
-        {/* Minimal Single-Row Header (zero duplicate controls) */}
+        {/* Minimal Single-Row Header: Branding/History · Unified Mode Switcher · Primary Action */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-900/8 bg-[#f6f7f9] px-3 pt-[env(safe-area-inset-top)] sm:px-4 dark:border-white/8 dark:bg-[#090a0d]">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 lg:flex-1">
             <button
               type="button"
               onClick={() => setSidebarOpen((prev) => !prev)}
-              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-              title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              aria-label={sidebarOpen ? 'Close menu and chat history' : 'Open menu and chat history'}
+              title="Menu & history"
               className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
             >
               <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
             </button>
 
             <span
-              className={`font-display text-sm font-semibold tracking-[0.18em] text-slate-950 dark:text-white ${
-                isGuest
-                  ? sidebarOpen
-                    ? 'lg:hidden'
-                    : 'inline'
-                  : sidebarOpen
-                    ? 'hidden'
-                    : 'hidden sm:inline'
+              className={`font-display text-sm font-semibold tracking-[0.18em] text-slate-950 whitespace-nowrap dark:text-white ${
+                sidebarOpen ? 'lg:hidden' : 'inline'
               }`}
             >
               CONAN
             </span>
 
-            {!isGuest && (
+            {!isGuest && activeSurface === 'chat' && (
               <select
                 aria-label="Choose AI model"
                 value={selectedModel}
                 onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
-                className="h-8 min-w-0 max-w-[148px] truncate rounded-lg border border-slate-900/10 bg-white px-2 text-xs font-medium text-slate-800 focus:border-blue-500/60 focus:outline-none sm:max-w-[190px] sm:px-2.5 dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100"
+                className="hidden h-8 min-w-0 max-w-[164px] truncate rounded-lg border border-slate-900/10 bg-white px-2 text-xs font-medium text-slate-800 focus:border-blue-500/60 focus:outline-none sm:block dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100"
               >
                 {models.map((m) => (
                   <option key={m.id} value={m.id} className="bg-white text-slate-900 dark:bg-[#14171f] dark:text-white">
@@ -2161,39 +2206,18 @@ export function ConanChatWorkspace({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                setVoiceModalOpen(true);
-              }}
-              aria-label={`Voice Studio (${chatSpeech.activeVoiceLabel})`}
-              title={`Voice preset: ${chatSpeech.activeVoiceLabel} — tap to change`}
-              className="conan-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-500/40 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:border-blue-400/40 dark:hover:text-white"
-            >
-              <Volume2 className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              <span className="hidden sm:inline max-w-[84px] truncate">{chatSpeech.activeVoiceLabel}</span>
-            </button>
+          <div className="hidden shrink-0 lg:flex lg:items-center">
+            <ConanModeSelector
+              activeMode={activeSurface}
+              compact
+              onSelectChat={() => setActiveSurface('chat')}
+              onSelectImage={() => setActiveSurface('image')}
+              onSelectVideo={() => setActiveSurface('video')}
+              onSelectStudy={onOpenLearn}
+            />
+          </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('light');
-                toggleThemeMode();
-                pushToast(isDark ? 'Switched to Light mode' : 'Switched to Dark mode', 'info');
-              }}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDark ? 'Light mode' : 'Dark mode'}
-              className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
-            >
-              {isDark ? (
-                <Sun className="h-[18px] w-[18px]" aria-hidden="true" />
-              ) : (
-                <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
-              )}
-            </button>
-
+          <div className="flex shrink-0 items-center justify-end gap-1.5 lg:flex-1">
             {isGuest ? (
               <button
                 type="button"
@@ -2211,19 +2235,39 @@ export function ConanChatWorkspace({
                 type="button"
                 onClick={() => {
                   triggerHaptic('light');
+                  setActiveSurface('chat');
                   handleNewChat();
                 }}
                 aria-label="New chat"
                 title="New chat"
-                className={`conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white ${
-                  sidebarOpen ? 'lg:hidden' : ''
-                }`}
+                className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-900/6 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-white/8 dark:hover:text-white"
               >
                 <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
             )}
           </div>
         </header>
+
+        {/* Compact Mobile Mode Switcher (keeps sticky chrome minimal & thumb-friendly) */}
+        <div className="shrink-0 border-b border-slate-900/8 bg-[#f6f7f9] px-3 py-2 lg:hidden dark:border-white/8 dark:bg-[#090a0d]">
+          <ConanModeSelector
+            activeMode={activeSurface}
+            fullWidthMobile
+            onSelectChat={() => {
+              triggerHaptic('light');
+              setActiveSurface('chat');
+            }}
+            onSelectImage={() => {
+              triggerHaptic('light');
+              setActiveSurface('image');
+            }}
+            onSelectVideo={() => {
+              triggerHaptic('light');
+              setActiveSurface('video');
+            }}
+            onSelectStudy={onOpenLearn}
+          />
+        </div>
 
         {!isGuest && (() => {
           const planMeta = FALLBACK_PLANS.find((p) => p.id === effectivePlanId) || FALLBACK_PLANS[0];
@@ -2275,6 +2319,40 @@ export function ConanChatWorkspace({
           </div>
         )}
 
+        {activeSurface === 'image' ? (
+          <ImageStudioView
+            profile={profile}
+            effectivePlanId={effectivePlanId}
+            isAdminUser={isAdminUser}
+            isGuest={isGuest}
+            guestImagesRemaining={guestQuota.imageGensRemaining}
+            guestImageLimit={guestQuota.imageGenLimit}
+            entitlementToken={isGuest ? undefined : billingAccount?.entitlementToken}
+            capabilities={mediaCapabilities}
+            onRequireAuth={onRequireAuth}
+            onOpenBilling={() => {
+              if (isGuest) onRequireAuth?.();
+              else setBillingModalOpen(true);
+            }}
+            onGuestQuotaUpdate={(used, remaining) =>
+              setGuestQuota((prev) => ({
+                ...prev,
+                imageGensUsed: used,
+                imageGensRemaining: remaining,
+              }))
+            }
+            onPreviewImage={handlePreviewImage}
+            onToast={pushToast}
+          />
+        ) : activeSurface === 'video' ? (
+          <VideoStudioView
+            userId={user?.uid || null}
+            isGuest={isGuest}
+            capabilities={mediaCapabilities}
+            onOpenMotion={onOpenMotion}
+          />
+        ) : (
+        <>
         {/* Scrollable Conversation Area / Clean Empty State */}
         <main
           ref={scrollContainerRef}
@@ -2459,6 +2537,8 @@ export function ConanChatWorkspace({
           onStop={handleStopStreaming}
           onPreviewImage={handlePreviewImage}
         />
+        </>
+        )}
       </div>
 
       {/* Full-Screen Photo Lightbox Modal */}
