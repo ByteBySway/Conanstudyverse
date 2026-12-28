@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'in.co.conanstudy.app',
   appName: 'CONAN AI',
   webDir: 'dist',
-  backgroundColor: '#05070E',
+  backgroundColor: '#06070b',
   server: {
     // Load the live HTTPS production backend/app so Firebase Auth, Firestore,
     // Gemini API, Explainer Studio video rendering, and UPI payment verification
@@ -16,9 +16,7 @@ const config: CapacitorConfig = {
       'conanstudy.co.in',
       '*.conanstudy.co.in',
       '*.firebaseapp.com',
-      '*.google.com',
       '*.googleapis.com',
-      'accounts.google.com',
       '*.razorpay.com',
     ],
   },
@@ -29,13 +27,13 @@ const config: CapacitorConfig = {
     // visible typing, backspace, paste, password/email EditorInfo, and IME compositing.
     captureInput: false,
     webContentsDebuggingEnabled: false,
-    backgroundColor: '#05070E',
+    backgroundColor: '#06070b',
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 1500,
       launchAutoHide: true,
-      backgroundColor: '#05070E',
+      backgroundColor: '#06070b',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
@@ -44,7 +42,7 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       overlaysWebView: true,
-      backgroundColor: '#05070E',
+      backgroundColor: '#06070b',
       style: 'DARK',
     },
   },

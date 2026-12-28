@@ -608,11 +608,28 @@ html.conan-native-android body {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Prevent WebView tile-compositing artifacts around inputs inside blurred modal overlays and bottom nav */
+/* Prevent WebView tile-compositing artifacts (black rectangles) on blurred overlays, headers, nav bars, and badges */
 html.conan-native-android [role="dialog"][aria-modal="true"],
-html.conan-native-android nav[aria-label="Primary navigation"] {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+html.conan-native-android nav[aria-label="Primary navigation"],
+html.conan-native-android header,
+html.conan-native-android nav,
+html.conan-native-android [role="status"],
+html.conan-native-android .backdrop-blur-sm,
+html.conan-native-android .backdrop-blur-md,
+html.conan-native-android .backdrop-blur-lg,
+html.conan-native-android .backdrop-blur-xl {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Hide inactive Google One-Tap / reCAPTCHA containers so WebView never paints empty black boxes */
+#g_id_onload,
+.g_id_signin,
+.grecaptcha-badge,
+#recaptcha-container:empty,
+iframe[src*="accounts.google.com/gsi"]:not([data-active="true"]),
+iframe[src*="recaptcha"]:not([data-active="true"]) {
+  display: none !important;
 }
 
 /* Keep form text, carets, and selection clearly visible on Android WebView */

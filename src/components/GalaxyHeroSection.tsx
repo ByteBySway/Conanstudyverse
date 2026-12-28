@@ -90,14 +90,18 @@ export function GalaxyHeroSection({
       <div className="sticky top-0 h-[100svh] min-h-[580px] w-full overflow-hidden">
         {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth (lazy-loaded so hero paints immediately) */}
         <div className="absolute inset-0 z-0">
-          <Stage3DErrorBoundary>
-            <Suspense fallback={<CosmicEarthFallback />}>
-              <GalaxyEarthStage3D
-                scrollMotionValue={scrollYProgress}
-                reducedMotion={reducedMotion}
-              />
-            </Suspense>
-          </Stage3DErrorBoundary>
+          {isNativeAndroidApp() ? (
+            <CosmicEarthFallback />
+          ) : (
+            <Stage3DErrorBoundary>
+              <Suspense fallback={<CosmicEarthFallback />}>
+                <GalaxyEarthStage3D
+                  scrollMotionValue={scrollYProgress}
+                  reducedMotion={reducedMotion}
+                />
+              </Suspense>
+            </Stage3DErrorBoundary>
+          )}
         </div>
 
         {/* Deep obsidian radial vignette framing the Earth and sharpening hero contrast */}

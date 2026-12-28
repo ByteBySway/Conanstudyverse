@@ -15,7 +15,7 @@ export function ConanLogoMark({
 }: ConanLogoMarkProps) {
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-black select-none ${
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-[#0b1220] select-none ${
         framed
           ? 'rounded-xl border border-slate-900/15 dark:border-white/15'
           : 'rounded-lg'

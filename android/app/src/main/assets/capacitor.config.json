@@ -2,7 +2,7 @@
 	"appId": "in.co.conanstudy.app",
 	"appName": "CONAN AI",
 	"webDir": "dist",
-	"backgroundColor": "#05070E",
+	"backgroundColor": "#06070b",
 	"server": {
 		"url": "https://conanstudy.co.in",
 		"cleartext": false,
@@ -11,9 +11,7 @@
 			"conanstudy.co.in",
 			"*.conanstudy.co.in",
 			"*.firebaseapp.com",
-			"*.google.com",
 			"*.googleapis.com",
-			"accounts.google.com",
 			"*.razorpay.com"
 		]
 	},
@@ -21,13 +19,13 @@
 		"allowMixedContent": false,
 		"captureInput": false,
 		"webContentsDebuggingEnabled": false,
-		"backgroundColor": "#05070E"
+		"backgroundColor": "#06070b"
 	},
 	"plugins": {
 		"SplashScreen": {
 			"launchShowDuration": 1500,
 			"launchAutoHide": true,
-			"backgroundColor": "#05070E",
+			"backgroundColor": "#06070b",
 			"androidSplashResourceName": "splash",
 			"androidScaleType": "CENTER_CROP",
 			"showSpinner": false,
@@ -36,7 +34,7 @@
 		},
 		"StatusBar": {
 			"overlaysWebView": true,
-			"backgroundColor": "#05070E",
+			"backgroundColor": "#06070b",
 			"style": "DARK"
 		}
 	}
