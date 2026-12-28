@@ -293,6 +293,7 @@ export function ConanChatWorkspace({
     }
   });
   const [mobileViewportHeight, setMobileViewportHeight] = useState<number | null>(null);
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const { themeMode, isDark, setThemeMode, toggleThemeMode } = useThemeMode();
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -466,44 +467,63 @@ export function ConanChatWorkspace({
     if (typeof window === 'undefined') return;
     const vv = window.visualViewport;
     const rootEl = document.documentElement;
+    rootEl.classList.add('conan-workspace-lock');
     let focusTimer: number | null = null;
+    let baselineWidth = window.innerWidth;
+    let baselineHeight = Math.max(window.innerHeight, vv ? Math.round(vv.height) : 0);
 
     const resetViewportVar = () => {
       rootEl.style.removeProperty('--conan-vvh');
     };
 
-    const updateHeight = () => {
-      if (!vv) return;
-      const nextHeight = Math.round(vv.height);
+    const updateHeight = (resetBaseline = false) => {
+      const currentWidth = window.innerWidth;
       const layoutHeight = window.innerHeight;
+      const vvHeight = vv ? Math.round(vv.height) : layoutHeight;
+      const effectiveHeight = Math.min(layoutHeight, vvHeight);
+
+      if (resetBaseline || Math.abs(currentWidth - baselineWidth) > 60) {
+        baselineWidth = currentWidth;
+        baselineHeight = Math.max(layoutHeight, vvHeight);
+      } else if (Math.max(layoutHeight, vvHeight) > baselineHeight) {
+        baselineHeight = Math.max(layoutHeight, vvHeight);
+      }
+
       // Prevent Android WebView from panning the fixed top header out of view while keyboard animates,
       // but never fight native scroll-into-view when typing inside an open modal dialog.
       const hasOpenModal = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
-      if (!hasOpenModal && (vv.offsetTop > 0 || window.scrollY > 0)) {
-        window.scrollTo(0, 0);
+      if (!hasOpenModal && ((vv && vv.offsetTop > 0) || window.scrollY > 0)) {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       }
-      // Only override 100dvh when virtual keyboard materially shrinks the visual viewport
-      if (layoutHeight - nextHeight > 80) {
-        setMobileViewportHeight(nextHeight);
-        rootEl.style.setProperty('--conan-vvh', `${nextHeight}px`);
-        if (isNearBottomRef.current) {
-          const el = scrollContainerRef.current;
-          if (el) {
-            el.scrollTop = el.scrollHeight;
-            lastScrollTopRef.current = el.scrollTop;
-          }
-        }
+
+      // Use baselineHeight (captured when keyboard is closed) so isKeyboardOpen stays true
+      // even when native Android adjustResize / IME padding shrinks window.innerHeight.
+      const kbdOpen = baselineHeight - effectiveHeight > 120;
+      setIsKeyboardOpen(kbdOpen);
+
+      // Only override 100dvh with an explicit pixel height when visualViewport is materially
+      // smaller than window.innerHeight (e.g. mobile browsers where adjustResize didn't shrink layout).
+      if (layoutHeight - vvHeight > 80) {
+        setMobileViewportHeight(vvHeight);
+        rootEl.style.setProperty('--conan-vvh', `${vvHeight}px`);
       } else {
         setMobileViewportHeight(null);
         resetViewportVar();
+      }
+
+      if (kbdOpen && isNearBottomRef.current) {
+        const el = scrollContainerRef.current;
+        if (el) {
+          el.scrollTop = el.scrollHeight;
+          lastScrollTopRef.current = el.scrollTop;
+        }
       }
     };
 
     const handleComposerFocus = () => {
       if (focusTimer !== null) window.clearTimeout(focusTimer);
-      // Re-sync after Android soft keyboard animation finishes
       focusTimer = window.setTimeout(() => {
-        updateHeight();
+        updateHeight(false);
         if (isNearBottomRef.current) {
           const el = scrollContainerRef.current;
           if (el) {
@@ -514,16 +534,24 @@ export function ConanChatWorkspace({
       }, 220);
     };
 
-    vv?.addEventListener('resize', updateHeight);
-    vv?.addEventListener('scroll', updateHeight);
+    const handleResize = () => updateHeight(false);
+    const handleOrientation = () => {
+      window.setTimeout(() => updateHeight(true), 120);
+    };
+
+    vv?.addEventListener('resize', handleResize);
+    vv?.addEventListener('scroll', handleResize);
+    window.addEventListener('resize', handleResize, { passive: true });
     window.addEventListener('conan:composer-focus', handleComposerFocus);
-    window.addEventListener('orientationchange', updateHeight, { passive: true });
+    window.addEventListener('orientationchange', handleOrientation, { passive: true });
     return () => {
       if (focusTimer !== null) window.clearTimeout(focusTimer);
-      vv?.removeEventListener('resize', updateHeight);
-      vv?.removeEventListener('scroll', updateHeight);
+      vv?.removeEventListener('resize', handleResize);
+      vv?.removeEventListener('scroll', handleResize);
+      window.removeEventListener('resize', handleResize);
       window.removeEventListener('conan:composer-focus', handleComposerFocus);
-      window.removeEventListener('orientationchange', updateHeight);
+      window.removeEventListener('orientationchange', handleOrientation);
+      rootEl.classList.remove('conan-workspace-lock');
       resetViewportVar();
     };
   }, []);
@@ -1697,10 +1725,6 @@ export function ConanChatWorkspace({
   );
 
   const isEmptyHome = messages.length === 0 && !isStreaming && !messagesLoading;
-  const isKeyboardOpen =
-    mobileViewportHeight !== null &&
-    typeof window !== 'undefined' &&
-    window.innerHeight - mobileViewportHeight > 120;
   const showAndroidBottomNav = isNativeAndroid && !isKeyboardOpen;
   const androidDaysLeftLabel = activeValidityTrack
     ? `${activeValidityTrack.daysLeft}d left`
@@ -2247,6 +2271,9 @@ export function ConanChatWorkspace({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="Search chats…"
                   aria-label="Search conversations"
                   className="h-9 w-full rounded-xl border border-slate-900/10 bg-white pr-3 pl-8.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500/60 focus:outline-none dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100 dark:placeholder:text-slate-500"
@@ -2477,13 +2504,17 @@ export function ConanChatWorkspace({
                             type="text"
                             autoFocus
                             maxLength={120}
+                            autoComplete="off"
+                            autoCorrect="off"
+                            spellCheck={false}
                             value={editingTitle}
                             onChange={(e) => setEditingTitle(e.target.value)}
                             onKeyDown={(e) => {
+                              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                               if (e.key === 'Enter') void handleSaveRename(conv.id);
                               if (e.key === 'Escape') setEditingConvId(null);
                             }}
-                            className="w-full bg-transparent text-xs text-slate-900 focus:outline-none dark:text-white"
+                            className="conan-bare-input w-full bg-transparent text-xs text-slate-900 caret-[#10b981] focus:outline-none dark:text-white"
                           />
                           <button
                             type="button"

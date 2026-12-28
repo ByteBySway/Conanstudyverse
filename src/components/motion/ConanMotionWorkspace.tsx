@@ -837,13 +837,17 @@ export function ConanMotionWorkspace({
                 maxLength={600}
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                     void handleGenerate();
                   }
                 }}
                 placeholder="Describe your animation (e.g., Explain how the human heart pumps blood, or create a funny mystery story with CONAN in a classroom)..."
-                className="w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-slate-500 focus:outline-none sm:text-base"
+                className="conan-dark-input conan-bare-input w-full resize-none bg-transparent text-sm leading-relaxed text-white caret-[#10b981] placeholder:text-slate-500 focus:outline-none sm:text-base"
               />
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">

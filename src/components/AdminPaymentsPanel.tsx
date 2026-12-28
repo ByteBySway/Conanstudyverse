@@ -471,7 +471,7 @@ export function AdminPaymentsPanel({ adminUser, billingHealth }: AdminPaymentsPa
                         value={rejectReason}
                         onChange={(e) => setRejectReason(e.target.value)}
                         placeholder="Short reason for rejecting..."
-                        className="flex-1 rounded-xl border border-white/15 bg-[#090c15] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
+                        className="conan-dark-input flex-1 rounded-xl border border-white/15 bg-[#090c15] px-3 py-2 text-xs text-white caret-[#10b981] placeholder:text-slate-500 focus:border-rose-400 focus:outline-none"
                       />
                       <button
                         type="button"

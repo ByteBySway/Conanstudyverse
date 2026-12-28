@@ -109,6 +109,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   };
 
   const handleEditKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       setDraftText(message.content);
@@ -146,11 +147,14 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               <textarea
                 autoFocus
                 rows={3}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 onKeyDown={handleEditKeyDown}
                 aria-label="Edit your message"
-                className="w-full resize-y bg-transparent text-[15px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
+                className="conan-bare-input w-full resize-y bg-transparent text-[15px] leading-relaxed text-slate-900 caret-[#10b981] placeholder:text-slate-400 focus:outline-none dark:text-slate-100"
               />
               <div className="mt-2.5 flex items-center justify-end gap-2 border-t border-slate-900/8 pt-2.5 dark:border-white/8">
                 <button

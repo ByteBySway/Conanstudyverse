@@ -81,7 +81,7 @@
       {
         "name": "Free Starter",
         "priceInr": 0,
-        "note": "8 daily turns, 5 free starter quizzes, photo uploads & voice"
+        "note": "3 lifetime videos, 5 free starter quizzes, photo uploads & voice"
       },
       {
         "name": "Daily Pass",
@@ -119,6 +119,7 @@
   },
   "keyPages": {
     "home": "https://conanstudy.co.in/",
+    "neuro": "https://conanstudy.co.in/neuro",
     "aiStudyAssistant": "https://conanstudy.co.in/ai-study-assistant",
     "aiHomeworkHelper": "https://conanstudy.co.in/ai-homework-helper",
     "aiTutorForStudents": "https://conanstudy.co.in/ai-tutor-for-students",

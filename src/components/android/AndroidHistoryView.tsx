@@ -158,9 +158,13 @@ export function AndroidHistoryView({
                         type="text"
                         autoFocus
                         maxLength={120}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={editingTitle}
                         onChange={(e) => onChangeEditingTitle(e.target.value)}
                         onKeyDown={(e) => {
+                          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                           if (e.key === 'Enter') onSaveRename(conv.id);
                           if (e.key === 'Escape') onCancelRename();
                         }}

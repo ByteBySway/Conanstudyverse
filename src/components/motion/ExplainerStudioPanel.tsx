@@ -626,8 +626,11 @@ export function ExplainerStudioPanel({ userId = null, isGuest = true }: Explaine
           value={topic}
           onChange={(e) => setTopic(e.target.value)}
           disabled={isBusy}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
           placeholder="What should CONAN explain? e.g. 'Explain photosynthesis in 25 seconds' or 'Explain blockchain in simple Hinglish'..."
-          className="w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60 sm:text-base"
+          className="conan-dark-input conan-bare-input w-full resize-none bg-transparent text-sm leading-relaxed text-white caret-[#10b981] placeholder:text-slate-500 focus:outline-none disabled:opacity-60 sm:text-base"
         />
 
         {/* Attached Document Chip */}

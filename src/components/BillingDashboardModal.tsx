@@ -2154,10 +2154,13 @@ export function BillingDashboardModal({
                         type="text"
                         inputMode="numeric"
                         maxLength={12}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={utrInput}
                         onChange={(e) => setUtrInput(e.target.value.replace(/\D+/g, '').slice(0, 12))}
                         placeholder="e.g. 412345678901"
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2.5 font-mono-tabular text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                        className="conan-dark-input mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2.5 font-mono-tabular text-xs text-white caret-[#10b981] placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                       />
                     </div>
                     <div>
@@ -2168,10 +2171,14 @@ export function BillingDashboardModal({
                         id="upi-payer-input"
                         type="text"
                         maxLength={80}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
                         value={payerUpiInput}
                         onChange={(e) => setPayerUpiInput(e.target.value)}
                         placeholder="e.g. student@okaxis"
-                        className="mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+                        className="conan-dark-input mt-1 w-full rounded-xl border border-white/15 bg-[#090c15] px-3 py-2.5 text-xs text-white caret-[#10b981] placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                       />
                     </div>
                   </div>

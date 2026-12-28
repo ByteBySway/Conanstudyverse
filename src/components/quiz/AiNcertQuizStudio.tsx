@@ -366,8 +366,11 @@ export function AiNcertQuizStudio({
                   type="search"
                   value={chapterSearch}
                   onChange={(e) => setChapterSearch(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder={`Filter ${classLevel} ${subject} chapters...`}
-                  className="w-full rounded-lg border border-white/10 bg-[#0b101e] py-1.5 pr-3 pl-8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                  className="conan-dark-input w-full rounded-lg border border-white/10 bg-[#0b101e] py-1.5 pr-3 pl-8 text-xs text-white caret-[#10b981] placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
                 />
               </div>
             )}
@@ -518,8 +521,11 @@ export function AiNcertQuizStudio({
               value={customFocus}
               onChange={(e) => setCustomFocus(e.target.value)}
               disabled={Boolean(generatingMode)}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="e.g. ray diagrams, Ohm's law"
-              className="w-full rounded-xl border border-white/12 bg-[#060a14] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+              className="conan-dark-input w-full rounded-xl border border-white/12 bg-[#060a14] px-3 py-2 text-xs text-white caret-[#10b981] placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
             />
           </div>
         </div>

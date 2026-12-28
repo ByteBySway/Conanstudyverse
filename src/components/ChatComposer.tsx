@@ -76,6 +76,8 @@ export const ChatComposer = memo(
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const resizeRafRef = useRef<number | null>(null);
+    const isComposingRef = useRef(false);
+    const prevValueLenRef = useRef(0);
 
     const {
       isSupported: isVoiceSupported,
@@ -92,7 +94,7 @@ export const ChatComposer = memo(
       sampleAudioFrame,
     } = useVoiceToText();
 
-    const scheduleResize = useCallback(() => {
+    const scheduleResize = useCallback((force = false) => {
       if (resizeRafRef.current !== null) {
         cancelAnimationFrame(resizeRafRef.current);
       }
@@ -100,11 +102,27 @@ export const ChatComposer = memo(
         resizeRafRef.current = null;
         const el = textareaRef.current;
         if (!el) return;
-        if (!el.value) {
+        const val = el.value;
+        const prevLen = prevValueLenRef.current;
+        prevValueLenRef.current = val.length;
+
+        if (!val) {
           if (el.style.height !== '44px') el.style.height = '44px';
           return;
         }
-        el.style.height = 'auto';
+        // Skip reflow-heavy height collapse while Gboard/IME is actively composing a word
+        if (isComposingRef.current && !force) return;
+
+        const currentHeight = el.clientHeight || 44;
+        const needsGrow = el.scrollHeight > currentHeight + 1;
+        const needsShrinkCheck = force || val.length < prevLen || val.includes('\n');
+
+        if (!needsGrow && !needsShrinkCheck) {
+          return;
+        }
+        if (needsShrinkCheck && !needsGrow) {
+          el.style.height = '44px';
+        }
         const nextHeight = `${Math.max(44, Math.min(el.scrollHeight, 144))}px`;
         if (el.style.height !== nextHeight) {
           el.style.height = nextHeight;
@@ -305,6 +323,9 @@ export const ChatComposer = memo(
     }, [isStreaming, isProcessingFile, isAnalyzingVoice, inputText, attachment, clearVoiceError, onSend]);
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (isComposingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) {
+        return;
+      }
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         triggerSend();
@@ -456,6 +477,13 @@ export const ChatComposer = memo(
               autoCapitalize="none"
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false;
+                scheduleResize(true);
+              }}
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               onFocus={() => {

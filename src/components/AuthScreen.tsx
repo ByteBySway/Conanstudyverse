@@ -205,7 +205,7 @@ export function AuthScreen({
   return (
     <div
       style={{ colorScheme: 'dark' }}
-      className="relative flex min-h-dvh flex-col justify-between overflow-y-auto overscroll-y-contain bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6"
+      className="relative flex min-h-dvh flex-col justify-between overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6"
     >
       {/* Subtle obsidian depth */}
       <div

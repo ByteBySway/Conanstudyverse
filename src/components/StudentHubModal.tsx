@@ -1059,7 +1059,7 @@ export function StudentHubModal({
                             value={utrInput}
                             onChange={(e) => setUtrInput(e.target.value)}
                             placeholder="e.g. 432819402815"
-                            className="w-full rounded-xl border border-white/15 bg-[#060810] px-3.5 py-2.5 font-mono-tabular text-sm text-white focus:border-indigo-400 focus:outline-none"
+                            className="conan-dark-input w-full rounded-xl border border-white/15 bg-[#060810] px-3.5 py-2.5 font-mono-tabular text-sm text-white caret-[#10b981] focus:border-indigo-400 focus:outline-none"
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -1114,7 +1114,7 @@ export function StudentHubModal({
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
                     aria-label="New display name"
-                    className="mt-3 w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white focus:border-indigo-400/70 focus:outline-none"
+                    className="conan-dark-input mt-3 w-full rounded-xl border border-white/12 bg-[#06080f] px-3.5 py-2.5 text-sm text-white caret-[#10b981] focus:border-indigo-400/70 focus:outline-none"
                   />
 
                   <button
@@ -1461,7 +1461,7 @@ export function StudentHubModal({
                           ? 'Daily referral limit reached'
                           : 'Classmate name you invited'
                       }
-                      className="min-w-0 flex-1 rounded-xl border border-white/12 bg-[#06080f] px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none disabled:opacity-50"
+                      className="conan-dark-input min-w-0 flex-1 rounded-xl border border-white/12 bg-[#06080f] px-3 py-2 text-xs text-white caret-[#10b981] focus:border-indigo-400 focus:outline-none disabled:opacity-50"
                     />
                     <button
                       type="submit"

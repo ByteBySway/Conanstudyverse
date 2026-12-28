@@ -322,7 +322,10 @@ export function VisualNotesModal({
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g. Class 10 Science — Chemical Reactions & Equations (Types, Balancing, Corrosion & Rancidity)"
                 disabled={!canGenerateNow || isGenerating}
-                className="w-full resize-none rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none disabled:opacity-60"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                className="conan-dark-input w-full resize-none rounded-2xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white caret-[#10b981] placeholder:text-slate-500 focus:border-indigo-400/60 focus:outline-none disabled:opacity-60"
               />
             </div>
 

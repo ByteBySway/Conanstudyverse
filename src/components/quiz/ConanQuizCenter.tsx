@@ -1124,8 +1124,11 @@ export function ConanQuizCenter({
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   placeholder="Search topic or chapter..."
-                  className="w-full rounded-xl border border-white/12 bg-[#0b101e] py-2 pr-3 pl-8 text-xs text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                  className="conan-dark-input w-full rounded-xl border border-white/12 bg-[#0b101e] py-2 pr-3 pl-8 text-xs text-white caret-[#10b981] placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
                 />
               </div>
             </div>
