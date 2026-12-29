@@ -622,6 +622,7 @@ html.conan-native-android nav[aria-label="Primary navigation"],
 html.conan-native-android header,
 html.conan-native-android nav,
 html.conan-native-android [role="status"],
+html.conan-native-android [class*="backdrop-blur"],
 html.conan-native-android .backdrop-blur-sm,
 html.conan-native-android .backdrop-blur-md,
 html.conan-native-android .backdrop-blur-lg,
@@ -640,11 +641,22 @@ iframe[src*="recaptcha"]:not([data-active="true"]) {
   display: none !important;
 }
 
-/* Keep form text, carets, and selection clearly visible on Android WebView */
+/* Keep form text, carets, and selection clearly visible on Android WebView without black focus tiles */
 html.conan-native-android input,
 html.conan-native-android textarea,
 html.conan-native-android select {
   opacity: 1;
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  text-shadow: none !important;
+}
+
+html.conan-native-android input:focus,
+html.conan-native-android textarea:focus,
+html.conan-native-android input:focus-visible,
+html.conan-native-android textarea:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
