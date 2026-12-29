@@ -251,16 +251,16 @@ export function AuthScreen({
       if (mode === 'signup') {
         const cleanName = displayName.trim();
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
-        await updateProfile(cred.user, { displayName: cleanName });
-        await ensureConanProfile(cred.user, {
+        await updateProfile(cred.user, { displayName: cleanName }).catch(() => undefined);
+        void ensureConanProfile(cred.user, {
           displayName: cleanName,
           selectedClass,
-        });
+        }).catch(() => undefined);
         void sendEmailVerification(cred.user).catch(() => undefined);
         trackEvent('sign_up', { method: 'email' });
       } else {
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        await ensureConanProfile(cred.user);
+        void ensureConanProfile(cred.user).catch(() => undefined);
       }
       onAuthenticated();
     } catch (err) {
