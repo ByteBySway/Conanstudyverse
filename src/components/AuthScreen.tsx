@@ -184,7 +184,7 @@ export function AuthScreen({
         redirecting = true;
         return;
       }
-      await ensureConanProfile(cred.user);
+      void ensureConanProfile(cred.user).catch(() => undefined);
       onAuthenticated();
     } catch (err) {
       setErrorMessage(formatFirebaseAuthError(err));
@@ -346,6 +346,15 @@ export function AuthScreen({
                 )}
                 <span>Continue with Google (Easiest)</span>
               </button>
+
+              {errorMessage && (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200"
+                >
+                  {errorMessage}
+                </div>
+              )}
 
               {onContinueAsGuest && (
                 <div className="mt-3">
