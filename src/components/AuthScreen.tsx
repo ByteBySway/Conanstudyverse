@@ -589,7 +589,11 @@ export function AuthScreen({
                   I agree to the{' '}
                   <button
                     type="button"
-                    onClick={() => onNavigatePage?.('terms')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onNavigatePage?.('terms');
+                    }}
                     className="font-medium text-white underline underline-offset-2"
                   >
                     Terms
@@ -597,7 +601,11 @@ export function AuthScreen({
                   ,{' '}
                   <button
                     type="button"
-                    onClick={() => onNavigatePage?.('privacy-policy')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onNavigatePage?.('privacy-policy');
+                    }}
                     className="font-medium text-white underline underline-offset-2"
                   >
                     Privacy Policy
@@ -605,7 +613,11 @@ export function AuthScreen({
                   , and{' '}
                   <button
                     type="button"
-                    onClick={() => onNavigatePage?.('dpdp-compliance')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onNavigatePage?.('dpdp-compliance');
+                    }}
                     className="font-medium text-white underline underline-offset-2"
                   >
                     DPDP Act 2023
