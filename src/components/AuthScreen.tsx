@@ -251,16 +251,16 @@ export function AuthScreen({
       if (mode === 'signup') {
         const cleanName = displayName.trim();
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
-        await updateProfile(cred.user, { displayName: cleanName });
-        await ensureConanProfile(cred.user, {
+        await updateProfile(cred.user, { displayName: cleanName }).catch(() => undefined);
+        void ensureConanProfile(cred.user, {
           displayName: cleanName,
           selectedClass,
-        });
+        }).catch(() => undefined);
         void sendEmailVerification(cred.user).catch(() => undefined);
         trackEvent('sign_up', { method: 'email' });
       } else {
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        await ensureConanProfile(cred.user);
+        void ensureConanProfile(cred.user).catch(() => undefined);
       }
       onAuthenticated();
     } catch (err) {
@@ -275,10 +275,14 @@ export function AuthScreen({
       style={{
         colorScheme: 'dark',
         backgroundColor: '#06070b',
-        backgroundImage:
-          'radial-gradient(ellipse 65% 40% at 50% 0%, rgba(16,185,129,0.08), rgba(99,102,241,0.05) 45%, transparent 75%)',
+        ...(isNativeAndroid
+          ? {}
+          : {
+              backgroundImage:
+                'radial-gradient(ellipse 65% 40% at 50% 0%, rgba(16,185,129,0.08), rgba(99,102,241,0.05) 45%, transparent 75%)',
+            }),
       }}
-      className="relative flex min-h-dvh flex-col justify-between overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6"
+      className="relative flex min-h-dvh touch-pan-y flex-col justify-between overflow-x-clip bg-[#06070b] px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#f5f7ff] sm:px-6"
     >
       <div
         className={`relative z-10 mx-auto flex w-full max-w-5xl items-center ${
