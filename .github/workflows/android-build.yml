@@ -288,6 +288,8 @@ jobs:
           bun run lint
 
       - name: Build production web app and sync Capacitor Android
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           set -euo pipefail
           bun run build
@@ -300,8 +302,61 @@ jobs:
             echo "::error::capacitor-firebase-authentication missing from android/app/capacitor.build.gradle"
             exit 1
           }
-          if [ ! -f android/app/google-services.json ] || ! grep -q 'in.co.conanstudy.app' android/app/google-services.json; then
-            echo "::error::android/app/google-services.json missing or does not contain package name in.co.conanstudy.app"
+
+          has_valid_gs() {
+            local file="$1"
+            [ -f "$file" ] || return 1
+            node -e "
+              const fs = require('fs');
+              const data = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+              const ok = Array.isArray(data.client) && data.client.some(
+                (c) => c?.client_info?.android_client_info?.package_name === 'in.co.conanstudy.app'
+              );
+              process.exit(ok ? 0 : 1);
+            " "$file" 2>/dev/null
+          }
+
+          # Auto-recover android/app/google-services.json if missing or outdated in the checkout:
+          #   1) GOOGLE_SERVICES_JSON_BASE64 GitHub Secret (if configured)
+          #   2) A valid *google-services*.json file in the repo (e.g. public/assets/aistudio/)
+          if ! has_valid_gs android/app/google-services.json; then
+            if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+              echo "Restoring android/app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret..."
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/google-services.json
+            else
+              CANDIDATE=""
+              while IFS= read -r f; do
+                if has_valid_gs "$f"; then
+                  CANDIDATE="$f"
+                  break
+                fi
+              done < <(find . -maxdepth 5 -type f -name '*google-services*.json' \
+                -not -path './node_modules/*' \
+                -not -path './dist/*' \
+                -not -path './android/app/google-services.json' \
+                -not -path './android/app/src/main/assets/public/*' \
+                | sort)
+              if [ -n "$CANDIDATE" ]; then
+                echo "Restoring android/app/google-services.json from $CANDIDATE ..."
+                cp "$CANDIDATE" android/app/google-services.json
+              fi
+            fi
+          fi
+
+          if ! has_valid_gs android/app/google-services.json; then
+            echo "::group::google-services.json diagnostics"
+            echo "Files in android/app/:" && ls -la android/app/ || true
+            if [ -f android/app/google-services.json ]; then
+              echo "Existing package_name entries in android/app/google-services.json:"
+              grep -oE '"package_name"[[:space:]]*:[[:space:]]*"[^"]+"' android/app/google-services.json || echo "(none)"
+            else
+              echo "android/app/google-services.json is missing in this GitHub checkout."
+            fi
+            echo "Other *google-services*.json files in repo:"
+            find . -maxdepth 5 -type f -name '*google-services*.json' \
+              -not -path './node_modules/*' -not -path './dist/*' || true
+            echo "::endgroup::"
+            echo "::error::android/app/google-services.json missing or does not contain valid client for in.co.conanstudy.app. Upload google-services.json to android/app/ in GitHub (or add GOOGLE_SERVICES_JSON_BASE64 secret)."
             exit 1
           fi
           echo "Verified: FirebaseAuthenticationPlugin synced & google-services.json matches in.co.conanstudy.app"
