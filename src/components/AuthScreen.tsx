@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   updateProfile,
 } from 'firebase/auth';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2, Mail, ShieldCheck } from 'lucide-react';
 import { trackEvent } from '../lib/analytics';
 import { ensureConanProfile } from '../lib/conanFirestore';
 import {
@@ -31,6 +32,33 @@ const CLASS_OPTIONS: ConanClassLevel[] = [
   'Class 12',
   'Competitive Exams',
 ];
+
+function getPasswordStrength(value: string): {
+  score: number;
+  label: string;
+  barClass: string;
+  textClass: string;
+} {
+  if (!value) {
+    return { score: 0, label: '', barClass: 'bg-white/10', textClass: 'text-slate-400' };
+  }
+  let score = 0;
+  if (value.length >= 8) score += 1;
+  if (/[A-Z]/.test(value) && /[a-z]/.test(value)) score += 1;
+  if (/\d/.test(value)) score += 1;
+  if (/[^A-Za-z0-9]/.test(value) || value.length >= 12) score += 1;
+
+  if (score <= 1) {
+    return { score: 1, label: 'Weak', barClass: 'bg-rose-400', textClass: 'text-rose-300' };
+  }
+  if (score === 2) {
+    return { score: 2, label: 'Fair', barClass: 'bg-amber-400', textClass: 'text-amber-300' };
+  }
+  if (score === 3) {
+    return { score: 3, label: 'Good', barClass: 'bg-sky-400', textClass: 'text-sky-300' };
+  }
+  return { score: 4, label: 'Strong', barClass: 'bg-emerald-400', textClass: 'text-emerald-300' };
+}
 
 function formatFirebaseAuthError(err: unknown): string {
   const code =
@@ -100,17 +128,21 @@ export function AuthScreen({
   const [selectedClass, setSelectedClass] = useState<ConanClassLevel>('Class 10');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [resetSentMessage, setResetSentMessage] = useState('');
+  const passwordStrength = getPasswordStrength(password);
 
   const handleModeSwitch = (next: AuthMode) => {
     setMode(next);
     setErrorMessage('');
     setResetSentMessage('');
+    setConfirmPassword('');
   };
 
   useEffect(() => {
@@ -189,26 +221,42 @@ export function AuthScreen({
       return;
     }
 
-    if (password.length < 6) {
+    if (mode === 'login' && password.length < 6) {
       setErrorMessage('Password must be at least 6 characters.');
       return;
+    }
+
+    if (mode === 'signup') {
+      const cleanName = displayName.trim();
+      if (cleanName.length < 2) {
+        setErrorMessage('Please enter your name (at least 2 characters).');
+        return;
+      }
+      if (password.length < 8) {
+        setErrorMessage('Please choose a password with at least 8 characters for better security.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMessage('Passwords do not match. Please re-enter the same password.');
+        return;
+      }
+      if (!acceptedTerms) {
+        setErrorMessage('Please agree to the Terms, Privacy Policy, and DPDP consent notice to continue.');
+        return;
+      }
     }
 
     setIsSubmitting(true);
     try {
       if (mode === 'signup') {
         const cleanName = displayName.trim();
-        if (cleanName.length < 2) {
-          setErrorMessage('Please enter your name (at least 2 characters).');
-          setIsSubmitting(false);
-          return;
-        }
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         await updateProfile(cred.user, { displayName: cleanName });
         await ensureConanProfile(cred.user, {
           displayName: cleanName,
           selectedClass,
         });
+        void sendEmailVerification(cred.user).catch(() => undefined);
         trackEvent('sign_up', { method: 'email' });
       } else {
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
@@ -452,10 +500,12 @@ export function AuthScreen({
                     autoCorrect="off"
                     spellCheck={false}
                     required
-                    minLength={6}
+                    minLength={mode === 'signup' ? 8 : 6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder={
+                      mode === 'signup' ? 'At least 8 characters' : 'Enter your password'
+                    }
                     className="conan-dark-input min-h-[46px] w-full rounded-xl border border-white/14 bg-[#06080f] py-2.5 pr-11 pl-3.5 text-base text-white caret-[#10b981] placeholder:text-slate-400 focus:border-indigo-400/70 focus:outline-none sm:text-sm"
                   />
                   <button
@@ -471,7 +521,110 @@ export function AuthScreen({
                     )}
                   </button>
                 </div>
+
+                {mode === 'signup' && password.length > 0 && (
+                  <div className="mt-2 space-y-1" aria-live="polite">
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[1, 2, 3, 4].map((step) => (
+                        <div
+                          key={step}
+                          className={`h-1 rounded-full transition-colors ${
+                            passwordStrength.score >= step
+                              ? passwordStrength.barClass
+                              : 'bg-white/10'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className={`text-[11px] font-medium ${passwordStrength.textClass}`}>
+                      Strength: {passwordStrength.label}
+                      {password.length < 8 ? ' — use 8+ characters' : ''}
+                    </p>
+                  </div>
+                )}
               </div>
+            )}
+
+            {mode === 'signup' && (
+              <div>
+                <label
+                  htmlFor="conan-auth-confirm-password"
+                  className="mb-1.5 block text-xs font-medium text-slate-200"
+                >
+                  Confirm Password
+                </label>
+                <input
+                  id="conan-auth-confirm-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter your password"
+                  className={`conan-dark-input min-h-[46px] w-full rounded-xl border bg-[#06080f] px-3.5 py-2.5 text-base text-white caret-[#10b981] placeholder:text-slate-400 focus:outline-none sm:text-sm ${
+                    confirmPassword && confirmPassword !== password
+                      ? 'border-rose-400/70 focus:border-rose-400'
+                      : 'border-white/14 focus:border-indigo-400/70'
+                  }`}
+                />
+                {confirmPassword && confirmPassword !== password && (
+                  <p className="mt-1 text-[11px] text-rose-300">Passwords do not match</p>
+                )}
+              </div>
+            )}
+
+            {mode === 'signup' && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs leading-relaxed text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 accent-emerald-500"
+                />
+                <span>
+                  I agree to the{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onNavigatePage?.('terms');
+                    }}
+                    className="font-medium text-white underline underline-offset-2"
+                  >
+                    Terms
+                  </button>
+                  ,{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onNavigatePage?.('privacy-policy');
+                    }}
+                    className="font-medium text-white underline underline-offset-2"
+                  >
+                    Privacy Policy
+                  </button>
+                  , and{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onNavigatePage?.('dpdp-compliance');
+                    }}
+                    className="font-medium text-white underline underline-offset-2"
+                  >
+                    DPDP Act 2023
+                  </button>{' '}
+                  notice (under 18 with parental consent).
+                </span>
+              </label>
             )}
 
             {errorMessage && (
@@ -496,7 +649,7 @@ export function AuthScreen({
             <button
               type="submit"
               disabled={isSubmitting || isGoogleLoading}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/12 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-white/20 disabled:opacity-50"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white transition-all hover:bg-indigo-400 disabled:opacity-50"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               <span>
@@ -507,6 +660,11 @@ export function AuthScreen({
                     : 'Send Reset Link'}
               </span>
             </button>
+
+            <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-slate-400">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <span>Secured with Firebase Auth &amp; encrypted HTTPS</span>
+            </div>
 
             {mode === 'forgot' && (
               <button

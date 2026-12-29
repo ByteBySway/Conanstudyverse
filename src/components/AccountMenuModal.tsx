@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { User } from 'firebase/auth';
+import { sendEmailVerification, type User } from 'firebase/auth';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Download,
   Loader2,
   LogOut,
+  Mail,
   Moon,
   RefreshCw,
   ShieldCheck,
@@ -113,6 +114,8 @@ export function AccountMenuModal({
   const [updatePct, setUpdatePct] = useState(0);
   const [updateMsg, setUpdateMsg] = useState('');
   const [updateErr, setUpdateErr] = useState('');
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMsg, setVerifyMsg] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -300,6 +303,41 @@ export function AccountMenuModal({
         </div>
 
         <div className="mt-5 space-y-5">
+          {!user.emailVerified && user.email && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-500/35 bg-amber-50 p-3.5 text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <Mail className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold">Email not verified yet</p>
+                  <p className="mt-0.5 text-[11px] opacity-85">
+                    {verifyMsg || 'Verify your email to secure password recovery and account access.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={verifyBusy}
+                onClick={() => {
+                  if (verifyBusy) return;
+                  setVerifyBusy(true);
+                  setVerifyMsg('');
+                  void sendEmailVerification(user)
+                    .then(() => {
+                      triggerHaptic('success');
+                      setVerifyMsg('Verification email sent! Check your inbox and spam folder.');
+                    })
+                    .catch((err) => {
+                      setVerifyMsg(formatFirestoreErrorForUi(err, 'Could not send email right now.'));
+                    })
+                    .finally(() => setVerifyBusy(false));
+                }}
+                className="conan-press shrink-0 rounded-xl border border-amber-600/30 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-50 dark:border-amber-400/30 dark:bg-amber-500/20 dark:text-amber-100"
+              >
+                {verifyBusy ? 'Sending…' : 'Send link'}
+              </button>
+            </div>
+          )}
+
           {/* Profile Identity & Customization Link */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-[#12151c]">
             <div className="min-w-0">

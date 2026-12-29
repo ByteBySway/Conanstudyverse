@@ -9,6 +9,7 @@ import {
   Lightbulb,
   LogIn,
   MessageSquare,
+  Mic,
   Pencil,
   Sparkles,
   Volume2,
@@ -121,34 +122,68 @@ export function AndroidHomeView({
           </p>
         </section>
 
-        {/* Prominent Quick Chat Input */}
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-900/12 bg-white p-2 shadow-sm transition-colors focus-within:border-blue-500/60 dark:border-white/10 dark:bg-[#11141c] dark:focus-within:border-blue-400/55"
-        >
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={quickDraft}
-              onChange={(e) => setQuickDraft(e.target.value)}
-              enterKeyHint="send"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="Ask CONAN anything…"
-              aria-label="Ask CONAN anything"
-              className="conan-bare-input min-h-[44px] min-w-0 flex-1 bg-transparent px-2.5 text-[15px] text-slate-900 caret-[#10b981] placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
-            />
-            <button
-              type="submit"
-              disabled={!quickDraft.trim()}
-              aria-label="Start chat"
-              className="conan-press flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white transition-colors hover:bg-blue-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-white/10 dark:disabled:text-slate-500"
-            >
-              <ArrowUp className="h-[19px] w-[19px]" aria-hidden="true" />
-            </button>
+        {/* ChatGPT-style Pill Quick Chat Input */}
+        <div className="space-y-3">
+          <form
+            onSubmit={handleSubmit}
+            className="rounded-full border border-slate-900/12 bg-white p-1.5 pl-4 shadow-sm transition-colors focus-within:border-slate-900/35 dark:border-white/12 dark:bg-[#14171f] dark:focus-within:border-white/30"
+          >
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={quickDraft}
+                onChange={(e) => setQuickDraft(e.target.value)}
+                enterKeyHint="send"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Ask anything…"
+                aria-label="Ask CONAN anything"
+                className="conan-bare-input min-h-[42px] min-w-0 flex-1 bg-transparent text-[15px] text-slate-900 caret-[#10b981] placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('light');
+                  onOpenVoiceStudio();
+                }}
+                aria-label="Open voice studio"
+                className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <Mic className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+              <button
+                type="submit"
+                disabled={!quickDraft.trim()}
+                aria-label="Start chat"
+                className="conan-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 dark:bg-white dark:text-slate-950 dark:disabled:bg-white/12 dark:disabled:text-slate-500"
+              >
+                <ArrowUp className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+
+          {/* Horizontal Quick-Action Pill Chips */}
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {SUGGESTED_PROMPTS.map((chip) => {
+              const ChipIcon = chip.icon;
+              return (
+                <button
+                  key={`chip-${chip.title}`}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onSubmitPrompt(chip.prompt);
+                  }}
+                  className="conan-press inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-900/10 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors active:bg-slate-100 dark:border-white/10 dark:bg-[#11141c] dark:text-slate-200 dark:active:bg-white/10"
+                >
+                  <ChipIcon className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                  <span>{chip.title}</span>
+                </button>
+              );
+            })}
           </div>
-        </form>
+        </div>
 
         {/* Quick-Access Features (2x2 clean grid) */}
         <section className="space-y-2.5">
