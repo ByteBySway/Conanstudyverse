@@ -305,12 +305,37 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !authUser) return;
     let active = true;
+    let settled = false;
     setProfileError('');
+
+    const fallbackTimer = window.setTimeout(() => {
+      if (!active || settled) return;
+      const fallbackEmail = authUser.email || `${authUser.uid}@student.local`;
+      const fallbackName =
+        authUser.displayName?.trim() || fallbackEmail.split('@')[0] || 'Student';
+      setProfile((prev) =>
+        prev ?? {
+          uid: authUser.uid,
+          displayName: fallbackName.slice(0, 80),
+          email: fallbackEmail.slice(0, 120),
+          photoUrl: authUser.photoURL || '',
+          selectedClass: 'Class 10',
+          board: 'CBSE',
+          themePreference: 'midnight',
+          preferredModel: 'conan-auto',
+        },
+      );
+    }, 4500);
+
     void ensureConanProfile(authUser)
       .then((initial) => {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
         if (active) setProfile(initial);
       })
       .catch((err) => {
+        settled = true;
+        window.clearTimeout(fallbackTimer);
         if (active) {
           setProfileError(
             formatFirestoreErrorForUi(err, 'Unable to load your student profile.'),
@@ -321,6 +346,8 @@ export default function App() {
       authUser.uid,
       (next) => {
         if (active && next) {
+          settled = true;
+          window.clearTimeout(fallbackTimer);
           setProfile(next);
           setProfileError('');
         }
@@ -335,6 +362,7 @@ export default function App() {
     );
     return () => {
       active = false;
+      window.clearTimeout(fallbackTimer);
       unsub();
     };
   }, [authReady, authUser, profileRetrySeed]);
