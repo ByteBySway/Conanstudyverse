@@ -2013,7 +2013,7 @@ export function ConanChatWorkspace({
                     aria-label="Choose AI model"
                     value={selectedModel}
                     onChange={(e) => void handleModelSwitch(e.target.value as ConanModelId)}
-                    className="h-8 max-w-[144px] truncate rounded-lg border border-slate-900/10 bg-white px-2 text-xs font-medium text-slate-800 focus:border-blue-500/60 focus:outline-none dark:border-white/10 dark:bg-[#14171f] dark:text-slate-100"
+                    className="h-8 max-w-[152px] truncate rounded-full border border-slate-900/10 bg-white px-3 text-xs font-semibold text-slate-800 shadow-xs focus:border-blue-500/60 focus:outline-none dark:border-white/12 dark:bg-[#161922] dark:text-slate-100"
                   >
                     {models.map((m) => (
                       <option key={m.id} value={m.id}>
