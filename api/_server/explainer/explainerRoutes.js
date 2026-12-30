@@ -8,6 +8,7 @@
 import express from 'express';
 import fs from 'node:fs';
 import { getAdminAuth } from '../firebaseAdmin.js';
+import { aiGenerationRateLimiter } from '../securityMiddleware.js';
 import { resolveSubscriptionEntitlement } from '../entitlementService.js';
 import { getVideoAllowanceSnapshot } from '../videoCreditService.js';
 import { FREE_LIFETIME_EXPLAINER_LIMIT } from './creditService.js';
@@ -109,7 +110,7 @@ export function createExplainerStudioRouter() {
     });
   });
 
-  router.post('/conan/explainer/voices/preview', async (req, res) => {
+  router.post('/conan/explainer/voices/preview', aiGenerationRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const key = req.ip || 'anon';
     if (!checkRate(previewHits, key, PREVIEW_RATE_MAX_PER_MIN)) {
@@ -147,7 +148,7 @@ export function createExplainerStudioRouter() {
     });
   });
 
-  router.post('/conan/explainer/jobs', requireFirebaseAuth, (req, res) => {
+  router.post('/conan/explainer/jobs', requireFirebaseAuth, aiGenerationRateLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const entitlement = resolveReqEntitlement(req);
     try {

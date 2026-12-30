@@ -9,6 +9,7 @@ import { createExplainerStudioRouter } from './explainer/explainerRoutes.js';
 import { createMediaStudioRouter } from './mediaStudioRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
+import { sanitizeIncomingRequest } from './securityMiddleware.js';
 
 function isAllowedOrigin(origin, reqHost) {
   const normalized = origin.trim().toLowerCase();
@@ -72,6 +73,8 @@ export function attachApiMiddleware(app) {
       },
     }),
   );
+
+  app.use(sanitizeIncomingRequest);
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

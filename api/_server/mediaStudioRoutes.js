@@ -6,6 +6,7 @@
 import express from 'express';
 import fs from 'node:fs';
 import { getAdminAuth } from './firebaseAdmin.js';
+import { aiGenerationRateLimiter } from './securityMiddleware.js';
 import {
   getMediaArtifact,
   getMediaStudioCapabilities,
@@ -59,7 +60,7 @@ export function createMediaStudioRouter() {
     res.json(getMediaStudioCapabilities());
   });
 
-  router.post('/conan/media/image', optionalFirebaseAuth, (req, res) => {
+  router.post('/conan/media/image', optionalFirebaseAuth, aiGenerationRateLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     if (!prompt) {
@@ -86,7 +87,7 @@ export function createMediaStudioRouter() {
     });
   });
 
-  router.post('/conan/media/video', optionalFirebaseAuth, (req, res) => {
+  router.post('/conan/media/video', optionalFirebaseAuth, aiGenerationRateLimiter, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
     const style = typeof req.body?.style === 'string' ? req.body.style.trim().toLowerCase() : 'default';

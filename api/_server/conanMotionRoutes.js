@@ -1,5 +1,6 @@
 import express from 'express';
 import { getAdminAuth } from './firebaseAdmin.js';
+import { aiGenerationRateLimiter } from './securityMiddleware.js';
 import {
   generateMotionProject,
   MOTION_PIPELINE_STAGES,
@@ -132,7 +133,7 @@ export function createConanMotionRouter() {
     });
   });
 
-  router.post('/conan/motion/plan', optionalFirebaseAuth, async (req, res) => {
+  router.post('/conan/motion/plan', optionalFirebaseAuth, aiGenerationRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const key = getClientKey(req);
     if (!checkRate(motionPlanHits, key, PLAN_RATE_MAX_PER_MIN)) {
@@ -196,7 +197,7 @@ export function createConanMotionRouter() {
     }
   });
 
-  router.post('/conan/motion/regenerate-scene', optionalFirebaseAuth, async (req, res) => {
+  router.post('/conan/motion/regenerate-scene', optionalFirebaseAuth, aiGenerationRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const key = getClientKey(req);
     if (!checkRate(motionRegenHits, key, REGEN_RATE_MAX_PER_MIN)) {
@@ -246,7 +247,7 @@ export function createConanMotionRouter() {
     });
   });
 
-  router.post('/conan/motion/higgsfield/generate', optionalFirebaseAuth, async (req, res) => {
+  router.post('/conan/motion/higgsfield/generate', optionalFirebaseAuth, aiGenerationRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const key = getClientKey(req);
     if (!checkRate(higgsfieldHits, key, HIGGSFIELD_RATE_MAX_PER_MIN)) {
@@ -320,7 +321,7 @@ export function createConanMotionRouter() {
     });
   });
 
-  router.post('/conan/motion/tts', optionalFirebaseAuth, async (req, res) => {
+  router.post('/conan/motion/tts', optionalFirebaseAuth, aiGenerationRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const key = getClientKey(req);
     if (!checkRate(motionTtsHits, key, TTS_RATE_MAX_PER_MIN)) {
@@ -398,7 +399,7 @@ export function createConanMotionRouter() {
     res.json(health);
   });
 
-  router.post('/conan/motion/open-video/submit', optionalFirebaseAuth, async (req, res) => {
+  router.post('/conan/motion/open-video/submit', optionalFirebaseAuth, aiGenerationRateLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const key = getClientKey(req);
     if (!checkRate(higgsfieldHits, `ov:${key}`, HIGGSFIELD_RATE_MAX_PER_MIN)) {

@@ -1,6 +1,8 @@
 import express from 'express';
 import { DuplicateRequestGuard } from './contextOptimizer.js';
 import { getAdminAuth } from './firebaseAdmin.js';
+import { aiGenerationRateLimiter } from './securityMiddleware.js';
+import { sharedAiResponseCache } from './sharedResponseCache.js';
 import { generateConanLearnLesson } from './conanLearnService.js';
 import {
   analyzeUserVoiceSample,
@@ -60,12 +62,9 @@ const ALLOWED_CLASSES = new Set([
 const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
 
 const MAX_IMAGE_BASE64_CHARS = 4_800_000; // ~3.5 MB decoded
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_PER_MIN = 18;
 const DAILY_GUEST_MAX = 5;
 const DAILY_SIGNED_IN_MAX = 140;
 
-const learnRateHits = new Map();
 const learnDailyCounts = new Map();
 const learnDupGuard = new DuplicateRequestGuard(2200, 35_000);
 
@@ -127,53 +126,32 @@ function readLearnQuotaSnapshot(req) {
 }
 
 function learnRateLimiter(req, res, next) {
-  const key = getClientKey(req);
-  const now = Date.now();
-
-  const recent = (learnRateHits.get(key) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
-  if (recent.length >= RATE_MAX_PER_MIN) {
-    res.setHeader('Retry-After', '60');
-    res.status(429).json({
-      ok: false,
-      code: 'RATE_LIMIT',
-      error: 'You are sending CONAN LEARN requests too quickly. Please wait a minute and try again.',
-    });
-    return;
-  }
-  recent.push(now);
-  learnRateHits.set(key, recent);
-
-  const today = getTodayUtcKey();
-  const dailyRec = learnDailyCounts.get(key);
-  const usedToday = dailyRec && dailyRec.date === today ? dailyRec.count : 0;
-  const maxDaily = req.authUid ? DAILY_SIGNED_IN_MAX : DAILY_GUEST_MAX;
-  if (usedToday >= maxDaily) {
-    res.status(429).json({
-      ok: false,
-      code: req.authUid ? 'LEARN_DAILY_LIMIT' : 'GUEST_LEARN_LIMIT',
-      quota: {
-        isGuest: !req.authUid,
-        dailyUsed: usedToday,
-        dailyLimit: maxDaily,
-        dailyRemaining: 0,
-      },
-      error: req.authUid
-        ? `You reached today’s CONAN LEARN fair-use limit (${maxDaily} lessons/day). Please resume tomorrow.`
-        : `Guest mode includes ${DAILY_GUEST_MAX} CONAN LEARN lessons per day. Sign in free to unlock ${DAILY_SIGNED_IN_MAX} daily lessons.`,
-    });
-    return;
-  }
-  learnDailyCounts.set(key, { date: today, count: usedToday + 1 });
-  req.learnQuotaState = { key, today, maxDaily, refunded: false };
-
-  if (learnRateHits.size > 1200) {
-    for (const [k, list] of learnRateHits.entries()) {
-      if (list.every((ts) => now - ts >= RATE_WINDOW_MS)) {
-        learnRateHits.delete(k);
-      }
+  aiGenerationRateLimiter(req, res, () => {
+    const key = getClientKey(req);
+    const today = getTodayUtcKey();
+    const dailyRec = learnDailyCounts.get(key);
+    const usedToday = dailyRec && dailyRec.date === today ? dailyRec.count : 0;
+    const maxDaily = req.authUid ? DAILY_SIGNED_IN_MAX : DAILY_GUEST_MAX;
+    if (usedToday >= maxDaily) {
+      res.status(429).json({
+        ok: false,
+        code: req.authUid ? 'LEARN_DAILY_LIMIT' : 'GUEST_LEARN_LIMIT',
+        quota: {
+          isGuest: !req.authUid,
+          dailyUsed: usedToday,
+          dailyLimit: maxDaily,
+          dailyRemaining: 0,
+        },
+        error: req.authUid
+          ? `You reached today’s CONAN LEARN fair-use limit (${maxDaily} lessons/day). Please resume tomorrow.`
+          : `Guest mode includes ${DAILY_GUEST_MAX} CONAN LEARN lessons per day. Sign in free to unlock ${DAILY_SIGNED_IN_MAX} daily lessons.`,
+      });
+      return;
     }
-  }
-  next();
+    learnDailyCounts.set(key, { date: today, count: usedToday + 1 });
+    req.learnQuotaState = { key, today, maxDaily, refunded: false };
+    next();
+  });
 }
 
 function classifyLearnError(err) {
@@ -355,6 +333,41 @@ export function createConanLearnRouter() {
       return;
     }
 
+    const learnCacheEligible = sharedAiResponseCache.isEligibleLearnQuery({
+      hasImage: Boolean(imageBase64),
+      historyLength: history.length,
+      action,
+      extractedText,
+      studentQuestion,
+    });
+    const learnCacheKey = learnCacheEligible
+      ? sharedAiResponseCache.buildKey('learn', {
+          mode,
+          language,
+          action,
+          selectedClass,
+          board,
+          extractedText,
+          studentQuestion,
+        })
+      : null;
+
+    if (learnCacheKey) {
+      const cachedLesson = sharedAiResponseCache.get(learnCacheKey);
+      if (cachedLesson) {
+        refundLearnDailyTurn(req);
+        learnDupGuard.release(guardResult.lockKey, true);
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('X-Conan-Cache', 'HIT');
+        res.status(200).json({
+          ...cachedLesson,
+          cached: true,
+          quota: readLearnQuotaSnapshot(req),
+        });
+        return;
+      }
+    }
+
     let succeeded = false;
     try {
       const lesson = await generateConanLearnLesson({
@@ -374,9 +387,14 @@ export function createConanLearnRouter() {
         history,
       });
       succeeded = true;
+      if (learnCacheKey && lesson && lesson.ok !== false) {
+        sharedAiResponseCache.set(learnCacheKey, lesson, 'learn');
+      }
       res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Conan-Cache', 'MISS');
       res.status(200).json({
         ...lesson,
+        cached: false,
         quota: readLearnQuotaSnapshot(req),
       });
     } catch (err) {
@@ -396,29 +414,7 @@ export function createConanLearnRouter() {
     }
   });
 
-  function voiceRateLimiter(req, res, next) {
-    const key = getClientKey(req);
-    const now = Date.now();
-    const recent = (voiceRateHits.get(key) || []).filter((ts) => now - ts < RATE_WINDOW_MS);
-    if (recent.length >= VOICE_RATE_MAX_PER_MIN) {
-      res.setHeader('Retry-After', '60');
-      res.status(429).json({
-        ok: false,
-        error: 'Too many voice requests right now. Please wait a minute and try again.',
-      });
-      return;
-    }
-    recent.push(now);
-    voiceRateHits.set(key, recent);
-    if (voiceRateHits.size > 1200) {
-      for (const [k, list] of voiceRateHits.entries()) {
-        if (list.every((ts) => now - ts >= RATE_WINDOW_MS)) {
-          voiceRateHits.delete(k);
-        }
-      }
-    }
-    next();
-  }
+  const voiceRateLimiter = aiGenerationRateLimiter;
 
   router.get('/conan/learn/voice-status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');

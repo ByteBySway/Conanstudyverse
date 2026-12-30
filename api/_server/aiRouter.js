@@ -87,16 +87,32 @@ export const DEFAULT_CONFIG = {
   },
   dailyRequestLimit: 150,
   maxInputChars: 14000,
-  retryAttempts: 3,
-  upstreamTimeoutMs: 42_000,
-  chunkIdleTimeoutMs: 16_000,
-  overloadCooldownMs: 120_000,
+  retryAttempts: 1,
+  upstreamTimeoutMs: 24_000,
+  chunkIdleTimeoutMs: 12_000,
+  overloadCooldownMs: 180_000,
+  searchCooldownMs: 300_000,
 };
+
+let googleSearchCooldownUntil = 0;
+
+export function markSearchUnavailable(cooldownMs = DEFAULT_CONFIG.searchCooldownMs) {
+  googleSearchCooldownUntil = Date.now() + cooldownMs;
+}
+
+export function isSearchCoolingDown(nowMs = Date.now()) {
+  if (!googleSearchCooldownUntil) return false;
+  if (nowMs >= googleSearchCooldownUntil) {
+    googleSearchCooldownUntil = 0;
+    return false;
+  }
+  return true;
+}
 
 const modelCooldownUntil = new Map();
 
 export function isTransientOverloadError(message) {
-  return /\b(503|502|504|500)\b|UNAVAILABLE|high demand|overloaded|temporarily unavailable|INTERNAL|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
+  return /\b(503|502|504|500)\b|UNAVAILABLE|high demand|overloaded|temporarily unavailable|INTERNAL|ECONNRESET|ETIMEDOUT|fetch failed|timed out|TimeoutError|took too long/i.test(
     String(message || ''),
   );
 }
@@ -345,6 +361,20 @@ export function resolveRoutingPlan(params) {
   }
 
   const thinkingTier = coerceThinkingTierForModel(targetModel, desiredThinking);
+  const needsMathTool =
+    taskCategory === 'MATH_PROBLEM' ||
+    /\d\s*[+\-*/^×÷]\s*\d|\b(sqrt|cbrt|sin|cos|tan|log|ln|calculate|evaluate|solve)\b/i.test(
+      String(params.prompt || ''),
+    );
+  const needsCurriculumTool =
+    /\b(ncert|cbse|icse|syllabus|chapter|definition|formula|marking scheme|board exam)\b/i.test(
+      String(params.prompt || ''),
+    );
+  const allowedTools = spec.tools.filter((toolName) => {
+    if (toolName === 'calculate_expression') return needsMathTool;
+    if (toolName === 'lookup_curriculum') return needsCurriculumTool;
+    return true;
+  });
 
   return {
     requestedMode,
@@ -357,7 +387,7 @@ export function resolveRoutingPlan(params) {
     maxOutputTokens: spec.maxOutputTokens,
     maxContextTurns: spec.maxContextTurns,
     temperature: spec.temperature,
-    allowedTools: [...spec.tools],
+    allowedTools,
     enableSearch,
     enableUrlContext,
     detectedUrls,
@@ -547,8 +577,9 @@ export class GeminiProviderAdapter {
         );
 
         if (useInteractionsApi) {
+          const enabledFunctionTools = params.disableTools ? [] : params.allowedTools || [];
           const interactionTools = buildInteractionTools({
-            allowedFunctionTools: params.disableTools ? [] : params.allowedTools || [],
+            allowedFunctionTools: enabledFunctionTools,
             enableSearch: !params.disableTools && Boolean(params.enableSearch),
             enableUrlContext: !params.disableTools && Boolean(params.enableUrlContext),
           });
@@ -560,27 +591,41 @@ export class GeminiProviderAdapter {
             ...(!params.disableThinking ? { thinking_level: compatibleTier } : {}),
           };
 
+          const hasCustomFunctions = enabledFunctionTools.length > 0;
           let previousInteractionId = null;
           let currentInput = interactionInput;
+          const statelessHistory = [];
 
           // Up to 2 tool-calling round trips so the model can verify math / curriculum deterministically
           for (let toolRound = 0; toolRound < 3; toolRound += 1) {
+            const pendingCallsByIndex = new Map();
             const pendingCalls = [];
+            const turnSteps = [];
+
             const reqPayload = {
               model: params.modelId,
               input: currentInput,
               system_instruction: params.systemInstruction,
               generation_config: generationConfig,
               stream: true,
-              ...(previousInteractionId ? { previous_interaction_id: previousInteractionId } : {}),
+              store: hasCustomFunctions ? true : false,
+              ...(hasCustomFunctions && previousInteractionId
+                ? { previous_interaction_id: previousInteractionId }
+                : {}),
               ...(interactionTools.length > 0 ? { tools: interactionTools } : {}),
             };
 
-            const stream = await params.ai.interactions.create(reqPayload);
+            const stream = await params.ai.interactions.create(reqPayload, {
+              retries: { strategy: 'none' },
+              timeout_ms: DEFAULT_CONFIG.chunkIdleTimeoutMs,
+              fetch_options: { signal: attemptAbort.signal },
+            });
 
             for await (const event of stream) {
               resetIdleTimer();
               if (attemptAbort.signal.aborted) break;
+
+              const evType = event?.event_type || '';
 
               if (event?.interaction?.id) {
                 previousInteractionId = event.interaction.id;
@@ -589,16 +634,45 @@ export class GeminiProviderAdapter {
                 applyUsageObj(event.interaction.usage);
               }
 
-              if (event?.event_type === 'content.delta') {
+              // Track streamed steps (v3.6+ Interactions API emits step.start / step.delta / step.stop)
+              if (evType === 'step.start' && event?.step) {
+                const idx = typeof event.index === 'number' ? event.index : turnSteps.length;
+                const st = event.step;
+                turnSteps.push(st);
+                if (st.type === 'function_call' && st.name) {
+                  pendingCallsByIndex.set(idx, {
+                    id: st.id || `call_${idx}`,
+                    name: st.name,
+                    argsJson: '',
+                    argsObj:
+                      st.arguments && typeof st.arguments === 'object' ? st.arguments : null,
+                  });
+                } else if (st.type === 'google_search_result' && Array.isArray(st.result)) {
+                  for (const item of st.result) {
+                    const url = typeof item?.url === 'string' ? item.url : '';
+                    if (url && /^https?:\/\//i.test(url) && !seenSourceUrls.has(url) && sources.length < 10) {
+                      seenSourceUrls.add(url);
+                      sources.push({ title: String(item?.title || url).slice(0, 120), url });
+                    }
+                  }
+                }
+                collectSourcesFromObject(st);
+              } else if (evType === 'step.delta' || evType === 'content.delta') {
                 const d = event.delta;
+                const idx = typeof event.index === 'number' ? event.index : -1;
                 if (d?.type === 'text' && typeof d.text === 'string' && d.text) {
                   fullText += d.text;
                   params.onDelta(d.text);
+                } else if (d?.type === 'arguments_delta' && typeof d.arguments === 'string') {
+                  const callEntry = pendingCallsByIndex.get(idx);
+                  if (callEntry) {
+                    callEntry.argsJson += d.arguments;
+                  }
                 } else if (d?.type === 'function_call' && d.name) {
                   pendingCalls.push({
                     id: d.id || `call_${pendingCalls.length}`,
                     name: d.name,
-                    arguments: d.arguments || {},
+                    arguments: d.arguments && typeof d.arguments === 'object' ? d.arguments : {},
                   });
                 } else if (d?.type === 'google_search_result' && Array.isArray(d.result)) {
                   for (const item of d.result) {
@@ -610,23 +684,67 @@ export class GeminiProviderAdapter {
                   }
                 }
                 collectSourcesFromObject(d);
-              } else if (event?.event_type === 'interaction.complete') {
-                const outputs = event.interaction?.outputs || [];
-                for (const out of outputs) {
+              } else if (
+                evType === 'interaction.completed' ||
+                evType === 'interaction.complete'
+              ) {
+                const status = event.interaction?.status;
+                if (status === 'completed') {
+                  finishReason = 'STOP';
+                }
+                const completedItems = [
+                  ...(Array.isArray(event.interaction?.steps) ? event.interaction.steps : []),
+                  ...(Array.isArray(event.interaction?.outputs) ? event.interaction.outputs : []),
+                ];
+                for (const out of completedItems) {
                   if (out?.type === 'function_call' && out.name) {
                     if (!pendingCalls.some((c) => c.id === out.id && c.name === out.name)) {
+                      let parsedArgs = {};
+                      if (typeof out.arguments === 'string') {
+                        try {
+                          parsedArgs = JSON.parse(out.arguments);
+                        } catch {
+                          parsedArgs = {};
+                        }
+                      } else if (out.arguments && typeof out.arguments === 'object') {
+                        parsedArgs = out.arguments;
+                      }
                       pendingCalls.push({
                         id: out.id || `call_${pendingCalls.length}`,
                         name: out.name,
-                        arguments: out.arguments || {},
+                        arguments: parsedArgs,
                       });
+                    }
+                  } else if (out?.type === 'google_search_result' && Array.isArray(out.result)) {
+                    for (const item of out.result) {
+                      const url = typeof item?.url === 'string' ? item.url : '';
+                      if (url && /^https?:\/\//i.test(url) && !seenSourceUrls.has(url) && sources.length < 10) {
+                        seenSourceUrls.add(url);
+                        sources.push({ title: String(item?.title || url).slice(0, 120), url });
+                      }
                     }
                   }
                   collectSourcesFromObject(out);
                 }
-                if (event.interaction?.status === 'completed') {
-                  finishReason = 'STOP';
+              }
+            }
+
+            // Merge streamed function_call entries built from step.start + step.delta(arguments_delta)
+            for (const entry of pendingCallsByIndex.values()) {
+              let parsedArgs = entry.argsObj && Object.keys(entry.argsObj).length > 0 ? entry.argsObj : {};
+              if (entry.argsJson.trim()) {
+                try {
+                  parsedArgs = JSON.parse(entry.argsJson);
+                } catch {
+                  // Keep fallback object
                 }
+              }
+              if (!pendingCalls.some((c) => c.id === entry.id && c.name === entry.name)) {
+                pendingCalls.push({
+                  id: entry.id,
+                  name: entry.name,
+                  arguments: parsedArgs,
+                });
               }
             }
 
@@ -646,10 +764,23 @@ export class GeminiProviderAdapter {
                 type: 'function_result',
                 name: call.name,
                 call_id: call.id,
-                result: out,
+                result: JSON.stringify(out),
               });
             }
-            currentInput = functionResults;
+
+            if (previousInteractionId) {
+              currentInput = functionResults;
+            } else {
+              if (toolRound === 0) {
+                statelessHistory.push(
+                  typeof interactionInput === 'string'
+                    ? { type: 'user_input', content: [{ type: 'text', text: interactionInput }] }
+                    : { type: 'user_input', content: interactionInput },
+                );
+              }
+              statelessHistory.push(...turnSteps, ...functionResults);
+              currentInput = statelessHistory;
+            }
           }
         } else {
           // Legacy REST SSE fallback (only when SDK interactions client is unavailable)
@@ -824,7 +955,15 @@ export class GeminiProviderAdapter {
       const hasNextFallback = idx < candidateModels.length - 1;
       const startMs = Date.now();
       let emittedForAttempt = false;
-      const useTools = Boolean(params.enableSearch || params.enableUrlContext || (params.allowedTools && params.allowedTools.length > 0));
+      const effectiveEnableSearch = Boolean(params.enableSearch) && !isSearchCoolingDown();
+      const effectiveEnableUrlContext =
+        Boolean(params.enableUrlContext) && !isSearchCoolingDown();
+      const useTools = Boolean(
+        effectiveEnableSearch ||
+          effectiveEnableUrlContext ||
+          (params.allowedTools && params.allowedTools.length > 0),
+      );
+      const skippedSearchDueToCooldown = Boolean(params.enableSearch) && !effectiveEnableSearch;
 
       try {
         const result = await this.runSingleAttempt({
@@ -838,8 +977,8 @@ export class GeminiProviderAdapter {
           allowedTools: params.allowedTools,
           systemInstruction: params.systemInstruction,
           contents: params.contents,
-          enableSearch: Boolean(params.enableSearch),
-          enableUrlContext: Boolean(params.enableUrlContext),
+          enableSearch: effectiveEnableSearch,
+          enableUrlContext: effectiveEnableUrlContext,
           selectedClass: params.selectedClass,
           board: params.board,
           taskCategory: params.taskCategory,
@@ -856,6 +995,7 @@ export class GeminiProviderAdapter {
         );
         return {
           ...result,
+          searchFallback: skippedSearchDueToCooldown || Boolean(result.searchFallback),
           fallbackUsed: idx > 0,
         };
       } catch (err) {
@@ -885,6 +1025,12 @@ export class GeminiProviderAdapter {
           ((useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|url_context|function/i.test(msg))) ||
             isThinkingErr)
         ) {
+          if (effectiveEnableSearch && (isQuota || /google_search|search|grounding/i.test(msg))) {
+            markSearchUnavailable();
+            console.log(
+              `[CONAN AI] google_search quota/unavailable on ${candidateModel} (${Date.now() - startMs}ms); enabling 5m circuit breaker and answering directly`,
+            );
+          }
           try {
             const withoutToolResult = await this.runSingleAttempt({
               ai,

@@ -17,10 +17,11 @@ import {
   resolveActiveEntitlement,
 } from './entitlementService.js';
 import {
-  ConanResponseCache,
   DuplicateRequestGuard,
   optimizeConversationContext,
 } from './contextOptimizer.js';
+import { aiGenerationRateLimiter } from './securityMiddleware.js';
+import { sharedAiResponseCache } from './sharedResponseCache.js';
 import { getAdminAuth } from './firebaseAdmin.js';
 import {
   calculateGeminiRequestCost,
@@ -72,39 +73,11 @@ const ALLOWED_MODEL_IDS = new Set([
   'gemini-4-neon',
 ]);
 
-const responseCache = new ConanResponseCache(300, 30 * 60 * 1000);
+const responseCache = sharedAiResponseCache;
 const duplicateGuard = new DuplicateRequestGuard(2500, 90_000);
 
-const CHAT_WINDOW_MS = 60_000;
-const CHAT_MAX_REQUESTS = 25;
-const chatRateHits = new Map();
-
-function chatRateLimiter(req, res, next) {
-  const key = req.authUid || (req.ip || req.socket?.remoteAddress || 'anon').slice(0, 64);
-  const now = Date.now();
-  const timestamps = (chatRateHits.get(key) || []).filter((ts) => now - ts < CHAT_WINDOW_MS);
-
-  if (timestamps.length >= CHAT_MAX_REQUESTS) {
-    res.setHeader('Retry-After', '60');
-    res.status(429).json({
-      ok: false,
-      error: 'You are sending questions too quickly. Please wait a minute and try again.',
-    });
-    return;
-  }
-
-  timestamps.push(now);
-  chatRateHits.set(key, timestamps);
-
-  if (chatRateHits.size > 1000) {
-    for (const [k, list] of chatRateHits.entries()) {
-      if (list.every((ts) => now - ts >= CHAT_WINDOW_MS)) {
-        chatRateHits.delete(k);
-      }
-    }
-  }
-  next();
-}
+// Unified 5 requests/minute AI rate limiter enforced per user UID AND per client IP
+const chatRateLimiter = aiGenerationRateLimiter;
 
 const VERIFIED_TOKEN_CACHE_MAX = 500;
 const VERIFIED_TOKEN_CACHE_TTL_MS = 55_000;
@@ -711,7 +684,7 @@ export function createConanAiRouter() {
           !corePlan.useMemory &&
           requestedCoreMode === 'auto' &&
           !voiceMode &&
-          responseCache.isCacheEligible({
+          responseCache.isEligibleChatQuery({
             turnsCount: validMessages.length,
             hasAttachment,
             needsWebSearch: routingPlan.enableSearch || corePlan.useResearch,
@@ -719,14 +692,18 @@ export function createConanAiRouter() {
           });
 
         const cacheKey = cacheEligible
-          ? responseCache.buildKey({
+          ? responseCache.buildKey('chat', {
               selectedClass,
               board,
+              variantId: routingPlan.variantId,
               modelId: routingPlan.targetModel,
               thinkingLevel: routingPlan.thinkingTier,
               prompt: latestPrompt,
             })
           : null;
+
+        const preCheckedCache = cacheKey && !isRegenerate ? responseCache.get(cacheKey) : null;
+        res.setHeader('X-Conan-Cache', preCheckedCache ? 'HIT' : 'MISS');
 
         res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
         res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -770,8 +747,8 @@ export function createConanAiRouter() {
           }
         };
 
-        if (cacheKey && !isRegenerate) {
-          const cached = responseCache.get(cacheKey);
+        if (preCheckedCache) {
+          const cached = preCheckedCache;
           if (cached) {
             if (!clientClosed) {
               sendEvent({ delta: cached.text });
@@ -924,13 +901,17 @@ export function createConanAiRouter() {
             },
           });
 
-          if (cacheKey && routingResult.finishReason === 'STOP') {
-            responseCache.set(cacheKey, {
-              text: routingResult.fullText,
-              modelUsed: routingResult.modelUsed,
-              promptTokensEstimate: routingResult.usage.promptTokens,
-              outputTokensEstimate: routingResult.usage.candidatesTokens,
-            });
+          if (cacheKey && routingResult.finishReason === 'STOP' && !routingResult.searchFallback) {
+            responseCache.set(
+              cacheKey,
+              {
+                text: routingResult.fullText,
+                modelUsed: routingResult.modelUsed,
+                promptTokensEstimate: routingResult.usage.promptTokens,
+                outputTokensEstimate: routingResult.usage.candidatesTokens,
+              },
+              'chat',
+            );
           }
 
           if (!clientClosed && !res.writableEnded) {

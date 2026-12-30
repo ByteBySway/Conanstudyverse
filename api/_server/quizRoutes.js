@@ -1,5 +1,7 @@
 import express from 'express';
 import { verifyFirebaseIdToken } from './firebaseAdmin.js';
+import { aiGenerationRateLimiter, attachVerifiedUserIfPresent } from './securityMiddleware.js';
+import { sharedAiResponseCache } from './sharedResponseCache.js';
 import {
   NCERT_NEW_SYLLABUS_TAG,
   NCERT_SYLLABUS_BY_CLASS,
@@ -93,10 +95,7 @@ export function createQuizRouter() {
     maxPerWindow: 20,
     errorMessage: 'Too many quiz submissions in a short time. Please slow down and try again.',
   });
-  const quizAiBurstLimiter = createQuizRateLimiter({
-    maxPerWindow: 6,
-    errorMessage: 'You are generating AI quizzes too quickly. Please wait a minute and retry.',
-  });
+  const quizAiBurstLimiter = aiGenerationRateLimiter;
   const quizAdminLimiter = createQuizRateLimiter({
     maxPerWindow: 30,
     errorMessage: 'Too many admin quiz requests. Please wait a minute and retry.',
@@ -174,7 +173,7 @@ export function createQuizRouter() {
    * Generates a personalized, NCERT New Syllabus-aligned quiz tailored to the user's
    * preferred class, subject, chapter, difficulty, and category via server-side Gemini.
    */
-  router.post('/quizzes/ai/generate', quizAiBurstLimiter, async (req, res) => {
+  router.post('/quizzes/ai/generate', attachVerifiedUserIfPresent, quizAiBurstLimiter, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const decoded = await requireAuthenticatedUser(req, res);
     if (!decoded) return;
@@ -182,6 +181,37 @@ export function createQuizRouter() {
     const isAdmin = isVerifiedAdminUser(decoded);
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const requestedMode = body.mode === 'admin_draft' && isAdmin ? 'admin_draft' : 'student';
+
+    const cacheEligible = sharedAiResponseCache.isEligibleQuizQuery({
+      customFocus: body.customFocus,
+      avoidTitles: body.avoidTitles,
+      mode: requestedMode,
+    });
+    const quizCacheKey = cacheEligible
+      ? sharedAiResponseCache.buildKey('quiz', {
+          classLevel: body.classLevel,
+          subject: body.subject,
+          chapter: body.chapter,
+          difficulty: body.difficulty,
+          category: body.category,
+          questionStyle: body.questionStyle,
+          questionCount: body.questionCount,
+        })
+      : null;
+
+    if (quizCacheKey) {
+      const cachedQuizResult = sharedAiResponseCache.get(quizCacheKey);
+      if (cachedQuizResult?.quiz) {
+        globalQuizEngine.registerDynamicQuiz(cachedQuizResult.quiz);
+        res.setHeader('X-Conan-Cache', 'HIT');
+        res.json({
+          ...cachedQuizResult,
+          cached: true,
+          quota: getAiQuizQuotaStatus(decoded.uid, isAdmin),
+        });
+        return;
+      }
+    }
 
     const result = await generateNcertQuizWithAi({
       uid: decoded.uid,
@@ -203,8 +233,12 @@ export function createQuizRouter() {
       return;
     }
 
+    if (quizCacheKey && result.quiz) {
+      sharedAiResponseCache.set(quizCacheKey, result, 'quiz');
+    }
+    res.setHeader('X-Conan-Cache', 'MISS');
     globalQuizEngine.registerDynamicQuiz(result.quiz);
-    res.json(result);
+    res.json({ ...result, cached: false });
   });
 
   /**
