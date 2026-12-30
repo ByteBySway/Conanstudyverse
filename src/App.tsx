@@ -4,6 +4,7 @@ import { motion, MotionConfig } from 'motion/react';
 import { ConanLogoMark } from './components/ConanLogoMark';
 import { ConanNavbar } from './components/ConanNavbar';
 import { DpdpConsentBanner } from './components/DpdpConsentBanner';
+import { SmoothScrollProvider } from './components/home/SmoothScrollProvider';
 import {
   ensureConanBillingAccount,
   ensureConanProfile,
@@ -934,7 +935,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-      <div className="min-h-[100dvh] bg-[#010205] text-[#f5f7ff]">
+      <SmoothScrollProvider enabled={!reducedMotion && !isNativeAndroid}>
+        <div className="min-h-[100dvh] bg-[#010205] text-[#f5f7ff]">
         <ConanNavbar
           activeView="home"
           onNavigatePage={navigateToPublicPage}
@@ -1030,8 +1032,9 @@ export default function App() {
           </Suspense>
         )}
 
-        <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
-      </div>
+          <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
+        </div>
+      </SmoothScrollProvider>
     </MotionConfig>
   );
 }

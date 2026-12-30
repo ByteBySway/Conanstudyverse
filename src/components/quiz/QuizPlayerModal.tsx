@@ -7,10 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
-  Lock,
-  RotateCcw,
-  Sparkles,
-  Star,
   X,
   XCircle,
 } from 'lucide-react';
@@ -19,7 +15,11 @@ import type {
   QuizProgressRecord,
   QuizSubmissionResult,
 } from '../../types/quiz';
-import { SubscriptionBadge } from '../SubscriptionBadge';
+import {
+  getQuestionTagClasses,
+  parseQuizQuestionTag,
+  QuizCelebrationBanner,
+} from './QuizCelebrationBanner';
 
 interface QuizPlayerModalProps {
   quiz: QuizDefinition;
@@ -30,6 +30,9 @@ interface QuizPlayerModalProps {
   onSubmit: (answers: number[], durationSec: number) => Promise<void>;
   onRetry: () => void;
   onClose: () => void;
+  onGenerateFreshSameTopic?: () => void;
+  generatingFresh?: boolean;
+  freshError?: string;
 }
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
@@ -50,6 +53,9 @@ export function QuizPlayerModal({
   onSubmit,
   onRetry,
   onClose,
+  onGenerateFreshSameTopic,
+  generatingFresh = false,
+  freshError = '',
 }: QuizPlayerModalProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
@@ -191,143 +197,15 @@ export function QuizPlayerModal({
           {/* COMPLETION & EXPLANATIONS SCREEN */}
           {result ? (
             <div className="space-y-5">
-              {/* Hero Score & Reward Breakdown */}
-              <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/[0.12] via-[#0c1324] to-amber-500/[0.09] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-200">
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>
-                        Quiz Completed · Attempt {result.attempt.attemptNumber} of{' '}
-                        {result.progress.maxAttempts}
-                      </span>
-                    </span>
-                    <h4 className="mt-2 font-display text-2xl font-bold text-white sm:text-3xl">
-                      {result.attempt.score} / {result.attempt.totalQuestions}{' '}
-                      <span className="text-lg font-semibold text-emerald-300">
-                        ({result.attempt.accuracyPercent}%)
-                      </span>
-                    </h4>
-                    <p className="mt-1 text-xs text-slate-300">
-                      Best Score: {result.progress.bestScore}/{result.progress.totalQuestions} (
-                      {result.progress.bestAccuracy}%) · Time: {formatTimer(result.attempt.durationSec)}
-                    </p>
-                  </div>
-
-                  {/* Verified Star Reward Pill */}
-                  <div className="rounded-2xl border border-amber-300/35 bg-[#090e1c]/90 px-4 py-3 text-right">
-                    <p className="text-[10px] font-semibold tracking-wider text-amber-200/80 uppercase">
-                      Stars Credited
-                    </p>
-                    <p className="mt-1 flex items-center justify-end gap-1.5 font-display text-2xl font-bold text-amber-300">
-                      <Star className="h-5 w-5 fill-amber-300 text-amber-300" aria-hidden="true" />
-                      <span>+{result.totalStarsAwarded}</span>
-                    </p>
-                    <div className="mt-1 space-y-0.5 text-[11px]">
-                      <p
-                        className={
-                          result.completionStarsAwarded > 0
-                            ? 'text-emerald-300'
-                            : 'text-slate-400'
-                        }
-                      >
-                        {result.completionStarsAwarded > 0
-                          ? '+15 ★ First Completion Reward'
-                          : 'First completion +15 ★ already claimed'}
-                      </p>
-                      <p
-                        className={
-                          result.perfectBonusAwarded > 0
-                            ? 'text-amber-200'
-                            : 'text-slate-400'
-                        }
-                      >
-                        {result.perfectBonusAwarded > 0
-                          ? '+5 ★ Perfect Score Bonus!'
-                          : result.alreadyClaimedPerfect
-                            ? 'Perfect bonus +5 ★ already claimed once'
-                            : result.progress.perfectBonusClaimed
-                              ? 'Perfect bonus +5 ★ unlocked on earlier attempt'
-                              : 'Score 100% to unlock +5 ★ once'}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {result.upgradedBadge?.unlockedNewTier && (
-                  <div
-                    className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
-                      result.upgradedBadge.tier === 'platinum'
-                        ? 'border-cyan-200/45 bg-gradient-to-r from-cyan-400/15 via-indigo-400/12 to-white/10'
-                        : 'border-amber-300/45 bg-gradient-to-r from-amber-400/18 via-yellow-300/12 to-amber-500/10'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Sparkles
-                        className={`h-4 w-4 shrink-0 ${
-                          result.upgradedBadge.tier === 'platinum'
-                            ? 'text-cyan-200'
-                            : 'text-amber-300'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <div>
-                        <p className="text-xs font-bold text-white">
-                          {result.upgradedBadge.tier === 'platinum'
-                            ? '1,000+ ★ Milestone Reached — Platinum Elite Unlocked!'
-                            : '500+ ★ Milestone Reached — Gold Badge Unlocked!'}
-                        </p>
-                        <p className="text-[11px] text-slate-300">
-                          Your new prestige badge is now live across your profile and weekly leaderboard.
-                        </p>
-                      </div>
-                    </div>
-                    <SubscriptionBadge tier={result.upgradedBadge.tier} size="sm" />
-                  </div>
-                )}
-
-                {/* Attempts & Action Buttons */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                  <div className="flex items-center gap-2 text-xs">
-                    {result.remainingAttempts > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-200">
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          {result.remainingAttempts} attempt
-                          {result.remainingAttempts === 1 ? '' : 's'} remaining for this quiz
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-amber-200">
-                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>
-                          All {result.progress.maxAttempts} attempts used — further attempts locked
-                        </span>
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {result.remainingAttempts > 0 && (
-                      <button
-                        type="button"
-                        onClick={onRetry}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/25"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Try Again ({result.remainingAttempts} left)</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#060913] transition-colors hover:bg-amber-100"
-                    >
-                      <span>Back to Quiz Library</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
+              {/* Celebration Animation, Score Ring & Reward Breakdown */}
+              <QuizCelebrationBanner
+                result={result}
+                onRetry={onRetry}
+                onClose={onClose}
+                onGenerateFreshSameTopic={onGenerateFreshSameTopic}
+                generatingFresh={generatingFresh}
+                freshError={freshError}
+              />
 
               {/* Detailed Answer Key & NCERT Explanations */}
               <div className="space-y-3">
@@ -338,32 +216,47 @@ export function QuizPlayerModal({
                   </h4>
                 </div>
 
-                {result.reviews.map((item, idx) => (
-                  <div
-                    key={item.questionId}
-                    className={`rounded-2xl border p-4 ${
-                      item.isCorrect
-                        ? 'border-emerald-400/25 bg-emerald-500/[0.05]'
-                        : 'border-rose-400/25 bg-rose-500/[0.05]'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-xs font-semibold text-white sm:text-sm">
-                        <span className="mr-1.5 font-mono-tabular text-amber-300">Q{idx + 1}.</span>
-                        {item.prompt}
-                      </p>
-                      {item.isCorrect ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          Correct
-                        </span>
-                      ) : (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-200">
-                          <XCircle className="h-3 w-3" aria-hidden="true" />
-                          Incorrect
-                        </span>
-                      )}
-                    </div>
+                {result.reviews.map((item, idx) => {
+                  const parsed = parseQuizQuestionTag(item.prompt);
+                  return (
+                    <div
+                      key={item.questionId}
+                      className={`rounded-2xl border p-4 ${
+                        item.isCorrect
+                          ? 'border-emerald-400/25 bg-emerald-500/[0.05]'
+                          : 'border-rose-400/25 bg-rose-500/[0.05]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1.5">
+                          {parsed.tag && (
+                            <span
+                              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase ${getQuestionTagClasses(
+                                parsed.tone,
+                              )}`}
+                            >
+                              {parsed.tag}
+                            </span>
+                          )}
+                          <p className="text-xs font-semibold text-white sm:text-sm">
+                            <span className="mr-1.5 font-mono-tabular text-amber-300">
+                              Q{idx + 1}.
+                            </span>
+                            {parsed.cleanPrompt}
+                          </p>
+                        </div>
+                        {item.isCorrect ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">
+                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                            Correct
+                          </span>
+                        ) : (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[11px] font-semibold text-rose-200">
+                            <XCircle className="h-3 w-3" aria-hidden="true" />
+                            Incorrect
+                          </span>
+                        )}
+                      </div>
 
                     <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                       {item.options.map((opt, optIdx) => {
@@ -400,7 +293,8 @@ export function QuizPlayerModal({
                       {item.explanation}
                     </p>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -462,13 +356,26 @@ export function QuizPlayerModal({
               </div>
 
               {/* Active Question Card */}
-              {currentQuestion && (
+              {currentQuestion && (() => {
+                const parsedActive = parseQuizQuestionTag(currentQuestion.prompt);
+                return (
                 <div className="rounded-2xl border border-white/10 bg-[#0d1324] p-4 sm:p-5">
-                  <p className="text-xs font-medium tracking-wide text-emerald-300/90 uppercase">
-                    {quiz.chapter}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-medium tracking-wide text-emerald-300/90 uppercase">
+                      {quiz.chapter}
+                    </p>
+                    {parsedActive.tag && (
+                      <span
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase ${getQuestionTagClasses(
+                          parsedActive.tone,
+                        )}`}
+                      >
+                        {parsedActive.tag}
+                      </span>
+                    )}
+                  </div>
                   <h4 className="mt-2 font-display text-base leading-snug font-semibold text-white sm:text-lg">
-                    {currentQuestion.prompt}
+                    {parsedActive.cleanPrompt}
                   </h4>
 
                   <div className="mt-4 grid grid-cols-1 gap-2.5">
@@ -501,7 +408,8 @@ export function QuizPlayerModal({
                     })}
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {/* Footer Navigation & Submit */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">

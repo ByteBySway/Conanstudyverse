@@ -27,6 +27,7 @@ import { trackEvent } from '../../lib/analytics';
 import {
   computeStudentQuizDashboard,
   deleteStudentAiQuiz,
+  generateAndSaveStudentAiQuiz,
   isQuizAdminUser,
   loadMergedQuizCatalog,
   loadStudentQuizState,
@@ -114,6 +115,8 @@ export function ConanQuizCenter({
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [latestResult, setLatestResult] = useState<QuizSubmissionResult | null>(null);
+  const [generatingFreshQuiz, setGeneratingFreshQuiz] = useState(false);
+  const [freshQuizError, setFreshQuizError] = useState('');
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
@@ -311,6 +314,71 @@ export function ConanQuizCenter({
       setLoadError(
         err instanceof Error ? err.message : 'Unable to remove your AI quiz right now.',
       );
+    }
+  };
+
+  const recentLibraryQuestionPrompts = useMemo(() => {
+    const prompts: string[] = [];
+    for (const qz of publishedQuizzesForClass) {
+      if (selectedSubject !== 'ALL' && qz.subject !== selectedSubject) continue;
+      for (const question of qz.questions || []) {
+        if (question.prompt) prompts.push(question.prompt.slice(0, 110));
+        if (prompts.length >= 20) return prompts;
+      }
+    }
+    return prompts;
+  }, [publishedQuizzesForClass, selectedSubject]);
+
+  const handleGenerateFreshSameTopic = async () => {
+    if (!activeQuiz || generatingFreshQuiz) return;
+    setGeneratingFreshQuiz(true);
+    setFreshQuizError('');
+    try {
+      const sameTopicQuizzes = quizzes.filter(
+        (qz) => qz.classLevel === activeQuiz.classLevel && qz.subject === activeQuiz.subject,
+      );
+      const avoidQuestions: string[] = [];
+      for (const qz of [activeQuiz, ...sameTopicQuizzes]) {
+        for (const qItem of qz.questions || []) {
+          if (qItem.prompt) avoidQuestions.push(qItem.prompt.slice(0, 110));
+          if (avoidQuestions.length >= 20) break;
+        }
+        if (avoidQuestions.length >= 20) break;
+      }
+      const isBoardClass =
+        activeQuiz.classLevel === 'Class 10' || activeQuiz.classLevel === 'Class 12';
+      const freshSeed = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      const result = await generateAndSaveStudentAiQuiz(user, {
+        classLevel: activeQuiz.classLevel,
+        subject: activeQuiz.subject,
+        chapter: activeQuiz.chapter,
+        difficulty: activeQuiz.difficulty,
+        category: activeQuiz.category,
+        questionStyle:
+          activeQuiz.category === 'PYQ Challenge' || isBoardClass ? 'board_pyq' : 'conceptual',
+        questionCount: Math.max(5, Math.min(10, activeQuiz.questionCount || 5)),
+        includePyq: isBoardClass,
+        avoidTitles: sameTopicQuizzes.map((qz) => qz.title).slice(0, 12),
+        avoidQuestions,
+        freshSeed,
+      });
+      setQuizzes((prev) => [result.quiz, ...prev.filter((item) => item.id !== result.quiz.id)]);
+      setSubmitError('');
+      setLatestResult(null);
+      setActiveQuiz(result.quiz);
+      trackEvent('quiz_started', {
+        quiz_id: result.quiz.id,
+        subject: result.quiz.subject,
+        class_level: result.quiz.classLevel,
+      });
+    } catch (err) {
+      setFreshQuizError(
+        err instanceof Error
+          ? err.message
+          : 'Could not generate a fresh set right now. Please try again.',
+      );
+    } finally {
+      setGeneratingFreshQuiz(false);
     }
   };
 
@@ -597,6 +665,7 @@ export function ConanQuizCenter({
             preferredClass={selectedClass}
             preferredSubject={selectedSubject}
             existingTitles={quizzes.map((q) => q.title)}
+            existingQuestions={recentLibraryQuestionPrompts}
             expanded
             onQuizCreated={handleAiQuizCreated}
           />
@@ -1012,6 +1081,7 @@ export function ConanQuizCenter({
             preferredClass={selectedClass}
             preferredSubject={selectedSubject}
             existingTitles={publishedQuizzesForClass.map((q) => q.title)}
+            existingQuestions={recentLibraryQuestionPrompts}
             onQuizCreated={handleAiQuizCreated}
           />
 
@@ -1168,14 +1238,19 @@ export function ConanQuizCenter({
           submitError={submitError}
           result={latestResult}
           onSubmit={handleSubmitActiveQuiz}
+          onGenerateFreshSameTopic={() => void handleGenerateFreshSameTopic()}
+          generatingFresh={generatingFreshQuiz}
+          freshError={freshQuizError}
           onRetry={() => {
             setSubmitError('');
+            setFreshQuizError('');
             setLatestResult(null);
           }}
           onClose={() => {
             setActiveQuiz(null);
             setLatestResult(null);
             setSubmitError('');
+            setFreshQuizError('');
           }}
         />
       )}

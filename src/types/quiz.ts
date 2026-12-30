@@ -148,7 +148,7 @@ export const AI_QUIZ_QUESTION_STYLES: readonly {
   {
     id: 'board_pyq',
     label: 'Board PYQ & Numericals',
-    description: 'High-weightage Class 10 board exam questions',
+    description: 'High-weightage Class 10 & 12 board PYQ-style questions',
   },
 ] as const;
 
@@ -161,7 +161,10 @@ export interface AiQuizGenerateInput {
   questionStyle?: AiQuizQuestionStyle;
   questionCount?: number;
   customFocus?: string;
+  includePyq?: boolean;
   avoidTitles?: string[];
+  avoidQuestions?: string[];
+  freshSeed?: string;
   mode?: 'student' | 'admin_draft';
 }
 
@@ -174,6 +177,7 @@ export interface AiQuizQuotaInfo {
 export interface AiQuizGenerateResult extends AiQuizQuotaInfo {
   quiz: QuizDefinition;
   modelUsed: string;
+  modeTag?: 'board_pyq_blend' | 'ncert_chapter_analysis';
 }
 
 export interface QuizProgressRecord {

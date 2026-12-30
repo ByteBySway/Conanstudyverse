@@ -37,7 +37,8 @@ interface AiNcertQuizStudioProps {
   preferredClass: QuizClassLevel;
   preferredSubject: string;
   existingTitles: string[];
-  /** When true, renders the full interactive chapter picker & Class 10 Board Mode layout */
+  existingQuestions?: string[];
+  /** When true, renders the full interactive chapter picker & Board PYQ / NCERT layout */
   expanded?: boolean;
   onQuizCreated: (quiz: QuizDefinition, launchImmediately: boolean) => void;
 }
@@ -78,6 +79,7 @@ export function AiNcertQuizStudio({
   preferredClass,
   preferredSubject,
   existingTitles,
+  existingQuestions = [],
   expanded = false,
   onQuizCreated,
 }: AiNcertQuizStudioProps) {
@@ -126,10 +128,15 @@ export function AiNcertQuizStudio({
       : 5,
   );
   const [customFocus, setCustomFocus] = useState<string>('');
+  const [includePyq, setIncludePyq] = useState<boolean>(
+    initialClass === 'Class 10' || initialClass === 'Class 12',
+  );
 
   const [generatingMode, setGeneratingMode] = useState<'start' | 'library' | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  const isBoardClass = classLevel === 'Class 10' || classLevel === 'Class 12';
 
   // Persist student preferences whenever they change subject, chapter, style, or class
   useEffect(() => {
@@ -191,6 +198,7 @@ export function AiNcertQuizStudio({
 
   const handleClassChange = (nextClass: QuizClassLevel) => {
     setClassLevel(nextClass);
+    setIncludePyq(nextClass === 'Class 10' || nextClass === 'Class 12');
     const nextSubjects = SUBJECTS_BY_CLASS[nextClass];
     setSubject(nextSubjects.includes(subject) ? subject : nextSubjects[0] || 'Science');
     setChapter('');
@@ -209,6 +217,7 @@ export function AiNcertQuizStudio({
     setErrorMsg('');
     setSuccessMsg('');
     try {
+      const freshSeed = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
       const result = await generateAndSaveStudentAiQuiz(user, {
         classLevel,
         subject,
@@ -218,7 +227,10 @@ export function AiNcertQuizStudio({
         questionStyle,
         questionCount,
         customFocus: customFocus.trim() || undefined,
-        avoidTitles: existingTitles.slice(0, 10),
+        includePyq: isBoardClass ? includePyq : questionStyle === 'board_pyq',
+        avoidTitles: existingTitles.slice(0, 12),
+        avoidQuestions: existingQuestions.slice(0, 20),
+        freshSeed,
       });
       setQuota({
         dailyLimit: result.dailyLimit,
@@ -226,7 +238,7 @@ export function AiNcertQuizStudio({
         remainingDailyGenerations: result.remainingDailyGenerations,
       });
       setSuccessMsg(
-        `Created "${result.quiz.title}" (${result.quiz.questionCount} NCERT ${result.quiz.classLevel} MCQs) and saved it to your library.`,
+        `Created fresh set "${result.quiz.title}" (${result.quiz.questionCount} ${isBoardClass && includePyq ? 'Board PYQ + NCERT' : 'NCERT'} ${result.quiz.classLevel} MCQs) and saved it to your library.`,
       );
       setCustomFocus('');
       onQuizCreated(result.quiz, launchImmediately);
@@ -253,29 +265,41 @@ export function AiNcertQuizStudio({
               <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
               AI NCERT MCQ Generator · {syllabusTag}
             </span>
-            {classLevel === 'Class 10' && (
+            {isBoardClass ? (
               <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/35 bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
                 <GraduationCap className="h-3 w-3" aria-hidden="true" />
-                CBSE Class 10 Board Mode
+                CBSE {classLevel} Board · PYQ Mode
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-md border border-cyan-300/35 bg-cyan-400/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-200">
+                <BookOpen className="h-3 w-3" aria-hidden="true" />
+                NCERT Chapter Analysis
               </span>
             )}
           </div>
           <h3 className="mt-1 font-display text-base font-bold text-white sm:text-lg">
-            Tailored NCERT {classLevel} Multiple-Choice Quizzes by Subject &amp; Chapter
+            Fresh AI {classLevel} Quizzes — New Questions Every Time
           </h3>
           <p className="mt-0.5 text-xs text-slate-300">
-            Pick your subject, exact rationalised NCERT chapter, and CBSE MCQ pattern. Every generated quiz saves to your account with 3 attempts, +15 ★ first completion, and +5 ★ perfect bonus.
+            {isBoardClass
+              ? `Every click generates brand-new questions on your exact chapter, blending recurring CBSE ${classLevel} Board PYQ patterns with rationalised NCERT mastery.`
+              : `Every click analyzes your selected ${classLevel} subject & chapter to create brand-new NCERT questions, activities, and smart misconception checks.`}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {classLevel !== 'Class 10' && (
+        <div className="flex flex-wrap items-center gap-2">
+          {isBoardClass && (
             <button
               type="button"
-              onClick={() => handleClassChange('Class 10')}
-              className="rounded-xl border border-amber-300/35 bg-amber-400/10 px-3 py-2 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/20"
+              disabled={Boolean(generatingMode)}
+              onClick={() => setIncludePyq((prev) => !prev)}
+              className={`rounded-xl border px-3 py-2 text-[11px] font-semibold transition-colors ${
+                includePyq
+                  ? 'border-amber-300/50 bg-amber-400/20 text-amber-100'
+                  : 'border-white/15 bg-white/[0.04] text-slate-300 hover:text-white'
+              }`}
             >
-              Switch to Class 10
+              {includePyq ? '✓ Board PYQs On' : 'Include Board PYQs'}
             </button>
           )}
           <div className="rounded-xl border border-amber-300/25 bg-black/30 px-3 py-2 text-right">
@@ -283,7 +307,7 @@ export function AiNcertQuizStudio({
             <p className="font-mono-tabular text-xs font-bold text-amber-200">
               {quota
                 ? `${quota.remainingDailyGenerations} / ${quota.dailyLimit} left today`
-                : '8 / 8 left today'}
+                : '15 / 15 left today'}
             </p>
           </div>
         </div>
@@ -585,7 +609,9 @@ export function AiNcertQuizStudio({
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             <span>
-              {generatingMode === 'start' ? 'Crafting Class 10 Quiz...' : 'Generate & Start Quiz'}
+              {generatingMode === 'start'
+                ? `Crafting Fresh ${classLevel} Quiz...`
+                : 'Generate Fresh Quiz & Start'}
             </span>
             {!generatingMode && <Play className="h-3 w-3 fill-current" aria-hidden="true" />}
           </button>

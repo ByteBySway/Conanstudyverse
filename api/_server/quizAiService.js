@@ -16,28 +16,51 @@ import { validateAdminQuizInput } from './quizService.js';
 const CLASS_SET = new Set(QUIZ_CLASS_LEVELS);
 const CATEGORY_SET = new Set(QUIZ_CATEGORIES);
 const DIFFICULTY_SET = new Set(QUIZ_DIFFICULTIES);
+const BOARD_CLASSES = new Set(['Class 10', 'Class 12']);
 
 const QUESTION_STYLE_INSTRUCTIONS = Object.freeze({
   conceptual:
-    'Question Pattern: Standard NCERT Conceptual MCQs testing core textbook concepts, laws, definitions, reactions, and formulas directly.',
+    'Question Pattern: Standard NCERT Conceptual MCQs testing core textbook concepts, laws, definitions, reactions, and formulas directly. Tag appropriate questions with "[NCERT Concept]" or "[NCERT Activity]" at the start of the prompt when helpful.',
   assertion_reason:
     'Question Pattern: CBSE Board Assertion–Reason MCQs. Format EVERY question prompt clearly as "Assertion (A): <statement> | Reason (R): <statement>" and use these EXACT 4 options for every question: ["Both A and R are true, and R is the correct explanation of A.", "Both A and R are true, but R is not the correct explanation of A.", "A is true, but R is false.", "A is false, but R is true."]. Verify the logical truth of both A and R rigorously.',
   case_based:
-    'Question Pattern: NEP 2020 / CBSE Competency & Case-Based Application MCQs. Frame concise real-world Indian classroom, lab, or everyday scenarios requiring students to apply the selected NCERT chapter concepts rather than rote recall.',
+    'Question Pattern: NEP 2020 / CBSE Competency & Case-Based Application MCQs. Frame concise real-world Indian classroom, lab, or everyday scenarios requiring students to apply the selected NCERT chapter concepts rather than rote recall. Prefix prompts with "[Case-Based]".',
   board_pyq:
-    'Question Pattern: High-Weightage CBSE Board Exam & Numericals MCQs. Focus on frequently tested board concepts, balanced equations, circuit/optics/trigonometry numericals, and tricky board-level distractors.',
+    'Question Pattern: High-Weightage CBSE Board Exam PYQ-Pattern & Numericals MCQs. Focus heavily on recurring Board exam concepts, balanced equations, circuit/optics/trigonometry/calculus numericals, and classic Board-level distractors. Prefix PYQ-style questions with "[Board PYQ Pattern]". Do NOT invent fake specific question paper serial numbers or unverified exact years.',
 });
 
-const PRIMARY_QUIZ_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_QUIZ_MODEL = 'gemini-3.1-flash-lite';
+const FRESH_VARIATION_ANGLES = Object.freeze([
+  'Prioritize fresh numerical twists, new data values, and inverse-problem framing.',
+  'Focus on subtle conceptual edge cases and the most common student exam mistakes.',
+  'Blend diagram/experiment/activity observations with direct conceptual reasoning.',
+  'Emphasize multi-step deduction connecting two ideas inside the same chapter.',
+  'Include compare-and-contrast scenarios that distinguish easily confused textbook terms.',
+  'Frame questions around real-life Indian classroom, household, or nature applications.',
+  'Test formula/law conditions, exceptions, SI units, and limiting cases.',
+  'Approach core definitions from reverse-clue ("which condition causes X?") reasoning.',
+  'Include competency-based analytical choices where elimination of wrong distractors teaches the concept.',
+  'Highlight high-scoring textbook examples, in-text questions, and back-exercise concepts.',
+]);
 
-const STUDENT_DAILY_AI_QUIZ_LIMIT = 8;
-const ADMIN_DAILY_AI_QUIZ_LIMIT = 30;
+// Fast, free-first Gemini models aligned with modelRegistry.js
+const MODEL_CANDIDATES = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'];
+
+const STUDENT_DAILY_AI_QUIZ_LIMIT = 15;
+const ADMIN_DAILY_AI_QUIZ_LIMIT = 40;
 const BURST_WINDOW_MS = 60_000;
-const BURST_MAX_REQUESTS = 3;
+const BURST_MAX_REQUESTS = 5;
 
 /** @type {Map<string, { dayKey: string, count: number, recentMs: number[] }>} */
 const aiQuizRateLimitStore = new Map();
+
+/**
+ * Tracks recently generated question prompts per user+topic in memory so every
+ * regeneration produces brand-new questions even if the client reloads or omits avoidQuestions.
+ * @type {Map<string, string[]>}
+ */
+const recentTopicPromptsStore = new Map();
+const MAX_RECENT_PROMPTS_PER_TOPIC = 24;
+const MAX_TOPIC_CACHE_KEYS = 2500;
 
 function getIstDayKey(nowMs = Date.now()) {
   const ist = new Date(nowMs + 5.5 * 60 * 60 * 1000);
@@ -50,6 +73,79 @@ function getIstDayKey(nowMs = Date.now()) {
 function sanitizeText(value, maxLen) {
   if (typeof value !== 'string') return '';
   return value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+function topicHistoryKey(uid, classLevel, subject, chapter) {
+  return [
+    sanitizeText(uid, 64),
+    sanitizeText(classLevel, 16).toLowerCase(),
+    sanitizeText(subject, 40).toLowerCase(),
+    sanitizeText(chapter || '__mixed__', 80).toLowerCase(),
+  ].join('::');
+}
+
+function getRecentTopicPrompts(key) {
+  return recentTopicPromptsStore.get(key) || [];
+}
+
+function recordRecentTopicPrompts(key, prompts) {
+  if (!key || !Array.isArray(prompts) || prompts.length === 0) return;
+  if (recentTopicPromptsStore.size > MAX_TOPIC_CACHE_KEYS) {
+    const firstKey = recentTopicPromptsStore.keys().next().value;
+    if (firstKey) recentTopicPromptsStore.delete(firstKey);
+  }
+  const existing = recentTopicPromptsStore.get(key) || [];
+  const merged = [...existing];
+  const seen = new Set(existing.map((p) => p.toLowerCase()));
+  for (const raw of prompts) {
+    const cleaned = sanitizeText(raw, 110);
+    if (cleaned.length < 12) continue;
+    const norm = cleaned.toLowerCase();
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    merged.push(cleaned);
+  }
+  recentTopicPromptsStore.set(key, merged.slice(-MAX_RECENT_PROMPTS_PER_TOPIC));
+}
+
+function getSubjectAnalysisDirective(subject, classLevel) {
+  const s = subject.toLowerCase();
+  const isBoard = BOARD_CLASSES.has(classLevel);
+  if (s.includes('math')) {
+    return isBoard
+      ? 'Subject Analysis (Mathematics - Board): Analyze key theorems, formulas, and high-weightage numerical patterns. Use fresh numbers in every question, double-check arithmetic step-by-step, and include realistic sign/unit/formula-trap distractors.'
+      : 'Subject Analysis (Mathematics - NCERT): Build conceptual clarity and calculation confidence using textbook theorems, fresh numbers, mental-math shortcuts, and step-by-step NCERT explanations.';
+  }
+  if (s.includes('physics')) {
+    return 'Subject Analysis (Physics): Emphasize physical laws, SI units, vector/sign conventions, circuit/optics/motion formulas, ray/graph interpretation, and numerical verification before finalizing correctIndex.';
+  }
+  if (s.includes('chem')) {
+    return 'Subject Analysis (Chemistry): Verify balanced chemical equations, oxidation states, IUPAC names, periodic trends, reaction conditions, reagents, and NCERT lab observations carefully.';
+  }
+  if (s.includes('bio')) {
+    return 'Subject Analysis (Biology): Ground every question in exact NCERT terminology, diagrams/structures, physiological pathways, genetics/ecological relationships, and textbook activity conclusions.';
+  }
+  if (s.includes('science') && !s.includes('social') && !s.includes('computer')) {
+    return isBoard
+      ? 'Subject Analysis (Science - Board): Balance Physics numericals/SI units, Chemistry balanced reactions/observations, and Biology NCERT processes/activities strictly matching the selected chapter.'
+      : 'Subject Analysis (Science - NCERT): Focus on hands-on NCERT activities, curiosity-driven "why does this happen?" reasoning, everyday Indian observations, and crisp scientific definitions.';
+  }
+  if (s.includes('social') || s.includes('history') || s.includes('geo') || s.includes('pol')) {
+    return 'Subject Analysis (Social Science): Test cause-and-effect relationships, chronological milestones, constitutional principles, economic concepts, and geographic features directly from current NCERT textbooks.';
+  }
+  if (s.includes('econ') || s.includes('account')) {
+    return 'Subject Analysis (Commerce / Economics / Accountancy): Verify accounting equations, journal entries, ratio formulas, demand/supply shifts, and numerical calculations before selecting correctIndex.';
+  }
+  if (s.includes('computer') || s.includes('ai')) {
+    return 'Subject Analysis (Computer Science / AI): Include dry-run code/output tracing, Boolean/logic checks, data/SQL reasoning, and practical AI/ethical literacy aligned with CBSE syllabus.';
+  }
+  if (s.includes('hindi')) {
+    return 'Subject Analysis (Hindi): Test NCERT prose/poetry comprehension, vyakaran rules, muhavare, and precise usage in natural, error-free Devanagari Hindi.';
+  }
+  if (s.includes('english')) {
+    return 'Subject Analysis (English): Analyze literary devices, character motivation, themes from prescribed NCERT chapters, and grammar rules tested through fresh contextual sentences.';
+  }
+  return 'Subject Analysis: Deeply analyze the core learning outcomes, key definitions, and common misconceptions of this NCERT chapter to craft meaningful diagnostic MCQs.';
 }
 
 export function getAiQuizQuotaStatus(uid, isAdmin = false, nowMs = Date.now()) {
@@ -132,11 +228,11 @@ function buildQuizJsonSchema(Type, questionCount) {
     properties: {
       title: {
         type: Type.STRING,
-        description: 'Concise, engaging NCERT quiz title (12 to 90 characters).',
+        description: 'Concise, fresh, engaging NCERT quiz title (12 to 90 characters).',
       },
       description: {
         type: Type.STRING,
-        description: 'Clear 1-2 sentence overview of the NCERT concepts tested (25 to 220 characters).',
+        description: 'Clear 1-2 sentence overview of the chapter concepts & PYQ/NCERT focus tested (25 to 220 characters).',
       },
       chapter: {
         type: Type.STRING,
@@ -144,7 +240,7 @@ function buildQuizJsonSchema(Type, questionCount) {
       },
       topic: {
         type: Type.STRING,
-        description: 'Specific NCERT sub-topics covered in this quiz.',
+        description: 'Specific NCERT sub-topics covered in this fresh set.',
       },
       questions: {
         type: Type.ARRAY,
@@ -156,7 +252,7 @@ function buildQuizJsonSchema(Type, questionCount) {
           properties: {
             prompt: {
               type: Type.STRING,
-              description: 'Unambiguous, factually verified NCERT question statement.',
+              description: 'Brand-new, unambiguous, factually verified NCERT/PYQ-pattern question statement. Optional leading tag such as "[Board PYQ Pattern]", "[NCERT Concept]", "[NCERT Activity]", or "[Case-Based]".',
             },
             options: {
               type: Type.ARRAY,
@@ -189,46 +285,97 @@ function buildNcertPrompt({
   questionStyle = 'conceptual',
   questionCount,
   customFocus,
+  includePyq,
   avoidTitles = [],
+  avoidQuestions = [],
+  freshSeed = '',
 }) {
   const officialChapters = getChaptersForClassSubject(classLevel, subject);
   const deletedGuard = DELETED_NCERT_TOPICS_GUARD[classLevel] || '';
   const isHindiSubject = subject.toLowerCase() === 'hindi';
+  const isBoardClass = BOARD_CLASSES.has(classLevel);
+  const usePyqBlend = questionStyle === 'board_pyq' || (isBoardClass && includePyq !== false);
+
   const styleDirective =
     QUESTION_STYLE_INSTRUCTIONS[questionStyle] || QUESTION_STYLE_INSTRUCTIONS.conceptual;
+  const subjectAnalysis = getSubjectAnalysisDirective(subject, classLevel);
+
+  const seedHash = crypto
+    .createHash('sha256')
+    .update(`${freshSeed}:${Date.now()}:${Math.random()}`)
+    .digest();
+  const angleA = FRESH_VARIATION_ANGLES[seedHash[0] % FRESH_VARIATION_ANGLES.length];
+  const angleB = FRESH_VARIATION_ANGLES[seedHash[1] % FRESH_VARIATION_ANGLES.length];
 
   const systemInstruction = [
     'You are a Senior NCERT & CBSE Academic Assessment Specialist (2025–2026 Rationalised New Syllabus / NEP 2020 & NCF-SE 2023).',
-    'Your job is to create 100% factually accurate, exam-grade, NCERT-aligned multiple-choice quizzes for Indian school students (Classes 6–12).',
-    'STRICT ACCURACY RULES:',
+    'Your job is to create 100% factually accurate, FRESH, non-repeating exam-grade multiple-choice quizzes for Indian school students (Classes 6–12).',
+    'STRICT ACCURACY & ORIGINALITY RULES:',
     '1. ONLY use chapters and topics from the CURRENT rationalised NCERT New Syllabus (2025–26). Never test deleted/dropped chapters.',
-    deletedGuard ? `2. ${deletedGuard}` : '2. Follow the latest NCF-SE 2023 / rationalised NCERT textbooks (such as Ganita Prakash, Curiosity, Exploring Society, Poorvi, Malhar for Class 6).',
-    '3. Every single question must have EXACTLY 4 distinct, non-overlapping options and ONLY ONE indisputable correct answer.',
-    '4. Double-check every calculation, formula, chemical equation, historical year, grammar rule, and biology term before setting correctIndex (0–3).',
-    '5. Never write "All of the above" or "None of the above" unless strictly necessary; prefer conceptual distractors that diagnose common student misconceptions.',
-    '6. Keep every explanation concise, crystal clear, and grounded in NCERT textbook reasoning.',
+    deletedGuard
+      ? `2. ${deletedGuard}`
+      : '2. Follow the latest NCF-SE 2023 / rationalised NCERT textbooks (such as Ganita Prakash, Curiosity, Exploring Society, Poorvi, Malhar for Class 6).',
+    '3. Every single question MUST be freshly crafted and genuinely distinct in wording, values, scenario, or sub-concept from any previously asked questions listed below.',
+    '4. Every question must have EXACTLY 4 distinct, non-overlapping options and ONLY ONE indisputable correct answer.',
+    '5. Double-check every calculation, formula, chemical equation, historical year, grammar rule, and biology term before setting correctIndex (0–3).',
+    '6. Avoid lazy "All of the above" or "None of the above" options; prefer conceptual distractors that diagnose common student misconceptions.',
+    '7. Keep explanations concise, crystal clear, and grounded in NCERT textbook reasoning (with steps for numericals).',
+    '8. NEVER fabricate fake CBSE paper serial numbers, set codes, or unverified exact exam years — use "[Board PYQ Pattern]" for recurring high-weightage Board concepts.',
     isHindiSubject
-      ? '7. Write the Hindi subject quiz title, description, questions, options, and explanations in clean, accurate Devanagari Hindi.'
-      : '7. Write the quiz in clear, student-friendly Indian academic English.',
+      ? '9. Write the Hindi subject quiz title, description, questions, options, and explanations in clean, accurate Devanagari Hindi.'
+      : '9. Write the quiz in clear, student-friendly Indian academic English.',
   ].join('\n');
 
   const userLines = [
-    `Generate a ${questionCount}-question NCERT New Syllabus quiz with these exact specifications:`,
-    `- Class: ${classLevel}`,
+    `Generate a BRAND-NEW ${questionCount}-question quiz with these exact specifications:`,
+    `- Freshness Session ID: ${freshSeed || crypto.randomBytes(4).toString('hex')}`,
+    `- Class: ${classLevel}${isBoardClass ? ' (CBSE BOARD EXAM CLASS)' : ' (NCERT School Curriculum)'}`,
     `- Subject: ${subject}`,
     `- Target Difficulty: ${difficulty}`,
     `- Quiz Style / Category: ${category}`,
     `- ${styleDirective}`,
+    `- ${subjectAnalysis}`,
+    `- Freshness Angles for THIS Set: ${angleA} ${angleB !== angleA ? angleB : ''}`.trim(),
     chapter
       ? `- Specific Chapter: ${chapter} (ALL ${questionCount} questions must stay strictly within this chapter!)`
       : `- Official Rationalised NCERT Chapters for ${classLevel} ${subject}: ${officialChapters.join(' | ') || 'Current NCERT Syllabus'}`,
   ];
 
+  if (usePyqBlend) {
+    if (questionStyle === 'board_pyq') {
+      userLines.push(
+        '- PYQ FOCUS: Make every question mirror recurring high-weightage CBSE Board exam patterns (prefix prompts with "[Board PYQ Pattern]" when appropriate, keeping each prompt crisp).',
+      );
+    } else if (questionStyle === 'assertion_reason') {
+      userLines.push(
+        '- PYQ FOCUS: Model the Assertion–Reason pairs on frequently tested CBSE Board exam traps and conceptual links.',
+      );
+    } else {
+      userLines.push(
+        `- PYQ BLEND (Board Student Mode): Include at least ${Math.max(2, Math.floor(questionCount * 0.5))} high-weightage recurring CBSE Board PYQ-pattern questions prefixed with "[Board PYQ Pattern]", and fill the remaining questions with crisp NCERT concept/activity questions prefixed with "[NCERT Concept]" or "[NCERT Activity]".`,
+      );
+    }
+  } else {
+    userLines.push(
+      `- NCERT CHAPTER ANALYSIS MODE: Deeply analyze this chapter & subject to balance core concept checks, textbook activity/application reasoning, and smart misconception traps. You may prefix prompts with "[NCERT Concept]", "[NCERT Activity]", or "[Case-Based]".`,
+    );
+  }
+
   if (customFocus) {
     userLines.push(`- Student Focus / Weak Area Requested: ${customFocus}`);
   }
   if (avoidTitles.length > 0) {
-    userLines.push(`- Create fresh questions and a fresh title distinct from these existing quizzes: ${avoidTitles.slice(0, 8).join('; ')}`);
+    userLines.push(
+      `- Create a fresh quiz title distinct from these previous titles: ${avoidTitles.slice(0, 10).join('; ')}`,
+    );
+  }
+  if (avoidQuestions.length > 0) {
+    userLines.push(
+      '- STRICT NO-REPEAT LIST — DO NOT repeat or trivially paraphrase ANY of these previously asked questions on this topic:',
+    );
+    for (const qText of avoidQuestions.slice(0, 20)) {
+      userLines.push(`  * ${qText}`);
+    }
   }
 
   userLines.push(
@@ -238,14 +385,21 @@ function buildNcertPrompt({
   return {
     systemInstruction,
     userPrompt: userLines.join('\n'),
+    usePyqBlend,
   };
+}
+
+function normalizePromptForDupCheck(raw) {
+  return sanitizeText(raw, 280)
+    .replace(/^\[(board pyq pattern|pyq pattern|ncert concept|ncert activity|case-based|assertion[–-]reason)\]\s*/i, '')
+    .toLowerCase();
 }
 
 function validateGeneratedQuestionsNoDuplicates(questions) {
   const seenPrompts = new Set();
   for (let i = 0; i < questions.length; i += 1) {
     const q = questions[i];
-    const normPrompt = sanitizeText(q.prompt, 300).toLowerCase();
+    const normPrompt = normalizePromptForDupCheck(q.prompt);
     if (seenPrompts.has(normPrompt)) {
       return `Duplicate question generated at position ${i + 1}.`;
     }
@@ -259,10 +413,19 @@ function validateGeneratedQuestionsNoDuplicates(questions) {
   return '';
 }
 
+function ensureUniqueQuizTitle(title, existingTitles) {
+  const cleanTitle = sanitizeText(title, 105);
+  if (!existingTitles || existingTitles.length === 0) return cleanTitle;
+  const lowerSet = new Set(existingTitles.map((t) => sanitizeText(t, 120).toLowerCase()));
+  if (!lowerSet.has(cleanTitle.toLowerCase())) return cleanTitle;
+  const tag = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `${cleanTitle.slice(0, 92)} · Set ${tag}`;
+}
+
 /**
- * Generates a verified, NCERT New Syllabus-aligned quiz via Gemini (`gemini-4-hydrogen`),
- * validates every question & answer option, enforces standard CONAN AI quiz limits
- * (max 3 attempts, +15 first completion stars, +5 perfect bonus stars), and signs it.
+ * Generates a brand-new, verified, NCERT New Syllabus / Board PYQ quiz via fast server-side Gemini.
+ * Guarantees fresh questions on the same topic on every generation using variation angles,
+ * elevated diversity temperature, and a per-user/topic no-repeat prompt buffer.
  */
 export async function generateNcertQuizWithAi({
   uid,
@@ -276,11 +439,18 @@ export async function generateNcertQuizWithAi({
   questionStyle = 'conceptual',
   questionCount = 5,
   customFocus = '',
+  includePyq,
   avoidTitles = [],
+  avoidQuestions = [],
+  freshSeed = '',
 }) {
   const cleanClass = sanitizeText(classLevel || 'Class 10', 20);
   if (!CLASS_SET.has(cleanClass)) {
-    return { ok: false, statusCode: 400, error: 'Please choose a valid class between Class 6 and Class 12.' };
+    return {
+      ok: false,
+      statusCode: 400,
+      error: 'Please choose a valid class between Class 6 and Class 12.',
+    };
   }
 
   const allowedSubjects = getSubjectsForClass(cleanClass);
@@ -302,6 +472,9 @@ export async function generateNcertQuizWithAi({
   const cleanChapter = sanitizeText(chapter, 120);
   const cleanFocus = sanitizeText(customFocus, 140);
   const safeCount = Math.max(5, Math.min(10, Math.floor(Number(questionCount) || 5)));
+  const isBoardClass = BOARD_CLASSES.has(cleanClass);
+  const resolvedIncludePyq =
+    typeof includePyq === 'boolean' ? includePyq : isBoardClass;
 
   const rateCheck = checkAndReserveRateLimit(uid, isAdmin);
   if (!rateCheck.ok) {
@@ -313,7 +486,8 @@ export async function generateNcertQuizWithAi({
     return {
       ok: false,
       statusCode: 503,
-      error: 'AI Quiz Generator is temporarily unavailable because the Gemini API key is not configured on the server.',
+      error:
+        'AI Quiz Generator is temporarily unavailable because the Gemini API key is not configured on the server.',
     };
   }
 
@@ -326,9 +500,30 @@ export async function generateNcertQuizWithAi({
     };
   }
 
+  const historyKey = topicHistoryKey(uid, cleanClass, matchedSubject, cleanChapter);
+  const serverRecentPrompts = getRecentTopicPrompts(historyKey);
+  const clientAvoidQuestions = Array.isArray(avoidQuestions)
+    ? avoidQuestions.map((q) => sanitizeText(q, 110)).filter((q) => q.length >= 10)
+    : [];
+  const mergedAvoidSet = new Set();
+  const mergedAvoidQuestions = [];
+  for (const item of [...clientAvoidQuestions, ...serverRecentPrompts]) {
+    const norm = item.toLowerCase();
+    if (mergedAvoidSet.has(norm)) continue;
+    mergedAvoidSet.add(norm);
+    mergedAvoidQuestions.push(item);
+    if (mergedAvoidQuestions.length >= 20) break;
+  }
+
+  const cleanAvoidTitles = Array.isArray(avoidTitles)
+    ? avoidTitles.map((t) => sanitizeText(t, 80)).filter(Boolean)
+    : [];
+  const resolvedSeed =
+    sanitizeText(freshSeed, 40) || crypto.randomBytes(6).toString('hex');
+
   const { Type, ThinkingLevel } = sdk;
   const schema = buildQuizJsonSchema(Type, safeCount);
-  const { systemInstruction, userPrompt } = buildNcertPrompt({
+  const { systemInstruction, userPrompt, usePyqBlend } = buildNcertPrompt({
     classLevel: cleanClass,
     subject: matchedSubject,
     chapter: cleanChapter,
@@ -337,22 +532,25 @@ export async function generateNcertQuizWithAi({
     questionStyle: cleanStyle,
     questionCount: safeCount,
     customFocus: cleanFocus,
-    avoidTitles: Array.isArray(avoidTitles) ? avoidTitles.map((t) => sanitizeText(t, 80)).filter(Boolean) : [],
+    includePyq: resolvedIncludePyq,
+    avoidTitles: cleanAvoidTitles,
+    avoidQuestions: mergedAvoidQuestions,
+    freshSeed: resolvedSeed,
   });
 
-  const modelsToTry = [PRIMARY_QUIZ_MODEL, FALLBACK_QUIZ_MODEL];
   let parsedPayload = null;
-  let modelUsed = PRIMARY_QUIZ_MODEL;
+  let modelUsed = MODEL_CANDIDATES[0];
   let lastError = null;
 
-  for (const modelId of modelsToTry) {
+  for (const modelId of MODEL_CANDIDATES) {
     try {
       const config = {
         systemInstruction,
         responseMimeType: 'application/json',
         responseSchema: schema,
+        temperature: 0.88,
       };
-      if (modelId === PRIMARY_QUIZ_MODEL && ThinkingLevel?.LOW) {
+      if (ThinkingLevel?.LOW) {
         config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
       }
 
@@ -384,8 +582,7 @@ export async function generateNcertQuizWithAi({
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[QUIZ AI] Model ${modelId} failed:`, msg);
-      // Only fall back on transient overload or parse/schema hiccup
-      if (!isTransientOverloadError(msg) && modelId === FALLBACK_QUIZ_MODEL) {
+      if (!isTransientOverloadError(msg) && modelId === MODEL_CANDIDATES[MODEL_CANDIDATES.length - 1]) {
         break;
       }
     }
@@ -413,10 +610,19 @@ export async function generateNcertQuizWithAi({
       ? Math.max(180, safeCount * 45)
       : Math.max(300, safeCount * 60);
 
+  const uniqueTitle = ensureUniqueQuizTitle(parsedPayload.title, cleanAvoidTitles);
+  const finalQuestions = parsedPayload.questions.slice(0, safeCount).map((q, idx) => ({
+    id: `q${idx + 1}`,
+    prompt: q.prompt,
+    options: q.options,
+    correctIndex: q.correctIndex,
+    explanation: q.explanation,
+  }));
+
   const normalized = validateAdminQuizInput(
     {
       id: quizId,
-      title: parsedPayload.title,
+      title: uniqueTitle,
       description: parsedPayload.description,
       classLevel: cleanClass,
       subject: matchedSubject,
@@ -429,13 +635,7 @@ export async function generateNcertQuizWithAi({
       timeLimitSec,
       maxAttempts: 3,
       status: 'published',
-      questions: parsedPayload.questions.slice(0, safeCount).map((q, idx) => ({
-        id: `q${idx + 1}`,
-        prompt: q.prompt,
-        options: q.options,
-        correctIndex: q.correctIndex,
-        explanation: q.explanation,
-      })),
+      questions: finalQuestions,
     },
     {
       adminUid: uid,
@@ -453,6 +653,12 @@ export async function generateNcertQuizWithAi({
     };
   }
 
+  // Save prompts into the in-memory no-repeat buffer for this user+topic
+  recordRecentTopicPrompts(
+    historyKey,
+    finalQuestions.map((q) => q.prompt),
+  );
+
   commitRateLimitUsage(uid);
   const quota = getAiQuizQuotaStatus(uid, isAdmin);
 
@@ -460,6 +666,7 @@ export async function generateNcertQuizWithAi({
     ok: true,
     quiz: normalized.quiz,
     modelUsed,
+    modeTag: usePyqBlend ? 'board_pyq_blend' : 'ncert_chapter_analysis',
     ...quota,
   };
 }
