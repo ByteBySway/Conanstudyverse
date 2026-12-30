@@ -4,10 +4,10 @@ import { createConanAiRouter } from './conanAiRoutes.js';
 import { createConanLearnRouter } from './conanLearnRoutes.js';
 import { createConanMotionRouter } from './conanMotionRoutes.js';
 import { createConanNeuroRouter } from './conanNeuroRoutes.js';
+import { createDuelRouter } from './duelRoutes.js';
 import { createExplainerStudioRouter } from './explainer/explainerRoutes.js';
 import { createMediaStudioRouter } from './mediaStudioRoutes.js';
 import { createQuizRouter } from './quizRoutes.js';
-import { createReleaseRouter } from './releaseRoutes.js';
 import { createStudentHubRouter } from './studentHubRoutes.js';
 
 function isAllowedOrigin(origin, reqHost) {
@@ -94,7 +94,10 @@ export function attachApiMiddleware(app) {
       if (isAllowedOrigin(origin, req.get('host'))) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Content-Type, Authorization, X-Conan-Guest-Token, X-Conan-Display-Name',
+        );
       }
     }
 
@@ -111,7 +114,7 @@ export function attachApiMiddleware(app) {
       ok: true,
       service: 'conan-ai',
       runtime: 'native-esm-js',
-      buildRevision: '2026-12-03-learn-v1',
+      buildRevision: '2026-12-29-duel-v2',
       aiConfigured: Boolean(
         (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim(),
       ),
@@ -128,7 +131,7 @@ export function attachApiMiddleware(app) {
   app.use('/api', createBillingRouter());
   app.use('/api', createStudentHubRouter());
   app.use('/api', createQuizRouter());
-  app.use('/api', createReleaseRouter());
+  app.use('/api', createDuelRouter());
 
   app.use('/api', (_req, res) => {
     res.status(404).json({

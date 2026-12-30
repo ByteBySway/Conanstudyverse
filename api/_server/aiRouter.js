@@ -1,7 +1,20 @@
 import crypto from 'node:crypto';
 import { calculateGeminiRequestCost, MODEL_RATE_CARD } from './pricingAndModels.js';
 import { estimateTokens } from './contextOptimizer.js';
-import { extractGroundedSources, shouldRunResearch } from './conanCore/index.js';
+import {
+  buildConciseReasoningSummary,
+  buildInteractionTools,
+  coerceThinkingLevelLower,
+  executeConanFunctionTool,
+  extractGroundedSources,
+  extractSafeUrlsFromPrompt,
+  getCandidateModelsForVariant,
+  getVariantSpec,
+  resolveVariantId,
+  selectAutoVariant,
+  shouldRunResearch,
+  verifyAssistantResponse,
+} from './conanCore/index.js';
 import {
   ConanNeuroProviderAdapter,
   getConanNeuroConfig,
@@ -62,21 +75,21 @@ export const DEFAULT_CONFIG = {
   activeProvider: 'gemini',
   defaultModel: 'conan-auto',
   taskModelMapping: {
-    SIMPLE_QUESTION: 'gemini-3.1-flash-lite',
-    GENERAL_CONVERSATION: 'gemini-3.1-flash-lite',
-    WRITING_AND_LANGUAGE: 'gemini-3.1-flash-lite',
-    SCIENCE_EXPLANATION: 'gemini-4-hydrogen',
+    SIMPLE_QUESTION: 'gemini-3.5-flash-lite',
+    GENERAL_CONVERSATION: 'gemini-3.5-flash-lite',
+    WRITING_AND_LANGUAGE: 'gemini-helium',
+    SCIENCE_EXPLANATION: 'gemini-helium',
     MATH_PROBLEM: 'gemini-4-hydrogen',
     COMPLEX_REASONING: 'gemini-4-hydrogen',
     CODING_ASSISTANCE: 'gemini-4-hydrogen',
     LONG_FORM_ANSWER: 'gemini-4-hydrogen',
-    EXAM_PREPARATION: 'gemini-4-hydrogen',
+    EXAM_PREPARATION: 'gemini-helium',
   },
   dailyRequestLimit: 150,
   maxInputChars: 14000,
   retryAttempts: 3,
-  upstreamTimeoutMs: 38_000,
-  chunkIdleTimeoutMs: 14_000,
+  upstreamTimeoutMs: 42_000,
+  chunkIdleTimeoutMs: 16_000,
   overloadCooldownMs: 120_000,
 };
 
@@ -109,16 +122,23 @@ export function clearModelCooldown(modelId) {
   }
 }
 
-export function orderCandidateModels(primaryModel) {
-  const fallbackModel =
-    primaryModel === 'gemini-4-hydrogen' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
-  const primaryCooling = isModelCoolingDown(primaryModel);
-  const fallbackCooling = isModelCoolingDown(fallbackModel);
-
-  if (primaryCooling && !fallbackCooling) {
-    return [fallbackModel, primaryModel];
+export function orderCandidateModels(primaryModel, variantId) {
+  const baseCandidates = variantId
+    ? getCandidateModelsForVariant(variantId)
+    : Array.from(
+        new Set([
+          primaryModel,
+          primaryModel === 'gemini-4-hydrogen' ? 'gemini-helium' : 'gemini-4-hydrogen',
+          'gemini-3.5-flash-lite',
+        ]),
+      );
+  const healthy = [];
+  const cooling = [];
+  for (const m of baseCandidates) {
+    if (isModelCoolingDown(m)) cooling.push(m);
+    else healthy.push(m);
   }
-  return Array.from(new Set([primaryModel, fallbackModel]));
+  return [...healthy, ...cooling];
 }
 
 const MAX_TELEMETRY_BUFFER = 250;
@@ -270,39 +290,11 @@ export function needsWebSearch(prompt, coreMode = 'auto') {
 }
 
 function coerceThinkingTierForModel(modelId, desired) {
-  const supported = (MODEL_RATE_CARD[modelId] || MODEL_RATE_CARD['gemini-4-hydrogen']).supportedThinkingLevels;
-  if (supported.includes(desired)) return desired;
-  if (modelId === 'gemini-4-hydrogen' && desired === 'MINIMAL') {
-    return 'LOW';
-  }
-  return supported[0];
-}
-
-function toSdkThinkingLevel(tier, sdkThinkingLevel) {
-  if (sdkThinkingLevel) {
-    switch (tier) {
-      case 'MINIMAL':
-        return sdkThinkingLevel.MINIMAL ?? 'MINIMAL';
-      case 'LOW':
-        return sdkThinkingLevel.LOW ?? 'LOW';
-      case 'MEDIUM':
-        return sdkThinkingLevel.MEDIUM ?? 'MEDIUM';
-      case 'HIGH':
-        return sdkThinkingLevel.HIGH ?? 'HIGH';
-      default:
-        return sdkThinkingLevel.MEDIUM ?? 'MEDIUM';
-    }
-  }
-  return tier || 'MEDIUM';
+  return coerceThinkingLevelLower(modelId, desired);
 }
 
 export function normalizeRequestedMode(requestedModel) {
-  if (requestedModel === 'gemini-3.1-flash-lite') return 'gemini-3.1-flash-lite';
-  if (requestedModel === 'gemini-4-hydrogen') return 'gemini-4-hydrogen';
-  if (requestedModel === 'gemini-4-carbon' || requestedModel === 'gemini-4-neon') {
-    return 'gemini-4-hydrogen';
-  }
-  return 'conan-auto';
+  return resolveVariantId(requestedModel);
 }
 
 export function resolveRoutingPlan(params) {
@@ -317,65 +309,63 @@ export function resolveRoutingPlan(params) {
     params.coreMode === 'vision'
       ? params.coreMode
       : 'auto';
-  const enableSearch = needsWebSearch(params.prompt, coreMode);
-  const lowerPrompt = String(params.prompt || '').toLowerCase();
-  const requiresDeepProof =
-    coreMode === 'reason' ||
-    (complexity === 'high' &&
-      /\b(jee|neet|olympiad|derive|derivation|prove|proof|prove that|show that|first principles|integration|differential equation|kirchhoff|biot[\s-]*savart|lensmaker|nernst)\b/.test(
-        lowerPrompt,
-      ));
 
-  let targetModel;
-  if (requestedMode === 'gemini-3.1-flash-lite' || requestedMode === 'gemini-4-hydrogen') {
-    targetModel = requestedMode;
-  } else {
-    if (params.hasAttachment || coreMode === 'reason') {
-      targetModel = 'gemini-4-hydrogen';
-    } else if (
-      complexity === 'low' &&
-      coreMode !== 'research' &&
-      (taskCategory === 'SIMPLE_QUESTION' ||
-        taskCategory === 'GENERAL_CONVERSATION' ||
-        taskCategory === 'WRITING_AND_LANGUAGE' ||
-        taskCategory === 'SCIENCE_EXPLANATION' ||
-        taskCategory === 'EXAM_PREPARATION')
-    ) {
-      targetModel = 'gemini-3.1-flash-lite';
-    } else if (
-      params.preferEconomy &&
-      coreMode !== 'research' &&
-      complexity !== 'high' &&
-      taskCategory !== 'MATH_PROBLEM' &&
-      taskCategory !== 'CODING_ASSISTANCE'
-    ) {
-      targetModel = 'gemini-3.1-flash-lite';
-    } else {
-      targetModel = DEFAULT_CONFIG.taskModelMapping[taskCategory] || 'gemini-4-hydrogen';
-    }
-  }
+  const detectedUrls = extractSafeUrlsFromPrompt(params.prompt);
+  const autoSearch = needsWebSearch(params.prompt, coreMode);
 
-  // Latency-tuned thinking tiers: keep first-token time crisp while preserving rigor on proofs/derivations
-  let desiredThinking = 'LOW';
-  if (targetModel === 'gemini-3.1-flash-lite') {
-    desiredThinking = complexity === 'high' || coreMode === 'reason' ? 'LOW' : 'MINIMAL';
-  } else {
-    desiredThinking = requiresDeepProof
-      ? 'HIGH'
-      : complexity === 'high' || coreMode === 'research'
-        ? 'MEDIUM'
-        : 'LOW';
+  const variantId =
+    requestedMode === 'conan-auto'
+      ? selectAutoVariant({
+          prompt: params.prompt,
+          hasAttachment: Boolean(params.hasAttachment),
+          attachmentKind: params.attachmentKind,
+          coreMode,
+          taskCategory,
+          complexity,
+          enableSearch: autoSearch,
+          preferEconomy: Boolean(params.preferEconomy),
+        })
+      : requestedMode;
+
+  const spec = getVariantSpec(variantId);
+  const targetModel = spec.primaryModel;
+  const enableSearch =
+    Boolean(spec.enableSearchByDefault) || autoSearch || coreMode === 'research';
+  const enableUrlContext =
+    (Boolean(spec.enableUrlContext) || enableSearch) && detectedUrls.length > 0;
+
+  // Allow complexity bumps within the chosen variant's safe capabilities
+  let desiredThinking = spec.thinkingLevel;
+  if (variantId === 'conan-pro' || coreMode === 'reason') {
+    desiredThinking = complexity === 'low' ? 'medium' : 'high';
+  } else if (variantId === 'conan-smart' && complexity === 'high') {
+    desiredThinking = 'high';
+  } else if (variantId === 'conan-flash' && params.hasAttachment) {
+    desiredThinking = 'low';
   }
 
   const thinkingTier = coerceThinkingTierForModel(targetModel, desiredThinking);
 
   return {
     requestedMode,
+    variantId: spec.id,
+    variantLabel: spec.label,
+    variantDirective: spec.directive,
     targetModel,
+    fallbackModels: [...spec.fallbackModels],
     thinkingTier,
+    maxOutputTokens: spec.maxOutputTokens,
+    maxContextTurns: spec.maxContextTurns,
+    temperature: spec.temperature,
+    allowedTools: [...spec.tools],
+    enableSearch,
+    enableUrlContext,
+    detectedUrls,
+    preferNeuro: Boolean(spec.preferNeuro),
+    quotaTier: spec.quotaTier,
+    legacyQuotaModel: spec.legacyQuotaModel,
     taskCategory,
     complexity,
-    enableSearch,
   };
 }
 
@@ -464,9 +454,10 @@ export class GeminiProviderAdapter {
     resetIdleTimer();
 
     const compatibleTier = coerceThinkingTierForModel(params.modelId, params.thinkingTier);
-    const maxOutputTokens = (
-      MODEL_RATE_CARD[params.modelId] || MODEL_RATE_CARD['gemini-4-hydrogen']
-    ).defaultMaxOutputTokens;
+    const maxOutputTokens =
+      params.maxOutputTokens ||
+      (MODEL_RATE_CARD[params.modelId] || MODEL_RATE_CARD['gemini-4-hydrogen'])
+        .defaultMaxOutputTokens;
 
     let fullText = '';
     let finishReason = 'FINISH_REASON_UNSPECIFIED';
@@ -476,70 +467,192 @@ export class GeminiProviderAdapter {
     let thoughtsTokens = 0;
     const seenSourceUrls = new Set();
     const sources = [];
+    const toolsUsed = [];
+
+    const buildInteractionInput = (contentsList) => {
+      const blocks = [];
+      const arr = Array.isArray(contentsList) ? contentsList : [];
+      for (const msg of arr) {
+        const roleLabel = msg?.role === 'model' ? 'Assistant' : 'Student';
+        const parts = Array.isArray(msg?.parts) ? msg.parts : [];
+        const textChunks = [];
+        for (const p of parts) {
+          if (typeof p?.text === 'string' && p.text.trim()) {
+            textChunks.push(p.text);
+          } else if (p?.inlineData?.data && p?.inlineData?.mimeType) {
+            if (p.inlineData.mimeType === 'application/pdf') {
+              blocks.push({
+                type: 'document',
+                data: p.inlineData.data,
+                mime_type: 'application/pdf',
+              });
+            } else {
+              blocks.push({
+                type: 'image',
+                data: p.inlineData.data,
+                mime_type: p.inlineData.mimeType,
+              });
+            }
+          }
+        }
+        if (textChunks.length > 0) {
+          const joined = textChunks.join('\n');
+          blocks.push({
+            type: 'text',
+            text: arr.length > 1 ? `${roleLabel}: ${joined}` : joined,
+          });
+        }
+      }
+      if (blocks.length === 1 && blocks[0].type === 'text') {
+        return blocks[0].text;
+      }
+      return blocks;
+    };
+
+    const collectSourcesFromObject = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      if (obj.groundingMetadata) {
+        const extracted = extractGroundedSources(obj.groundingMetadata, seenSourceUrls);
+        for (const s of extracted) {
+          if (sources.length < 10) sources.push(s);
+        }
+      }
+      if (Array.isArray(obj.annotations)) {
+        for (const ann of obj.annotations) {
+          const url = typeof ann?.url === 'string' ? ann.url : '';
+          if (url && /^https?:\/\//i.test(url) && !seenSourceUrls.has(url) && sources.length < 10) {
+            seenSourceUrls.add(url);
+            sources.push({ title: String(ann?.title || url).slice(0, 120), url });
+          }
+        }
+      }
+    };
+
+    const applyUsageObj = (u) => {
+      if (!u || typeof u !== 'object') return;
+      if (typeof u.total_input_tokens === 'number') promptTokens = u.total_input_tokens;
+      if (typeof u.total_cached_tokens === 'number') cachedInputTokens = u.total_cached_tokens;
+      if (typeof u.total_output_tokens === 'number') candidatesTokens = u.total_output_tokens;
+      if (typeof u.total_thought_tokens === 'number') thoughtsTokens = u.total_thought_tokens;
+      if (typeof u.promptTokenCount === 'number') promptTokens = u.promptTokenCount;
+      if (typeof u.cachedContentTokenCount === 'number') cachedInputTokens = u.cachedContentTokenCount;
+      if (typeof u.candidatesTokenCount === 'number') candidatesTokens = u.candidatesTokenCount;
+      if (typeof u.thoughtsTokenCount === 'number') thoughtsTokens = u.thoughtsTokenCount;
+    };
 
     try {
       try {
-        if (params.ai) {
-          const stream = await params.ai.models.generateContentStream({
-            model: params.modelId,
-            contents: params.contents,
-            config: {
-              systemInstruction: params.systemInstruction,
-              maxOutputTokens,
-              abortSignal: attemptAbort.signal,
-              ...(!params.disableThinking
-                ? {
-                    thinkingConfig: {
-                      thinkingLevel: toSdkThinkingLevel(compatibleTier, params.sdkThinkingLevel),
-                    },
-                  }
-                : {}),
-              ...(params.enableSearch ? { tools: [{ googleSearch: {} }] } : {}),
-            },
+        const useInteractionsApi = Boolean(
+          params.ai?.interactions && typeof params.ai.interactions.create === 'function',
+        );
+
+        if (useInteractionsApi) {
+          const interactionTools = buildInteractionTools({
+            allowedFunctionTools: params.disableTools ? [] : params.allowedTools || [],
+            enableSearch: !params.disableTools && Boolean(params.enableSearch),
+            enableUrlContext: !params.disableTools && Boolean(params.enableUrlContext),
           });
 
-          for await (const chunk of stream) {
-            resetIdleTimer();
-            if (attemptAbort.signal.aborted) break;
+          const interactionInput = buildInteractionInput(params.contents);
+          const generationConfig = {
+            max_output_tokens: maxOutputTokens,
+            ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
+            ...(!params.disableThinking ? { thinking_level: compatibleTier } : {}),
+          };
 
-            const candidate = chunk.candidates?.[0];
-            if (candidate?.finishReason) {
-              finishReason = String(candidate.finishReason);
-            }
-            if (candidate?.groundingMetadata) {
-              const extracted = extractGroundedSources(candidate.groundingMetadata, seenSourceUrls);
-              for (const s of extracted) {
-                if (sources.length < 10) sources.push(s);
+          let previousInteractionId = null;
+          let currentInput = interactionInput;
+
+          // Up to 2 tool-calling round trips so the model can verify math / curriculum deterministically
+          for (let toolRound = 0; toolRound < 3; toolRound += 1) {
+            const pendingCalls = [];
+            const reqPayload = {
+              model: params.modelId,
+              input: currentInput,
+              system_instruction: params.systemInstruction,
+              generation_config: generationConfig,
+              stream: true,
+              ...(previousInteractionId ? { previous_interaction_id: previousInteractionId } : {}),
+              ...(interactionTools.length > 0 ? { tools: interactionTools } : {}),
+            };
+
+            const stream = await params.ai.interactions.create(reqPayload);
+
+            for await (const event of stream) {
+              resetIdleTimer();
+              if (attemptAbort.signal.aborted) break;
+
+              if (event?.interaction?.id) {
+                previousInteractionId = event.interaction.id;
+              }
+              if (event?.interaction?.usage) {
+                applyUsageObj(event.interaction.usage);
+              }
+
+              if (event?.event_type === 'content.delta') {
+                const d = event.delta;
+                if (d?.type === 'text' && typeof d.text === 'string' && d.text) {
+                  fullText += d.text;
+                  params.onDelta(d.text);
+                } else if (d?.type === 'function_call' && d.name) {
+                  pendingCalls.push({
+                    id: d.id || `call_${pendingCalls.length}`,
+                    name: d.name,
+                    arguments: d.arguments || {},
+                  });
+                } else if (d?.type === 'google_search_result' && Array.isArray(d.result)) {
+                  for (const item of d.result) {
+                    const url = typeof item?.url === 'string' ? item.url : '';
+                    if (url && /^https?:\/\//i.test(url) && !seenSourceUrls.has(url) && sources.length < 10) {
+                      seenSourceUrls.add(url);
+                      sources.push({ title: String(item?.title || url).slice(0, 120), url });
+                    }
+                  }
+                }
+                collectSourcesFromObject(d);
+              } else if (event?.event_type === 'interaction.complete') {
+                const outputs = event.interaction?.outputs || [];
+                for (const out of outputs) {
+                  if (out?.type === 'function_call' && out.name) {
+                    if (!pendingCalls.some((c) => c.id === out.id && c.name === out.name)) {
+                      pendingCalls.push({
+                        id: out.id || `call_${pendingCalls.length}`,
+                        name: out.name,
+                        arguments: out.arguments || {},
+                      });
+                    }
+                  }
+                  collectSourcesFromObject(out);
+                }
+                if (event.interaction?.status === 'completed') {
+                  finishReason = 'STOP';
+                }
               }
             }
 
-            if (chunk.usageMetadata) {
-              if (typeof chunk.usageMetadata.promptTokenCount === 'number') {
-                promptTokens = chunk.usageMetadata.promptTokenCount;
-              }
-              if (typeof chunk.usageMetadata.cachedContentTokenCount === 'number') {
-                cachedInputTokens = chunk.usageMetadata.cachedContentTokenCount;
-              }
-              if (typeof chunk.usageMetadata.candidatesTokenCount === 'number') {
-                candidatesTokens = chunk.usageMetadata.candidatesTokenCount;
-              }
-              if (typeof chunk.usageMetadata.thoughtsTokenCount === 'number') {
-                thoughtsTokens = chunk.usageMetadata.thoughtsTokenCount;
-              }
+            if (pendingCalls.length === 0 || attemptAbort.signal.aborted || toolRound === 2) {
+              break;
             }
 
-            let delta = '';
-            try {
-              delta = chunk.text || '';
-            } catch {
-              delta = '';
+            const functionResults = [];
+            for (const call of pendingCalls) {
+              if (!toolsUsed.includes(call.name)) toolsUsed.push(call.name);
+              const out = executeConanFunctionTool(call.name, call.arguments, {
+                selectedClass: params.selectedClass,
+                board: params.board,
+                taskCategory: params.taskCategory,
+              });
+              functionResults.push({
+                type: 'function_result',
+                name: call.name,
+                call_id: call.id,
+                result: out,
+              });
             }
-            if (delta) {
-              fullText += delta;
-              params.onDelta(delta);
-            }
+            currentInput = functionResults;
           }
         } else {
+          // Legacy REST SSE fallback (only when SDK interactions client is unavailable)
           const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.modelId)}:streamGenerateContent?alt=sse`;
           const restBody = {
             contents: params.contents,
@@ -548,10 +661,11 @@ export class GeminiProviderAdapter {
             },
             generationConfig: {
               maxOutputTokens,
+              ...(typeof params.temperature === 'number' ? { temperature: params.temperature } : {}),
               ...(!params.disableThinking
                 ? {
                     thinkingConfig: {
-                      thinkingLevel: compatibleTier,
+                      thinkingLevel: compatibleTier.toUpperCase(),
                     },
                   }
                 : {}),
@@ -606,21 +720,7 @@ export class GeminiProviderAdapter {
                 if (sources.length < 10) sources.push(s);
               }
             }
-
-            if (parsed.usageMetadata) {
-              if (typeof parsed.usageMetadata.promptTokenCount === 'number') {
-                promptTokens = parsed.usageMetadata.promptTokenCount;
-              }
-              if (typeof parsed.usageMetadata.cachedContentTokenCount === 'number') {
-                cachedInputTokens = parsed.usageMetadata.cachedContentTokenCount;
-              }
-              if (typeof parsed.usageMetadata.candidatesTokenCount === 'number') {
-                candidatesTokens = parsed.usageMetadata.candidatesTokenCount;
-              }
-              if (typeof parsed.usageMetadata.thoughtsTokenCount === 'number') {
-                thoughtsTokens = parsed.usageMetadata.thoughtsTokenCount;
-              }
-            }
+            applyUsageObj(parsed.usageMetadata);
 
             const parts = candidate?.content?.parts;
             if (Array.isArray(parts)) {
@@ -690,12 +790,13 @@ export class GeminiProviderAdapter {
         fullText,
         modelUsed: params.modelId,
         thinkingTierUsed: compatibleTier,
-        finishReason,
+        finishReason: finishReason === 'FINISH_REASON_UNSPECIFIED' ? 'STOP' : finishReason,
         promptTokens,
         cachedInputTokens,
         candidatesTokens,
         thoughtsTokens,
         sources,
+        toolsUsed,
         searchFallback: false,
       };
     } finally {
@@ -715,7 +816,7 @@ export class GeminiProviderAdapter {
 
     const { sdk, ai } = await getSharedGenAiClient(apiKey);
 
-    const candidateModels = orderCandidateModels(params.model);
+    const candidateModels = orderCandidateModels(params.model, params.variantId);
     let lastError = null;
 
     for (let idx = 0; idx < candidateModels.length; idx++) {
@@ -723,7 +824,7 @@ export class GeminiProviderAdapter {
       const hasNextFallback = idx < candidateModels.length - 1;
       const startMs = Date.now();
       let emittedForAttempt = false;
-      const useTools = Boolean(params.enableSearch);
+      const useTools = Boolean(params.enableSearch || params.enableUrlContext || (params.allowedTools && params.allowedTools.length > 0));
 
       try {
         const result = await this.runSingleAttempt({
@@ -732,9 +833,16 @@ export class GeminiProviderAdapter {
           sdkThinkingLevel: sdk?.ThinkingLevel,
           modelId: candidateModel,
           thinkingTier: params.thinkingTier,
+          maxOutputTokens: params.maxOutputTokens,
+          temperature: params.temperature,
+          allowedTools: params.allowedTools,
           systemInstruction: params.systemInstruction,
           contents: params.contents,
-          enableSearch: useTools,
+          enableSearch: Boolean(params.enableSearch),
+          enableUrlContext: Boolean(params.enableUrlContext),
+          selectedClass: params.selectedClass,
+          board: params.board,
+          taskCategory: params.taskCategory,
           externalSignal: params.signal,
           onDelta: (delta) => {
             emittedForAttempt = true;
@@ -744,9 +852,12 @@ export class GeminiProviderAdapter {
 
         clearModelCooldown(candidateModel);
         console.log(
-          `[CONAN AI] model=${result.modelUsed} tier=${result.thinkingTierUsed} finish=${result.finishReason} tokens=${result.promptTokens}+${result.candidatesTokens} (${Date.now() - startMs}ms)`,
+          `[CONAN AI] variant=${params.variantId || 'auto'} model=${result.modelUsed} tier=${result.thinkingTierUsed} tools=${(result.toolsUsed || []).join(',') || 'none'} tokens=${result.promptTokens}+${result.candidatesTokens} (${Date.now() - startMs}ms)`,
         );
-        return result;
+        return {
+          ...result,
+          fallbackUsed: idx > 0,
+        };
       } catch (err) {
         lastError = err;
         const msg = err instanceof Error ? err.message : String(err);
@@ -768,10 +879,10 @@ export class GeminiProviderAdapter {
           throw err;
         }
 
-        const isThinkingErr = /thinking|thinking_config|thinkingLevel/i.test(msg);
+        const isThinkingErr = /thinking|thinking_config|thinkingLevel|thinking_level/i.test(msg);
         if (
           !isOverloaded &&
-          ((useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|search/i.test(msg))) ||
+          ((useTools && (isQuota || /INVALID_ARGUMENT|tool|google_search|url_context|function/i.test(msg))) ||
             isThinkingErr)
         ) {
           try {
@@ -781,9 +892,14 @@ export class GeminiProviderAdapter {
               sdkThinkingLevel: sdk?.ThinkingLevel,
               modelId: candidateModel,
               thinkingTier: params.thinkingTier,
+              maxOutputTokens: params.maxOutputTokens,
+              temperature: params.temperature,
+              allowedTools: [],
               systemInstruction: params.systemInstruction,
               contents: params.contents,
               enableSearch: false,
+              enableUrlContext: false,
+              disableTools: true,
               disableThinking: isThinkingErr,
               externalSignal: params.signal,
               onDelta: (delta) => {
@@ -795,7 +911,9 @@ export class GeminiProviderAdapter {
             return {
               ...withoutToolResult,
               sources: [],
-              searchFallback: useTools,
+              toolsUsed: [],
+              searchFallback: Boolean(params.enableSearch),
+              fallbackUsed: idx > 0,
             };
           } catch (toolRetryErr) {
             lastError = toolRetryErr;
@@ -832,7 +950,7 @@ export class MultiModelRouter {
   getAdapter() {
     if (!this.geminiAdapter.isAvailable()) {
       throw new Error(
-        'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in Vercel Production Environment Variables and redeploy.',
+        'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in server environment variables.',
       );
     }
     return this.geminiAdapter;
@@ -840,8 +958,8 @@ export class MultiModelRouter {
 
   resolveModelForTask(task, requestedModel) {
     const mode = normalizeRequestedMode(requestedModel);
-    if (mode === 'gemini-4-hydrogen' || mode === 'gemini-3.1-flash-lite') {
-      return mode;
+    if (mode !== 'conan-auto') {
+      return getVariantSpec(mode).primaryModel;
     }
     return DEFAULT_CONFIG.taskModelMapping[task] || 'gemini-4-hydrogen';
   }
@@ -871,7 +989,7 @@ export class MultiModelRouter {
     const tryNeuroFirst =
       !plan.enableSearch &&
       this.neuroAdapter.isAvailable() &&
-      shouldRouteToConanNeuro(requestId, Boolean(params.hasAttachment));
+      (plan.preferNeuro || shouldRouteToConanNeuro(requestId, Boolean(params.hasAttachment)));
 
     let neuroFallbackUsed = false;
     let fallbackFromProvider = null;
@@ -901,10 +1019,21 @@ export class MultiModelRouter {
           estimatedCostUsd: 0,
           estimatedCostInr: 0,
         };
+        const verification = verifyAssistantResponse({
+          text: neuroRes.fullText,
+          sources: [],
+          expectedSearch: false,
+        });
+        const reasoningSummary = buildConciseReasoningSummary({
+          variantLabel: plan.variantLabel,
+          thinkingTier: neuroRes.thinkingTierUsed,
+          providerUsed: 'conan-neuro',
+        });
         recordAiTelemetry({
           requestId,
           userId: params.userId,
           providerUsed: 'conan-neuro',
+          variantId: plan.variantId,
           modelVersion: neuroRes.modelVersion,
           fallbackUsed: false,
           requestedMode: plan.requestedMode,
@@ -922,6 +1051,8 @@ export class MultiModelRouter {
           requestId,
           fullText: neuroRes.fullText,
           providerUsed: 'conan-neuro',
+          variantId: plan.variantId,
+          variantLabel: plan.variantLabel,
           modelUsed: neuroRes.modelUsed,
           modelVersion: neuroRes.modelVersion,
           fallbackUsed: false,
@@ -934,6 +1065,9 @@ export class MultiModelRouter {
           usage: zeroCostUsage,
           latencyMs,
           sources: [],
+          toolsUsed: [],
+          reasoningSummary,
+          verification,
           searchFallback: false,
         };
       } catch (neuroErr) {
@@ -962,11 +1096,19 @@ export class MultiModelRouter {
       try {
         attempts++;
         const streamRes = await adapter.generateStream({
+          variantId: plan.variantId,
           model: plan.targetModel,
           thinkingTier: plan.thinkingTier,
+          maxOutputTokens: plan.maxOutputTokens,
+          temperature: plan.temperature,
+          allowedTools: plan.allowedTools,
           systemInstruction: params.systemInstruction,
           contents: params.contents,
           enableSearch: plan.enableSearch,
+          enableUrlContext: plan.enableUrlContext,
+          selectedClass: params.selectedClass,
+          board: params.board,
+          taskCategory: plan.taskCategory,
           signal: params.signal,
           onDelta: (delta) => {
             hasEmittedDelta = true;
@@ -984,12 +1126,31 @@ export class MultiModelRouter {
         });
 
         const latencyMs = Date.now() - startMs;
+        const verifiedSources = Array.isArray(streamRes.sources) ? streamRes.sources : [];
+        const toolsUsed = Array.isArray(streamRes.toolsUsed) ? streamRes.toolsUsed : [];
+        const anyFallback = neuroFallbackUsed || Boolean(streamRes.fallbackUsed);
+        const verification = verifyAssistantResponse({
+          text: streamRes.fullText,
+          sources: verifiedSources,
+          expectedSearch: Boolean(plan.enableSearch),
+        });
+        const reasoningSummary = buildConciseReasoningSummary({
+          variantLabel: plan.variantLabel,
+          thinkingTier: streamRes.thinkingTierUsed,
+          toolsUsed,
+          sourcesCount: verifiedSources.length,
+          searchFallback: Boolean(streamRes.searchFallback),
+          fallbackUsed: anyFallback,
+          providerUsed: 'gemini',
+        });
+
         recordAiTelemetry({
           requestId,
           userId: params.userId,
           providerUsed: 'gemini',
+          variantId: plan.variantId,
           modelVersion: streamRes.modelUsed,
-          fallbackUsed: neuroFallbackUsed,
+          fallbackUsed: anyFallback,
           fallbackFromProvider,
           requestedMode: plan.requestedMode,
           modelUsed: streamRes.modelUsed,
@@ -1007,9 +1168,11 @@ export class MultiModelRouter {
           requestId,
           fullText: streamRes.fullText,
           providerUsed: 'gemini',
+          variantId: plan.variantId,
+          variantLabel: plan.variantLabel,
           modelUsed: streamRes.modelUsed,
           modelVersion: streamRes.modelUsed,
-          fallbackUsed: neuroFallbackUsed,
+          fallbackUsed: anyFallback,
           fallbackFromProvider,
           requestedMode: plan.requestedMode,
           taskCategory: plan.taskCategory,
@@ -1018,7 +1181,10 @@ export class MultiModelRouter {
           finishReason: streamRes.finishReason,
           usage,
           latencyMs,
-          sources: Array.isArray(streamRes.sources) ? streamRes.sources : [],
+          sources: verifiedSources,
+          toolsUsed,
+          reasoningSummary,
+          verification,
           searchFallback: Boolean(streamRes.searchFallback),
         };
       } catch (err) {

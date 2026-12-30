@@ -21,3 +21,24 @@ export {
   sanitizeCitationUrl,
   shouldRunResearch,
 } from './researchEngine.js';
+export {
+  CONAN_VARIANTS,
+  CONAN_VARIANT_IDS,
+  PUBLIC_VARIANT_OPTIONS,
+  coerceThinkingLevelLower,
+  getAllVariantIds,
+  getCandidateModelsForVariant,
+  getVariantSpec,
+  isValidRequestedModelOrVariant,
+  resolveVariantId,
+  selectAutoVariant,
+} from './modelRegistry.js';
+export {
+  CONAN_FUNCTION_TOOL_DEFS,
+  buildConciseReasoningSummary,
+  buildInteractionTools,
+  calculateSafeExpression,
+  executeConanFunctionTool,
+  extractSafeUrlsFromPrompt,
+  verifyAssistantResponse,
+} from './tools.js';

@@ -10,7 +10,7 @@ service cloud.firestore {
 
     // --- GLOBAL HARDENED HELPERS ---
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.matches('^[a-zA-Z0-9_-]{1,128}$');
     }
 
     function incoming() {
@@ -1976,8 +1976,7 @@ service cloud.firestore {
     }
 
     match /conan_payment_transactions/{txId} {
-      allow get: if isSignedIn() && isValidId(txId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(txId)
@@ -2007,8 +2006,7 @@ service cloud.firestore {
     }
 
     match /conan_ai_usage_logs/{logId} {
-      allow get: if isSignedIn() && isValidId(logId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(logId)
@@ -2160,8 +2158,7 @@ service cloud.firestore {
     }
 
     match /conan_profile_orders/{orderId} {
-      allow get: if isSignedIn() && isValidId(orderId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(orderId)
@@ -2220,8 +2217,7 @@ service cloud.firestore {
     }
 
     match /conan_profile_change_logs/{logId} {
-      allow get: if isSignedIn() && isValidId(logId) && (resource == null || existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(logId)
@@ -2887,8 +2883,7 @@ service cloud.firestore {
     }
 
     match /conan_ai_quizzes/{quizId} {
-      allow get: if isSignedIn() && isValidId(quizId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(quizId)
@@ -2903,8 +2898,7 @@ service cloud.firestore {
     }
 
     match /conan_quiz_progress/{progressId} {
-      allow get: if isSignedIn() && isValidId(progressId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(progressId)
@@ -2950,8 +2944,7 @@ service cloud.firestore {
     }
 
     match /conan_quiz_attempts/{attemptId} {
-      allow get: if isSignedIn() && isValidId(attemptId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(attemptId)
@@ -2965,8 +2958,7 @@ service cloud.firestore {
     }
 
     match /conan_star_ledger/{ledgerId} {
-      allow get: if isSignedIn() && isValidId(ledgerId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(ledgerId)
@@ -2996,8 +2988,7 @@ service cloud.firestore {
     }
 
     match /conan_neuro_lessons/{lessonId} {
-      allow get: if isSignedIn() && isValidId(lessonId) && (resource == null || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
 
       allow create: if isSignedIn()
         && isValidId(lessonId)
@@ -3025,8 +3016,7 @@ service cloud.firestore {
     }
 
     match /conan_neuro_sessions/{sessionId} {
-      allow get: if isSignedIn() && isValidId(sessionId) && (resource == null || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
 
       allow create: if isSignedIn()
         && isValidId(sessionId)
@@ -3055,8 +3045,7 @@ service cloud.firestore {
 
     // --- CONAN CORE 1.0: OWNER-SCOPED PERSISTENT MEMORY ---
     match /conan_memories/{memoryId} {
-      allow get: if isSignedIn() && isValidId(memoryId) && (resource == null || existing().userId == request.auth.uid);
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid);
 
       allow create: if isSignedIn()
         && isValidId(memoryId)
@@ -3218,8 +3207,7 @@ service cloud.firestore {
     }
 
     match /paymentSubmissions/{submissionId} {
-      allow get: if isSignedIn() && isValidId(submissionId) && (resource == null || existing().uid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn()
         && isValidId(submissionId)
@@ -3357,11 +3345,26 @@ service cloud.firestore {
     }
 
     match /explainer_jobs/{jobId} {
-      allow get: if isSignedIn() && (resource == null || existing().uid == request.auth.uid);
-      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow read: if isSignedIn() && (resource == null || resource.data.uid == request.auth.uid);
       allow create: if isSignedIn() && incoming().jobId == jobId && incoming().uid == request.auth.uid
         && incoming().status in ['completed', 'failed'] && incoming().durationSec <= 30.5;
       allow update, delete: if false;
+    }
+
+    // --- CONAN DUEL & GROWTH (v2.0) ---
+    match /{col}/{id} {
+      allow read: if (col in ['duels', 'duelParticipants', 'duelResults', 'achievements', 'questionBank', 'referralEvents', 'analyticsEvents', 'contentReports'] && isAdmin())
+        || (col == 'duels' && isSignedIn() && (resource == null || resource.data.creatorUid == request.auth.uid))
+        || (col in ['duelParticipants', 'duelResults', 'achievements'] && isSignedIn() && (resource == null || resource.data.uid == request.auth.uid));
+      allow create: if isSignedIn() && (
+        (col == 'duels' && incoming().creatorUid == request.auth.uid && !('email' in incoming()))
+        || (col in ['duelParticipants', 'duelResults', 'achievements', 'referralEvents', 'analyticsEvents'] && incoming().uid == request.auth.uid && !('email' in incoming()))
+        || (col == 'contentReports' && incoming().reporterUid == request.auth.uid)
+      );
+      allow update: if (col == 'duels' && isSignedIn() && (existing().creatorUid == request.auth.uid || isAdmin()) && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        || (col == 'duelParticipants' && isSignedIn() && existing().uid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+        || (col in ['questionBank', 'contentReports'] && isAdmin());
+      allow delete: if col in ['duels', 'duelParticipants', 'questionBank', 'contentReports'] && isAdmin();
     }
   }
 }

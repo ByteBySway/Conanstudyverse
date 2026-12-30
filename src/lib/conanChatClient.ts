@@ -24,17 +24,50 @@ export const DEFAULT_MODEL_OPTIONS: ConanModelOption[] = [
   {
     id: 'conan-auto',
     label: 'CONAN Auto',
-    tagline: 'Best balance: automatically picks fast Swift or deep Core for every prompt',
+    tagline: 'Smart router: picks Flash, Smart, Pro, Research, Vision, Neuro, or Creative automatically',
+    quotaTier: 'auto',
   },
   {
-    id: 'gemini-4-hydrogen',
-    label: 'CONAN Core',
-    tagline: 'Deep reasoning for coding, complex Maths, Science, strategy & board prep',
+    id: 'conan-flash',
+    label: 'CONAN Flash',
+    tagline: 'Instant, crisp answers for quick doubts & rapid revision',
+    quotaTier: 'swift',
   },
   {
-    id: 'gemini-3.1-flash-lite',
-    label: 'CONAN Swift',
-    tagline: 'Fast everyday answers, sharp writing, summaries & quick revision',
+    id: 'conan-smart',
+    label: 'CONAN Smart',
+    tagline: 'Balanced everyday reasoning, homework help & NCERT explanations',
+    quotaTier: 'swift',
+  },
+  {
+    id: 'conan-pro',
+    label: 'CONAN Pro',
+    tagline: 'Deep multi-step reasoning for hard Maths, Physics, coding & proofs',
+    quotaTier: 'core',
+  },
+  {
+    id: 'conan-research',
+    label: 'CONAN Research',
+    tagline: 'Live web research & fact verification with strict grounded citations',
+    quotaTier: 'core',
+  },
+  {
+    id: 'conan-vision',
+    label: 'CONAN Vision',
+    tagline: 'Textbook photos, handwritten work, diagrams & full PDF understanding',
+    quotaTier: 'core',
+  },
+  {
+    id: 'conan-neuro',
+    label: 'CONAN Neuro',
+    tagline: 'Interactive Socratic teaching tutor (open-weight engine when configured)',
+    quotaTier: 'swift',
+  },
+  {
+    id: 'conan-creative',
+    label: 'CONAN Creative',
+    tagline: 'Video scripts, reels, story hooks, essays & memorable analogies',
+    quotaTier: 'swift',
   },
 ];
 

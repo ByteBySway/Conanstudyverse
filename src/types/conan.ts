@@ -22,8 +22,18 @@ export interface ConanProviderProvenance {
   fallbackFromProvider?: ConanProviderId | null;
 }
 
+export type ConanVariantId =
+  | 'conan-flash'
+  | 'conan-smart'
+  | 'conan-pro'
+  | 'conan-research'
+  | 'conan-vision'
+  | 'conan-neuro'
+  | 'conan-creative';
+
 export type ConanProfileStoredModelId =
   | 'conan-auto'
+  | ConanVariantId
   | 'gemini-4-hydrogen'
   | 'gemini-3.1-flash-lite';
 
@@ -33,6 +43,7 @@ export interface ConanModelOption {
   id: ConanModelId;
   label: string;
   tagline: string;
+  quotaTier?: 'auto' | 'swift' | 'core';
 }
 
 export interface ConanProfile {
@@ -72,11 +83,17 @@ export interface ConanIntelligenceMeta {
   mode: ConanCoreMode;
   depth: ConanResponseDepth;
   language: 'english' | 'hindi' | 'hinglish';
+  variantId?: ConanVariantId;
+  variantLabel?: string;
   capabilitiesUsed: string[];
+  toolsUsed?: string[];
+  reasoningSummary?: string;
   memoryUsedCount: number;
   reasoningTier?: string;
   sourceCount: number;
   researchFallback?: boolean;
+  providerUsed?: ConanProviderId;
+  fallbackUsed?: boolean;
 }
 
 export type ConanMemoryCategory = 'preference' | 'goal' | 'project' | 'fact' | 'style';
@@ -109,7 +126,7 @@ export interface ConanMessage {
 }
 
 export interface ConanAttachment {
-  kind: 'image' | 'text';
+  kind: 'image' | 'text' | 'pdf';
   name: string;
   mimeType: string;
   data: string;

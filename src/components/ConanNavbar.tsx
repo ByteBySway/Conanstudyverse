@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { ArrowUpRight, Download, Menu, X } from 'lucide-react';
-import { usePlatform } from '../lib/platform';
+import { ArrowUpRight, Menu, X } from 'lucide-react';
 import { isCbseClassSlug, type PublicPageView } from '../lib/seo';
 import { ConanLogoMark } from './ConanLogoMark';
 import { PWAInstallButton } from './PWAInstallPrompt';
@@ -10,7 +9,6 @@ interface ConanNavbarProps {
   onNavigatePage: (view: PublicPageView) => void;
   onNavigateToSection: (sectionId: string) => void;
   onOpenWorkspace?: () => void;
-  onOpenDownload?: () => void;
   onOpenMotion?: () => void;
   isSignedIn?: boolean;
 }
@@ -20,12 +18,10 @@ export function ConanNavbar({
   onNavigatePage,
   onNavigateToSection,
   onOpenWorkspace,
-  onOpenDownload,
   onOpenMotion,
   isSignedIn = false,
 }: ConanNavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { isNativeAndroid } = usePlatform();
 
   const handleLinkPage = (view: PublicPageView) => {
     setMobileMenuOpen(false);
@@ -43,7 +39,11 @@ export function ConanNavbar({
     }`;
 
   return (
-    <header className="fixed top-0 right-0 left-0 z-40 border-b border-white/8 bg-[#010205]/88 backdrop-blur-xl">
+    <header
+      className={`fixed top-0 right-0 left-0 z-40 border-b border-white/10 ${
+        activeView === 'home' ? 'bg-[#070d0c]/86' : 'bg-[#010205]/92 backdrop-blur-md'
+      }`}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
@@ -67,29 +67,43 @@ export function ConanNavbar({
         </a>
 
         {/* Zone 2: Clean Single-Line Navigation Links */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-4 md:flex lg:gap-7">
-          {!isNativeAndroid && (
-            <a
-              href="/download"
-              onClick={(e) => {
-                e.preventDefault();
-                setMobileMenuOpen(false);
-                if (onOpenDownload) {
-                  onOpenDownload();
-                } else {
-                  onNavigatePage('download');
-                }
-              }}
-              className={`min-h-[44px] inline-flex items-center gap-1.5 text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 lg:text-sm ${
-                activeView === 'download'
-                  ? 'text-emerald-200 underline underline-offset-8 decoration-emerald-400'
-                  : 'text-emerald-300 hover:text-white'
-              }`}
-            >
-              <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Download App</span>
-            </a>
-          )}
+        <nav aria-label="Primary navigation" className="hidden items-center gap-4 md:flex lg:gap-6">
+          <a
+            href="/duel"
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkPage('duel');
+            }}
+            className={`min-h-[44px] inline-flex items-center text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 lg:text-sm ${
+              activeView === 'duel'
+                ? 'text-blue-200 underline underline-offset-8 decoration-blue-400'
+                : 'text-blue-300 hover:text-white'
+            }`}
+          >
+            Duel
+          </a>
+          <a
+            href="/daily-drop"
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkPage('daily-drop');
+            }}
+            className={navLinkClasses(activeView === 'daily-drop')}
+          >
+            Daily Drop
+          </a>
+          <a
+            href="/study"
+            onClick={(e) => {
+              e.preventDefault();
+              handleLinkPage('study');
+            }}
+            className={navLinkClasses(
+              activeView === 'study' || activeView === 'cbse-ai-tutor' || isCbseClassSlug(activeView),
+            )}
+          >
+            Study Zone
+          </a>
           <a
             href="/motion"
             onClick={(e) => {
@@ -102,41 +116,9 @@ export function ConanNavbar({
                 window.dispatchEvent(new PopStateEvent('popstate'));
               }
             }}
-            className="min-h-[44px] inline-flex items-center text-[13px] font-medium text-indigo-300 transition-colors hover:text-white whitespace-nowrap shrink-0 lg:text-sm"
+            className="min-h-[44px] inline-flex items-center text-[13px] font-medium text-slate-300 transition-colors hover:text-white whitespace-nowrap shrink-0 lg:text-sm"
           >
             Motion
-          </a>
-          <a
-            href="/cbse-ai-tutor"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkPage('cbse-ai-tutor');
-            }}
-            className={navLinkClasses(
-              activeView === 'cbse-ai-tutor' || isCbseClassSlug(activeView),
-            )}
-          >
-            CBSE Guides
-          </a>
-          <a
-            href="/about"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkPage('about');
-            }}
-            className={navLinkClasses(activeView === 'about')}
-          >
-            About Us
-          </a>
-          <a
-            href="/contact"
-            onClick={(e) => {
-              e.preventDefault();
-              handleLinkPage('contact');
-            }}
-            className={navLinkClasses(activeView === 'contact')}
-          >
-            Contact
           </a>
         </nav>
 
@@ -148,7 +130,11 @@ export function ConanNavbar({
               setMobileMenuOpen(false);
               if (onOpenWorkspace) onOpenWorkspace();
             }}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#03050c] transition-colors hover:bg-indigo-100 whitespace-nowrap shrink-0 sm:px-5"
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 sm:px-5 ${
+              activeView === 'home'
+                ? 'bg-[#e8ede9] text-[#091210] hover:bg-white'
+                : 'bg-white text-[#03050c] hover:bg-blue-100'
+            }`}
           >
             <span>{isSignedIn ? 'Open Chat' : 'Start Free'}</span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -177,24 +163,36 @@ export function ConanNavbar({
           className="border-t border-white/10 bg-[#010205]/98 px-4 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
-            {!isNativeAndroid && (
-              <a
-                href="/download"
-                onClick={(e) => {
-                  e.preventDefault();
-                  setMobileMenuOpen(false);
-                  if (onOpenDownload) {
-                    onOpenDownload();
-                  } else {
-                    onNavigatePage('download');
-                  }
-                }}
-                className="flex items-center gap-2 rounded-lg px-3 py-2.5 font-medium text-emerald-300 hover:bg-white/[0.06] hover:text-white"
-              >
-                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>Download for Android</span>
-              </a>
-            )}
+            <a
+              href="/duel"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkPage('duel');
+              }}
+              className="rounded-lg px-3 py-2.5 font-medium text-blue-300 hover:bg-white/[0.06] hover:text-white"
+            >
+              CONAN DUEL (1v1 Study Battles)
+            </a>
+            <a
+              href="/daily-drop"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkPage('daily-drop');
+              }}
+              className="rounded-lg px-3 py-2.5 text-slate-200 hover:bg-white/[0.06] hover:text-white"
+            >
+              Daily Drop (Quiz &amp; Brain Teaser)
+            </a>
+            <a
+              href="/study"
+              onClick={(e) => {
+                e.preventDefault();
+                handleLinkPage('study');
+              }}
+              className="rounded-lg px-3 py-2.5 text-slate-200 hover:bg-white/[0.06] hover:text-white"
+            >
+              Study Zone (Classes 6–12)
+            </a>
             <a
               href="/motion"
               onClick={(e) => {

@@ -34,6 +34,7 @@ import { generateVisualNotesSheet } from './visualNotesService.js';
 import { refineVoiceWording } from './voiceRefinerService.js';
 import {
   getCoreCapabilitiesManifest,
+  isValidRequestedModelOrVariant,
   normalizeCoreMode,
   normalizeResponseDepth,
   orchestrateCoreTurn,
@@ -56,8 +57,17 @@ const ALLOWED_BOARDS = new Set(['CBSE', 'ICSE', 'State Board', 'Competitive']);
 
 const ALLOWED_MODEL_IDS = new Set([
   'conan-auto',
+  'conan-flash',
+  'conan-smart',
+  'conan-pro',
+  'conan-research',
+  'conan-vision',
+  'conan-neuro',
+  'conan-creative',
   'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-helium',
   'gemini-4-carbon',
   'gemini-4-neon',
 ]);
@@ -209,6 +219,9 @@ function buildStudentSystemInstruction(
       'Respond fluently in the student’s language (English, Hindi, or Hinglish). Skip filler greetings and give a crisp, NCERT-accurate, easy-to-scan answer.',
       'Use `$...$` for inline math and `$$...$$` for display math. Verify facts, formulas, and SI units carefully.',
     ];
+    if (options.variantDirective) {
+      fast.push('', options.variantDirective);
+    }
     if (options.coreDirective) {
       fast.push('', options.coreDirective);
     }
@@ -265,6 +278,10 @@ function buildStudentSystemInstruction(
     '- CONAN AI includes a built-in Premium Visual Notes-on-Image Studio (unlocked on Daily Pass ₹4, Weekly Pass ₹29, Monthly Plus ₹119, Quarterly Pro ₹400, and Annual Unlimited ₹1,449) that renders HD downloadable PNG study notes (Handwritten Notebook Page, Midnight Poster, Exam Cheat-Sheet, and Mind-Map).',
     '- When a student asks to make notes on an image, revision poster, or mind-map image, provide clean, structured exam notes immediately AND invite them to click the "Notes Image" button in the top bar (or "Make Notes Image" under your reply) to download the HD visual notes PNG.',
   ];
+
+  if (options.variantDirective) {
+    base.push('', options.variantDirective);
+  }
 
   if (options.coreDirective) {
     base.push('', options.coreDirective);
@@ -412,7 +429,8 @@ export function createConanAiRouter() {
           : 'CBSE';
 
       const chosenModel =
-        typeof body.model === 'string' && ALLOWED_MODEL_IDS.has(body.model)
+        typeof body.model === 'string' &&
+        (ALLOWED_MODEL_IDS.has(body.model) || isValidRequestedModelOrVariant(body.model))
           ? body.model
           : DEFAULT_CONFIG.defaultModel;
 
@@ -473,7 +491,7 @@ export function createConanAiRouter() {
         }
         const att = body.attachment;
         if (
-          (att.kind === 'image' || att.kind === 'text') &&
+          (att.kind === 'image' || att.kind === 'text' || att.kind === 'pdf') &&
           typeof att.name === 'string' &&
           typeof att.mimeType === 'string' &&
           typeof att.data === 'string'
@@ -491,6 +509,20 @@ export function createConanAiRouter() {
               kind: 'image',
               name: att.name.slice(0, 120),
               mimeType: att.mimeType,
+              data: att.data,
+            };
+          } else if (att.kind === 'pdf' || att.mimeType === 'application/pdf') {
+            if (att.data.length > 10_500_000) {
+              res.status(400).json({
+                ok: false,
+                error: 'Attached PDF must be under 7.5 MB.',
+              });
+              return;
+            }
+            validatedAttachment = {
+              kind: 'pdf',
+              name: att.name.slice(0, 120),
+              mimeType: 'application/pdf',
               data: att.data,
             };
           } else {
@@ -511,7 +543,7 @@ export function createConanAiRouter() {
         } else {
           res.status(400).json({
             ok: false,
-            error: 'Invalid attachment format. Please attach a valid PNG/JPEG/WebP image or PDF/text file.',
+            error: 'Invalid attachment format. Please attach a valid PNG/JPEG/WebP image, PDF, or text file.',
           });
           return;
         }
@@ -567,13 +599,13 @@ export function createConanAiRouter() {
           entitlement = { planId: 'guest' };
           quotaStatus = {
             ...guestQuota,
-            effectiveTargetModel: 'gemini-3.1-flash-lite',
+            effectiveTargetModel: 'gemini-3.5-flash-lite',
             downgradedToSwift: true,
           };
-          effectiveRequestedModel = 'gemini-3.1-flash-lite';
+          effectiveRequestedModel = 'conan-flash';
           routingPlan = resolveRoutingPlan({
             prompt: latestPrompt,
-            requestedModel: 'gemini-3.1-flash-lite',
+            requestedModel: 'conan-flash',
             coreMode: 'auto',
             hasAttachment: false,
             turnsCount: validMessages.length,
@@ -599,6 +631,7 @@ export function createConanAiRouter() {
             requestedModel: chosenModel,
             coreMode: requestedCoreMode,
             hasAttachment,
+            attachmentKind: validatedAttachment?.kind || null,
             turnsCount: validMessages.length,
             preferEconomy: entitlement.planId === 'free',
           });
@@ -606,7 +639,7 @@ export function createConanAiRouter() {
           quotaStatus = checkAndConsumePlanQuota({
             userId,
             entitlement,
-            desiredModel: initialRoutingPlan.targetModel,
+            desiredModel: initialRoutingPlan.legacyQuotaModel || initialRoutingPlan.targetModel,
             hasAttachment,
             persistedTurnsUsed:
               typeof body.persistedTurnsUsed === 'number' ? body.persistedTurnsUsed : undefined,
@@ -625,7 +658,7 @@ export function createConanAiRouter() {
           }
 
           effectiveRequestedModel = quotaStatus.downgradedToSwift
-            ? 'gemini-3.1-flash-lite'
+            ? 'conan-flash'
             : chosenModel;
 
           routingPlan = quotaStatus.downgradedToSwift
@@ -634,12 +667,16 @@ export function createConanAiRouter() {
                 requestedModel: effectiveRequestedModel,
                 coreMode: requestedCoreMode,
                 hasAttachment,
+                attachmentKind: validatedAttachment?.kind || null,
                 turnsCount: validMessages.length,
                 preferEconomy: entitlement.planId === 'free',
               })
             : initialRoutingPlan;
 
-          maxContextTurns = entitlement.plan.maxContextTurns;
+          maxContextTurns = Math.min(
+            entitlement.plan.maxContextTurns,
+            routingPlan.maxContextTurns || entitlement.plan.maxContextTurns,
+          );
           maxHistoryTokenBudget = entitlement.plan.maxHistoryTokenBudget;
         }
 
@@ -807,6 +844,16 @@ export function createConanAiRouter() {
               parts.push({
                 text: `[Attached Image: ${validatedAttachment.name}]\n\n${msg.content}`,
               });
+            } else if (validatedAttachment.kind === 'pdf') {
+              parts.push({
+                inlineData: {
+                  mimeType: 'application/pdf',
+                  data: validatedAttachment.data,
+                },
+              });
+              parts.push({
+                text: `[Attached PDF Document: ${validatedAttachment.name}]\n\n${msg.content}`,
+              });
             } else {
               parts.push({
                 text: `[Attached Study Document: ${validatedAttachment.name}]\n\`\`\`\n${validatedAttachment.data}\n\`\`\`\n\n${msg.content}`,
@@ -864,7 +911,11 @@ export function createConanAiRouter() {
               board,
               optimizedContext.summaryPrefix,
               curriculumGrounding.text,
-              { fastMode: useFastPrompt, coreDirective: corePlan.directiveText },
+              {
+                fastMode: useFastPrompt,
+                coreDirective: corePlan.directiveText,
+                variantDirective: routingPlan.variantDirective,
+              },
             ),
             signal: upstreamAbort.signal,
             onDelta: (delta) => {
@@ -890,10 +941,15 @@ export function createConanAiRouter() {
               done: true,
               requestId: routingResult.requestId,
               providerUsed: routingResult.providerUsed || 'gemini',
+              variantId: routingResult.variantId || routingPlan.variantId,
+              variantLabel: routingResult.variantLabel || routingPlan.variantLabel,
               model: routingResult.modelUsed,
               modelVersion: routingResult.modelVersion || routingResult.modelUsed,
               fallbackUsed: Boolean(routingResult.fallbackUsed),
               fallbackFromProvider: routingResult.fallbackFromProvider || null,
+              toolsUsed: Array.isArray(routingResult.toolsUsed) ? routingResult.toolsUsed : [],
+              reasoningSummary: routingResult.reasoningSummary || '',
+              verification: routingResult.verification || null,
               task: routingResult.taskCategory,
               complexity: routingResult.complexity,
               finishReason: routingResult.finishReason,
@@ -908,7 +964,11 @@ export function createConanAiRouter() {
                 mode: corePlan.requestedMode,
                 depth: corePlan.effectiveDepth,
                 language: corePlan.language,
+                variantId: routingResult.variantId || routingPlan.variantId,
+                variantLabel: routingResult.variantLabel || routingPlan.variantLabel,
                 capabilitiesUsed: corePlan.capabilitiesUsed,
+                toolsUsed: Array.isArray(routingResult.toolsUsed) ? routingResult.toolsUsed : [],
+                reasoningSummary: routingResult.reasoningSummary || '',
                 playbooksUsed: corePlan.playbooksUsed || [],
                 memoryUsedCount: corePlan.memoryUsedCount,
                 reasoningTier: routingResult.thinkingTier,

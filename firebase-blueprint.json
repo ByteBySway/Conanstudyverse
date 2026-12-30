@@ -4699,6 +4699,136 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["jobId", "uid", "title", "topic", "domain", "language", "aspectRatio", "durationSec", "status", "createdAtIso", "createdAt"]
+    },
+    "DuelRecord": {
+      "title": "DuelRecord",
+      "description": "Public-safe CONAN DUEL challenge summary with zero student email/PII or answer keys.",
+      "type": "object",
+      "properties": {
+        "duelId": { "type": "string", "maxLength": 48 },
+        "creatorUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 32 },
+        "classLevel": { "type": "string", "enum": ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"] },
+        "subject": { "type": "string", "maxLength": 64 },
+        "chapter": { "type": "string", "maxLength": 120 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "status": { "type": "string", "enum": ["waiting", "active", "completed", "expired"] },
+        "questionCount": { "type": "integer" },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["duelId", "creatorUid", "createdByName", "classLevel", "subject", "difficulty", "status", "questionCount", "createdAtIso"]
+    },
+    "DuelParticipant": {
+      "title": "DuelParticipant",
+      "description": "Per-student participation summary for a CONAN DUEL challenge (owner/admin readable).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "duelId": { "type": "string", "maxLength": 48 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "role": { "type": "string", "enum": ["creator", "challenger"] },
+        "displayName": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["playing", "completed"] },
+        "joinedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "duelId", "uid", "role", "displayName", "status", "joinedAtIso"]
+    },
+    "QuestionBankItem": {
+      "title": "QuestionBankItem",
+      "description": "Admin-managed verified NCERT/GK question bank item for CONAN DUEL.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "classLevel": { "type": "string", "maxLength": 16 },
+        "subject": { "type": "string", "maxLength": 64 },
+        "chapter": { "type": "string", "maxLength": 120 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "prompt": { "type": "string", "maxLength": 480 },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string", "maxLength": 512 },
+        "verified": { "type": "boolean" }
+      },
+      "required": ["id", "classLevel", "subject", "difficulty", "prompt", "options", "correctIndex", "verified"]
+    },
+    "DuelResult": {
+      "title": "DuelResult",
+      "description": "Immutable student-facing completed CONAN DUEL result record attested with server receipt signature.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "duelId": { "type": "string", "maxLength": 48 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "classLevel": { "type": "string", "maxLength": 16 },
+        "subject": { "type": "string", "maxLength": 64 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "score": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "totalTimeMs": { "type": "integer" },
+        "didWin": { "type": "boolean" },
+        "isDraw": { "type": "boolean" },
+        "receiptSignature": { "type": "string", "maxLength": 160 },
+        "completedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "duelId", "uid", "classLevel", "subject", "score", "correctCount", "totalQuestions", "totalTimeMs", "didWin", "isDraw", "receiptSignature", "completedAtIso"]
+    },
+    "AchievementRecord": {
+      "title": "AchievementRecord",
+      "description": "Owner-scoped unlocked learning achievement badge record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "achievementId": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 80 },
+        "xpAwarded": { "type": "integer" },
+        "unlockedAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "achievementId", "title", "xpAwarded", "unlockedAtIso"]
+    },
+    "ReferralEvent": {
+      "title": "ReferralEvent",
+      "description": "Privacy-safe referral attribution record (no email or phone numbers).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "refCode": { "type": "string", "maxLength": 32 },
+        "source": { "type": "string", "maxLength": 32 },
+        "duelId": { "type": "string", "maxLength": 48 },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "refCode", "source", "createdAtIso"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Privacy-safe product growth funnel event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "eventName": { "type": "string", "enum": ["duel_created", "duel_invited", "duel_joined", "duel_completed", "daily_drop_completed", "referral_converted", "returning_user"] },
+        "classLevel": { "type": "string", "maxLength": 16 },
+        "subject": { "type": "string", "maxLength": 64 },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "uid", "eventName", "createdAtIso"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "Student safety and content moderation report (admin readable, create-only for reporters).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["duel", "question", "display_name", "daily_drop", "other"] },
+        "targetId": { "type": "string", "maxLength": 80 },
+        "reason": { "type": "string", "maxLength": 64 },
+        "details": { "type": "string", "maxLength": 320 },
+        "createdAtIso": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "reporterUid", "targetType", "reason", "createdAtIso"]
     }
   },
   "firestore": {
@@ -5021,6 +5151,38 @@
     "/explainer_jobs/{jobId}": {
       "schema": "ExplainerJob",
       "description": "Immutable completed/failed Explainer Studio video generation audit records."
+    },
+    "/duels/{duelId}": {
+      "schema": { "$ref": "#/entities/DuelRecord" },
+      "description": "Safe CONAN DUEL metadata summaries (no emails, no answer keys)."
+    },
+    "/duelParticipants/{participantDocId}": {
+      "schema": { "$ref": "#/entities/DuelParticipant" },
+      "description": "Owner-scoped CONAN DUEL participant records."
+    },
+    "/questionBank/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionBankItem" },
+      "description": "Admin-managed verified NCERT/GK question bank."
+    },
+    "/duelResults/{resultId}": {
+      "schema": { "$ref": "#/entities/DuelResult" },
+      "description": "Immutable server-signed CONAN DUEL result summaries."
+    },
+    "/achievements/{achievementDocId}": {
+      "schema": { "$ref": "#/entities/AchievementRecord" },
+      "description": "Owner-scoped unlocked learning achievement badges."
+    },
+    "/referralEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/ReferralEvent" },
+      "description": "Privacy-safe referral attribution logs."
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Privacy-safe growth funnel events."
+    },
+    "/contentReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Student safety and content moderation reports."
     }
   }
 }

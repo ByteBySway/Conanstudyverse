@@ -1,53 +1,73 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  DEFAULT_APP_VERSION_CODE,
-  DEFAULT_APP_VERSION_NAME,
-  dismissOptionalUpdate,
-  fetchLatestAndroidRelease,
+  fetchLatestAppRelease,
   getInstalledAppInfo,
-  isUpdateDismissed,
-  type AndroidReleaseMetadata,
+  type AppReleaseInfo,
   type InstalledAppInfo,
 } from '../lib/appRelease';
+import { isNativeAndroidApp } from '../lib/platform';
 
-const INITIAL_APP_INFO: InstalledAppInfo = {
-  packageName: 'in.co.conanstudy.app',
-  versionName: DEFAULT_APP_VERSION_NAME,
-  versionCode: DEFAULT_APP_VERSION_CODE,
-  signingCertSha256: '',
-  isNativeAndroid: false,
-};
+const DISMISS_STORAGE_KEY = 'conan_dismissed_update_v1';
 
-export function useAppUpdate(options?: { autoCheck?: boolean }) {
-  const autoCheck = options?.autoCheck ?? true;
+export interface UseAppUpdateOptions {
+  autoCheck?: boolean;
+}
 
-  const [installed, setInstalled] = useState<InstalledAppInfo>(INITIAL_APP_INFO);
-  const [latestRelease, setLatestRelease] = useState<AndroidReleaseMetadata | null>(null);
+export interface UseAppUpdateState {
+  installed: InstalledAppInfo;
+  latestRelease: AppReleaseInfo | null;
+  checking: boolean;
+  updateAvailable: boolean;
+  shouldShowPrompt: boolean;
+  checkForUpdates: (force?: boolean) => Promise<void>;
+  dismissPrompt: () => void;
+}
+
+function readDismissedVersionCode(): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(DISMISS_STORAGE_KEY);
+    const n = raw ? Number(raw) : 0;
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function useAppUpdate(options: UseAppUpdateOptions = {}): UseAppUpdateState {
+  const { autoCheck = false } = options;
+
+  const [installed, setInstalled] = useState<InstalledAppInfo>(() => ({
+    packageName: 'in.co.conanstudy.app',
+    versionName: '1.1.1',
+    versionCode: 3,
+    signingCertSha256: '',
+    isNativeAndroid: isNativeAndroidApp(),
+  }));
+  const [latestRelease, setLatestRelease] = useState<AppReleaseInfo | null>(null);
   const [checking, setChecking] = useState(false);
-  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedCode, setDismissedCode] = useState<number>(() => readDismissedVersionCode());
+  const lastCheckedAtRef = useRef<number>(0);
+  const inFlightRef = useRef<boolean>(false);
 
-  const checkForUpdates = useCallback(async (manual = false) => {
+  const checkForUpdates = useCallback(async (force = false) => {
+    if (inFlightRef.current) return;
+    const now = Date.now();
+    if (!force && lastCheckedAtRef.current > 0 && now - lastCheckedAtRef.current < 60_000) {
+      return;
+    }
+    inFlightRef.current = true;
     setChecking(true);
     try {
-      const [info, release] = await Promise.all([
+      const [appInfo, release] = await Promise.all([
         getInstalledAppInfo(),
-        fetchLatestAndroidRelease(),
+        fetchLatestAppRelease(),
       ]);
-      setInstalled(info);
+      setInstalled(appInfo);
       setLatestRelease(release);
-      setLastCheckedAt(Date.now());
-      if (release) {
-        if (release.mandatory) {
-          setDismissed(false);
-        } else if (manual) {
-          setDismissed(false);
-        } else {
-          setDismissed(isUpdateDismissed(release.versionCode));
-        }
-      }
-      return { info, release };
+      lastCheckedAtRef.current = Date.now();
     } finally {
+      inFlightRef.current = false;
       setChecking(false);
     }
   }, []);
@@ -55,12 +75,6 @@ export function useAppUpdate(options?: { autoCheck?: boolean }) {
   useEffect(() => {
     if (!autoCheck) return;
     void checkForUpdates(false);
-
-    const handleResume = () => {
-      void checkForUpdates(false);
-    };
-    window.addEventListener('conan:app-resume', handleResume);
-    return () => window.removeEventListener('conan:app-resume', handleResume);
   }, [autoCheck, checkForUpdates]);
 
   const updateAvailable = Boolean(
@@ -72,20 +86,23 @@ export function useAppUpdate(options?: { autoCheck?: boolean }) {
   const shouldShowPrompt = Boolean(
     updateAvailable &&
       latestRelease &&
-      (latestRelease.mandatory || !dismissed),
+      (latestRelease.mandatory || latestRelease.versionCode > dismissedCode),
   );
 
   const dismissPrompt = useCallback(() => {
     if (!latestRelease || latestRelease.mandatory) return;
-    dismissOptionalUpdate(latestRelease.versionCode);
-    setDismissed(true);
+    setDismissedCode(latestRelease.versionCode);
+    try {
+      window.localStorage.setItem(DISMISS_STORAGE_KEY, String(latestRelease.versionCode));
+    } catch {
+      // Ignore storage failures
+    }
   }, [latestRelease]);
 
   return {
     installed,
     latestRelease,
     checking,
-    lastCheckedAt,
     updateAvailable,
     shouldShowPrompt,
     checkForUpdates,

@@ -1,7 +1,7 @@
 import { isNativeAndroidApp } from '../lib/platform';
 import { Component, lazy, Suspense, useRef, type ComponentType, type ReactNode } from 'react';
 import { motion, useScroll, useTransform, type MotionValue } from 'motion/react';
-import { ArrowDown, ChevronRight, Download } from 'lucide-react';
+import { ArrowDown, ChevronRight } from 'lucide-react';
 
 interface Stage3DProps {
   scrollMotionValue: MotionValue<number>;
@@ -58,14 +58,12 @@ class Stage3DErrorBoundary extends Component<
 interface GalaxyHeroSectionProps {
   reducedMotion: boolean;
   onGoWithConan: () => void;
-  onOpenDownload?: () => void;
   onOpenMotion?: () => void;
 }
 
 export function GalaxyHeroSection({
   reducedMotion,
   onGoWithConan,
-  onOpenDownload,
   onOpenMotion,
 }: GalaxyHeroSectionProps) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -146,17 +144,6 @@ export function GalaxyHeroSection({
                   aria-hidden="true"
                 />
               </button>
-
-              {onOpenDownload && !isNativeAndroidApp() && (
-                <button
-                  type="button"
-                  onClick={onOpenDownload}
-                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-emerald-400/35 bg-[#07120e]/85 px-6 py-3.5 text-sm font-semibold text-emerald-100 backdrop-blur-md transition-colors hover:border-emerald-300/70 hover:bg-emerald-500/18 sm:text-base whitespace-nowrap"
-                >
-                  <Download className="h-4 w-4 text-emerald-300" aria-hidden="true" />
-                  <span>Download for Android</span>
-                </button>
-              )}
 
               {onOpenMotion && (
                 <button

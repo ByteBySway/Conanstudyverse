@@ -4,7 +4,6 @@ import { motion, MotionConfig } from 'motion/react';
 import { ConanLogoMark } from './components/ConanLogoMark';
 import { ConanNavbar } from './components/ConanNavbar';
 import { DpdpConsentBanner } from './components/DpdpConsentBanner';
-import { GalaxyHeroSection } from './components/GalaxyHeroSection';
 import {
   ensureConanBillingAccount,
   ensureConanProfile,
@@ -124,8 +123,43 @@ const FaqPage = lazyWithRetry(() =>
   import('./components/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
 
-const DownloadPage = lazyWithRetry(() =>
-  import('./components/pages/DownloadPage').then((m) => ({ default: m.DownloadPage })),
+const ConanDuelWorkspace = lazyWithRetry(() =>
+  import('./components/duel/ConanDuelWorkspace').then((m) => ({
+    default: m.ConanDuelWorkspace,
+  })),
+);
+
+const ConanDailyDropPage = lazyWithRetry(() =>
+  import('./components/duel/ConanDailyDropPage').then((m) => ({
+    default: m.ConanDailyDropPage,
+  })),
+);
+
+const ConanStudyZonePage = lazyWithRetry(() =>
+  import('./components/duel/ConanStudyZonePage').then((m) => ({
+    default: m.ConanStudyZonePage,
+  })),
+);
+
+const ConanHomeDashboard = lazyWithRetry(() =>
+  import('./components/home/ConanHomeDashboard').then((m) => ({
+    default: m.ConanHomeDashboard,
+  })),
+);
+
+// Set to true when ready to publish the saved v5 3D Universe homepage ("v5 upload")
+const ENABLE_V5_UNIVERSE_HOMEPAGE = false;
+
+const GalaxyHeroSection = lazyWithRetry(() =>
+  import('./components/GalaxyHeroSection').then((m) => ({
+    default: m.GalaxyHeroSection,
+  })),
+);
+
+const ConanUniverseExperience = lazyWithRetry(() =>
+  import('./components/universe/ConanUniverseExperience').then((m) => ({
+    default: m.ConanUniverseExperience,
+  })),
 );
 
 type NavigableView = PublicPageView | 'auth' | 'chat' | 'motion';
@@ -443,10 +477,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [navigateToView]);
 
-  const handleOpenDownload = useCallback(() => {
-    navigateToPublicPage('download');
-  }, [navigateToPublicPage]);
-
   const handleSelectHomepagePlan = useCallback((planId: ConanPaidPlanId) => {
     setHomepageBillingPlan(planId);
   }, []);
@@ -726,6 +756,57 @@ export default function App() {
     );
   }
 
+  if (route.view === 'duel') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening CONAN DUEL…" />}>
+          <ConanDuelWorkspace
+            user={authUser}
+            initialDuelId={route.duelId}
+            defaultDisplayName={profile?.displayName || authUser?.displayName || ''}
+            defaultClassLevel={profile?.selectedClass || 'Class 10'}
+            onBackHome={() => navigateToPublicPage('home')}
+            onOpenChat={handleGoWithConan}
+            onOpenDailyDrop={() => navigateToPublicPage('daily-drop')}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
+  if (route.view === 'daily-drop') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening Daily Drop…" />}>
+          <ConanDailyDropPage
+            user={authUser}
+            displayName={profile?.displayName || authUser?.displayName || 'Guest Player'}
+            onBackHome={() => navigateToPublicPage('home')}
+            onOpenDuel={() => navigateToPublicPage('duel')}
+            onOpenChat={handleGoWithConan}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
+  if (route.view === 'study') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening Study Zone…" />}>
+          <ConanStudyZonePage
+            onBackHome={() => navigateToPublicPage('home')}
+            onNavigatePage={navigateToPublicPage}
+            onOpenChat={handleGoWithConan}
+            onOpenDuel={() => navigateToPublicPage('duel')}
+            onOpenDailyDrop={() => navigateToPublicPage('daily-drop')}
+            onOpenMotion={handleOpenMotion}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
   if (route.view === 'chat' && !authUser && guestMode) {
     const guestProfile: ConanProfile = {
       uid: 'guest',
@@ -810,8 +891,7 @@ export default function App() {
     route.view === 'terms' ||
     route.view === 'disclaimer' ||
     route.view === 'contact' ||
-    route.view === 'faq' ||
-    route.view === 'download'
+    route.view === 'faq'
   ) {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
@@ -836,7 +916,6 @@ export default function App() {
             {route.view === 'disclaimer' && <DisclaimerPage {...publicPageProps} />}
             {route.view === 'contact' && <ContactPage {...publicPageProps} />}
             {route.view === 'faq' && <FaqPage {...publicPageProps} />}
-            {route.view === 'download' && <DownloadPage {...publicPageProps} />}
           </motion.div>
         </Suspense>
         <DpdpConsentBanner onNavigatePage={navigateToPublicPage} />
@@ -861,42 +940,75 @@ export default function App() {
           onNavigatePage={navigateToPublicPage}
           onNavigateToSection={navigateToHomeSection}
           onOpenWorkspace={handleGoWithConan}
-          onOpenDownload={isNativeAndroid ? undefined : handleOpenDownload}
           onOpenMotion={handleOpenMotion}
           isSignedIn={Boolean(authUser)}
         />
 
         <main>
-          <GalaxyHeroSection
-            reducedMotion={reducedMotion}
-            onGoWithConan={handleGoWithConan}
-            onOpenDownload={isNativeAndroid ? undefined : handleOpenDownload}
-            onOpenMotion={handleOpenMotion}
-          />
-
-          <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
-            <ConanVerseSection
-              reducedMotion={reducedMotion}
-              onExploreConanVerse={handleGoWithConan}
-            />
+          <Suspense fallback={<SectionSkeleton heightClass="min-h-[100dvh]" />}>
+            {ENABLE_V5_UNIVERSE_HOMEPAGE ? (
+              <ConanUniverseExperience
+                reducedMotion={reducedMotion}
+                onOpenChat={handleGoWithConan}
+                onOpenMotion={handleOpenMotion}
+                onNavigatePage={navigateToPublicPage}
+              />
+            ) : (
+              <GalaxyHeroSection
+                reducedMotion={reducedMotion}
+                onGoWithConan={handleGoWithConan}
+                onOpenMotion={handleOpenMotion}
+              />
+            )}
           </Suspense>
 
-          <Suspense fallback={<SectionSkeleton heightClass="min-h-[560px]" />}>
-            <AcademicTrustSection
-              onNavigatePage={navigateToPublicPage}
-              onOpenWorkspace={handleGoWithConan}
-              onSelectPlan={handleSelectHomepagePlan}
-            />
-          </Suspense>
+          <div className="bg-gradient-to-b from-[#05070e] via-[#04060c] to-[#010205]">
+            <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
+              <ConanHomeDashboard
+                user={authUser}
+                onOpenChat={() => handleGoWithConan()}
+                onOpenDuel={(duelId) => {
+                  if (duelId) {
+                    const nextRoute: RouteState = { view: 'duel', duelId };
+                    setRoute(nextRoute);
+                    if (typeof window !== 'undefined') {
+                      window.history.pushState(null, '', `/duel/${duelId}`);
+                      window.scrollTo({ top: 0, behavior: 'auto' });
+                    }
+                  } else {
+                    navigateToPublicPage('duel');
+                  }
+                }}
+                onOpenDailyDrop={() => navigateToPublicPage('daily-drop')}
+                onOpenStudyZone={() => navigateToPublicPage('study')}
+                onOpenPrivacy={() => navigateToPublicPage('dpdp-compliance')}
+              />
+            </Suspense>
 
-          <Suspense fallback={<SectionSkeleton heightClass="min-h-[380px]" />}>
-            <ConanVisionFooter
-              reducedMotion={reducedMotion}
-              onNavigatePage={navigateToPublicPage}
-              onNavigateHomeSection={navigateToHomeSection}
-              onOpenWorkspace={handleGoWithConan}
-            />
-          </Suspense>
+            <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
+              <ConanVerseSection
+                reducedMotion={reducedMotion}
+                onExploreConanVerse={handleGoWithConan}
+              />
+            </Suspense>
+
+            <Suspense fallback={<SectionSkeleton heightClass="min-h-[560px]" />}>
+              <AcademicTrustSection
+                onNavigatePage={navigateToPublicPage}
+                onOpenWorkspace={handleGoWithConan}
+                onSelectPlan={handleSelectHomepagePlan}
+              />
+            </Suspense>
+
+            <Suspense fallback={<SectionSkeleton heightClass="min-h-[380px]" />}>
+              <ConanVisionFooter
+                reducedMotion={reducedMotion}
+                onNavigatePage={navigateToPublicPage}
+                onNavigateHomeSection={navigateToHomeSection}
+                onOpenWorkspace={handleGoWithConan}
+              />
+            </Suspense>
+          </div>
         </main>
 
         {homepageBillingPlan && (

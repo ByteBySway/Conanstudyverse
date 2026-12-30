@@ -626,7 +626,7 @@ export function runMotionQualityControl(project) {
   };
 }
 
-async function callGeminiMotionJson(inputPrompt) {
+async function callGeminiMotionJson(inputPrompt, schema = FULL_MOTION_SCHEMA) {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     const err = new Error('GEMINI_API_KEY is not configured on the server.');
@@ -641,7 +641,7 @@ async function callGeminiMotionJson(inputPrompt) {
     throw err;
   }
 
-  const attemptCall = async (promptText) => {
+  const attemptCall = async (promptText, includeSchema) => {
     let timer;
     const timeoutPromise = new Promise((_, reject) => {
       timer = setTimeout(() => {
@@ -652,17 +652,25 @@ async function callGeminiMotionJson(inputPrompt) {
     });
 
     try {
+      const responseFormat = includeSchema && schema
+        ? {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          }
+        : {
+            type: 'text',
+            mime_type: 'application/json',
+          };
+
       const callPromise = ai.interactions.create({
         model: MOTION_MODEL,
         input: promptText,
         system_instruction: DIRECTOR_SYSTEM_INSTRUCTION,
         generation_config: {
-          thinking_level: 'minimal',
+          thinking_level: 'low',
         },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-        },
+        response_format: responseFormat,
         store: false,
       });
 
@@ -680,14 +688,15 @@ async function callGeminiMotionJson(inputPrompt) {
   };
 
   try {
-    return await attemptCall(inputPrompt);
+    return await attemptCall(inputPrompt, true);
   } catch (err) {
     if (err?.statusCode === 504 || err?.statusCode === 503) {
       throw err;
     }
-    // Single clean retry if Gemini emitted malformed JSON on the first attempt
+    // Single clean retry without strict schema if Gemini rejected schema or emitted malformed JSON
     return await attemptCall(
       `${inputPrompt}\n\nIMPORTANT: Return strictly valid RFC 8259 JSON with double-quoted property names, escaped quotes inside strings, and no trailing commas.`,
+      false,
     );
   }
 }

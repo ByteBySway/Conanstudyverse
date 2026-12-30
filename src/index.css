@@ -110,6 +110,23 @@
   animation: conan-fade-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Gentle idle anime breathing & subtle bob for the CONAN mascot */
+@keyframes conan-mascot-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scaleY(1.016);
+  }
+}
+
+.conan-mascot-breathe {
+  transform-origin: center bottom;
+  animation: conan-mascot-breathe 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
 /* 3D Flashcard perspective and flip utilities */
 .perspective-1200 {
   perspective: 1200px;
@@ -438,6 +455,7 @@
     will-change: auto !important;
   }
 
+  .conan-mascot-breathe,
   .conan-badge-gold,
   .conan-badge-platinum,
   .conan-badge-sheen,

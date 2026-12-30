@@ -11,24 +11,55 @@ function normalizeSentenceSnippet(raw, maxLen) {
   return `${collapsed.slice(0, Math.max(0, maxLen - 3))}...`;
 }
 
-export function buildRollingConversationSummary(droppedTurns, maxSummaryChars = 950) {
+export function buildRollingConversationSummary(droppedTurns, maxSummaryChars = 1150) {
   if (droppedTurns.length === 0) return '';
 
+  const keySignals = [];
+  const signalSeen = new Set();
   const bullets = [];
+
   for (let i = 0; i < droppedTurns.length; i++) {
     const turn = droppedTurns[i];
     const speaker = turn.role === 'user' ? 'Student' : 'CONAN';
-    const snippetMax = turn.role === 'user' ? 110 : 140;
+    const text = String(turn.content || '');
+
+    // Preserve explicit student goals, constraints, and formulas/equations
+    if (turn.role === 'user') {
+      const goalMatch = text.match(
+        /\b(?:i am studying|my exam|my goal|remember|always|don't|do not|keep it|explain in|in hindi|in hinglish|in english|class \d+|chapter \d+)[^.!?\n]{0,90}/i,
+      );
+      if (goalMatch) {
+        const cleaned = normalizeSentenceSnippet(goalMatch[0], 95);
+        const key = cleaned.toLowerCase();
+        if (!signalSeen.has(key) && keySignals.length < 4) {
+          signalSeen.add(key);
+          keySignals.push(`• Constraint/Goal: ${cleaned}`);
+        }
+      }
+    }
+
+    const eqMatches = text.match(/\$[^$\n]{2,60}\$/g) || [];
+    for (const eq of eqMatches.slice(0, 2)) {
+      const key = eq.toLowerCase();
+      if (!signalSeen.has(key) && keySignals.length < 6) {
+        signalSeen.add(key);
+        keySignals.push(`• Formula: ${eq}`);
+      }
+    }
+
+    const snippetMax = turn.role === 'user' ? 105 : 130;
     const firstNonEmpty =
-      turn.content
+      text
         .split('\n')
         .map((line) => line.trim())
-        .find((line) => line.length > 0) || turn.content;
+        .find((line) => line.length > 0) || text;
     bullets.push(`- ${speaker}: ${normalizeSentenceSnippet(firstNonEmpty, snippetMax)}`);
   }
 
-  const header = 'Earlier study session summary (preserve continuity, avoid repeating verbatim):\n';
-  let summary = header;
+  let summary = 'Earlier study session memory (preserve continuity, constraints & formulas):\n';
+  if (keySignals.length > 0) {
+    summary += `${keySignals.join('\n')}\n`;
+  }
   for (const bullet of bullets) {
     if (summary.length + bullet.length + 1 > maxSummaryChars) {
       break;

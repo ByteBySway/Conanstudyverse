@@ -175,6 +175,20 @@ export default defineConfig(() => {
               urlPattern: /\.(?:mp4|webm|mov|m3u8)(?:\?|$)/i,
               handler: 'NetworkOnly',
             },
+            {
+              urlPattern: /\.glb(?:\?|$)/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'conan-3d-models',
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             // Safe public typography caching
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

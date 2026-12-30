@@ -53,9 +53,23 @@ function clampString(val: string, maxLen: number, fallback = ''): string {
   return cleaned.slice(0, maxLen);
 }
 
+const VALID_STORED_MODELS = new Set<ConanProfileStoredModelId>([
+  'conan-auto',
+  'conan-flash',
+  'conan-smart',
+  'conan-pro',
+  'conan-research',
+  'conan-vision',
+  'conan-neuro',
+  'conan-creative',
+  'gemini-3.1-flash-lite',
+  'gemini-4-hydrogen',
+]);
+
 function normalizeModelId(val: unknown): ConanProfileStoredModelId {
-  if (val === 'gemini-3.1-flash-lite') return 'gemini-3.1-flash-lite';
-  if (val === 'gemini-4-hydrogen') return 'gemini-4-hydrogen';
+  if (typeof val === 'string' && VALID_STORED_MODELS.has(val as ConanProfileStoredModelId)) {
+    return val as ConanProfileStoredModelId;
+  }
   return 'conan-auto';
 }
 

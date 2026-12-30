@@ -987,6 +987,7 @@ export async function renderExplainerToMp4({
   masterWavBuffer,
   quality = '720p',
   fps = 24,
+  maxDurationSec = 120,
   onProgress,
 }) {
   if (!isFfmpegAvailable()) {
@@ -1007,7 +1008,8 @@ export async function renderExplainerToMp4({
   await fs.writeFile(wavPath, masterWavBuffer);
 
   const dims = getRenderDimensions(storyboard.aspectRatio, quality);
-  const durationSec = Math.min(29.8, Math.max(2.0, Number(storyboard.totalDurationSec) || 10));
+  const safeMax = Math.max(10, Math.min(120, Number(maxDurationSec) || 120));
+  const durationSec = Math.min(safeMax, Math.max(2.0, Number(storyboard.totalDurationSec) || 10));
   const totalFrames = Math.ceil(durationSec * fps);
 
   const canvas = createCanvas(dims.width, dims.height);
@@ -1031,7 +1033,7 @@ export async function renderExplainerToMp4({
     '-ac', '2',
     '-shortest',
     '-movflags', '+faststart',
-    '-t', '30',
+    '-t', String(safeMax),
     mp4Path,
   ];
 

@@ -3,7 +3,6 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt.tsx';
-import { AppUpdateHost } from './components/AppUpdateHost.tsx';
 import { initAnalytics } from './lib/analytics.ts';
 import { initCapacitorBridge } from './lib/capacitorBridge.ts';
 import './index.css';
@@ -75,7 +74,6 @@ if (rootElement) {
         <App />
         <OfflineIndicator />
         <PWAInstallPrompt />
-        <AppUpdateHost />
       </ErrorBoundary>,
     );
   } catch (err) {

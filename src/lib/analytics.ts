@@ -19,7 +19,14 @@ export type AnalyticsEventName =
   | 'quiz_completed'
   | 'limit_reached'
   | 'upgrade_clicked'
-  | 'payment_success';
+  | 'payment_success'
+  | 'duel_created'
+  | 'duel_invited'
+  | 'duel_joined'
+  | 'duel_completed'
+  | 'daily_drop_completed'
+  | 'referral_converted'
+  | 'returning_user';
 
 type AnalyticsParams = Record<string, string | number | boolean | undefined>;
 

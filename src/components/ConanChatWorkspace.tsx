@@ -226,12 +226,7 @@ export function ConanChatWorkspace({
 
   const [models, setModels] = useState<ConanModelOption[]>(DEFAULT_MODEL_OPTIONS);
   const [selectedModel, setSelectedModel] = useState<ConanModelId>(
-    isGuest
-      ? 'gemini-3.1-flash-lite'
-      : profile.preferredModel === 'gemini-3.1-flash-lite' ||
-          profile.preferredModel === 'gemini-4-hydrogen'
-        ? profile.preferredModel
-        : 'conan-auto',
+    isGuest ? 'conan-flash' : profile.preferredModel || 'conan-auto',
   );
 
   const [isStreaming, setIsStreaming] = useState(false);

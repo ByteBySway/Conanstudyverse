@@ -355,10 +355,6 @@
     {
       "source": "/chat",
       "destination": "/chat.html"
-    },
-    {
-      "source": "/download",
-      "destination": "/download.html"
     }
   ]
 }

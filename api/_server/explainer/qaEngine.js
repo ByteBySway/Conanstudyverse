@@ -27,7 +27,28 @@ export async function probeMediaFile(filePath) {
   return JSON.parse(stdout || '{}');
 }
 
-export async function inspectRenderedVideo({ mp4Path, expectedAspectRatio, maxDurationSec = 30.15 }) {
+async function measureMeanVolumeDb(filePath) {
+  try {
+    const { stderr } = await execFileAsync(
+      'ffmpeg',
+      ['-i', filePath, '-af', 'volumedetect', '-f', 'null', '-'],
+      { timeout: 15_000 },
+    );
+    const match = String(stderr || '').match(/mean_volume:\s*(-?[\d.]+)\s*dB/i);
+    return match ? Number(match[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function inspectRenderedVideo({
+  mp4Path,
+  expectedAspectRatio,
+  maxDurationSec = 120.5,
+  maxAudioDriftSec = 0.5,
+  subtitleCues = null,
+  renderEngine = 'conan-skia-ffmpeg',
+}) {
   const checks = [];
   let stats;
   try {
@@ -67,6 +88,8 @@ export async function inspectRenderedVideo({ mp4Path, expectedAspectRatio, maxDu
   const videoStream = streams.find((s) => s.codec_type === 'video');
   const audioStream = streams.find((s) => s.codec_type === 'audio');
   const durationSec = Number(probe?.format?.duration || videoStream?.duration || 0);
+  const videoDurationSec = Number(videoStream?.duration || durationSec || 0);
+  const audioDurationSec = Number(audioStream?.duration || 0);
 
   const h264Ok = videoStream?.codec_name === 'h264';
   checks.push({
@@ -96,13 +119,49 @@ export async function inspectRenderedVideo({ mp4Path, expectedAspectRatio, maxDu
 
   const durationOk = durationSec >= 2.0 && durationSec <= maxDurationSec;
   checks.push({
-    name: 'Duration limit (≤ 30s)',
+    name: `Duration limit (≤ ${Math.round(maxDurationSec)}s)`,
     passed: durationOk,
     detail: `${durationSec.toFixed(2)}s`,
   });
 
+  const syncDriftSec =
+    aacOk && audioDurationSec > 0 ? Math.abs(videoDurationSec - audioDurationSec) : 0;
+  const syncOk = aacOk && syncDriftSec <= maxAudioDriftSec;
+  checks.push({
+    name: 'Audio-video sync',
+    passed: syncOk,
+    detail: aacOk ? `drift ${syncDriftSec.toFixed(2)}s (max ${maxAudioDriftSec}s)` : 'Missing audio stream',
+  });
+
+  const meanVolumeDb = aacOk ? await measureMeanVolumeDb(mp4Path) : null;
+  const audibleOk = meanVolumeDb === null ? aacOk : meanVolumeDb > -65;
+  checks.push({
+    name: 'Audio loudness check',
+    passed: audibleOk,
+    detail: meanVolumeDb === null ? 'Volume probe unavailable' : `mean ${meanVolumeDb.toFixed(1)} dB`,
+  });
+
+  let subtitleOk = true;
+  if (Array.isArray(subtitleCues) && subtitleCues.length > 0) {
+    let prevEnd = -1;
+    for (const cue of subtitleCues) {
+      const start = Number(cue?.startSec ?? 0);
+      const end = Number(cue?.endSec ?? 0);
+      if (end <= start || start < prevEnd - 0.1 || end > durationSec + 1.0) {
+        subtitleOk = false;
+        break;
+      }
+      prevEnd = end;
+    }
+    checks.push({
+      name: 'Subtitle timeline integrity',
+      passed: subtitleOk,
+      detail: subtitleOk ? `${subtitleCues.length} valid cues` : 'Invalid or overlapping subtitle timestamps',
+    });
+  }
+
   const passedCount = checks.filter((c) => c.passed).length;
-  const passed = sizeOk && h264Ok && aacOk && ratioOk && durationOk;
+  const passed = sizeOk && h264Ok && aacOk && ratioOk && durationOk && syncOk && audibleOk && subtitleOk;
 
   return {
     passed,
@@ -118,6 +177,9 @@ export async function inspectRenderedVideo({ mp4Path, expectedAspectRatio, maxDu
       audioCodec: audioStream?.codec_name || '',
       pixelFormat: videoStream?.pix_fmt || '',
       sampleRate: Number(audioStream?.sample_rate || 0),
+      audioSyncDriftSec: Math.round(syncDriftSec * 100) / 100,
+      meanVolumeDb,
+      renderEngine,
     },
   };
 }

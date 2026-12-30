@@ -17,6 +17,8 @@ import {
   routeToPath,
 } from './src/lib/seo.ts';
 import { attachApiMiddleware } from './api/_server/createApiApp.js';
+import { globalDuelRealtimeHub } from './api/_server/duelRealtimeHub.js';
+import { globalDuelService } from './api/_server/duelService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -217,12 +219,48 @@ async function startServer() {
           process.env.ADSENSE_CLIENT_ID ||
           process.env.ADSENSE_PUBLISHER_ID ||
           DEFAULT_ADSENSE_CLIENT_ID;
-        const html = injectSeoIntoHtml(
+        let html = injectSeoIntoHtml(
           baseDistHtml,
           route,
           resolveSiteOrigin(getHostOrigin(req)),
           adsenseClientId,
         );
+        if (route.view === 'duel' && route.duelId) {
+          const previewRes = globalDuelService.getDuelPreview(route.duelId);
+          if (previewRes?.ok && previewRes.preview) {
+            const p = previewRes.preview;
+            const esc = (v: string) =>
+              String(v || '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            const ogTitle = esc(
+              `${p.createdByName} challenged you to a ${p.classLevel} ${p.subject} Duel!`,
+            );
+            const ogDesc = esc(
+              `5 questions · ${p.difficulty} · ${p.chapter}. Play the same questions and beat their score on CONAN AI.`,
+            );
+            html = html
+              .replace(/<title>[\s\S]*?<\/title>/i, `<title>${ogTitle} — CONAN DUEL</title>`)
+              .replace(
+                /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+                `<meta property="og:title" content="${ogTitle}" />`,
+              )
+              .replace(
+                /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+                `<meta property="og:description" content="${ogDesc}" />`,
+              )
+              .replace(
+                /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+                `<meta name="twitter:title" content="${ogTitle}" />`,
+              )
+              .replace(
+                /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+                `<meta name="twitter:description" content="${ogDesc}" />`,
+              );
+          }
+        }
         res.status(status).setHeader('Content-Type', 'text/html; charset=utf-8').send(html);
       } catch (err) {
         console.error('[CONAN AI SSR HTML Error]', err);
@@ -236,6 +274,7 @@ async function startServer() {
       `CONAN AI server listening on http://0.0.0.0:${PORT} (${isProduction ? 'production' : 'development'})`,
     );
   });
+  globalDuelRealtimeHub.attach(server);
 
   const shutdown = (signal: string) => {
     console.log(`Received ${signal}, shutting down CONAN AI server...`);

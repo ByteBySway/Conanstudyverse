@@ -14,6 +14,13 @@ import {
   getPublicVoiceCatalog,
   synthesizeMotionSceneVoice,
 } from './voiceCatalog.js';
+import {
+  checkOpenVideoWorkerHealth,
+  getOpenVideoJobStatus,
+  getPublicOpenVideoStatus,
+  submitOpenVideoJob,
+} from './conanOpenVideoAdapter.js';
+import { getPublicMotionModes } from './motionProductionModes.js';
 
 const RATE_WINDOW_MS = 60_000;
 const PLAN_RATE_MAX_PER_MIN = 10;
@@ -366,6 +373,93 @@ export function createConanMotionRouter() {
       });
     }
   });
+
+  // ---- Production Modes Catalog (MOTION QUICK / PRO / STORY) ----
+  router.get('/conan/motion/modes', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      modes: getPublicMotionModes(),
+    });
+  });
+
+  // ---- Open-Source GitHub AI Video Worker Routes (Wan 2.1/2.2, LTX, Hunyuan, SkyReels, FramePack, LivePortrait, MuseTalk, EchoMimic) ----
+  router.get('/conan/motion/open-video/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      ...getPublicOpenVideoStatus(),
+    });
+  });
+
+  router.get('/conan/motion/open-video/health', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const health = await checkOpenVideoWorkerHealth();
+    res.json(health);
+  });
+
+  router.post('/conan/motion/open-video/submit', optionalFirebaseAuth, async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const key = getClientKey(req);
+    if (!checkRate(higgsfieldHits, `ov:${key}`, HIGGSFIELD_RATE_MAX_PER_MIN)) {
+      res.setHeader('Retry-After', '60');
+      res.status(429).json({
+        ok: false,
+        error: 'Too many open-source video render requests. Please wait a minute.',
+      });
+      return;
+    }
+
+    try {
+      const { prompt, modelId, aspectRatio, durationSec, imageUrl, audioUrl } = req.body || {};
+      const submitted = await submitOpenVideoJob({
+        prompt,
+        modelId,
+        aspectRatio,
+        durationSec,
+        imageUrl,
+        audioUrl,
+      });
+      res.json({
+        ok: true,
+        ...submitted,
+      });
+    } catch (err) {
+      const status =
+        typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+          ? err.statusCode
+          : 502;
+      res.status(status).json({
+        ok: false,
+        fallbackEngine: 'conan-skia-ffmpeg',
+        error: err?.message || 'Could not submit open-source video job.',
+      });
+    }
+  });
+
+  router.get(
+    '/conan/motion/open-video/status/:jobId',
+    optionalFirebaseAuth,
+    async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const result = await getOpenVideoJobStatus(req.params.jobId);
+        res.json({
+          ok: true,
+          ...result,
+        });
+      } catch (err) {
+        const status =
+          typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 600
+            ? err.statusCode
+            : 502;
+        res.status(status).json({
+          ok: false,
+          error: err?.message || 'Could not check open-source video job status.',
+        });
+      }
+    },
+  );
 
   return router;
 }

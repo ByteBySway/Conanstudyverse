@@ -26,10 +26,12 @@ export type PublicPageView =
   | 'disclaimer'
   | 'contact'
   | 'faq'
-  | 'download';
+  | 'duel'
+  | 'daily-drop'
+  | 'study';
 
 export type RouteState =
-  | { view: PublicPageView }
+  | { view: PublicPageView; duelId?: string }
   | { view: 'auth' }
   | { view: 'chat' }
   | { view: 'motion' }
@@ -611,8 +613,12 @@ export function routeToPath(route: RouteState): string {
       return '/contact';
     case 'faq':
       return '/faq';
-    case 'download':
-      return '/download';
+    case 'duel':
+      return route.duelId ? `/duel/${route.duelId}` : '/duel';
+    case 'daily-drop':
+      return '/daily-drop';
+    case 'study':
+      return '/study';
     case 'auth':
       return '/auth';
     case 'chat':
@@ -627,6 +633,9 @@ export function routeToPath(route: RouteState): string {
 export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
+    { view: 'duel' },
+    { view: 'daily-drop' },
+    { view: 'study' },
     { view: 'motion' },
     ...SEO_LANDING_PAGES.map((p) => ({ view: p.slug }) as RouteState),
     { view: 'cbse-ai-tutor' },
@@ -638,7 +647,6 @@ export function getAllIndexableRoutes(): RouteState[] {
     { view: 'terms' },
     { view: 'disclaimer' },
     { view: 'contact' },
-    { view: 'download' },
   ];
 }
 
@@ -782,14 +790,18 @@ export function parseLocationRoute(pathname: string): RouteState {
   ) {
     return { view: 'motion' };
   }
-  if (
-    normalized === '/download' ||
-    normalized === '/download.html' ||
-    normalized === '/download-app' ||
-    normalized === '/android' ||
-    normalized === '/get-app'
-  ) {
-    return { view: 'download' };
+  const duelMatch = pathname.replace(/\/+$/, '').match(/^\/duel\/(duel_[A-Za-z0-9_-]{6,20})$/i);
+  if (duelMatch) {
+    return { view: 'duel', duelId: duelMatch[1] };
+  }
+  if (normalized === '/duel' || normalized === '/duels' || normalized === '/challenge') {
+    return { view: 'duel' };
+  }
+  if (normalized === '/daily-drop' || normalized === '/daily-challenge' || normalized === '/daily') {
+    return { view: 'daily-drop' };
+  }
+  if (normalized === '/study' || normalized === '/study-zone') {
+    return { view: 'study' };
   }
   return { view: 'not-found', path: pathname };
 }
@@ -1781,30 +1793,84 @@ export function getSeoMetadata(
       };
     }
 
-    case 'download': {
-      const canonicalUrl = `${cleanOrigin}/download`;
-      const description =
-        'Download and install CONAN AI on Android, iPhone, iPad, Windows, or Mac. Fast full-screen app with AI chat, PDF solving, explanation videos, and secure UPI passes.';
+    case 'duel': {
+      const canonicalUrl = route.duelId
+        ? `${cleanOrigin}/duel/${route.duelId}`
+        : `${cleanOrigin}/duel`;
+      const isInvite = Boolean(route.duelId);
+      const description = isInvite
+        ? 'Accept this 5-question CONAN DUEL challenge on CONAN AI. Same questions, fair speed-bonus scoring, instant explanations.'
+        : 'Challenge friends to a 5-question head-to-head study battle across Class 6–12 NCERT subjects and General Knowledge on CONAN AI.';
       return {
-        title: 'Download CONAN AI for Android & All Devices',
+        title: isInvite
+          ? 'You’ve Been Challenged on CONAN DUEL'
+          : 'CONAN DUEL — 1v1 Study Battles for Classes 6–12',
         description,
         keywords:
-          'CONAN AI download, CONAN AI Android app, CONAN AI APK, install CONAN AI, AI study app India',
+          'CONAN DUEL, study duel, NCERT quiz battle, Class 10 quiz challenge, student quiz game India',
         canonicalUrl,
         ogImageUrl,
-        ogImageAlt: 'Download CONAN AI for Android & All Devices',
-        robots: publicRobots,
+        ogImageAlt: 'CONAN DUEL — 1v1 Head-to-Head Student Quiz Battles',
+        robots: isInvite ? 'noindex, follow' : publicRobots,
         ogType: 'website',
-        bootHeading: 'Download CONAN AI for Android',
-        bootSubtitle: 'Your AI assistant, just one tap away — Android, iOS, and Desktop.',
+        bootHeading: isInvite ? 'CONAN DUEL Challenge Invite' : 'CONAN DUEL Arena',
+        bootSubtitle: description,
         schemaJson: {
           '@context': 'https://schema.org',
-          '@type': 'SoftwareApplication',
-          name: 'CONAN AI',
+          '@type': 'WebApplication',
+          name: 'CONAN DUEL',
           url: canonicalUrl,
           applicationCategory: 'EducationalApplication',
-          operatingSystem: 'Android, iOS, Windows, macOS, Web',
-          isAccessibleForFree: true,
+          description,
+        },
+      };
+    }
+
+    case 'daily-drop': {
+      const canonicalUrl = `${cleanOrigin}/daily-drop`;
+      const description =
+        'Solve today’s CONAN Daily Drop: 1 NCERT quiz question, 1 brain teaser, 1 science or math fact, and a 2-minute active recall challenge.';
+      return {
+        title: 'CONAN Daily Drop — Daily Quiz, Teaser & Fact',
+        description,
+        keywords: 'CONAN Daily Drop, daily quiz for students, daily brain teaser, NCERT daily question',
+        canonicalUrl,
+        ogImageUrl,
+        ogImageAlt: 'CONAN Daily Drop — Daily Quiz & Brain Teaser',
+        robots: publicRobots,
+        ogType: 'website',
+        bootHeading: 'CONAN Daily Drop',
+        bootSubtitle: description,
+        schemaJson: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'CONAN Daily Drop',
+          url: canonicalUrl,
+          description,
+        },
+      };
+    }
+
+    case 'study': {
+      const canonicalUrl = `${cleanOrigin}/study`;
+      const description =
+        'Explore the CONAN AI Study Zone for Classes 6–12: CBSE & NCERT guides, interactive quizzes, Daily Drop challenges, and AI doubt solving.';
+      return {
+        title: 'Study Zone (Classes 6–12) — CONAN AI',
+        description,
+        keywords: 'CONAN AI Study Zone, CBSE study hub, NCERT practice Class 6 to 12',
+        canonicalUrl,
+        ogImageUrl,
+        ogImageAlt: 'CONAN AI Study Zone for Classes 6–12',
+        robots: publicRobots,
+        ogType: 'website',
+        bootHeading: 'CONAN AI Study Zone',
+        bootSubtitle: description,
+        schemaJson: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'CONAN AI Study Zone',
+          url: canonicalUrl,
           description,
         },
       };
@@ -1943,7 +2009,9 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
     'dpdp-compliance': { priority: '0.7', freq: 'monthly', lastmod: '2026-12-10' },
     terms: { priority: '0.6', freq: 'monthly', lastmod: '2026-12-10' },
     disclaimer: { priority: '0.6', freq: 'monthly', lastmod: '2026-12-10' },
-    download: { priority: '0.92', freq: 'weekly', lastmod: '2026-12-27' },
+    duel: { priority: '0.96', freq: 'weekly', lastmod: '2026-12-29' },
+    'daily-drop': { priority: '0.95', freq: 'daily', lastmod: '2026-12-29' },
+    study: { priority: '0.95', freq: 'weekly', lastmod: '2026-12-29' },
   };
 
   const urls = getAllIndexableRoutes().map((r) => {

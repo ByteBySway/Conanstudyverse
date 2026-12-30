@@ -784,7 +784,12 @@ export async function exportMotionToWebM(
   project: MotionProject,
   aspectRatio: MotionAspectRatio,
   onProgress: (pct: number) => void,
-  options: { showSubtitles?: boolean; signal?: AbortSignal } = {},
+  options: {
+    showSubtitles?: boolean;
+    signal?: AbortSignal;
+    includeAudio?: boolean;
+    sceneAudioUrls?: Record<string, string>;
+  } = {},
 ): Promise<WebmExportResult> {
   if (typeof document === 'undefined' || typeof MediaRecorder === 'undefined') {
     throw new Error('Video export is not supported in this browser environment.');
@@ -800,6 +805,8 @@ export async function exportMotionToWebM(
   }
 
   const candidateTypes = [
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
     'video/webm;codecs=vp9',
     'video/webm;codecs=vp8',
     'video/webm',
@@ -818,19 +825,99 @@ export async function exportMotionToWebM(
   }
 
   const fps = 30;
-  const stream = canvas.captureStream(fps);
-  const recorder = new MediaRecorder(stream, {
+  const videoStream = canvas.captureStream(fps);
+  const totalSec = Math.max(1, project.totalDurationSec);
+  const showSubtitles = options.showSubtitles ?? true;
+  const includeAudio = options.includeAudio ?? true;
+
+  // Mix narration audio clips + soft scene transition SFX into the recorded WebM stream
+  let audioCtx: AudioContext | null = null;
+  const combinedStream = new MediaStream();
+  videoStream.getVideoTracks().forEach((t) => combinedStream.addTrack(t));
+
+  if (includeAudio && typeof AudioContext !== 'undefined') {
+    try {
+      audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume().catch(() => {});
+      }
+      const dest = audioCtx.createMediaStreamDestination();
+      const masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.9;
+      masterGain.connect(dest);
+
+      // Gentle ambient warm pad bed so the WebM always has clean, non-silent audio
+      const oscA = audioCtx.createOscillator();
+      const oscB = audioCtx.createOscillator();
+      const bedGain = audioCtx.createGain();
+      oscA.type = 'sine';
+      oscB.type = 'triangle';
+      oscA.frequency.value = 174.61;
+      oscB.frequency.value = 261.63;
+      bedGain.gain.value = 0.018;
+      oscA.connect(bedGain);
+      oscB.connect(bedGain);
+      bedGain.connect(masterGain);
+      oscA.start(audioCtx.currentTime);
+      oscB.start(audioCtx.currentTime);
+      oscA.stop(audioCtx.currentTime + totalSec + 0.25);
+      oscB.stop(audioCtx.currentTime + totalSec + 0.25);
+
+      // Subtle chime at each scene transition
+      let cursor = 0;
+      for (const scene of project.scenes) {
+        const chime = audioCtx.createOscillator();
+        const chimeGain = audioCtx.createGain();
+        chime.type = 'sine';
+        chime.frequency.setValueAtTime(523.25, audioCtx.currentTime + cursor);
+        chime.frequency.exponentialRampToValueAtTime(659.25, audioCtx.currentTime + cursor + 0.14);
+        chimeGain.gain.setValueAtTime(0.0001, audioCtx.currentTime + cursor);
+        chimeGain.gain.exponentialRampToValueAtTime(0.06, audioCtx.currentTime + cursor + 0.02);
+        chimeGain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + cursor + 0.28);
+        chime.connect(chimeGain);
+        chimeGain.connect(masterGain);
+        chime.start(audioCtx.currentTime + cursor);
+        chime.stop(audioCtx.currentTime + cursor + 0.3);
+
+        // Schedule supplied per-scene voiceover TTS clip if provided
+        const clipUrl = options.sceneAudioUrls?.[scene.id];
+        if (clipUrl) {
+          try {
+            const resp = await fetch(clipUrl);
+            if (resp.ok) {
+              const arr = await resp.arrayBuffer();
+              const decoded = await audioCtx.decodeAudioData(arr.slice(0));
+              const src = audioCtx.createBufferSource();
+              src.buffer = decoded;
+              const voiceGain = audioCtx.createGain();
+              voiceGain.gain.value = 1.0;
+              src.connect(voiceGain);
+              voiceGain.connect(masterGain);
+              src.start(audioCtx.currentTime + cursor + 0.05);
+            }
+          } catch {
+            // Keep export resilient if a single TTS clip fails to decode
+          }
+        }
+        cursor += Math.max(0.5, scene.durationSec);
+      }
+
+      dest.stream.getAudioTracks().forEach((t) => combinedStream.addTrack(t));
+    } catch {
+      // Fallback safely to video-only if browser blocks AudioContext during export
+    }
+  }
+
+  const recorder = new MediaRecorder(combinedStream, {
     mimeType,
-    videoBitsPerSecond: 2_800_000,
+    videoBitsPerSecond: 3_000_000,
+    ...(combinedStream.getAudioTracks().length > 0 ? { audioBitsPerSecond: 128_000 } : {}),
   });
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   };
-
-  const totalSec = Math.max(1, project.totalDurationSec);
-  const showSubtitles = options.showSubtitles ?? true;
 
   // Render first frame before starting recording so frame 0 is never black
   drawMotionFrame(ctx, project, 0, width, height, { showSubtitles });
@@ -842,7 +929,11 @@ export async function exportMotionToWebM(
 
     const cleanup = () => {
       if (rafId) cancelAnimationFrame(rafId);
-      stream.getTracks().forEach((t) => t.stop());
+      combinedStream.getTracks().forEach((t) => t.stop());
+      videoStream.getTracks().forEach((t) => t.stop());
+      if (audioCtx) {
+        void audioCtx.close().catch(() => {});
+      }
     };
 
     recorder.onerror = () => {
