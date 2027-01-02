@@ -4,7 +4,12 @@ import { motion, MotionConfig } from 'motion/react';
 import { ConanLogoMark } from './components/ConanLogoMark';
 import { ConanNavbar } from './components/ConanNavbar';
 import { DpdpConsentBanner } from './components/DpdpConsentBanner';
+import { GalaxyHeroSection } from './components/GalaxyHeroSection';
 import { SmoothScrollProvider } from './components/home/SmoothScrollProvider';
+import {
+  JourneyTransitionProvider,
+  useJourneyTransition,
+} from './components/journey/JourneyTransition';
 import {
   ensureConanBillingAccount,
   ensureConanProfile,
@@ -124,6 +129,12 @@ const FaqPage = lazyWithRetry(() =>
   import('./components/pages/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
 
+const ConanDifferenceSection = lazyWithRetry(() =>
+  import('./components/home/ConanDifferenceSection').then((m) => ({
+    default: m.ConanDifferenceSection,
+  })),
+);
+
 const ConanDuelWorkspace = lazyWithRetry(() =>
   import('./components/duel/ConanDuelWorkspace').then((m) => ({
     default: m.ConanDuelWorkspace,
@@ -142,6 +153,12 @@ const ConanStudyZonePage = lazyWithRetry(() =>
   })),
 );
 
+const ConanStoryPage = lazyWithRetry(() =>
+  import('./components/journey/ConanStoryPage').then((m) => ({
+    default: m.ConanStoryPage,
+  })),
+);
+
 const ConanHomeDashboard = lazyWithRetry(() =>
   import('./components/home/ConanHomeDashboard').then((m) => ({
     default: m.ConanHomeDashboard,
@@ -150,12 +167,6 @@ const ConanHomeDashboard = lazyWithRetry(() =>
 
 // Set to true when ready to publish the saved v5 3D Universe homepage ("v5 upload")
 const ENABLE_V5_UNIVERSE_HOMEPAGE = false;
-
-const GalaxyHeroSection = lazyWithRetry(() =>
-  import('./components/GalaxyHeroSection').then((m) => ({
-    default: m.GalaxyHeroSection,
-  })),
-);
 
 const ConanUniverseExperience = lazyWithRetry(() =>
   import('./components/universe/ConanUniverseExperience').then((m) => ({
@@ -166,25 +177,34 @@ const ConanUniverseExperience = lazyWithRetry(() =>
 type NavigableView = PublicPageView | 'auth' | 'chat' | 'motion';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
-  return <div aria-hidden="true" className={`w-full bg-[#010205] ${heightClass}`} />;
+  return <div aria-hidden="true" className={`w-full bg-[#050506] ${heightClass}`} />;
 }
 
 function NativeAppBootSplash({ label }: { label: string }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#06070b] px-6 text-center text-slate-200">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-400/20 bg-[#0b1220]">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#050506] px-6 text-center text-zinc-200">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-[#101012]">
         <ConanLogoMark className="h-12 w-12" />
       </div>
       <p className="font-display text-lg font-semibold tracking-[0.22em] text-white">CONAN AI</p>
       <div className="mt-4 h-0.5 w-24 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full w-1/2 animate-[conan-skeleton-sweep_1.2s_ease-in-out_infinite] rounded-full bg-indigo-400" />
+        <div className="h-full w-1/2 animate-[conan-skeleton-sweep_1.2s_ease-in-out_infinite] rounded-full bg-[#e5d9c3]" />
       </div>
-      <p className="mt-3 text-xs text-slate-400">{label}</p>
+      <p className="mt-3 text-xs text-zinc-400">{label}</p>
     </div>
   );
 }
 
 export default function App() {
+  return (
+    <JourneyTransitionProvider>
+      <AppContent />
+    </JourneyTransitionProvider>
+  );
+}
+
+function AppContent() {
+  const { transitionTo } = useJourneyTransition();
   const [reducedMotion, setReducedMotion] = useState(false);
   const isNativeAndroid = isNativeAndroidApp();
 
@@ -259,7 +279,7 @@ export default function App() {
     return () => media.removeEventListener('change', sync);
   }, []);
 
-  // Warm routes during idle time: native APK preloads only core app screens to save RAM & battery
+  // Warm only the immediate next homepage/journey chunks during idle time so low-end networks stay snappy
   useEffect(() => {
     const prefetch = () => {
       if (isNativeAndroid) {
@@ -267,23 +287,21 @@ export default function App() {
         void loadConanChatWorkspace().catch(() => undefined);
         return;
       }
+      const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+      if (nav.connection?.saveData || nav.connection?.effectiveType === '2g') return;
       void loadConanVerseSection().catch(() => undefined);
       void loadAcademicTrustSection().catch(() => undefined);
       void loadConanVisionFooter().catch(() => undefined);
-      void loadCbseAiTutorPage().catch(() => undefined);
-      void loadAboutPage().catch(() => undefined);
-      void loadPrivacyPolicyPage().catch(() => undefined);
-      void loadContactPage().catch(() => undefined);
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
     if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(prefetch, { timeout: 600 });
+      const id = w.requestIdleCallback(prefetch, { timeout: 1400 });
       return () => w.cancelIdleCallback?.(id);
     }
-    const timer = window.setTimeout(prefetch, 220);
+    const timer = window.setTimeout(prefetch, 600);
     return () => window.clearTimeout(timer);
   }, [isNativeAndroid]);
 
@@ -453,13 +471,15 @@ export default function App() {
   );
 
   const handleGoWithConan = useCallback(() => {
-    if (authUser || guestMode) {
-      navigateToView('chat');
-    } else {
-      navigateToView('auth');
-    }
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [authUser, guestMode, navigateToView]);
+    transitionTo(() => {
+      if (authUser || guestMode) {
+        navigateToView('chat');
+      } else {
+        navigateToView('auth');
+      }
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
+  }, [authUser, guestMode, navigateToView, transitionTo]);
 
   const handleContinueAsGuest = useCallback(() => {
     setGuestMode(true);
@@ -474,9 +494,11 @@ export default function App() {
   }, [navigateToView]);
 
   const handleOpenMotion = useCallback(() => {
-    navigateToView('motion');
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [navigateToView]);
+    transitionTo(() => {
+      navigateToView('motion');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
+  }, [navigateToView, transitionTo]);
 
   const handleSelectHomepagePlan = useCallback((planId: ConanPaidPlanId) => {
     setHomepageBillingPlan(planId);
@@ -733,15 +755,31 @@ export default function App() {
     );
   }
 
+  if (route.view === 'story') {
+    return (
+      <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening CONAN AI story…" />}>
+          <ConanStoryPage
+            isSignedIn={Boolean(authUser)}
+            onNavigatePage={navigateToPublicPage}
+            onNavigateHomeSection={navigateToHomeSection}
+            onOpenChat={handleGoWithConan}
+            onOpenMotion={handleOpenMotion}
+          />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
   if (route.view === 'motion') {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
         <Suspense
           fallback={
-            <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#06070b] px-4 text-center text-slate-300">
+            <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#010205] px-4 text-center text-slate-300">
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-white/15 border-t-indigo-400" />
               <p className="mt-3 text-xs tracking-[0.16em] uppercase text-slate-400">
-                Opening CONAN MOTION...
+                Opening Motion · CONAN AI...
               </p>
             </div>
           }
@@ -750,6 +788,7 @@ export default function App() {
             userId={authUser?.uid || null}
             isGuest={!authUser}
             onGoHome={() => navigateToPublicPage('home')}
+            onNavigatePage={navigateToPublicPage}
             onOpenChat={handleGoWithConan}
           />
         </Suspense>
@@ -760,15 +799,17 @@ export default function App() {
   if (route.view === 'duel') {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <Suspense fallback={<NativeAppBootSplash label="Opening CONAN DUEL…" />}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening Duel · CONAN AI…" />}>
           <ConanDuelWorkspace
             user={authUser}
             initialDuelId={route.duelId}
             defaultDisplayName={profile?.displayName || authUser?.displayName || ''}
             defaultClassLevel={profile?.selectedClass || 'Class 10'}
             onBackHome={() => navigateToPublicPage('home')}
+            onNavigatePage={navigateToPublicPage}
             onOpenChat={handleGoWithConan}
             onOpenDailyDrop={() => navigateToPublicPage('daily-drop')}
+            onOpenMotion={handleOpenMotion}
           />
         </Suspense>
       </MotionConfig>
@@ -778,13 +819,15 @@ export default function App() {
   if (route.view === 'daily-drop') {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <Suspense fallback={<NativeAppBootSplash label="Opening Daily Drop…" />}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening Daily Drop · CONAN AI…" />}>
           <ConanDailyDropPage
             user={authUser}
             displayName={profile?.displayName || authUser?.displayName || 'Guest Player'}
             onBackHome={() => navigateToPublicPage('home')}
+            onNavigatePage={navigateToPublicPage}
             onOpenDuel={() => navigateToPublicPage('duel')}
             onOpenChat={handleGoWithConan}
+            onOpenMotion={handleOpenMotion}
           />
         </Suspense>
       </MotionConfig>
@@ -794,8 +837,9 @@ export default function App() {
   if (route.view === 'study') {
     return (
       <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
-        <Suspense fallback={<NativeAppBootSplash label="Opening Study Zone…" />}>
+        <Suspense fallback={<NativeAppBootSplash label="Opening Study Zone · CONAN AI…" />}>
           <ConanStudyZonePage
+            isSignedIn={Boolean(authUser)}
             onBackHome={() => navigateToPublicPage('home')}
             onNavigatePage={navigateToPublicPage}
             onOpenChat={handleGoWithConan}
@@ -836,6 +880,7 @@ export default function App() {
             user={null}
             profile={guestProfile}
             onGoHome={() => navigateToPublicPage('home')}
+            onOpenStudyZone={() => transitionTo(() => navigateToPublicPage('study'))}
             onOpenMotion={handleOpenMotion}
             onRequireAuth={handleRequireAuthFromGuest}
             onSignedOut={() => {
@@ -867,6 +912,7 @@ export default function App() {
             initialBillingPlanId={pendingCheckoutAfterAuth}
             onInitialBillingPlanConsumed={() => setPendingCheckoutAfterAuth(null)}
             onGoHome={() => navigateToPublicPage('home')}
+            onOpenStudyZone={() => transitionTo(() => navigateToPublicPage('study'))}
             onOpenMotion={handleOpenMotion}
             onSignedOut={() => navigateToView('home', { replace: true })}
           />
@@ -936,7 +982,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
       <SmoothScrollProvider enabled={!reducedMotion && !isNativeAndroid}>
-        <div className="min-h-[100dvh] bg-[#010205] text-[#f5f7ff]">
+        <div className="min-h-[100dvh] bg-[#050506] text-[#fafafa]">
         <ConanNavbar
           activeView="home"
           onNavigatePage={navigateToPublicPage}
@@ -947,69 +993,89 @@ export default function App() {
         />
 
         <main>
-          <Suspense fallback={<SectionSkeleton heightClass="min-h-[100dvh]" />}>
-            {ENABLE_V5_UNIVERSE_HOMEPAGE ? (
+          {ENABLE_V5_UNIVERSE_HOMEPAGE ? (
+            <Suspense fallback={<SectionSkeleton heightClass="min-h-[100dvh]" />}>
               <ConanUniverseExperience
                 reducedMotion={reducedMotion}
                 onOpenChat={handleGoWithConan}
                 onOpenMotion={handleOpenMotion}
                 onNavigatePage={navigateToPublicPage}
               />
-            ) : (
-              <GalaxyHeroSection
-                reducedMotion={reducedMotion}
-                onGoWithConan={handleGoWithConan}
-                onOpenMotion={handleOpenMotion}
-              />
-            )}
-          </Suspense>
-
-          <div className="bg-gradient-to-b from-[#05070e] via-[#04060c] to-[#010205]">
-            <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
-              <ConanHomeDashboard
-                user={authUser}
-                onOpenChat={() => handleGoWithConan()}
-                onOpenDuel={(duelId) => {
-                  if (duelId) {
-                    const nextRoute: RouteState = { view: 'duel', duelId };
-                    setRoute(nextRoute);
-                    if (typeof window !== 'undefined') {
-                      window.history.pushState(null, '', `/duel/${duelId}`);
-                      window.scrollTo({ top: 0, behavior: 'auto' });
-                    }
-                  } else {
-                    navigateToPublicPage('duel');
-                  }
-                }}
-                onOpenDailyDrop={() => navigateToPublicPage('daily-drop')}
-                onOpenStudyZone={() => navigateToPublicPage('study')}
-                onOpenPrivacy={() => navigateToPublicPage('dpdp-compliance')}
-              />
             </Suspense>
+          ) : (
+            <GalaxyHeroSection
+              reducedMotion={reducedMotion}
+              onGoWithConan={handleGoWithConan}
+              onOpenMotion={handleOpenMotion}
+              onOpenStory={() => transitionTo(() => navigateToPublicPage('story'))}
+            />
+          )}
 
-            <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
-              <ConanVerseSection
-                reducedMotion={reducedMotion}
-                onExploreConanVerse={handleGoWithConan}
-              />
-            </Suspense>
+          <div className="bg-gradient-to-b from-[#070708] via-[#060607] to-[#050506]">
+            <div className="conan-defer-section">
+              <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
+                <ConanHomeDashboard
+                  user={authUser}
+                  onOpenChat={() => handleGoWithConan()}
+                  onOpenDuel={(duelId) => {
+                    transitionTo(() => {
+                      if (duelId) {
+                        const nextRoute: RouteState = { view: 'duel', duelId };
+                        setRoute(nextRoute);
+                        if (typeof window !== 'undefined') {
+                          window.history.pushState(null, '', `/duel/${duelId}`);
+                          window.scrollTo({ top: 0, behavior: 'auto' });
+                        }
+                      } else {
+                        navigateToPublicPage('duel');
+                      }
+                    });
+                  }}
+                  onOpenDailyDrop={() => transitionTo(() => navigateToPublicPage('daily-drop'))}
+                  onOpenStudyZone={() => transitionTo(() => navigateToPublicPage('study'))}
+                  onOpenPrivacy={() => transitionTo(() => navigateToPublicPage('dpdp-compliance'))}
+                />
+              </Suspense>
+            </div>
 
-            <Suspense fallback={<SectionSkeleton heightClass="min-h-[560px]" />}>
-              <AcademicTrustSection
-                onNavigatePage={navigateToPublicPage}
-                onOpenWorkspace={handleGoWithConan}
-                onSelectPlan={handleSelectHomepagePlan}
-              />
-            </Suspense>
+            <div className="conan-defer-section">
+              <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
+                <ConanVerseSection
+                  reducedMotion={reducedMotion}
+                  onExploreConanVerse={handleGoWithConan}
+                />
+              </Suspense>
+            </div>
 
-            <Suspense fallback={<SectionSkeleton heightClass="min-h-[380px]" />}>
-              <ConanVisionFooter
-                reducedMotion={reducedMotion}
-                onNavigatePage={navigateToPublicPage}
-                onNavigateHomeSection={navigateToHomeSection}
-                onOpenWorkspace={handleGoWithConan}
-              />
-            </Suspense>
+            <div className="conan-defer-section">
+              <Suspense fallback={<SectionSkeleton heightClass="min-h-[480px]" />}>
+                <ConanDifferenceSection
+                  onOpenWorkspace={handleGoWithConan}
+                  onOpenStudyZone={() => navigateToPublicPage('study')}
+                />
+              </Suspense>
+            </div>
+
+            <div className="conan-defer-section">
+              <Suspense fallback={<SectionSkeleton heightClass="min-h-[560px]" />}>
+                <AcademicTrustSection
+                  onNavigatePage={navigateToPublicPage}
+                  onOpenWorkspace={handleGoWithConan}
+                  onSelectPlan={handleSelectHomepagePlan}
+                />
+              </Suspense>
+            </div>
+
+            <div className="conan-defer-section">
+              <Suspense fallback={<SectionSkeleton heightClass="min-h-[380px]" />}>
+                <ConanVisionFooter
+                  reducedMotion={reducedMotion}
+                  onNavigatePage={navigateToPublicPage}
+                  onNavigateHomeSection={navigateToHomeSection}
+                  onOpenWorkspace={handleGoWithConan}
+                />
+              </Suspense>
+            </div>
           </div>
         </main>
 

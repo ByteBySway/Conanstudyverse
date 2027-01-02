@@ -55,8 +55,8 @@ export default defineConfig(() => {
           scope: '/',
           display: 'standalone',
           orientation: 'portrait',
-          theme_color: '#05070E',
-          background_color: '#05070E',
+          theme_color: '#050506',
+          background_color: '#050506',
           categories: ['education', 'productivity'],
           icons: [
             {
@@ -311,6 +311,8 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             if (id.includes('node_modules/three')) return 'vendor-three';
+            if (id.includes('node_modules/motion') || id.includes('node_modules/framer-motion')) return 'vendor-motion';
+            if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
             if (id.includes('node_modules/mermaid')) return 'vendor-mermaid';
             if (id.includes('node_modules/recharts')) return 'vendor-recharts';
             if (id.includes('node_modules/pdfjs-dist')) return 'vendor-pdf';

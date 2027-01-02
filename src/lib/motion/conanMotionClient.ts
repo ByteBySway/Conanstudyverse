@@ -14,6 +14,9 @@ import type {
   MotionStylePreset,
   MotionTtsResponse,
   MotionVoiceCatalogResponse,
+  OpenVideoHealthResponse,
+  OpenVideoJobResponse,
+  OpenVideoStatusResponse,
   ResolvedMotionStylePreset,
 } from '../../types/conanMotion';
 
@@ -57,6 +60,7 @@ export async function requestMotionPlan(params: {
   aspectRatio: MotionAspectRatio;
   durationPref: MotionDurationPref;
   stylePreset?: MotionStylePreset;
+  language?: 'english' | 'hinglish' | 'hindi';
   audience?: string;
   signal?: AbortSignal;
 }): Promise<PlanMotionResponse> {
@@ -73,6 +77,7 @@ export async function requestMotionPlan(params: {
       aspectRatio: params.aspectRatio,
       durationPref: params.durationPref,
       stylePreset: params.stylePreset || 'auto',
+      language: params.language || 'english',
       audience: params.audience,
     }),
     signal: params.signal,
@@ -265,5 +270,102 @@ export async function requestMotionSceneTts(params: {
     throw new Error(data?.error || 'Could not synthesize voice narration.');
   }
   return data as MotionTtsResponse;
+}
+
+// ---- Open-Source GitHub AI Video Worker Client ----
+export async function fetchOpenVideoStatus(): Promise<OpenVideoStatusResponse | null> {
+  try {
+    const res = await fetch('/api/conan/motion/open-video/status', { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.ok) return null;
+    return data as OpenVideoStatusResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function checkOpenVideoHealth(): Promise<OpenVideoHealthResponse | null> {
+  try {
+    const res = await fetch('/api/conan/motion/open-video/health', { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as OpenVideoHealthResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function submitOpenVideoRender(params: {
+  prompt: string;
+  modelId: string;
+  aspectRatio: MotionAspectRatio;
+  durationSec: number;
+  imageUrl?: string;
+}): Promise<OpenVideoJobResponse> {
+  const headers = await getAuthHeader();
+  const res = await fetch('/api/conan/motion/open-video/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || 'Could not submit open-source video render.');
+  }
+  return data as OpenVideoJobResponse;
+}
+
+export async function pollOpenVideoJob(jobId: string): Promise<OpenVideoJobResponse> {
+  const headers = await getAuthHeader();
+  const res = await fetch(
+    `/api/conan/motion/open-video/status/${encodeURIComponent(jobId)}`,
+    { headers, cache: 'no-store' },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    throw new Error(data?.error || 'Could not check open-source video status.');
+  }
+  return data as OpenVideoJobResponse;
+}
+
+export function buildHiggsfieldCameraPrompt(opts: {
+  subject: string;
+  cameraPreset: string;
+  lightingStyle: string;
+  formatStyle: string;
+  fpsMood?: string;
+}): string {
+  const clean = opts.subject.trim() || 'sleek modern SaaS product dashboard floating in dark studio space';
+  const cameraMap: Record<string, string> = {
+    dolly_in: 'smooth slow dolly-in push toward focal subject, shallow depth of field, subtle parallax',
+    orbit_360: 'dramatic 360-degree orbital camera sweep around hero subject, locked center framing',
+    crane_up: 'sweeping low-to-high crane rise revealing environment scale and dramatic horizon',
+    whip_pan: 'dynamic whip-pan transition cut with cinematic motion blur trails settling cleanly',
+    crash_zoom: 'punchy high-velocity crash zoom into hero detail with micro-shake stop',
+    fpv_dive: 'fluid FPV drone fly-through dive gliding past glowing glass layers and light shafts',
+    bullet_time: 'ultra-slow-motion bullet-time freeze orbit with floating dust and suspended droplets',
+    handheld_doc: 'intimate stabilized handheld documentary drift with organic breathing focus',
+  };
+  const lightMap: Record<string, string> = {
+    anamorphic_dark: 'deep obsidian studio backdrop, electric cobalt & violet rim lights, anamorphic lens flare',
+    golden_hour: 'warm golden-hour volumetric god rays, atmospheric haze, soft bokeh highlights',
+    clean_saas: 'Apple/Linear-style ultra-clean dark glass lighting, crisp specular edge reflections',
+    neon_cinema: 'high-contrast neon cyberpunk rim lighting, wet reflections, deep shadows',
+    natural_studio: 'soft diffused three-point cinema key light, natural skin tones, balanced contrast',
+  };
+  const formatMap: Record<string, string> = {
+    saas_promo: 'modern SaaS launch commercial, floating glass UI cards, spring-eased motion graphics, zero garbled text',
+    cinema_film: '35mm anamorphic cinema film frame, natural film grain, theatrical composition',
+    anime_cel: 'high-budget 2D cel-shaded anime feature film, expressive acting, crisp dynamic linework',
+    '3d_pixar': 'stylized 3D animated short film, subsurface scattering, expressive lighting, tactile shaders',
+    educational_3d: 'scientific documentary 3D visualization, accurate layered anatomy, translucent glowing cutaway',
+  };
+  return [
+    clean,
+    cameraMap[opts.cameraPreset] || cameraMap.dolly_in,
+    lightMap[opts.lightingStyle] || lightMap.anamorphic_dark,
+    formatMap[opts.formatStyle] || formatMap.cinema_film,
+    opts.fpsMood || '24fps cinematic motion blur, ultra-sharp master frame, no watermarks',
+  ].join('. ') + '.';
 }
 

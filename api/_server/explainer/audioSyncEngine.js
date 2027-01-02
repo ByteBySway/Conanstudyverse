@@ -136,6 +136,36 @@ function addAmbientBed(left, right, domain) {
   }
 }
 
+/**
+ * Adds a subtle, warm procedural lub-dub heartbeat sound bed on human heart videos.
+ */
+function addHeartbeatBed(left, right, bpm = 72) {
+  const total = left.length;
+  const periodSec = 60 / bpm;
+  const totalSec = total / MASTER_SAMPLE_RATE;
+
+  const stampThump = (atSec, startFreq, endFreq, durSec, amp) => {
+    const startIdx = Math.max(0, Math.floor(atSec * MASTER_SAMPLE_RATE));
+    const len = Math.floor(durSec * MASTER_SAMPLE_RATE);
+    let phase = 0;
+    for (let i = 0; i < len && startIdx + i < total; i++) {
+      const t = i / MASTER_SAMPLE_RATE;
+      const p = i / len;
+      const freq = startFreq + (endFreq - startFreq) * p;
+      phase += (2 * Math.PI * freq) / MASTER_SAMPLE_RATE;
+      const env = Math.sin(Math.min(1, p * 5) * (Math.PI / 2)) * Math.exp(-t * 19);
+      const val = Math.sin(phase) * amp * env;
+      left[startIdx + i] += val;
+      right[startIdx + i] += val;
+    }
+  };
+
+  for (let beat = 0.25; beat < totalSec - 0.35; beat += periodSec) {
+    stampThump(beat, 78, 36, 0.14, 0.085); // Lub (S1)
+    stampThump(beat + 0.22, 98, 46, 0.11, 0.058); // Dub (S2)
+  }
+}
+
 function addTransitionSfx(left, right, atSec, kind = 'whoosh') {
   const startIdx = Math.max(0, Math.floor(atSec * MASTER_SAMPLE_RATE));
   if (kind === 'chime') {
@@ -244,6 +274,12 @@ export function synchronizeAudioAndStoryboard({ storyboard, voiceResult }) {
 
   // Subtle ambient background music bed (royalty-free procedural synthesis)
   addAmbientBed(left, right, storyboard.domain);
+
+  // Realistic subtle lub-dub pulse on heart anatomy videos
+  const hasHeartScene = (storyboard.scenes || []).some((sc) => sc.template === 'heart_anatomy');
+  if (hasHeartScene) {
+    addHeartbeatBed(left, right, 72);
+  }
 
   // Place each narration clip + soft transition SFX
   for (let i = 0; i < placedAudio.length; i++) {

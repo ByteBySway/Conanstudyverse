@@ -116,6 +116,21 @@ export async function generateExplainerScript(intent, research) {
 
   const maxTotalWords = intent.language === 'hinglish' ? 54 : 60;
 
+  const directorRules =
+    intent.domain === 'saas'
+      ? `FORMAT: Apple / Linear / Stripe-grade SaaS product launch film.
+- Beat 1 (hook): Sharp pain-point or bold category-defining claim (zero fluff!).
+- Beat 2 (setup): Name the solution & show the core interface immediately.
+- Beat 3 (demonstration): Concrete workflow/speed advantage or visual proof.
+- Beat 4 (takeaway): Quantified outcome, trust metric, or transformation.
+- Beat 5 (outro): Crisp memorable call-to-action.`
+      : intent.domain === 'cinematic'
+        ? `FORMAT: Higgsfield-grade cinematic teaser / animated short film.
+- Write evocative, sensory, film-director narration with rhythmic cadence and dramatic visual pauses.
+- Every headline reads like a theatrical title card (2 to 4 bold words).`
+        : `FORMAT: Award-winning visual explainer (3Blue1Brown × Kurzgesagt × Veritasium clarity).
+- Open with a genuine curiosity gap, build one mental model at a time, and close with an unforgettable takeaway.`;
+
   const prompt = [
     `TITLE: "${research.title}"`,
     `TOPIC: "${intent.topic}"`,
@@ -123,6 +138,8 @@ export async function generateExplainerScript(intent, research) {
     `AUDIENCE: ${intent.audience}`,
     `NARRATION STYLE: ${intent.narrationStyleLabel} (${intent.toneCue})`,
     languageRules,
+    '',
+    directorRules,
     '',
     `VERIFIED FACTS:\n- ${research.keyFacts.join('\n- ')}`,
     research.formulaOrKeyTerm ? `KEY FORMULA / TERM: ${research.formulaOrKeyTerm}` : '',
@@ -181,8 +198,8 @@ export async function generateExplainerScript(intent, research) {
         model: SCRIPT_MODEL,
         input: prompt,
         system_instruction:
-          'You are an award-winning educational explainer scriptwriter. Every word must earn its second. Never write robotic transitions, filler greetings, or artificial motivation. Return valid JSON matching the schema.',
-        generation_config: { thinking_level: 'low' },
+          'You are an elite film director, Apple/Linear launch copywriter, and master educational scriptwriter. Every single word must earn its second with razor-sharp pacing, clarity, and visual imagination. Never write robotic transitions, filler greetings, or generic slogans. Return valid JSON matching the schema.',
+        generation_config: { thinking_level: 'medium' },
         response_format: { type: 'text', mime_type: 'application/json', schema },
         store: false,
       }),

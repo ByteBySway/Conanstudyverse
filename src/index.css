@@ -4,40 +4,42 @@
 
 @layer base {
   :root {
-    --space-black: #010205;
-    --space-midnight: #05070e;
-    --space-indigo: #6f62f5;
-    --space-blue: #3b82f6;
+    --space-black: #050506;
+    --space-midnight: #0a0a0c;
+    --space-indigo: #d4c7b0;
+    --space-blue: #e4e4e7;
 
-    /* Dual-Theme UI Tokens — Light Mode Default (:root) */
-    --conan-canvas: #f6f7f9;
-    --conan-sidebar: #eef0f4;
+    /* Luxury Monochrome UI Tokens — Light Mode Default (:root) */
+    --conan-canvas: #f7f6f3;
+    --conan-sidebar: #efeee9;
     --conan-surface: #ffffff;
-    --conan-surface-muted: #f1f3f7;
-    --conan-surface-hover: #e8ecf2;
-    --conan-border: rgba(15, 23, 42, 0.1);
-    --conan-border-strong: rgba(15, 23, 42, 0.18);
-    --conan-text: #0d1117;
-    --conan-text-secondary: #374151;
-    --conan-text-muted: #64748b;
-    --conan-accent: #2563eb;
-    --conan-accent-soft: rgba(37, 99, 235, 0.1);
+    --conan-surface-muted: #f2f1ed;
+    --conan-surface-hover: #e9e7e2;
+    --conan-border: rgba(18, 18, 20, 0.1);
+    --conan-border-strong: rgba(18, 18, 20, 0.18);
+    --conan-text: #0c0c0e;
+    --conan-text-secondary: #3f3f46;
+    --conan-text-muted: #6b6b73;
+    --conan-accent: #18181b;
+    --conan-accent-soft: rgba(24, 24, 27, 0.08);
+    --conan-champagne: #a68f68;
   }
 
   .dark {
-    /* Dual-Theme UI Tokens — Deep Obsidian Dark Mode */
-    --conan-canvas: #090a0d;
-    --conan-sidebar: #0d0f14;
-    --conan-surface: #12151c;
-    --conan-surface-muted: #171b24;
-    --conan-surface-hover: #1d222d;
-    --conan-border: rgba(255, 255, 255, 0.08);
-    --conan-border-strong: rgba(255, 255, 255, 0.16);
-    --conan-text: #f3f5f8;
-    --conan-text-secondary: #cbd5e1;
-    --conan-text-muted: #8b95a7;
-    --conan-accent: #3b82f6;
-    --conan-accent-soft: rgba(59, 130, 246, 0.14);
+    /* Luxury Monochrome UI Tokens — Obsidian & Champagne Platinum Dark Mode */
+    --conan-canvas: #070708;
+    --conan-sidebar: #0b0b0d;
+    --conan-surface: #111114;
+    --conan-surface-muted: #16161a;
+    --conan-surface-hover: #1c1c21;
+    --conan-border: rgba(255, 255, 255, 0.09);
+    --conan-border-strong: rgba(255, 255, 255, 0.2);
+    --conan-text: #fafafa;
+    --conan-text-secondary: #d4d4d8;
+    --conan-text-muted: #9898a1;
+    --conan-accent: #e5d9c3;
+    --conan-accent-soft: rgba(229, 217, 195, 0.12);
+    --conan-champagne: #d6c7ae;
   }
 
   html,
@@ -181,7 +183,13 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(59, 130, 246, 0.45);
+  background: rgba(229, 217, 195, 0.42);
+}
+
+/* Native browser off-screen rendering skip for instant first paint & smooth scroll on low-end phones */
+.conan-defer-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
 }
 
 /* Hardware-accelerated Astra-style scroll choreography (transform + opacity only: 60fps on every device) */
@@ -821,13 +829,13 @@ html.conan-theme-switching body {
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(
-    420px circle at var(--mx) var(--my),
-    rgba(96, 165, 250, 0.12),
-    rgba(129, 140, 248, 0.04) 40%,
+    380px circle at var(--mx) var(--my),
+    rgba(244, 244, 245, 0.075),
+    rgba(229, 217, 195, 0.03) 42%,
     transparent 70%
   );
   opacity: var(--spotlight-opacity);
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 0;
 }
 
@@ -839,9 +847,9 @@ html.conan-theme-switching body {
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(
-    300px circle at var(--mx) var(--my),
-    rgba(147, 197, 253, 0.55),
-    rgba(165, 180, 252, 0.22) 38%,
+    280px circle at var(--mx) var(--my),
+    rgba(255, 255, 255, 0.42),
+    rgba(229, 217, 195, 0.2) 38%,
     transparent 68%
   );
   -webkit-mask:
@@ -850,7 +858,7 @@ html.conan-theme-switching body {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   opacity: var(--spotlight-opacity);
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 1;
 }
 
@@ -874,6 +882,81 @@ html.lenis body {
   overflow: hidden;
 }
 
+@keyframes conan-star-drift {
+  0%,
+  100% {
+    opacity: 0.24;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+@keyframes conan-lite-fade {
+  0% {
+    opacity: 0;
+  }
+  45% {
+    opacity: 0.62;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes conan-journey-veil {
+  0% {
+    opacity: 0;
+  }
+  26% {
+    opacity: 0.86;
+  }
+  42% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes conan-journey-bloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.18);
+  }
+  24% {
+    opacity: 0.85;
+    transform: translate3d(-50%, -50%, 0) scale(0.65);
+  }
+  58% {
+    opacity: 0.45;
+    transform: translate3d(-50%, -50%, 0) scale(8.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(16);
+  }
+}
+
+@keyframes conan-journey-beacon {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(calc(-50% + var(--beacon-dx, 0px)), calc(-50% + var(--beacon-dy, 0px)), 0) scale(0.9);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(-50%, -50%, 0) scale(1.65);
+  }
+  58% {
+    opacity: 0.88;
+    transform: translate3d(-50%, -50%, 0) scale(2.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(0.35);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .conan-shimmer-beam {
     display: none !important;
@@ -884,4 +967,5 @@ html.lenis body {
     display: none !important;
   }
 }
+
 

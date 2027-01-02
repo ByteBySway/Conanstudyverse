@@ -1,0 +1,67 @@
+{
+  "1": {
+    "class_type": "HunyuanVideoModelLoader",
+    "inputs": {
+      "model": "hunyuan_video_t2v_720p_bf16.safetensors",
+      "base_precision": "bf16",
+      "quantization": "fp8_e4m3fn",
+      "load_device": "main_device"
+    }
+  },
+  "2": {
+    "class_type": "DownloadAndLoadHyVideoTextEncoder",
+    "inputs": {
+      "llm_model": "Kijai/llava-llama-3-8b-text-encoder-tokenizer",
+      "clip_model": "openai/clip-vit-large-patch14",
+      "precision": "bf16",
+      "quantization": "fp8_e4m3fn"
+    }
+  },
+  "3": {
+    "class_type": "HyVideoTextEncode",
+    "inputs": {
+      "text_encoders": ["2", 0],
+      "prompt": "__CONAN_PROMPT__",
+      "force_offload": true
+    }
+  },
+  "4": {
+    "class_type": "HyVideoSampler",
+    "inputs": {
+      "model": ["1", 0],
+      "hyvid_embeds": ["3", 0],
+      "width": "__CONAN_WIDTH__",
+      "height": "__CONAN_HEIGHT__",
+      "num_frames": "__CONAN_FRAMES__",
+      "steps": 24,
+      "embedded_guidance_scale": 6.0,
+      "flow_shift": 9.0,
+      "seed": "__CONAN_SEED__"
+    }
+  },
+  "5": {
+    "class_type": "HyVideoVAELoader",
+    "inputs": {
+      "model_name": "hunyuan_video_vae_bf16.safetensors",
+      "precision": "bf16"
+    }
+  },
+  "6": {
+    "class_type": "HyVideoDecode",
+    "inputs": {
+      "vae": ["5", 0],
+      "samples": ["4", 0],
+      "enable_vae_tiling": true
+    }
+  },
+  "7": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": ["6", 0],
+      "frame_rate": 24,
+      "format": "video/h264-mp4",
+      "filename_prefix": "conan_hunyuan",
+      "save_output": true
+    }
+  }
+}

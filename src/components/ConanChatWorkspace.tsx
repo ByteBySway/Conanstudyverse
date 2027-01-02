@@ -189,6 +189,7 @@ interface ConanChatWorkspaceProps {
   initialBillingPlanId?: AnyPaidPlanId | null;
   onInitialBillingPlanConsumed?: () => void;
   onGoHome: () => void;
+  onOpenStudyZone?: () => void;
   onOpenMotion?: () => void;
   onSignedOut: () => void;
 }
@@ -201,6 +202,7 @@ export function ConanChatWorkspace({
   initialBillingPlanId = null,
   onInitialBillingPlanConsumed,
   onGoHome,
+  onOpenStudyZone,
   onOpenMotion,
   onSignedOut,
 }: ConanChatWorkspaceProps) {
@@ -233,6 +235,24 @@ export function ConanChatWorkspace({
   const [streamingContent, setStreamingContent] = useState('');
   const [regeneratingMsgId, setRegeneratingMsgId] = useState<string | null>(null);
   const [chatError, setChatError] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let pending = '';
+    try {
+      pending = (window.sessionStorage.getItem('conan_pending_prompt') || '').trim();
+      if (pending) {
+        window.sessionStorage.removeItem('conan_pending_prompt');
+      }
+    } catch {
+      return;
+    }
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      composerRef.current?.setTextAndFocus(pending);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const [editingConvId, setEditingConvId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
@@ -1818,6 +1838,13 @@ export function ConanChatWorkspace({
             </div>
           ) : isEmptyHome ? (
             <div className="conan-msg-enter flex flex-col items-center py-2 text-center">
+              <div className="mb-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-indigo-500 dark:text-indigo-300/90">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(111,98,245,0.85)] dark:bg-white"
+                />
+                <span>Chapter 02 · Open Chat</span>
+              </div>
               <ConanLogoMark className="mb-4 h-10 w-10" />
               <h1
                 className="font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl dark:text-white"
@@ -1827,8 +1854,8 @@ export function ConanChatWorkspace({
               </h1>
               <p className="mt-2 max-w-md text-xs text-slate-600 sm:text-sm dark:text-slate-400">
                 {isGuest
-                  ? `Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images remaining`
-                  : 'Fast, clear answers for study, coding, writing, and everyday thinking.'}
+                  ? `Start with one stuck question. Guest Trial · ${guestQuota.chatTurnsRemaining} chats & ${guestQuota.imageGensRemaining} study images left.`
+                  : 'Start with one stuck question — type, speak, or share a photo or PDF.'}
               </p>
 
               <div className="mt-6 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-2.5">
@@ -1860,6 +1887,23 @@ export function ConanChatWorkspace({
                   );
                 })}
               </div>
+
+              {onOpenStudyZone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    onOpenStudyZone();
+                  }}
+                  className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-900/12 bg-slate-900 px-5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 dark:border-white/20 dark:bg-white dark:text-[#03050c] dark:hover:bg-[#eef2ff]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[#6f62f5] shadow-[0_0_8px_rgba(111,98,245,0.85)]"
+                  />
+                  <span>Next: Study Zone →</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-6 pb-2">
@@ -2738,7 +2782,7 @@ export function ConanChatWorkspace({
                 sidebarOpen ? 'lg:hidden' : 'inline'
               }`}
             >
-              CONAN
+              CONAN AI
             </span>
 
             {!isGuest && activeSurface === 'chat' && (

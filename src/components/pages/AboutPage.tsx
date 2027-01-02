@@ -11,6 +11,7 @@ interface PageCommonProps {
 
 const TOC = [
   { id: 'mission', label: 'Our Mission' },
+  { id: 'founder', label: 'Founder & Accountability' },
   { id: 'methodology', label: 'Teaching Methodology' },
   { id: 'subjects', label: 'Subjects & Boards Covered' },
   { id: 'editorial', label: 'Academic Integrity & Review' },
@@ -24,7 +25,7 @@ export function AboutPage(props: PageCommonProps) {
       title="About CONAN AI"
       subtitle="An Indian-first, globally accessible AI assistant built by ConanStudyVerse for students, developers, creators, and everyday users who want clear explanations and calm visual learning."
       metaItems={[
-        SITE_LEGAL_CONFIG.legalEntityName,
+        `Founded by ${SITE_LEGAL_CONFIG.founderName}`,
         SITE_LEGAL_CONFIG.domain,
         `Operated in ${SITE_LEGAL_CONFIG.jurisdiction}`,
       ]}
@@ -68,6 +69,90 @@ export function AboutPage(props: PageCommonProps) {
           </a>
           .
         </p>
+      </section>
+
+      <section id="founder" className="scroll-mt-24 space-y-5 border-t border-white/10 pt-8">
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-white">
+            Founder &amp; Accountability
+          </h2>
+          <p className="mt-2 text-slate-400">
+            Real software built for Indian students deserves a real, reachable person behind it.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-[#070b18] p-6 sm:flex-row sm:items-start">
+          <div
+            aria-hidden="true"
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-indigo-400/30 bg-indigo-500/12 font-display text-xl font-semibold tracking-tight text-indigo-100"
+          >
+            HM
+          </div>
+          <div className="min-w-0 flex-1 space-y-3">
+            <div>
+              <h3 className="font-display text-lg font-semibold text-white">
+                {SITE_LEGAL_CONFIG.founderName}
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {SITE_LEGAL_CONFIG.founderRole} · {SITE_LEGAL_CONFIG.legalEntityName} ·{' '}
+                {SITE_LEGAL_CONFIG.jurisdiction}
+              </p>
+            </div>
+            <p className="text-sm leading-6 text-slate-300">
+              {SITE_LEGAL_CONFIG.founderSummary}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs">
+              <a
+                href={`mailto:${SITE_LEGAL_CONFIG.supportEmail}`}
+                className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+              >
+                {SITE_LEGAL_CONFIG.supportEmail}
+              </a>
+              <span aria-hidden="true" className="text-slate-600">
+                ·
+              </span>
+              <span className="text-slate-400">
+                Replies within {SITE_LEGAL_CONFIG.responseSla}
+              </span>
+              <span aria-hidden="true" className="text-slate-600">
+                ·
+              </span>
+              <span className="text-slate-400">
+                Est. {SITE_LEGAL_CONFIG.foundedYear}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-white/10 bg-[#070b18] p-4">
+            <h3 className="font-display text-sm font-semibold text-white">
+              Independent &amp; Honest
+            </h3>
+            <p className="mt-1.5 text-xs leading-5 text-slate-400">
+              Built and maintained independently without hidden recurring mandates or misleading
+              “guaranteed marks” claims.
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[#070b18] p-4">
+            <h3 className="font-display text-sm font-semibold text-white">
+              How It Stays Affordable
+            </h3>
+            <p className="mt-1.5 text-xs leading-5 text-slate-400">
+              Server and AI compute are funded by optional one-time UPI passes (₹4–₹1,449) and
+              child-safe, non-personalized ads—never by selling student data.
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/10 bg-[#070b18] p-4">
+            <h3 className="font-display text-sm font-semibold text-white">
+              Direct Grievance Desk
+            </h3>
+            <p className="mt-1.5 text-xs leading-5 text-slate-400">
+              Every syllabus correction, billing UTR verification, or DPDP data deletion request is
+              handled directly by {SITE_LEGAL_CONFIG.founderName}.
+            </p>
+          </div>
+        </div>
       </section>
 
       <section id="methodology" className="scroll-mt-24 space-y-4 border-t border-white/10 pt-8">

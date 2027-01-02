@@ -78,7 +78,19 @@ export type CameraMove =
   | 'follow_mascot'
   | 'hero_push';
 
-export type SceneTransition = 'fade' | 'slide_left' | 'slide_up' | 'zoom' | 'wipe';
+export type SceneTransition =
+  | 'fade'
+  | 'morph_crossfade'
+  | 'slide_left'
+  | 'slide_up'
+  | 'slide_parallax'
+  | 'zoom'
+  | 'iris_zoom'
+  | 'wipe'
+  | 'shutter_wipe'
+  | 'whip_pan'
+  | 'glitch_rgb'
+  | 'light_leak';
 
 export type MotionSpeaker = 'narrator' | 'conan' | 'supporting';
 
@@ -102,6 +114,29 @@ export type SceneRole =
   | 'outro';
 
 export type MotionCharacterPosition = 'left' | 'center' | 'right' | 'hidden';
+
+export type MotionVisualMode =
+  | '2d_standard'
+  | '3d_heart_exterior'
+  | '3d_heart_cutaway'
+  | '3d_heart_circulation'
+  | '3d_heart_valves'
+  | '3d_molecule'
+  | '3d_physics'
+  | '3d_math_graph';
+
+export type MotionFocusTarget =
+  | 'overview'
+  | 'right_atrium'
+  | 'right_ventricle'
+  | 'left_atrium'
+  | 'left_ventricle'
+  | 'aorta'
+  | 'vena_cava'
+  | 'pulmonary'
+  | 'valves'
+  | 'septum'
+  | 'apex';
 
 export interface MotionDialogueLine {
   speaker: MotionSpeaker;
@@ -138,6 +173,17 @@ export interface MotionScene {
   dialogue: MotionDialogueLine[];
   sfxCue: string;
   higgsfieldPrompt?: string;
+  // ---- CONAN MOTION 2.0 cinematic & 3D extensions (optional for backwards compat) ----
+  visualMode?: MotionVisualMode;
+  focusTarget?: MotionFocusTarget;
+  scenePurpose?: string;
+  animationNotes?: string;
+  cameraOrbitDeg?: number;
+  cameraElevationDeg?: number;
+  cutawayAmount?: number; // 0 = exterior, 1 = full interior cutaway
+  showBloodFlow?: boolean;
+  highlightLabel?: string;
+  language?: 'english' | 'hinglish' | 'hindi';
 }
 
 export type MotionStylePreset =
@@ -163,6 +209,8 @@ export interface MotionCreativeBrief {
   coreMessage: string;
   mascotRole: string;
   soundDirection: string;
+  language?: 'english' | 'hinglish' | 'hindi';
+  engineVersion?: '1.0' | '2.0';
 }
 
 export interface MotionQcReport {
@@ -173,6 +221,7 @@ export interface MotionQcReport {
     passed: boolean;
     detail: string;
   }>;
+  flaggedSceneIndices?: number[];
 }
 
 export interface MotionProject {
@@ -268,4 +317,54 @@ export interface MotionTtsResponse {
   voiceUsed?: string;
   personaId?: string;
   personaName?: string;
+}
+
+export interface OpenVideoModelSpec {
+  id: string;
+  label: string;
+  repo: string;
+  license: string;
+  minVramGb: number;
+  category: 'video' | 'avatar' | 'image' | 'tts';
+  description: string;
+}
+
+export interface BuiltInMotionEngineSpec {
+  id: string;
+  label: string;
+  repo: string;
+  license: string;
+  role: string;
+}
+
+export interface OpenVideoStatusResponse {
+  configured: boolean;
+  provider: string;
+  defaultModel: string;
+  fallbackEngine: string;
+  requiresExternalGpuWorker: boolean;
+  serverHardwareNote: string;
+  supportedProviders: string[];
+  builtInEngines: BuiltInMotionEngineSpec[];
+  models: OpenVideoModelSpec[];
+}
+
+export interface OpenVideoHealthResponse {
+  ok: boolean;
+  reachable: boolean;
+  provider: string;
+  fallbackActive: boolean;
+  latencyMs?: number;
+  message: string;
+}
+
+export interface OpenVideoJobResponse {
+  jobId: string;
+  providerUsed: string;
+  modelId?: string;
+  repo?: string;
+  license?: string;
+  status: string;
+  videoUrl?: string | null;
+  error?: string | null;
 }

@@ -66,18 +66,25 @@ interface StarterTopic {
 
 const STARTER_TOPICS: StarterTopic[] = [
   {
+    tag: 'SaaS Launch',
+    title: 'Startup Product Promo',
+    topic: 'Create a sleek SaaS product launch video for an AI workflow dashboard with animated UI, bento features, growth metrics, and CTA.',
+    language: 'english',
+    style: 'energetic',
+  },
+  {
+    tag: 'Cinema Film',
+    title: 'Sci-Fi Trailer Teaser',
+    topic: 'Create a dramatic cinematic trailer teaser about exploring an unknown ocean planet in deep space.',
+    language: 'english',
+    style: 'cinematic',
+  },
+  {
     tag: 'Science',
     title: 'Photosynthesis in 25s',
     topic: 'Explain photosynthesis in 25 seconds with clear visual steps.',
     language: 'english',
     style: 'educator',
-  },
-  {
-    tag: 'Physics',
-    title: "Newton's Laws",
-    topic: "Explain Newton's three laws of motion with animated examples.",
-    language: 'english',
-    style: 'friendly_teacher',
   },
   {
     tag: 'Hinglish',

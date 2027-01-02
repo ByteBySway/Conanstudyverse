@@ -158,7 +158,7 @@ export function createConanMotionRouter() {
     }
 
     try {
-      const { prompt, categoryHint, stylePreset, aspectRatio, durationPref, audience } = req.body || {};
+      const { prompt, categoryHint, stylePreset, aspectRatio, durationPref, audience, language } = req.body || {};
       if (typeof prompt !== 'string' || !prompt.trim()) {
         refundDaily(req);
         res.status(400).json({
@@ -175,6 +175,7 @@ export function createConanMotionRouter() {
         aspectRatio,
         durationPref,
         audience,
+        language,
       });
 
       res.json({

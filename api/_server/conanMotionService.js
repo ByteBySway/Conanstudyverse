@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { getSharedGenAiClient } from './aiRouter.js';
 
-const MOTION_MODEL = 'gemini-3.5-flash-lite';
-const MOTION_TIMEOUT_MS = 35_000;
+const MOTION_MODEL = 'gemini-helium';
+const MOTION_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const MOTION_TIMEOUT_MS = 40_000;
 
 export const ALLOWED_CATEGORIES = new Set(['cartoon', 'educational', 'creative']);
 export const ALLOWED_ASPECT_RATIOS = new Set(['16:9', '9:16', '1:1']);
@@ -142,6 +143,33 @@ export const ALLOWED_ROLES = new Set([
   'recap',
   'outro',
 ]);
+
+export const ALLOWED_VISUAL_MODES = new Set([
+  '2d_standard',
+  '3d_heart_exterior',
+  '3d_heart_cutaway',
+  '3d_heart_circulation',
+  '3d_heart_valves',
+  '3d_molecule',
+  '3d_physics',
+  '3d_math_graph',
+]);
+
+export const ALLOWED_FOCUS_TARGETS = new Set([
+  'overview',
+  'right_atrium',
+  'right_ventricle',
+  'left_atrium',
+  'left_ventricle',
+  'aorta',
+  'vena_cava',
+  'pulmonary',
+  'valves',
+  'septum',
+  'apex',
+]);
+
+export const ALLOWED_LANGUAGES = new Set(['english', 'hinglish', 'hindi']);
 
 export const MOTION_PIPELINE_STAGES = [
   { id: 'understanding', label: 'Understanding prompt' },
@@ -292,6 +320,16 @@ const SCENE_SCHEMA = {
       },
     },
     sfxCue: { type: 'string' },
+    higgsfieldPrompt: { type: 'string' },
+    visualMode: { type: 'string', enum: Array.from(ALLOWED_VISUAL_MODES) },
+    focusTarget: { type: 'string', enum: Array.from(ALLOWED_FOCUS_TARGETS) },
+    scenePurpose: { type: 'string' },
+    animationNotes: { type: 'string' },
+    cameraOrbitDeg: { type: 'number' },
+    cameraElevationDeg: { type: 'number' },
+    cutawayAmount: { type: 'number' },
+    showBloodFlow: { type: 'boolean' },
+    highlightLabel: { type: 'string' },
   },
 };
 
@@ -379,13 +417,21 @@ ALLOWED ENUMS:
 - scene.supportingCharacter: "none", "student_boy", "student_girl", "teacher", "friend_bot"
 - scene.cameraMove: "static", "zoom_in", "zoom_out", "pan_left", "pan_right", "follow_mascot", "hero_push"
 - scene.transition: "fade", "slide_left", "slide_up", "zoom", "wipe"
+- scene.visualMode: "2d_standard", "3d_heart_exterior", "3d_heart_cutaway", "3d_heart_circulation", "3d_heart_valves", "3d_molecule", "3d_physics", "3d_math_graph"
+- scene.focusTarget: "overview", "right_atrium", "right_ventricle", "left_atrium", "left_ventricle", "aorta", "vena_cava", "pulmonary", "valves", "septum", "apex"
 - dialogue[].speaker: "narrator", "conan", "supporting"
 - dialogue[].emotion: "warm", "curious", "excited", "mysterious", "serious", "funny", "inspiring"
+
+CONAN MOTION 2.0 3D DIRECTING RULES:
+- For human heart / blood / circulation prompts, vary visualMode across scenes ("3d_heart_exterior" -> "3d_heart_cutaway" -> "3d_heart_circulation" -> "3d_heart_valves" -> "3d_heart_circulation" -> "3d_heart_exterior") and vary focusTarget ("overview", "septum", "right_ventricle", "valves", "aorta") plus cameraOrbitDeg (-32 to +32) so EVERY cut feels like a real BBC/Apple documentary shot!
+- For atom / molecule / chemistry prompts, use visualMode "3d_molecule". For gravity / orbit / planets, use "3d_physics". For graphs / functions / parabolas, use "3d_math_graph".
+- Always include concise scenePurpose, animationNotes, and highlightLabel on every scene.
+- Match the requested language naturally (english or Indian hinglish written cleanly in Roman script).
 
 Return STRICT valid RFC 8259 JSON ONLY (double-quoted keys, no trailing commas) matching:
 {
   "brief": { "title": "str", "subtitle": "str", "category": "educational", "stylePreset": "flat_vector", "targetAudience": "str", "tone": "str", "visualTheme": "str", "primaryColor": "#3b82f6", "secondaryColor": "#06b6d4", "coreMessage": "str", "mascotRole": "str", "soundDirection": "str" },
-  "scenes": [ { "role": "hook", "title": "str", "headline": "str", "visualFocus": "str", "durationSec": 6, "backgroundId": "studio_dark", "assetId": "none", "assetLabels": ["str"], "mascotPresent": true, "mascotPosition": "left", "mascotExpression": "happy", "mascotAction": "wave", "mascotScale": 1, "supportingCharacter": "none", "supportingPosition": "hidden", "supportingName": "", "cameraMove": "zoom_in", "transition": "fade", "accentColor": "#3b82f6", "narration": "str", "subtitle": "str", "dialogue": [{ "speaker": "conan", "text": "str", "emotion": "warm", "delaySec": 0.4 }], "sfxCue": "soft whoosh", "higgsfieldPrompt": "Smooth 2D animation shot description..." } ]
+  "scenes": [ { "role": "hook", "title": "str", "headline": "str", "visualFocus": "str", "durationSec": 6, "backgroundId": "studio_dark", "assetId": "none", "assetLabels": ["str"], "mascotPresent": true, "mascotPosition": "left", "mascotExpression": "happy", "mascotAction": "wave", "mascotScale": 1, "supportingCharacter": "none", "supportingPosition": "hidden", "supportingName": "", "cameraMove": "zoom_in", "transition": "fade", "accentColor": "#3b82f6", "narration": "str", "subtitle": "str", "dialogue": [{ "speaker": "conan", "text": "str", "emotion": "warm", "delaySec": 0.4 }], "sfxCue": "soft whoosh", "higgsfieldPrompt": "Smooth cinematic shot description...", "visualMode": "3d_heart_exterior", "focusTarget": "overview", "scenePurpose": "str", "animationNotes": "str", "cameraOrbitDeg": -12, "cameraElevationDeg": 8, "cutawayAmount": 0.1, "showBloodFlow": true, "highlightLabel": "str" } ]
 }`;
 
 function inferFallbackAssetFromPrompt(prompt, category) {
@@ -422,7 +468,32 @@ function inferFallbackAssetFromPrompt(prompt, category) {
   return { bg: 'studio_dark', asset: 'product_showcase' };
 }
 
-function normalizeScene(rawScene, index, defaultCategory, promptHint) {
+function inferDefault3DVisuals(assetId, role, index) {
+  if (assetId === 'heart_pump') {
+    const seq = [
+      { mode: '3d_heart_exterior', focus: 'overview', orbit: -14, elev: 8, cutaway: 0.06 },
+      { mode: '3d_heart_cutaway', focus: 'septum', orbit: 8, elev: 10, cutaway: 0.86 },
+      { mode: '3d_heart_circulation', focus: 'right_ventricle', orbit: -24, elev: 14, cutaway: 0.72 },
+      { mode: '3d_heart_valves', focus: 'valves', orbit: 4, elev: 20, cutaway: 0.94 },
+      { mode: '3d_heart_circulation', focus: 'aorta', orbit: 26, elev: 10, cutaway: 0.66 },
+      { mode: '3d_heart_exterior', focus: 'overview', orbit: 12, elev: 6, cutaway: 0.14 },
+    ];
+    if (role === 'outro') return seq[5];
+    return seq[index % seq.length];
+  }
+  if (assetId === 'atom_model') {
+    return { mode: '3d_molecule', focus: 'overview', orbit: -18 + index * 14, elev: 12, cutaway: 0 };
+  }
+  if (assetId === 'gravity_orbits') {
+    return { mode: '3d_physics', focus: 'overview', orbit: -12 + index * 18, elev: 20, cutaway: 0 };
+  }
+  if (assetId === 'math_graph') {
+    return { mode: '3d_math_graph', focus: 'overview', orbit: -20 + index * 16, elev: 24, cutaway: 0 };
+  }
+  return { mode: '2d_standard', focus: 'overview', orbit: 0, elev: 8, cutaway: 0 };
+}
+
+function normalizeScene(rawScene, index, defaultCategory, promptHint, language = 'english') {
   const inferred = inferFallbackAssetFromPrompt(promptHint, defaultCategory);
   const mascotPresent = typeof rawScene?.mascotPresent === 'boolean' ? rawScene.mascotPresent : true;
   const assetId = pickEnum(rawScene?.assetId, ALLOWED_ASSETS, inferred.asset);
@@ -509,10 +580,22 @@ function normalizeScene(rawScene, index, defaultCategory, promptHint) {
     420,
   );
 
+  const role = pickEnum(rawScene?.role, ALLOWED_ROLES, index === 0 ? 'hook' : 'explanation');
+  const default3D = inferDefault3DVisuals(assetId, role, index);
+  const visualMode = pickEnum(rawScene?.visualMode, ALLOWED_VISUAL_MODES, default3D.mode);
+  const focusTarget = pickEnum(rawScene?.focusTarget, ALLOWED_FOCUS_TARGETS, default3D.focus);
+  const cameraOrbitDeg = Math.round(clampNumber(rawScene?.cameraOrbitDeg, -55, 55, default3D.orbit));
+  const cameraElevationDeg = Math.round(clampNumber(rawScene?.cameraElevationDeg, -10, 42, default3D.elev));
+  const cutawayAmount = Math.round(clampNumber(rawScene?.cutawayAmount, 0, 1, default3D.cutaway) * 100) / 100;
+  const showBloodFlow =
+    typeof rawScene?.showBloodFlow === 'boolean'
+      ? rawScene.showBloodFlow
+      : visualMode.startsWith('3d_heart');
+
   return {
     id: `scene_${index + 1}_${crypto.randomBytes(2).toString('hex')}`,
     index,
-    role: pickEnum(rawScene?.role, ALLOWED_ROLES, index === 0 ? 'hook' : 'explanation'),
+    role,
     title: sanitizeText(rawScene?.title || `Scene ${index + 1}`, 48),
     headline: sanitizeText(rawScene?.headline || rawScene?.title || `Scene ${index + 1}`, 60),
     visualFocus,
@@ -549,6 +632,16 @@ function normalizeScene(rawScene, index, defaultCategory, promptHint) {
     dialogue,
     sfxCue: sanitizeText(rawScene?.sfxCue || 'soft whoosh', 40),
     higgsfieldPrompt: rawHfPrompt || fallbackHfPrompt,
+    visualMode,
+    focusTarget,
+    scenePurpose: sanitizeText(rawScene?.scenePurpose || `${role} — ${visualFocus || rawScene?.headline || ''}`, 140),
+    animationNotes: sanitizeText(rawScene?.animationNotes || `Smooth ${cameraMove.replace(/_/g, ' ')} on ${visualMode.replace(/_/g, ' ')}`, 160),
+    cameraOrbitDeg,
+    cameraElevationDeg,
+    cutawayAmount,
+    showBloodFlow,
+    highlightLabel: sanitizeText(rawScene?.highlightLabel || assetLabels[0] || '', 44),
+    language: pickEnum(language, ALLOWED_LANGUAGES, 'english'),
   };
 }
 
@@ -611,18 +704,64 @@ export function runMotionQualityControl(project) {
     detail: dialogueSynced ? 'Dialogue waits for character entrances' : 'Tight entry timing detected',
   });
 
+  const flaggedSet = new Set();
+  if (scenes.length > 0 && !scenes[0].mascotPresent) flaggedSet.add(0);
+  if (scenes.length > 0 && !scenes[scenes.length - 1].mascotPresent) flaggedSet.add(scenes.length - 1);
+
   const relevantAssets = scenes.some((s) => s.assetId && s.assetId !== 'none');
   checks.push({
     name: 'Visual intelligence',
     passed: relevantAssets,
-    detail: relevantAssets ? 'Subject-specific animated assets assigned' : 'No diagram or prop assets assigned',
+    detail: relevantAssets ? 'Subject-specific animated 3D/2D assets assigned' : 'No diagram or prop assets assigned',
+  });
+
+  // Anti-slideshow shot variety check
+  let repeatedShots = 0;
+  for (let i = 1; i < scenes.length; i++) {
+    const prev = scenes[i - 1];
+    const curr = scenes[i];
+    if (
+      prev.cameraMove === curr.cameraMove &&
+      prev.visualMode === curr.visualMode &&
+      prev.focusTarget === curr.focusTarget
+    ) {
+      repeatedShots++;
+      flaggedSet.add(i);
+    }
+  }
+  checks.push({
+    name: 'Cinematic shot variety',
+    passed: repeatedShots === 0,
+    detail:
+      repeatedShots === 0
+        ? 'Distinct angle, camera move, or focal target on every cut'
+        : `${repeatedShots} consecutive cut(s) repeat the same shot`,
+  });
+
+  // Narration length vs duration check
+  const paceIssues = [];
+  scenes.forEach((s, i) => {
+    const words = String(s.narration || '').trim().split(/\s+/).filter(Boolean).length;
+    if (words > 0 && words / 2.6 > (s.durationSec || 6) + 2.5) {
+      paceIssues.push(i + 1);
+      flaggedSet.add(i);
+    }
+  });
+  checks.push({
+    name: 'Narration pacing',
+    passed: paceIssues.length === 0,
+    detail:
+      paceIssues.length === 0
+        ? 'Voice narration fits cleanly inside allocated scene durations'
+        : `Scene(s) ${paceIssues.join(', ')} narration may run tight`,
   });
 
   const passedCount = checks.filter((c) => c.passed).length;
   return {
-    passed: passedCount >= 4 && allTextSafe,
+    passed: passedCount >= 5 && allTextSafe,
     score: Math.round((passedCount / checks.length) * 100),
     checks,
+    flaggedSceneIndices: Array.from(flaggedSet).sort((a, b) => a - b),
   };
 }
 
@@ -641,7 +780,7 @@ async function callGeminiMotionJson(inputPrompt, schema = FULL_MOTION_SCHEMA) {
     throw err;
   }
 
-  const attemptCall = async (promptText, includeSchema) => {
+  const attemptCall = async (promptText, includeSchema, modelName) => {
     let timer;
     const timeoutPromise = new Promise((_, reject) => {
       timer = setTimeout(() => {
@@ -664,7 +803,7 @@ async function callGeminiMotionJson(inputPrompt, schema = FULL_MOTION_SCHEMA) {
           };
 
       const callPromise = ai.interactions.create({
-        model: MOTION_MODEL,
+        model: modelName,
         input: promptText,
         system_instruction: DIRECTOR_SYSTEM_INSTRUCTION,
         generation_config: {
@@ -688,15 +827,16 @@ async function callGeminiMotionJson(inputPrompt, schema = FULL_MOTION_SCHEMA) {
   };
 
   try {
-    return await attemptCall(inputPrompt, true);
+    return await attemptCall(inputPrompt, true, MOTION_MODEL);
   } catch (err) {
-    if (err?.statusCode === 504 || err?.statusCode === 503) {
+    if (err?.statusCode === 503) {
       throw err;
     }
-    // Single clean retry without strict schema if Gemini rejected schema or emitted malformed JSON
+    // Graceful fallback to fast model without strict schema if primary model errors or times out
     return await attemptCall(
       `${inputPrompt}\n\nIMPORTANT: Return strictly valid RFC 8259 JSON with double-quoted property names, escaped quotes inside strings, and no trailing commas.`,
       false,
+      MOTION_FALLBACK_MODEL,
     );
   }
 }
@@ -708,6 +848,7 @@ export async function generateMotionProject({
   aspectRatio = '16:9',
   durationPref = 'standard',
   audience = 'students and general viewers',
+  language = 'english',
 }) {
   const cleanPrompt = sanitizeText(prompt, 600);
   if (cleanPrompt.length < 6) {
@@ -718,6 +859,7 @@ export async function generateMotionProject({
 
   const safeRatio = pickEnum(aspectRatio, ALLOWED_ASPECT_RATIOS, '16:9');
   const safeDuration = pickEnum(durationPref, ALLOWED_DURATION_PREFS, 'standard');
+  const safeLanguage = pickEnum(language, ALLOWED_LANGUAGES, 'english');
   const safeCategoryHint =
     categoryHint && categoryHint !== 'auto'
       ? pickEnum(categoryHint, ALLOWED_CATEGORIES, 'educational')
@@ -739,15 +881,23 @@ export async function generateMotionProject({
       ? `2D ANIMATION STYLE: ${STYLE_PRESET_DIRECTIONS[safeStyleHint].label} (${STYLE_PRESET_DIRECTIONS[safeStyleHint].cue})`
       : '2D ANIMATION STYLE: Auto-pick best fit ("flat_vector", "anime_cel", "lottie_minimal", "chalk_sketch", or "cinematic_neon")';
 
+  const langLine =
+    safeLanguage === 'hinglish'
+      ? 'NARRATION & DIALOGUE LANGUAGE: Natural Indian Hinglish (friendly Roman-script Hindi + English scientific terms).'
+      : safeLanguage === 'hindi'
+        ? 'NARRATION & DIALOGUE LANGUAGE: Simple, clear Hindi (Devanagari or clean Roman script).'
+        : 'NARRATION & DIALOGUE LANGUAGE: Crisp, documentary English.';
+
   const userPrompt = [
     `USER ANIMATION PROMPT: "${cleanPrompt}"`,
     `CATEGORY PREFERENCE: ${safeCategoryHint === 'auto' ? 'Auto-detect best fit (educational, cartoon, or creative)' : safeCategoryHint}`,
     styleLine,
+    langLine,
     `ASPECT RATIO: ${safeRatio}`,
     `TARGET PACING: ${targetSceneGuide}`,
     `TARGET AUDIENCE: ${sanitizeText(audience, 80) || 'students and curious viewers'}`,
     '',
-    'Design the complete creative brief and scene-by-scene storyboard JSON. Include a cinematic, art-directed higgsfieldPrompt on every scene matching the chosen 2D style.',
+    'Design the complete CONAN MOTION 2.0 creative brief and scene-by-scene storyboard JSON. Include visualMode, focusTarget, cameraOrbitDeg, scenePurpose, animationNotes, and a cinematic higgsfieldPrompt on every scene.',
   ].join('\n');
 
   const rawResult = await callGeminiMotionJson(userPrompt);
@@ -793,6 +943,8 @@ export async function generateMotionProject({
       70,
     ),
     soundDirection: sanitizeText(rawBrief.soundDirection || 'Warm narration with crisp cue accents', 90),
+    language: safeLanguage,
+    engineVersion: '2.0',
   };
 
   const rawScenes = Array.isArray(rawResult?.scenes) ? rawResult.scenes.slice(0, 8) : [];
@@ -802,7 +954,7 @@ export async function generateMotionProject({
     throw err;
   }
 
-  let normalizedScenes = rawScenes.map((s, idx) => normalizeScene(s, idx, category, cleanPrompt));
+  let normalizedScenes = rawScenes.map((s, idx) => normalizeScene(s, idx, category, cleanPrompt, safeLanguage));
   // Guarantee mascot anchors intro and outro
   if (!normalizedScenes[0].mascotPresent) {
     normalizedScenes[0].mascotPresent = true;
@@ -827,7 +979,7 @@ export async function generateMotionProject({
     brief,
     scenes,
     totalDurationSec,
-    model: 'CONAN Motion Director',
+    model: 'CONAN Motion 2.0 Director',
   };
 
   const qcReport = runMotionQualityControl(project);
@@ -869,8 +1021,9 @@ export async function regenerateMotionScene({ project, sceneIndex, instruction =
     'Return ONLY the JSON object for the single replacement scene.',
   ].join('\n');
 
-  const rawScene = await callGeminiMotionJson(regenPrompt);
-  const replacement = normalizeScene(rawScene, idx, category, project?.prompt || '');
+  const rawScene = await callGeminiMotionJson(regenPrompt, SCENE_SCHEMA);
+  const lang = pickEnum(project?.brief?.language, ALLOWED_LANGUAGES, 'english');
+  const replacement = normalizeScene(rawScene, idx, category, project?.prompt || '', lang);
   replacement.id = `scene_${idx + 1}_${crypto.randomBytes(2).toString('hex')}`;
   if ((idx === 0 || idx === scenes.length - 1) && !replacement.mascotPresent) {
     replacement.mascotPresent = true;

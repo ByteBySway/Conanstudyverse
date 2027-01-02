@@ -4,7 +4,7 @@
  * narration style, aspect ratio, and core learning concepts.
  */
 
-export const ALLOWED_DOMAINS = new Set(['math', 'science', 'history', 'technology', 'general']);
+export const ALLOWED_DOMAINS = new Set(['math', 'science', 'history', 'technology', 'saas', 'cinematic', 'general']);
 export const ALLOWED_LANGUAGES = new Set(['english', 'hinglish']);
 export const ALLOWED_ASPECT_RATIOS = new Set(['16:9', '9:16']);
 export const ALLOWED_NARRATION_STYLES = new Set([
@@ -64,6 +64,14 @@ const HINGLISH_REQUEST_RE =
 
 const DOMAIN_PATTERNS = [
   {
+    domain: 'saas',
+    re: /\b(saas|startup|product launch|launch video|app promo|web app|dashboard|b2b|pricing|subscription|workflow|automation|crm|landing page|software demo|feature reveal|brand promo|ad video|marketing video|pitch deck|analytics)\b/i,
+  },
+  {
+    domain: 'cinematic',
+    re: /\b(cinematic|trailer|teaser|short film|animated story|imagine|dreamlike|neon city|cyberpunk|fantasy|sci-fi|higgsfield|camera orbit|dolly|slow motion|epic story|brand film|manifesto|documentary film|drama|anime film)\b/i,
+  },
+  {
     domain: 'math',
     re: /\b(equation|algebra|quadratic|calculus|derivative|integral|matrix|geometry|pythagoras|theorem|trigonometry|sine|cosine|probability|graph|parabola|logarithm|polynomial|fraction|ratio|prime|euler|formula|math|maths|mathematics)\b/i,
   },
@@ -109,7 +117,8 @@ export function detectLanguagePreference(prompt, explicitLanguage) {
 
 export function inferDefaultNarrationStyle(domain, prompt) {
   const p = String(prompt || '').toLowerCase();
-  if (/cinematic|black hole|universe|space|mystery|dramatic|documentary/.test(p)) {
+  if (domain === 'saas') return 'energetic';
+  if (domain === 'cinematic' || /cinematic|black hole|universe|space|mystery|dramatic|documentary/.test(p)) {
     return 'documentary';
   }
   if (/youtube|creator|energetic|hype|quick|fast|reel|short/.test(p)) {
@@ -173,15 +182,19 @@ export function analyzeExplainerRequest({
   const audience = inferAudience(effectiveTopic);
 
   const storytellingApproach =
-    domain === 'math'
-      ? 'Visual derivation with animated equations and live curve plotting'
-      : domain === 'science'
-        ? 'Animated scientific diagram with labeled particle flow and cause-effect motion'
-        : domain === 'history'
-          ? 'Chronological animated timeline with milestone transitions and context cues'
-          : domain === 'technology'
-            ? 'Animated architecture flow diagram with pulsing data packets and crisp labels'
-            : 'Editorial kinetic typography paired with animated visual metaphors';
+    domain === 'saas'
+      ? 'High-impact SaaS product launch film with glass UI mockups, animated cursor, live metrics & crisp CTA'
+      : domain === 'cinematic'
+        ? 'Cinema-grade Higgsfield-style directed sequence with dramatic camera rigs, letterbox depth & pro cuts'
+        : domain === 'math'
+          ? 'Visual derivation with animated equations and live curve plotting'
+          : domain === 'science'
+            ? 'Animated scientific diagram with labeled particle flow and cause-effect motion'
+            : domain === 'history'
+              ? 'Chronological animated timeline with milestone transitions and context cues'
+              : domain === 'technology'
+                ? 'Animated architecture flow diagram with pulsing data packets and crisp labels'
+                : 'Editorial kinetic typography paired with animated visual metaphors';
 
   return {
     topic: effectiveTopic,

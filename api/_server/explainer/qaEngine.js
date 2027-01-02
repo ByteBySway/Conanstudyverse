@@ -41,6 +41,24 @@ async function measureMeanVolumeDb(filePath) {
   }
 }
 
+async function detectBlackFrames(filePath) {
+  try {
+    const { stderr } = await execFileAsync(
+      'ffmpeg',
+      ['-i', filePath, '-vf', 'blackdetect=d=0.4:pix_th=0.06', '-an', '-f', 'null', '-'],
+      { timeout: 15_000 },
+    );
+    const matches = String(stderr || '').match(/black_duration:([\d.]+)/gi) || [];
+    const totalBlackSec = matches.reduce((sum, m) => {
+      const n = Number(m.split(':')[1] || 0);
+      return sum + (Number.isFinite(n) ? n : 0);
+    }, 0);
+    return { count: matches.length, totalBlackSec: Math.round(totalBlackSec * 100) / 100 };
+  } catch {
+    return null;
+  }
+}
+
 export async function inspectRenderedVideo({
   mp4Path,
   expectedAspectRatio,
@@ -160,8 +178,22 @@ export async function inspectRenderedVideo({
     });
   }
 
+  const blackResult = await detectBlackFrames(mp4Path);
+  const noBlankOk = blackResult === null ? true : blackResult.totalBlackSec < 0.8;
+  checks.push({
+    name: 'Blank-frame guard',
+    passed: noBlankOk,
+    detail:
+      blackResult === null
+        ? 'Black-frame scan unavailable'
+        : blackResult.count === 0
+          ? 'Zero blank/black spans detected'
+          : `${blackResult.count} black span(s), ${blackResult.totalBlackSec}s total`,
+  });
+
   const passedCount = checks.filter((c) => c.passed).length;
-  const passed = sizeOk && h264Ok && aacOk && ratioOk && durationOk && syncOk && audibleOk && subtitleOk;
+  const passed =
+    sizeOk && h264Ok && aacOk && ratioOk && durationOk && syncOk && audibleOk && subtitleOk && noBlankOk;
 
   return {
     passed,
@@ -179,6 +211,7 @@ export async function inspectRenderedVideo({
       sampleRate: Number(audioStream?.sample_rate || 0),
       audioSyncDriftSec: Math.round(syncDriftSec * 100) / 100,
       meanVolumeDb,
+      blackSpans: blackResult?.count ?? 0,
       renderEngine,
     },
   };

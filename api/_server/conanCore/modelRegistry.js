@@ -70,7 +70,7 @@ export const CONAN_VARIANTS = {
     legacyQuotaModel: 'gemini-3.1-flash-lite',
     preferNeuro: false,
     directive:
-      'VARIANT: CONAN FLASH — Prioritize instant clarity and brevity. Lead directly with the verified answer in 1–2 crisp sentences, followed by minimal structured steps only when needed.',
+      'VARIANT: CONAN FLASH — Prioritize instant clarity and short, easy-to-scan lines. Follow the active Study Detective stage (ask/hint first unless the student asked for the direct answer).',
   },
   'conan-smart': {
     id: 'conan-smart',

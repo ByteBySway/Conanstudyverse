@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { HOME_FAQ_ITEMS, type PublicPageView } from '../lib/seo';
+import { SITE_LEGAL_CONFIG } from '../lib/siteConfig';
 import type { ConanPaidPlanId } from '../lib/billing';
 
 interface AcademicTrustSectionProps {
@@ -150,7 +151,7 @@ export function AcademicTrustSection({
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="relative border-t border-white/8 bg-[#010205] py-20 sm:py-28"
+      className="relative border-t border-white/[0.08] bg-[#050506] py-20 sm:py-28"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* How CONAN AI Works */}
@@ -160,7 +161,7 @@ export function AcademicTrustSection({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.05 }}
             transition={{ duration: 0.16, ease: ASTRA_EASE }}
-            className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase"
+            className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-[#d6c7ae] uppercase"
           >
             How It Works
           </motion.p>
@@ -185,7 +186,7 @@ export function AcademicTrustSection({
             viewport={{ once: true, amount: 0.05 }}
             transition={{ duration: 0.22, ease: ASTRA_EASE }}
             style={{ transformOrigin: '0% 50%' }}
-            className="mt-6 h-px w-full bg-gradient-to-r from-indigo-400/45 via-white/12 to-transparent"
+            className="mt-6 h-px w-full bg-gradient-to-r from-[#e5d9c3]/45 via-white/12 to-transparent"
           />
 
           <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -201,19 +202,19 @@ export function AcademicTrustSection({
                   ease: ASTRA_EASE,
                 }}
                 whileHover={reducedMotion ? undefined : { y: -3 }}
-                className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#05070e] p-6 transition-colors duration-150 hover:border-indigo-400/40"
+                className="group relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0c0c0f] p-6 transition-colors duration-150 hover:border-[#e5d9c3]/35"
               >
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/0 to-transparent transition-opacity duration-150 group-hover:via-indigo-400/60"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e5d9c3]/0 to-transparent transition-opacity duration-150 group-hover:via-[#e5d9c3]/55"
                 />
-                <p className="font-mono-tabular text-xs font-medium text-indigo-300">
+                <p className="font-mono-tabular text-xs font-medium text-[#d6c7ae]">
                   {item.step}
                 </p>
                 <h3 className="font-display mt-2.5 text-lg font-semibold text-white">
                   {item.heading}
                 </h3>
-                <p className="mt-2.5 text-sm leading-6 text-slate-300">
+                <p className="mt-2.5 text-sm leading-6 text-zinc-300">
                   {item.detail}
                 </p>
               </motion.div>
@@ -224,7 +225,7 @@ export function AcademicTrustSection({
         {/* Official Study Passes */}
         <div
           id="plans"
-          className="mt-20 scroll-mt-24 border-t border-white/10 pt-16"
+          className="mt-20 scroll-mt-24 border-t border-white/[0.09] pt-16"
         >
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 12 }}
@@ -234,14 +235,14 @@ export function AcademicTrustSection({
             className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"
           >
             <div>
-              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase">
+              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-[#d6c7ae] uppercase">
                 Simple Study Passes
               </p>
               <h2 className="font-display mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                 Pay once. Never charged automatically.
               </h2>
             </div>
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-zinc-300">
               One-time Google Pay / PhonePe UPI · Zero auto-pay
             </p>
           </motion.div>
@@ -261,10 +262,10 @@ export function AcademicTrustSection({
                 whileHover={reducedMotion ? undefined : { y: -3 }}
                 className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors duration-150 ${
                   plan.highlight
-                    ? 'border-indigo-400/65 bg-indigo-500/[0.10] hover:border-indigo-300/80'
+                    ? 'border-[#e5d9c3]/55 bg-[#15130f] hover:border-[#e5d9c3]/80'
                     : plan.isUnlimited
-                      ? 'border-emerald-400/35 bg-[#071115] hover:border-emerald-300/60'
-                      : 'border-white/10 bg-[#05070e] hover:border-white/25'
+                      ? 'border-white/25 bg-[#101013] hover:border-[#e5d9c3]/45'
+                      : 'border-white/[0.09] bg-[#0b0b0e] hover:border-white/25'
                 }`}
               >
                 <div>
@@ -276,10 +277,10 @@ export function AcademicTrustSection({
                       <span
                         className={`font-semibold ${
                           plan.highlight
-                            ? 'text-amber-200'
+                            ? 'text-[#e5d9c3]'
                             : plan.isUnlimited
-                              ? 'text-emerald-300'
-                              : 'text-slate-400'
+                              ? 'text-zinc-200'
+                              : 'text-zinc-400'
                         }`}
                       >
                         {plan.tag}
@@ -290,18 +291,18 @@ export function AcademicTrustSection({
                     <p className="font-display text-3xl font-semibold tracking-tight text-white">
                       {plan.price}
                     </p>
-                    <span className="text-xs font-semibold text-emerald-300">
+                    <span className="text-xs font-semibold text-[#d6c7ae]">
                       {plan.perDay}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{plan.period}</p>
+                  <p className="mt-1 text-xs text-zinc-400">{plan.period}</p>
 
-                  <ul className="mt-5 space-y-2 border-t border-white/8 pt-4 text-xs leading-5 text-slate-300">
+                  <ul className="mt-5 space-y-2 border-t border-white/[0.08] pt-4 text-xs leading-5 text-zinc-300">
                     {plan.points.map((pt) => (
                       <li key={pt} className="flex items-start gap-2">
                         <span
                           className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                            plan.isUnlimited ? 'bg-emerald-400' : 'bg-indigo-400'
+                            plan.highlight || plan.isUnlimited ? 'bg-[#e5d9c3]' : 'bg-zinc-500'
                           }`}
                         />
                         <span>{pt}</span>
@@ -319,12 +320,12 @@ export function AcademicTrustSection({
                       onSelectPlan(plan.planId);
                     }
                   }}
-                  className={`mt-6 inline-flex min-h-[42px] w-full items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98] whitespace-nowrap ${
+                  className={`mt-6 inline-flex min-h-[42px] w-full cursor-pointer items-center justify-center rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-200 active:scale-[0.98] whitespace-nowrap ${
                     plan.highlight
-                      ? 'bg-white text-[#05060b] hover:bg-indigo-100'
+                      ? 'bg-[#fafafa] text-[#09090b] hover:bg-[#e5d9c3]'
                       : plan.isUnlimited
-                        ? 'bg-emerald-400 text-[#05060b] hover:bg-emerald-300'
-                        : 'border border-white/15 bg-white/[0.04] text-slate-100 hover:border-white/30 hover:text-white'
+                        ? 'bg-[#e5d9c3] text-[#09090b] hover:bg-white'
+                        : 'border border-white/[0.14] bg-white/[0.04] text-zinc-100 hover:border-white/30 hover:text-white'
                   }`}
                 >
                   {plan.cta}
@@ -337,17 +338,17 @@ export function AcademicTrustSection({
         {/* Concise GEO Brand Summary & Study Guides Directory */}
         <div
           data-geo-summary=""
-          className="mt-20 border-t border-white/10 pt-16"
+          className="mt-20 border-t border-white/[0.09] pt-16"
         >
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-indigo-300 uppercase">
+              <p className="font-mono-tabular text-[11px] font-medium tracking-[0.22em] text-[#d6c7ae] uppercase">
                 Academic Coverage
               </p>
               <h2 className="font-display mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">
                 AI Study Assistant, NCERT Quizzes &amp; Board Exam Guides
               </h2>
-              <p className="mt-3 text-sm leading-7 text-slate-300">
+              <p className="mt-3 text-sm leading-7 text-zinc-300">
                 <strong className="text-white">CONAN AI</strong> is an Indian educational AI
                 assistant and free online tutor for students in Classes 6–12, educators, and JEE,
                 NEET, and CUET aspirants. It combines step-by-step LaTeX doubt solving in English,
@@ -358,7 +359,7 @@ export function AcademicTrustSection({
                 <button
                   type="button"
                   onClick={onOpenWorkspace}
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-white px-4 py-2 text-xs font-semibold text-[#05060b] transition-colors hover:bg-indigo-100"
+                  className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl bg-[#fafafa] px-4 py-2 text-xs font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3]"
                 >
                   Ask Your First Question
                 </button>
@@ -368,14 +369,14 @@ export function AcademicTrustSection({
                     e.preventDefault();
                     onNavigatePage('class-10-cbse-study-resources');
                   }}
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white"
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/[0.14] bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white"
                 >
                   Explore Study Resources
                 </a>
               </div>
             </div>
             <div className="lg:col-span-7">
-              <p className="text-xs font-medium tracking-wide text-slate-400">
+              <p className="text-xs font-medium tracking-wide text-zinc-400">
                 Explore AI study tools, subject help &amp; NCERT syllabus guides
               </p>
               <nav
@@ -410,12 +411,76 @@ export function AcademicTrustSection({
                       e.preventDefault();
                       onNavigatePage(item.view);
                     }}
-                    className="inline-flex min-h-[38px] items-center rounded-xl border border-white/12 bg-[#05070e] px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-indigo-400/50 hover:text-white"
+                    className="inline-flex min-h-[38px] items-center rounded-xl border border-white/[0.11] bg-[#0c0c0f] px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-[#e5d9c3]/45 hover:text-white"
                   >
                     {item.label}
                   </a>
                 ))}
               </nav>
+            </div>
+          </div>
+        </div>
+
+        {/* Founder & Accountability Trust Band */}
+        <div
+          id="built-by"
+          className="mt-20 border-t border-white/[0.09] pt-16"
+        >
+          <div className="flex flex-col gap-6 rounded-2xl border border-white/[0.09] bg-[#0c0c0f] p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <div
+                aria-hidden="true"
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-[#e5d9c3]/30 bg-[#e5d9c3]/[0.08] font-display text-lg font-semibold tracking-tight text-[#e5d9c3]"
+              >
+                HM
+              </div>
+              <div className="max-w-xl">
+                <p className="text-xs font-medium tracking-[0.12em] text-[#d6c7ae]">
+                  Built Independently in India
+                </p>
+                <h2 className="font-display mt-1.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                  Created by {SITE_LEGAL_CONFIG.founderName}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-zinc-300">
+                  {SITE_LEGAL_CONFIG.founderRole} at {SITE_LEGAL_CONFIG.legalEntityName}. Every
+                  syllabus correction, UPI verification, and DPDP Act 2023 privacy request goes
+                  straight to a named human desk—never an anonymous bot.
+                </p>
+                <p className="mt-2.5 text-xs text-zinc-400">
+                  {SITE_LEGAL_CONFIG.supportEmail}
+                  <span aria-hidden="true" className="mx-2 text-zinc-600">
+                    ·
+                  </span>
+                  Reply SLA: {SITE_LEGAL_CONFIG.responseSla}
+                  <span aria-hidden="true" className="mx-2 text-zinc-600">
+                    ·
+                  </span>
+                  Non-personalized child-safe ads
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2.5">
+              <a
+                href="/about#founder"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('about');
+                }}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#fafafa] px-4 py-2 text-xs font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3] whitespace-nowrap"
+              >
+                Meet the Founder
+              </a>
+              <a
+                href="/dpdp-compliance"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigatePage('dpdp-compliance');
+                }}
+                className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-white/[0.14] bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+              >
+                DPDP &amp; Privacy
+              </a>
             </div>
           </div>
         </div>
@@ -427,14 +492,14 @@ export function AcademicTrustSection({
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.05 }}
           transition={{ duration: 0.18, ease: ASTRA_EASE }}
-          className="mt-20 border-t border-white/10 pt-16"
+          className="mt-20 border-t border-white/[0.09] pt-16"
         >
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <h2 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
                 Frequently Asked Questions
               </h2>
-              <p className="mt-2.5 text-sm leading-6 text-slate-400">
+              <p className="mt-2.5 text-sm leading-6 text-zinc-400">
                 Clear answers on CONAN AI, CBSE &amp; NCERT study help, board exams, and privacy.
               </p>
               <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs">
@@ -444,7 +509,7 @@ export function AcademicTrustSection({
                     e.preventDefault();
                     onNavigatePage('dpdp-compliance');
                   }}
-                  className="text-indigo-300 underline underline-offset-4 transition-colors hover:text-indigo-200"
+                  className="text-[#e5d9c3] underline underline-offset-4 transition-colors hover:text-white"
                 >
                   Privacy &amp; DPDP
                 </a>
@@ -454,14 +519,14 @@ export function AcademicTrustSection({
                     e.preventDefault();
                     onNavigatePage('contact');
                   }}
-                  className="text-slate-300 underline underline-offset-4 transition-colors hover:text-white"
+                  className="text-zinc-300 underline underline-offset-4 transition-colors hover:text-white"
                 >
                   Contact
                 </a>
               </div>
             </div>
 
-            <div className="divide-y divide-white/10 border-t border-b border-white/10 lg:col-span-8">
+            <div className="divide-y divide-white/[0.09] border-t border-b border-white/[0.09] lg:col-span-8">
               {HOME_FAQ_ITEMS.map((faq, idx) => {
                 const isOpen = openFaqIndex === idx;
                 const answerId = `home-faq-answer-${idx}`;
@@ -473,12 +538,12 @@ export function AcademicTrustSection({
                         aria-expanded={isOpen}
                         aria-controls={answerId}
                         onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                        className="flex min-h-[54px] w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-indigo-200 sm:text-base"
+                        className="flex min-h-[54px] w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-sm font-medium text-white transition-colors hover:text-[#e5d9c3] sm:text-base"
                       >
                         <span>{faq.question}</span>
                         <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ${
-                            isOpen ? 'rotate-180 text-indigo-300' : ''
+                          className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-150 ${
+                            isOpen ? 'rotate-180 text-[#e5d9c3]' : ''
                           }`}
                           aria-hidden="true"
                         />
@@ -492,7 +557,7 @@ export function AcademicTrustSection({
                       }`}
                     >
                       <div className="overflow-hidden">
-                        <p className="pb-5 pr-8 text-sm leading-7 text-slate-300">
+                        <p className="pb-5 pr-8 text-sm leading-7 text-zinc-300">
                           {faq.answer}
                         </p>
                       </div>

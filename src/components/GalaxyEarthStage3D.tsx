@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import type { MotionValue } from 'motion/react';
 import * as THREE from 'three';
+import { detectLowEndDevice } from '../lib/devicePerf';
 import earthDayUrl from '../assets/textures/earth-day.webp';
 import earthNightUrl from '../assets/textures/earth-night.webp';
 import earthCloudsUrl from '../assets/textures/earth-clouds.webp';
@@ -30,13 +31,15 @@ const GALAXY_SKY_FRAGMENT_SHADER = `
 
   void main() {
     vec3 texCol = texture2D(uGalaxyMap, vUv).rgb;
-    // Deep pitch-dark cosmic void with subtle moody Milky Way galaxy lighting
-    vec3 col = pow(texCol, vec3(1.52)) * 0.36;
+    // Refined monochrome obsidian void with subtle silver-champagne Milky Way sheen
+    float gray = dot(texCol, vec3(0.299, 0.587, 0.114));
+    vec3 mutedTex = mix(texCol, vec3(gray), 0.72);
+    vec3 col = pow(mutedTex, vec3(1.58)) * 0.34;
 
-    // Subtle directional indigo/sapphire galaxy sheen tracking pointer parallax
+    // Subtle directional champagne-platinum galaxy sheen tracking pointer parallax
     vec3 lightDir = normalize(vec3(-0.35 + uPointer.x * 0.16, 0.22 + uPointer.y * 0.12, -0.9));
-    float glow = pow(max(dot(normalize(vDir), lightDir), 0.0), 3.4);
-    col += vec3(0.06, 0.09, 0.24) * glow * 0.22;
+    float glow = pow(max(dot(normalize(vDir), lightDir), 0.0), 3.6);
+    col += vec3(0.14, 0.13, 0.11) * glow * 0.24;
 
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
@@ -107,11 +110,15 @@ const EARTH_FRAGMENT_SHADER = `
     float notPolarSnow = 1.0 - smoothstep(0.55, 0.78, min(dayTex.r, min(dayTex.g, dayTex.b)));
     float oceanMask = clamp(isBlueWater * notPolarSnow, 0.0, 1.0);
 
+    // Subtle cinematic monochrome desaturation on daytime albedo for luxury editorial coherence
+    float dayLum = dot(dayTex, vec3(0.299, 0.587, 0.114));
+    vec3 luxuryDay = mix(dayTex, vec3(dayLum * 1.02, dayLum * 1.0, dayLum * 0.96), 0.58);
+
     // Solar diffuse + soft wrap illumination
     float ndotl = dot(N, L);
     float diffuse = smoothstep(-0.14, 0.85, ndotl);
     float landRelief = mix(1.0 + relief * 1.35, 1.0, oceanMask);
-    vec3 litSurface = dayTex * landRelief * (0.045 + 1.24 * diffuse);
+    vec3 litSurface = luxuryDay * landRelief * (0.05 + 1.22 * diffuse);
 
     // Cast subtle cloud shadow onto sunlit land & sea
     litSurface *= 1.0 - cloudShadow * smoothstep(0.0, 0.35, ndotl);
@@ -120,35 +127,35 @@ const EARTH_FRAGMENT_SHADER = `
     vec3 H = normalize(L + V);
     float specSun = pow(max(dot(N, H), 0.0), 42.0) * oceanMask * smoothstep(0.0, 0.35, ndotl);
     vec3 Hc = normalize(C + V);
-    float specGalaxy = pow(max(dot(N, Hc), 0.0), 28.0) * oceanMask * 0.24;
-    litSurface += vec3(1.0, 0.95, 0.88) * specSun * 0.62;
-    litSurface += vec3(0.45, 0.66, 1.0) * specGalaxy;
+    float specGalaxy = pow(max(dot(N, Hc), 0.0), 28.0) * oceanMask * 0.22;
+    litSurface += vec3(1.0, 0.96, 0.89) * specSun * 0.6;
+    litSurface += vec3(0.88, 0.84, 0.78) * specGalaxy;
 
-    // Warm sunset/twilight Rayleigh tint right along the day-night terminator
+    // Warm champagne twilight tint right along the day-night terminator
     float terminator = exp(-pow(ndotl + 0.02, 2.0) / 0.028);
-    litSurface += vec3(0.68, 0.30, 0.16) * terminator * 0.18;
+    litSurface += vec3(0.55, 0.44, 0.30) * terminator * 0.16;
 
     // Composite sunlit & twilight-tinted clouds on top of surface
-    vec3 cloudLitColor = mix(vec3(0.14, 0.20, 0.42), vec3(0.98, 0.99, 1.0), smoothstep(-0.18, 0.55, ndotl));
-    cloudLitColor += vec3(0.52, 0.32, 0.26) * terminator * 0.22;
+    vec3 cloudLitColor = mix(vec3(0.14, 0.14, 0.15), vec3(0.97, 0.96, 0.94), smoothstep(-0.18, 0.55, ndotl));
+    cloudLitColor += vec3(0.42, 0.35, 0.26) * terminator * 0.18;
     vec3 surfaceWithClouds = mix(litSurface, cloudLitColor, cloudAlpha);
 
-    // Black Marble golden city lights glowing on the dark hemisphere (softly veiled under thick clouds)
+    // Black Marble warm gold city lights glowing on the dark hemisphere
     float nightMask = smoothstep(0.08, -0.24, ndotl);
-    vec3 cityGlow = nightTex * vec3(1.18, 0.92, 0.66) * nightMask * (1.0 - cloudAlpha * 0.68) * 1.65;
+    vec3 cityGlow = nightTex * vec3(1.16, 0.96, 0.72) * nightMask * (1.0 - cloudAlpha * 0.68) * 1.6;
 
-    // Physical Fresnel atmospheric limb scattering (cerulean day rim + indigo-violet galaxy rim)
+    // Physical Fresnel atmospheric limb scattering (platinum daylight rim + warm champagne back rim)
     float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);
     float sunRim = smoothstep(-0.28, 0.72, ndotl);
     float galRim = smoothstep(-0.18, 0.85, dot(N, G));
     vec3 atmoRim =
-      vec3(0.28, 0.68, 1.0) * fresnel * sunRim * 0.88 +
-      vec3(0.52, 0.38, 1.0) * fresnel * galRim * 0.48;
+      vec3(0.92, 0.91, 0.88) * fresnel * sunRim * 0.82 +
+      vec3(0.84, 0.78, 0.68) * fresnel * galRim * 0.42;
 
     vec3 finalColor = surfaceWithClouds + cityGlow + atmoRim;
 
-    // Clean deep-blue globe fallback during the ~25ms texture decode frame
-    vec3 fallbackEarth = mix(vec3(0.03, 0.08, 0.22), vec3(0.16, 0.42, 0.85), diffuse) + atmoRim;
+    // Clean monochrome obsidian globe fallback during the ~25ms texture decode frame
+    vec3 fallbackEarth = mix(vec3(0.04, 0.04, 0.05), vec3(0.26, 0.25, 0.24), diffuse) + atmoRim;
     finalColor = mix(fallbackEarth, finalColor, uTexturesReady);
 
     gl_FragColor = vec4(finalColor, 1.0);
@@ -187,11 +194,11 @@ const ATMOSPHERE_FRAGMENT_SHADER = `
     float sunFactor = smoothstep(-0.34, 0.78, dot(N, normalize(uSunDir)));
     float galFactor = smoothstep(-0.20, 0.85, dot(N, normalize(uGalaxyRimDir)));
 
-    vec3 azureGlow = vec3(0.26, 0.66, 1.0);
-    vec3 violetGalaxy = vec3(0.54, 0.38, 0.98);
-    vec3 col = mix(violetGalaxy, azureGlow, sunFactor);
+    vec3 platinumGlow = vec3(0.92, 0.92, 0.94);
+    vec3 champagneRim = vec3(0.84, 0.76, 0.64);
+    vec3 col = mix(champagneRim, platinumGlow, sunFactor);
 
-    float alpha = clamp(rim * (0.20 + 0.68 * sunFactor + 0.30 * galFactor), 0.0, 0.88);
+    float alpha = clamp(rim * (0.16 + 0.56 * sunFactor + 0.24 * galFactor), 0.0, 0.82);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -264,41 +271,19 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     const container = mountRef.current;
     if (!container) return;
 
-    let isSoftwareGl = false;
-    let hasWebgl = true;
-    try {
-      const probeCanvas = document.createElement('canvas');
-      const gl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      if (!gl) {
-        hasWebgl = false;
-      } else {
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        isSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      }
-    } catch {
-      hasWebgl = false;
-    }
-
-    if (!hasWebgl) {
-      setWebglUnavailable(true);
-      return;
-    }
-
+    const isLowEnd = detectLowEndDevice();
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
     const isMobileViewport =
       window.innerWidth < 768 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
-    const maxDpr = isSoftwareGl
-      ? 1
+    const maxDpr = isLowEnd
+      ? Math.min(window.devicePixelRatio || 1, 1.2)
       : isMobileViewport
         ? Math.min(window.devicePixelRatio || 1, 1.5)
         : Math.min(window.devicePixelRatio || 1, 2);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x010205);
+    scene.background = new THREE.Color(0x050506);
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 160);
     let camZRange = computeResponsiveCameraZ(width / height, isMobileViewport);
@@ -306,6 +291,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     camera.lookAt(0, 0, 0);
 
     let renderer: THREE.WebGLRenderer;
+    let isSoftwareGl = false;
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
     const textures: THREE.Texture[] = [];
@@ -323,17 +309,23 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
       return t;
     };
 
+    // Create the renderer directly (eliminates slow double-context probe stall on low-end GPUs)
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        powerPreference: 'high-performance',
+        antialias: !isLowEnd,
+        powerPreference: isLowEnd ? 'low-power' : 'high-performance',
         alpha: false,
       });
+      const gl = renderer.getContext();
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      isSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      const effectiveDpr = isSoftwareGl ? 1 : maxDpr;
       renderer.setSize(width, height);
-      renderer.setPixelRatio(maxDpr);
+      renderer.setPixelRatio(effectiveDpr);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.06;
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
@@ -350,7 +342,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     // Load optimized static WebP satellite & galaxy textures asynchronously (zero main-thread freeze!)
     const maxAnisotropy = Math.min(
       renderer.capabilities.getMaxAnisotropy(),
-      isMobileViewport ? 4 : 8,
+      isLowEnd ? 2 : isMobileViewport ? 4 : 8,
     );
     const loader = new THREE.TextureLoader();
 
@@ -421,18 +413,18 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     skyDome.rotation.set(0.14, 1.45, -0.18);
     scene.add(skyDome);
 
-    // 2. Lightweight Twinkling Parallax Starfield
-    const starCount = isMobileViewport ? 420 : 880;
+    // 2. Lightweight Twinkling Parallax Starfield (scaled cleanly for smooth 60fps on every GPU)
+    const starCount = isLowEnd ? 280 : isMobileViewport ? 400 : 840;
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
     const starSizes = new Float32Array(starCount);
     const starPhases = new Float32Array(starCount);
 
     const palette = [
-      new THREE.Color(0xf8fbff),
-      new THREE.Color(0xb8d4ff),
-      new THREE.Color(0xd8b4fe),
-      new THREE.Color(0xfef3c7),
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xe4e4e7),
+      new THREE.Color(0xe5d9c3),
+      new THREE.Color(0xd4d4d8),
     ];
 
     for (let i = 0; i < starCount; i++) {
@@ -483,8 +475,8 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     earthSystemGroup.rotation.z = baseTiltZ;
     scene.add(earthSystemGroup);
 
-    const segsW = isMobileViewport ? 56 : 96;
-    const segsH = isMobileViewport ? 42 : 72;
+    const segsW = isLowEnd ? 36 : isMobileViewport ? 48 : 80;
+    const segsH = isLowEnd ? 28 : isMobileViewport ? 36 : 64;
     const earthRadius = 1.56;
 
     const sunDir = new THREE.Vector3(5.6, 2.2, 4.0).normalize();
@@ -769,10 +761,10 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     return (
       <div
         aria-hidden="true"
-        className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#010205]"
+        className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#050506]"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(99,102,241,0.16),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(56,189,248,0.11),transparent_54%),radial-gradient(circle_at_50%_48%,rgba(59,130,246,0.14),transparent_62%)]" />
-        <div className="relative h-56 w-56 rounded-full border border-indigo-300/20 bg-[radial-gradient(circle_at_35%_32%,#60a5fa_0%,#1e40af_38%,#060f28_74%,#010205_100%)] shadow-[0_0_85px_rgba(99,102,241,0.32)] sm:h-72 sm:w-72" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(229,217,195,0.09),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(212,212,216,0.07),transparent_54%),radial-gradient(circle_at_50%_48%,rgba(244,244,245,0.08),transparent_62%)]" />
+        <div className="relative h-56 w-56 rounded-full border border-white/15 bg-[radial-gradient(circle_at_34%_30%,#e4e4e7_0%,#52525b_30%,#18181b_66%,#050506_100%)] shadow-[0_0_80px_rgba(229,217,195,0.16)] sm:h-72 sm:w-72" />
       </div>
     );
   }
@@ -781,7 +773,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="h-full w-full select-none bg-[#010205]"
+      className="h-full w-full select-none bg-[#050506]"
     />
   );
 });

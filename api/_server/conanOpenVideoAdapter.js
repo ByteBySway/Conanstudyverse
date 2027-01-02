@@ -49,7 +49,7 @@ export const OPEN_VIDEO_MODELS = [
     minVramGb: 12,
     category: 'video',
     description: 'High-consistency image-to-video for animating keyframes & character stills',
-    workflowFile: 'wan21_t2v_gguf.json',
+    workflowFile: 'wan22_i2v.json',
   },
   {
     id: 'ltx-video',
@@ -68,8 +68,8 @@ export const OPEN_VIDEO_MODELS = [
     license: 'Community open weights',
     minVramGb: 10,
     category: 'video',
-    description: 'Cinematic lighting & natural human motion (GGUF + TeaCache)',
-    workflowFile: 'wan21_t2v_gguf.json',
+    description: 'Cinematic lighting & natural human motion (FP8 + TeaCache)',
+    workflowFile: 'hunyuan_t2v_gguf.json',
   },
   {
     id: 'skyreels-v2',
@@ -90,6 +90,36 @@ export const OPEN_VIDEO_MODELS = [
     category: 'video',
     description: 'Long continuous shots on low-VRAM 6–8 GB laptops & free T4 GPUs',
     workflowFile: 'ltx_video_t2v.json',
+  },
+  {
+    id: 'cogvideox-5b',
+    label: 'CogVideoX-5B',
+    repo: 'THUDM/CogVideo',
+    license: 'Apache-2.0',
+    minVramGb: 10,
+    category: 'video',
+    description: 'Clean cinematic prompt-following video diffusion for storytelling & promos',
+    workflowFile: 'wan21_t2v_gguf.json',
+  },
+  {
+    id: 'mochi-1',
+    label: 'Mochi-1',
+    repo: 'genmoai/mochi',
+    license: 'Apache-2.0',
+    minVramGb: 12,
+    category: 'video',
+    description: 'Fluid high-fidelity motion dynamics & physics-accurate camera shots',
+    workflowFile: 'hunyuan_t2v_gguf.json',
+  },
+  {
+    id: 'flux-schnell-keyframe',
+    label: 'FLUX.1-schnell',
+    repo: 'black-forest-labs/flux',
+    license: 'Apache-2.0',
+    minVramGb: 6,
+    category: 'image',
+    description: 'Ultra-fast 4-step photoreal keyframe & SaaS hero frame generator for I2V',
+    workflowFile: 'flux_schnell_keyframe.json',
   },
   {
     id: 'liveportrait',
@@ -131,6 +161,15 @@ export const OPEN_VIDEO_MODELS = [
     description: 'Lightweight open-weight neural voiceover generator (CPU or GPU)',
     workflowFile: null,
   },
+];
+
+export const BUILTIN_MOTION_ENGINES = [
+  { id: 'threejs', label: 'Three.js WebGL', repo: 'mrdoob/three.js', license: 'MIT', role: 'Real-time 3D scenes, PBR anatomy & camera rigs' },
+  { id: 'gsap', label: 'GSAP Motion', repo: 'greensock/GSAP', license: 'Free Standard', role: 'Precision timeline easing & kinetic text choreography' },
+  { id: 'motion', label: 'Motion (Framer)', repo: 'motiondivision/motion', license: 'MIT', role: 'Physics-spring SaaS UI transitions & micro-animations' },
+  { id: 'skia_canvas', label: 'Skia Canvas (@napi-rs)', repo: 'Brooooooklyn/canvas', license: 'MIT', role: 'Server-side 1080p SaaS, cinema & vector frame rendering' },
+  { id: 'ffmpeg', label: 'FFmpeg libx264/AAC', repo: 'FFmpeg/FFmpeg', license: 'LGPL/GPL', role: 'H.264/AAC mastering, loudness, black-frame QA & audio beds' },
+  { id: 'katex_mermaid', label: 'KaTeX + Mermaid', repo: 'KaTeX/KaTeX', license: 'MIT', role: 'Crisp math equations & live architecture diagram graphics' },
 ];
 
 const MODEL_MAP = new Map(OPEN_VIDEO_MODELS.map((m) => [m.id, m]));
@@ -197,6 +236,7 @@ export function getPublicOpenVideoStatus() {
     serverHardwareNote:
       'Web container is CPU-only (2 vCPU, 4 GB RAM). Connect any free Kaggle/Colab/HF Space/local RTX GPU worker via CONAN_OPEN_VIDEO_BASE_URL to enable diffusion video.',
     supportedProviders: ['comfyui', 'gradio', 'worker'],
+    builtInEngines: BUILTIN_MOTION_ENGINES,
     models: OPEN_VIDEO_MODELS.map((m) => ({
       id: m.id,
       label: m.label,

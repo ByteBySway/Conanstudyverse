@@ -86,15 +86,39 @@ export function buildExplainerStoryboard({ intent, research, script }) {
       research.formulaOrKeyTerm ||
       (intent.domain === 'math' ? 'f(x) = ax² + bx + c' : intent.domain === 'science' ? 'F = m · a' : '');
 
+    const heartStages = ['exterior', 'chambers', 'pulmonary_flow', 'valves', 'systemic_flow', 'recap'];
+    const heartStage =
+      template === 'heart_anatomy'
+        ? seg.role === 'outro'
+          ? 'recap'
+          : heartStages[idx % heartStages.length]
+        : null;
+
+    const sceneAccent =
+      template === 'heart_anatomy'
+        ? heartStage === 'pulmonary_flow'
+          ? '#38bdf8'
+          : heartStage === 'valves'
+            ? '#fbbf24'
+            : heartStage === 'systemic_flow'
+              ? '#f43f5e'
+              : heartStage === 'recap'
+                ? '#10b981'
+                : '#ef4444'
+        : accentColor;
+
     return {
       id: `exp_s${idx + 1}_${crypto.randomBytes(2).toString('hex')}`,
       index: idx,
       role: seg.role,
       template,
+      heartStage,
       headline: sanitizeExplainerText(seg.headline, 44),
       kicker:
         idx === 0
-          ? theme.label.toUpperCase()
+          ? template === 'heart_anatomy'
+            ? '3D ANATOMY & CIRCULATION'
+            : theme.label.toUpperCase()
           : seg.role === 'outro'
             ? 'KEY TAKEAWAY'
             : `PART ${idx + 1} · ${seg.role.toUpperCase()}`,
@@ -103,9 +127,10 @@ export function buildExplainerStoryboard({ intent, research, script }) {
       emotion: seg.emotion || intent.defaultEmotion,
       startSec,
       durationSec,
-      accentColor,
+      accentColor: sceneAccent,
       cameraMove: selectCameraMove(idx),
-      transition: selectTransition(idx),
+      transition: selectTransition(idx, intent.domain),
+      letterbox: intent.domain === 'cinematic',
       labels,
       equation,
       keyPoint: sanitizeExplainerText(

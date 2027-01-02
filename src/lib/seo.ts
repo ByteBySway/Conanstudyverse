@@ -28,7 +28,8 @@ export type PublicPageView =
   | 'faq'
   | 'duel'
   | 'daily-drop'
-  | 'study';
+  | 'study'
+  | 'story';
 
 export type RouteState =
   | { view: PublicPageView; duelId?: string }
@@ -619,6 +620,8 @@ export function routeToPath(route: RouteState): string {
       return '/daily-drop';
     case 'study':
       return '/study';
+    case 'story':
+      return '/story';
     case 'auth':
       return '/auth';
     case 'chat':
@@ -633,6 +636,7 @@ export function routeToPath(route: RouteState): string {
 export function getAllIndexableRoutes(): RouteState[] {
   return [
     { view: 'home' },
+    { view: 'story' },
     { view: 'duel' },
     { view: 'daily-drop' },
     { view: 'study' },
@@ -803,6 +807,13 @@ export function parseLocationRoute(pathname: string): RouteState {
   if (normalized === '/study' || normalized === '/study-zone') {
     return { view: 'study' };
   }
+  if (
+    normalized === '/story' ||
+    normalized === '/story.html' ||
+    normalized === '/how-it-works'
+  ) {
+    return { view: 'story' };
+  }
   return { view: 'not-found', path: pathname };
 }
 
@@ -835,6 +846,12 @@ export function getSeoMetadata(
     },
     image: `${cleanOrigin}${OG_IMAGE_PATH}`,
     email: 'support@conanstudy.co.in',
+    founder: {
+      '@type': 'Person',
+      name: 'Himanshu Sekhar Mallick',
+      jobTitle: 'Founder & Lead Developer',
+      url: `${cleanOrigin}/about#founder`,
+    },
     foundingLocation: {
       '@type': 'Country',
       name: 'India',
@@ -1769,7 +1786,7 @@ export function getSeoMetadata(
       const description =
         'Turn prompts into educational diagrams, animated stories, and brand intros with CONAN MOTION — AI Animation Director inside CONAN AI.';
       return {
-        title: 'CONAN MOTION — AI Animation Director | CONAN AI',
+        title: 'Motion — 2D Animation Studio | CONAN AI',
         description,
         keywords:
           'CONAN MOTION, AI animation director, educational animation maker, animated storyboard AI, WebM video export, CONAN AI motion',
@@ -1803,8 +1820,8 @@ export function getSeoMetadata(
         : 'Challenge friends to a 5-question head-to-head study battle across Class 6–12 NCERT subjects and General Knowledge on CONAN AI.';
       return {
         title: isInvite
-          ? 'You’ve Been Challenged on CONAN DUEL'
-          : 'CONAN DUEL — 1v1 Study Battles for Classes 6–12',
+          ? 'You’ve Been Challenged — Duel | CONAN AI'
+          : 'Duel — 1v1 Study Battles | CONAN AI',
         description,
         keywords:
           'CONAN DUEL, study duel, NCERT quiz battle, Class 10 quiz challenge, student quiz game India',
@@ -1831,7 +1848,7 @@ export function getSeoMetadata(
       const description =
         'Solve today’s CONAN Daily Drop: 1 NCERT quiz question, 1 brain teaser, 1 science or math fact, and a 2-minute active recall challenge.';
       return {
-        title: 'CONAN Daily Drop — Daily Quiz, Teaser & Fact',
+        title: 'Daily Drop — Daily Quiz, Teaser & Fact | CONAN AI',
         description,
         keywords: 'CONAN Daily Drop, daily quiz for students, daily brain teaser, NCERT daily question',
         canonicalUrl,
@@ -1870,6 +1887,31 @@ export function getSeoMetadata(
           '@context': 'https://schema.org',
           '@type': 'WebPage',
           name: 'CONAN AI Study Zone',
+          url: canonicalUrl,
+          description,
+        },
+      };
+    }
+
+    case 'story': {
+      const canonicalUrl = `${cleanOrigin}/story`;
+      const description =
+        'Five quiet scenes showing what CONAN AI is and how it helps students learn step by step — Open Chat, Study Zone, Daily Drop, Duel, and Motion.';
+      return {
+        title: 'What Is CONAN AI? — The Story | CONAN AI',
+        description,
+        keywords: 'CONAN AI story, how CONAN AI works, what is CONAN AI, AI study companion India',
+        canonicalUrl,
+        ogImageUrl,
+        ogImageAlt: 'What Is CONAN AI? — Five scenes explaining CONAN AI',
+        robots: publicRobots,
+        ogType: 'website',
+        bootHeading: 'What Is CONAN AI?',
+        bootSubtitle: description,
+        schemaJson: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'What Is CONAN AI?',
           url: canonicalUrl,
           description,
         },
@@ -2003,15 +2045,16 @@ export function generateSitemapXml(origin = PRODUCTION_SITE_ORIGIN): string {
     'class-7-cbse': { priority: '0.85', freq: 'monthly' },
     'class-6-cbse': { priority: '0.85', freq: 'monthly' },
     faq: { priority: '0.88', freq: 'weekly' },
-    about: { priority: '0.8', freq: 'monthly', lastmod: '2026-12-10' },
-    contact: { priority: '0.8', freq: 'monthly', lastmod: '2026-12-10' },
-    'privacy-policy': { priority: '0.7', freq: 'monthly', lastmod: '2026-12-10' },
-    'dpdp-compliance': { priority: '0.7', freq: 'monthly', lastmod: '2026-12-10' },
+    about: { priority: '0.85', freq: 'monthly', lastmod: '2026-12-30' },
+    contact: { priority: '0.8', freq: 'monthly', lastmod: '2026-12-30' },
+    'privacy-policy': { priority: '0.7', freq: 'monthly', lastmod: '2026-12-30' },
+    'dpdp-compliance': { priority: '0.7', freq: 'monthly', lastmod: '2026-12-30' },
     terms: { priority: '0.6', freq: 'monthly', lastmod: '2026-12-10' },
     disclaimer: { priority: '0.6', freq: 'monthly', lastmod: '2026-12-10' },
     duel: { priority: '0.96', freq: 'weekly', lastmod: '2026-12-29' },
     'daily-drop': { priority: '0.95', freq: 'daily', lastmod: '2026-12-29' },
     study: { priority: '0.95', freq: 'weekly', lastmod: '2026-12-29' },
+    story: { priority: '0.92', freq: 'monthly', lastmod: '2026-12-31' },
   };
 
   const urls = getAllIndexableRoutes().map((r) => {

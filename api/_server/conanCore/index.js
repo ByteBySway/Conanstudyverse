@@ -1,10 +1,12 @@
 export {
   classifyCoreIntent,
+  detectDirectAnswerRequest,
   detectUserLanguage,
   getCoreCapabilitiesManifest,
   normalizeCoreMode,
   normalizeResponseDepth,
   orchestrateCoreTurn,
+  resolveTutorStage,
 } from './coreOrchestrator.js';
 export { buildMemoryBlock, sanitizeMemories, sanitizePriorContext } from './memoryContext.js';
 export {

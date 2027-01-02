@@ -283,7 +283,24 @@ export function ContactPage(props: PageCommonProps) {
         </form>
       </section>
 
-      <section className="border-t border-white/10 pt-8 text-sm text-slate-400">
+      <section className="space-y-2 border-t border-white/10 pt-8 text-sm text-slate-400">
+        <p>
+          <strong className="text-slate-200">Founder &amp; Lead Developer:</strong>{' '}
+          {SITE_LEGAL_CONFIG.founderName}{' '}
+          <span aria-hidden="true" className="text-slate-600">
+            ·
+          </span>{' '}
+          <a
+            href="/about#founder"
+            onClick={(e) => {
+              e.preventDefault();
+              props.onNavigatePage('about');
+            }}
+            className="text-indigo-300 underline underline-offset-4 hover:text-indigo-200"
+          >
+            Read founder note
+          </a>
+        </p>
         <p>
           <strong className="text-slate-200">Operating Entity:</strong>{' '}
           {SITE_LEGAL_CONFIG.legalEntityName} · {SITE_LEGAL_CONFIG.postalAddress}

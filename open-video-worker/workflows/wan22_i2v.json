@@ -1,0 +1,79 @@
+{
+  "1": {
+    "class_type": "WanVideoModelLoader",
+    "inputs": {
+      "model": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+      "base_precision": "bf16",
+      "quantization": "fp8_e4m3fn",
+      "load_device": "main_device"
+    }
+  },
+  "2": {
+    "class_type": "LoadWanVideoT5TextEncoder",
+    "inputs": {
+      "model_name": "umt5-xxl-enc-bf16.safetensors",
+      "precision": "bf16"
+    }
+  },
+  "3": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "conan_keyframe.png"
+    }
+  },
+  "4": {
+    "class_type": "WanVideoTextEncode",
+    "inputs": {
+      "positive_prompt": "__CONAN_PROMPT__",
+      "negative_prompt": "blurry, flickering, watermark, deformed, low quality, stutter",
+      "t5": ["2", 0]
+    }
+  },
+  "5": {
+    "class_type": "WanVideoImageToVideoEncode",
+    "inputs": {
+      "width": "__CONAN_WIDTH__",
+      "height": "__CONAN_HEIGHT__",
+      "num_frames": "__CONAN_FRAMES__",
+      "start_image": ["3", 0]
+    }
+  },
+  "6": {
+    "class_type": "WanVideoSampler",
+    "inputs": {
+      "model": ["1", 0],
+      "text_embeds": ["4", 0],
+      "image_embeds": ["5", 0],
+      "steps": 24,
+      "cfg": 5.0,
+      "shift": 5.0,
+      "seed": "__CONAN_SEED__",
+      "scheduler": "unipc"
+    }
+  },
+  "7": {
+    "class_type": "WanVideoVAELoader",
+    "inputs": {
+      "model_name": "wan_2.1_vae.safetensors",
+      "precision": "bf16"
+    }
+  },
+  "8": {
+    "class_type": "WanVideoDecode",
+    "inputs": {
+      "vae": ["7", 0],
+      "samples": ["6", 0],
+      "enable_vae_tiling": true
+    }
+  },
+  "9": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": ["8", 0],
+      "frame_rate": 16,
+      "format": "video/h264-mp4",
+      "filename_prefix": "conan_wan22_i2v",
+      "save_output": true
+    }
+  }
+}

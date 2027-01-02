@@ -33,13 +33,13 @@ export function ConanVerseSection({
       id="conan-verse"
       ref={sectionRef}
       aria-labelledby="conan-verse-heading"
-      className="relative z-10 overflow-hidden bg-[#010205] py-24 sm:py-32"
+      className="relative z-10 overflow-hidden bg-[#050506] py-24 sm:py-32"
     >
-      {/* Scroll-reactive deep-space studio glow */}
+      {/* Scroll-reactive champagne-platinum ambient glow */}
       <motion.div
         aria-hidden="true"
         style={reducedMotion ? undefined : { scale: glowScale }}
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_58%_44%_at_50%_50%,rgba(99,102,241,0.12),rgba(56,189,248,0.04)_46%,transparent_76%)] will-change-transform"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_58%_44%_at_50%_50%,rgba(229,217,195,0.08),rgba(255,255,255,0.03)_46%,transparent_76%)] will-change-transform"
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
@@ -49,7 +49,7 @@ export function ConanVerseSection({
               ? undefined
               : { scale: cardScale, y: cardY, opacity: cardOpacity }
           }
-          className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] px-6 py-16 text-center shadow-[0_24px_80px_rgba(0,0,0,0.85)] backdrop-blur-xl sm:px-12 sm:py-24"
+          className="relative overflow-hidden rounded-3xl border border-white/[0.09] bg-[#0c0c0f] px-6 py-16 text-center shadow-[0_24px_80px_rgba(0,0,0,0.82)] sm:px-12 sm:py-24"
         >
           {/* Sweeping top hairline highlight */}
           <motion.div
@@ -58,7 +58,7 @@ export function ConanVerseSection({
             whileInView={{ scaleX: 1, opacity: 1 }}
             viewport={{ once: true, amount: 0.05 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300/60 to-transparent"
+            className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#e5d9c3]/50 to-transparent"
           />
 
           <motion.p
@@ -66,9 +66,9 @@ export function ConanVerseSection({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.05 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-indigo-300"
+            className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.18em] text-[#d6c7ae]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+            <Sparkles className="h-3.5 w-3.5 text-[#e5d9c3]" aria-hidden="true" />
             <span>Conan Verse</span>
           </motion.p>
 
@@ -82,7 +82,7 @@ export function ConanVerseSection({
               className="font-display mx-auto mt-4 max-w-2xl text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-5xl"
             >
               A platform for{' '}
-              <span className="bg-gradient-to-r from-blue-300 via-sky-200 to-indigo-300 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#fafafa] via-[#e5d9c3] to-[#a1a1aa] bg-clip-text text-transparent">
                 creativity.
               </span>
             </motion.h2>
@@ -93,7 +93,7 @@ export function ConanVerseSection({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.05 }}
             transition={{ duration: 0.52, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-slate-300/90 sm:text-base"
+            className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-zinc-400 sm:text-base"
           >
             Explore ideas, create freely, and turn curiosity into original work.
           </motion.p>
@@ -111,7 +111,7 @@ export function ConanVerseSection({
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="conan-shimmer-active group relative inline-flex min-h-[52px] w-full max-w-xs cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-white/25 bg-white px-8 py-3 text-sm font-semibold text-[#03050c] shadow-[0_12px_40px_rgba(99,102,241,0.32)] transition-colors hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-300 sm:w-auto sm:max-w-none sm:px-10"
+              className="conan-shimmer-active group relative inline-flex min-h-[52px] w-full max-w-xs cursor-pointer items-center justify-center gap-2.5 overflow-hidden rounded-xl border border-white/80 bg-[#fafafa] px-8 py-3 text-sm font-semibold text-[#09090b] shadow-[0_12px_36px_rgba(0,0,0,0.55)] transition-colors hover:border-[#e5d9c3] hover:bg-[#e5d9c3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5d9c3] sm:w-auto sm:max-w-none sm:px-10"
             >
               <span aria-hidden="true" className="conan-shimmer-beam" />
               <span className="relative z-10 inline-flex items-center gap-2.5">

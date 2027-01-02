@@ -25,6 +25,7 @@ import {
   updateConanProfile,
 } from '../lib/conanFirestore';
 import { formatFirestoreErrorForUi, signOutConan } from '../lib/firebaseClient';
+import { isNativeAndroidApp } from '../lib/platform';
 import type {
   ConanBoard,
   ConanClassLevel,
@@ -521,7 +522,8 @@ export function AccountMenuModal({
             </button>
           </div>
 
-          {/* App Updates Section */}
+          {/* App Updates Section (Native Android only) */}
+          {isNativeAndroidApp() && (
           <div className="border-t border-slate-200 pt-5 dark:border-white/10">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -609,6 +611,7 @@ export function AccountMenuModal({
               </p>
             )}
           </div>
+          )}
 
           {/* Data & Account Deletion */}
           <div className="border-t border-slate-200 pt-5 dark:border-white/10">

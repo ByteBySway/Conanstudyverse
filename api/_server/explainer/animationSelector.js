@@ -53,6 +53,30 @@ export const DOMAIN_VISUAL_THEMES = Object.freeze({
     gridColor: 'rgba(99, 102, 241, 0.10)',
     sceneRotation: ['network_graph', 'system_diagram', 'code_walkthrough', 'system_diagram', 'kinetic_typography'],
   },
+  saas: {
+    id: 'saas',
+    label: 'SaaS Product Launch',
+    engineName: 'Conan SaaS Motion & Glass UI Engine',
+    bgTop: '#05070e',
+    bgBottom: '#0b1224',
+    primary: '#3b82f6',
+    secondary: '#a855f7',
+    highlight: '#22d3ee',
+    gridColor: 'rgba(59, 130, 246, 0.11)',
+    sceneRotation: ['saas_ui_showcase', 'saas_feature_bento', 'saas_metrics_dashboard', 'saas_ui_showcase', 'saas_pricing_cta'],
+  },
+  cinematic: {
+    id: 'cinematic',
+    label: 'Cinema Director Film',
+    engineName: 'Conan Cinema Camera Rig & FX Engine',
+    bgTop: '#04040a',
+    bgBottom: '#110b1f',
+    primary: '#f43f5e',
+    secondary: '#8b5cf6',
+    highlight: '#fbbf24',
+    gridColor: 'rgba(244, 63, 94, 0.06)',
+    sceneRotation: ['cinema_hero_stage', 'particle_physics', 'cinema_hero_stage', 'visual_metaphor', 'kinetic_typography'],
+  },
   general: {
     id: 'general',
     label: 'Editorial Motion Graphics',
@@ -67,8 +91,30 @@ export const DOMAIN_VISUAL_THEMES = Object.freeze({
   },
 });
 
-const TRANSITIONS = ['fade', 'slide_left', 'zoom', 'wipe', 'fade'];
-const CAMERA_MOVES = ['zoom_in', 'pan_right', 'zoom_out', 'pan_left', 'hero_push'];
+const TRANSITIONS = [
+  'morph_crossfade',
+  'whip_pan',
+  'iris_zoom',
+  'glitch_rgb',
+  'shutter_wipe',
+  'light_leak',
+  'slide_parallax',
+  'fade',
+];
+
+const SAAS_TRANSITIONS = ['morph_crossfade', 'whip_pan', 'glitch_rgb', 'shutter_wipe', 'iris_zoom'];
+const CINEMA_TRANSITIONS = ['light_leak', 'morph_crossfade', 'iris_zoom', 'whip_pan', 'shutter_wipe'];
+
+const CAMERA_MOVES = [
+  'dolly_in',
+  'orbit_left',
+  'crane_up',
+  'whip_pan',
+  'crash_zoom',
+  'hero_push',
+  'pan_right',
+  'zoom_out',
+];
 
 export function selectDomainTheme(domain) {
   return DOMAIN_VISUAL_THEMES[domain] || DOMAIN_VISUAL_THEMES.general;
@@ -77,6 +123,22 @@ export function selectDomainTheme(domain) {
 export function selectSceneTemplate({ domain, role, sceneIndex, topicText }) {
   const theme = selectDomainTheme(domain);
   const t = String(topicText || '').toLowerCase();
+  const isHeartTopic = /heart|blood|circulat|arter|vein|ventric|atrium|cardiac|valve|aorta|pulse/.test(t);
+
+  if (isHeartTopic) {
+    return 'heart_anatomy';
+  }
+
+  if (domain === 'saas') {
+    if (role === 'hook') return 'saas_ui_showcase';
+    if (role === 'outro') return 'saas_pricing_cta';
+    return theme.sceneRotation[sceneIndex % theme.sceneRotation.length];
+  }
+
+  if (domain === 'cinematic') {
+    if (role === 'hook' || role === 'outro') return 'cinema_hero_stage';
+    return theme.sceneRotation[sceneIndex % theme.sceneRotation.length];
+  }
 
   if (role === 'hook') {
     if (domain === 'science' && /black hole|orbit|gravity|planet|space|star|relativity/.test(t)) {
@@ -98,7 +160,7 @@ export function selectSceneTemplate({ domain, role, sceneIndex, topicText }) {
       return 'equation_transform';
     }
     if (domain === 'science') {
-      if (/photosynthesis|cell|heart|blood|plant|bio|dna|enzyme|digest/.test(t)) return 'bio_process';
+      if (/photosynthesis|cell|plant|bio|dna|enzyme|digest/.test(t)) return 'bio_process';
       if (/atom|molecule|chemical|bond|water|carbon|gas|electron/.test(t)) return 'molecule_orbit';
       return 'particle_physics';
     }
@@ -116,7 +178,9 @@ export function selectSceneTemplate({ domain, role, sceneIndex, topicText }) {
   return theme.sceneRotation[sceneIndex % theme.sceneRotation.length];
 }
 
-export function selectTransition(sceneIndex) {
+export function selectTransition(sceneIndex, domain = 'general') {
+  if (domain === 'saas') return SAAS_TRANSITIONS[sceneIndex % SAAS_TRANSITIONS.length];
+  if (domain === 'cinematic') return CINEMA_TRANSITIONS[sceneIndex % CINEMA_TRANSITIONS.length];
   return TRANSITIONS[sceneIndex % TRANSITIONS.length];
 }
 
