@@ -2022,7 +2022,7 @@ export function ConanChatWorkspace({
         : androidTab === 'history'
           ? 'History'
           : androidTab === 'discover'
-            ? 'Discover'
+            ? 'Studio'
             : 'Profile';
 
   return (

@@ -1,9 +1,13 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { isNativeAndroidApp } from './platform';
 
-const DEFAULT_PACKAGE_NAME = 'in.co.conanstudy.app';
-const DEFAULT_VERSION_NAME = '1.1.1';
-const DEFAULT_VERSION_CODE = 3;
+export const ANDROID_PACKAGE_ID = 'in.co.conanstudy.app';
+export const DEFAULT_APP_VERSION_NAME = '1.1.1';
+export const DEFAULT_APP_VERSION_CODE = 3;
+
+const DEFAULT_PACKAGE_NAME = ANDROID_PACKAGE_ID;
+const DEFAULT_VERSION_NAME = DEFAULT_APP_VERSION_NAME;
+const DEFAULT_VERSION_CODE = DEFAULT_APP_VERSION_CODE;
 const APK_FILENAME_RE = /^CONAN-AI-v\d+\.\d+\.\d+(?:-[a-zA-Z0-9._-]+)?\.apk$/;
 const SHA256_RE = /^[a-f0-9]{64}$/i;
 
@@ -21,6 +25,8 @@ export interface AppReleaseInfo {
   releaseNotes: string[];
   buildDate?: string;
 }
+
+export type AndroidReleaseMetadata = AppReleaseInfo;
 
 export interface InstalledAppInfo {
   packageName: string;
@@ -48,6 +54,8 @@ export interface DownloadAndVerifyApkOptions {
 export interface DownloadAndVerifyApkResult {
   viaNativeInstaller: boolean;
   fileName: string;
+  fileSizeBytes: number;
+  sha256: string;
 }
 
 interface ConanUpdaterNativePlugin {
@@ -193,6 +201,8 @@ export async function fetchLatestAppRelease(signal?: AbortSignal): Promise<AppRe
   }
 }
 
+export const fetchLatestAndroidRelease = fetchLatestAppRelease;
+
 function bufferToHex(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
   let out = '';
@@ -250,7 +260,12 @@ export async function downloadAndVerifyApk({
         message: 'Verified! Confirm update in Android installer.',
       });
 
-      return { viaNativeInstaller: true, fileName: release.fileName };
+      return {
+        viaNativeInstaller: true,
+        fileName: release.fileName,
+        fileSizeBytes: release.fileSizeBytes,
+        sha256: release.sha256.toLowerCase(),
+      };
     } finally {
       if (listener) {
         await listener.remove().catch(() => {});
@@ -340,5 +355,10 @@ export async function downloadAndVerifyApk({
     message: `${release.fileName} saved & verified in Downloads.`,
   });
 
-  return { viaNativeInstaller: false, fileName: release.fileName };
+  return {
+    viaNativeInstaller: false,
+    fileName: release.fileName,
+    fileSizeBytes: receivedBytes,
+    sha256: actualSha256.toLowerCase(),
+  };
 }

@@ -135,12 +135,14 @@ export function AuthScreen({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorSource, setErrorSource] = useState<'google' | 'form'>('form');
   const [resetSentMessage, setResetSentMessage] = useState('');
   const passwordStrength = getPasswordStrength(password);
 
   const handleModeSwitch = (next: AuthMode) => {
     setMode(next);
     setErrorMessage('');
+    setErrorSource('form');
     setResetSentMessage('');
     setConfirmPassword('');
   };
@@ -160,6 +162,7 @@ export function AuthScreen({
       })
       .catch((err) => {
         if (active) {
+          setErrorSource('google');
           setErrorMessage(formatFirebaseAuthError(err));
         }
       })
@@ -174,6 +177,7 @@ export function AuthScreen({
   const handleGoogleSignIn = async () => {
     if (isGoogleLoading || isSubmitting) return;
     setErrorMessage('');
+    setErrorSource('google');
     setResetSentMessage('');
     setIsGoogleLoading(true);
     let redirecting = false;
@@ -187,6 +191,7 @@ export function AuthScreen({
       void ensureConanProfile(cred.user).catch(() => undefined);
       onAuthenticated();
     } catch (err) {
+      setErrorSource('google');
       setErrorMessage(formatFirebaseAuthError(err));
     } finally {
       if (!redirecting) {
@@ -198,6 +203,7 @@ export function AuthScreen({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setErrorSource('form');
     setResetSentMessage('');
 
     const trimmedEmail = email.trim();
@@ -351,7 +357,7 @@ export function AuthScreen({
                 <span>Continue with Google (Easiest)</span>
               </button>
 
-              {errorMessage && (
+              {errorMessage && errorSource === 'google' && (
                 <div
                   role="alert"
                   className="mt-3 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200"
@@ -640,7 +646,7 @@ export function AuthScreen({
               </label>
             )}
 
-            {errorMessage && (
+            {errorMessage && errorSource === 'form' && (
               <div
                 role="alert"
                 className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-rose-200"

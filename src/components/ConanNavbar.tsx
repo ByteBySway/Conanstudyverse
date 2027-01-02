@@ -5,7 +5,7 @@ import { isCbseClassSlug, type PublicPageView } from '../lib/seo';
 import { ConanLogoMark } from './ConanLogoMark';
 import { useJourneyTransition } from './journey/JourneyTransition';
 
-export type ConanNavbarActiveView = PublicPageView | 'chat' | 'motion' | 'story';
+export type ConanNavbarActiveView = PublicPageView | 'chat' | 'motion' | 'story' | 'download';
 
 interface ConanNavbarProps {
   activeView?: ConanNavbarActiveView;

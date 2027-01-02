@@ -283,7 +283,6 @@ export function DownloadPage({
           window.dispatchEvent(new PopStateEvent('popstate'));
           window.scrollTo({ top: 0, behavior: 'auto' });
         }}
-        onOpenDownload={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         isSignedIn={isSignedIn}
       />
 
@@ -513,7 +512,7 @@ export function DownloadPage({
               {phase === 'completed' && hasRealApk && (
                 <div className="mt-3 rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3.5 py-2.5 text-xs leading-relaxed text-indigo-100">
                   <strong>How to install:</strong> Open <strong>Downloads / My Files</strong> on your Android phone,
-                  tap <strong>{release?.apkFileName}</strong>, and follow Android’s normal installer prompt. If Android
+                  tap <strong>{release?.fileName}</strong>, and follow Android’s normal installer prompt. If Android
                   asks to allow installation from your browser or file manager, toggle <em>Allow from this source</em> once
                   and return to tap <strong>Install / Update</strong>. Your chats and login remain intact.
                 </div>

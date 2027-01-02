@@ -443,16 +443,20 @@ jobs:
           DEBUG_SHA256=""
 
           KEYTOOL_OUT=$(keytool -printcert -jarfile "$DEBUG_SRC" 2>/dev/null || true)
+          if ! echo "$KEYTOOL_OUT" | grep -q 'SHA1:' && [ -f "$HOME/.android/debug.keystore" ]; then
+            KEYTOOL_OUT=$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android -keypass android 2>/dev/null || true)
+          fi
+
           if echo "$KEYTOOL_OUT" | grep -q 'SHA1:'; then
             echo "$KEYTOOL_OUT" | grep -E 'SHA1:|SHA256:'
             DEBUG_SHA1=$(echo "$KEYTOOL_OUT" | awk '/SHA1:/ {print $2; exit}')
             DEBUG_SHA256=$(echo "$KEYTOOL_OUT" | awk '/SHA256:/ {print $2; exit}')
           elif [ -n "$APKSIGNER" ]; then
-            CERT_OUT=$("$APKSIGNER" verify --print-certs "$DEBUG_SRC")
-            RAW_SHA1=$(echo "$CERT_OUT" | awk '/Signer #1 certificate SHA-1 digest:/ {print toupper($NF); exit}')
-            RAW_SHA256=$(echo "$CERT_OUT" | awk '/Signer #1 certificate SHA-256 digest:/ {print toupper($NF); exit}')
-            DEBUG_SHA1=$(echo "$RAW_SHA1" | sed 's/../&:/g; s/:$//')
-            DEBUG_SHA256=$(echo "$RAW_SHA256" | sed 's/../&:/g; s/:$//')
+            CERT_OUT=$("$APKSIGNER" verify --print-certs "$DEBUG_SRC" 2>&1 || true)
+            RAW_SHA1=$(echo "$CERT_OUT" | grep -iE 'SHA-?1' | grep -oE '[0-9a-fA-F]{40}' | head -n 1 | tr '[:lower:]' '[:upper:]' || true)
+            RAW_SHA256=$(echo "$CERT_OUT" | grep -iE 'SHA-?256' | grep -oE '[0-9a-fA-F]{64}' | head -n 1 | tr '[:lower:]' '[:upper:]' || true)
+            [ -n "$RAW_SHA1" ] && DEBUG_SHA1=$(echo "$RAW_SHA1" | sed 's/../&:/g; s/:$//')
+            [ -n "$RAW_SHA256" ] && DEBUG_SHA256=$(echo "$RAW_SHA256" | sed 's/../&:/g; s/:$//')
             echo "SHA1:   $DEBUG_SHA1"
             echo "SHA256: $DEBUG_SHA256"
           else
