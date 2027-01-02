@@ -88,19 +88,20 @@ export function GalaxyHeroSection({
       className="relative h-[125vh] min-h-[680px] w-full bg-[#03050c] sm:h-[155vh] sm:min-h-[960px]"
     >
       <div className="sticky top-0 h-[100svh] min-h-[580px] w-full overflow-hidden">
-        {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth (lazy-loaded so hero paints immediately) */}
+        {/* Instant 0ms blue cosmic backdrop underneath lazy WebGL Earth for zero-flash quick start */}
         <div className="absolute inset-0 z-0">
-          {isNativeAndroidApp() ? (
-            <CosmicEarthFallback />
-          ) : (
-            <Stage3DErrorBoundary>
-              <Suspense fallback={<CosmicEarthFallback />}>
-                <GalaxyEarthStage3D
-                  scrollMotionValue={scrollYProgress}
-                  reducedMotion={reducedMotion}
-                />
-              </Suspense>
-            </Stage3DErrorBoundary>
+          <CosmicEarthFallback />
+          {!isNativeAndroidApp() && (
+            <div className="absolute inset-0">
+              <Stage3DErrorBoundary>
+                <Suspense fallback={null}>
+                  <GalaxyEarthStage3D
+                    scrollMotionValue={scrollYProgress}
+                    reducedMotion={reducedMotion}
+                  />
+                </Suspense>
+              </Stage3DErrorBoundary>
+            </div>
           )}
         </div>
 
@@ -114,7 +115,7 @@ export function GalaxyHeroSection({
         <div className="pointer-events-none relative z-30 mx-auto flex h-full max-w-7xl flex-col items-center justify-between px-4 pt-24 pb-12 text-center sm:px-6 lg:px-8 lg:pt-28 lg:pb-14">
           <motion.div
             style={reducedMotion ? undefined : { y: heroCopyY, opacity: heroCopyOpacity }}
-            className="flex max-w-xl flex-col items-center"
+            className="flex max-w-xl transform-gpu flex-col items-center will-change-[transform,opacity]"
           >
             <h1 className="font-display text-4xl font-semibold tracking-[0.16em] text-white drop-shadow-[0_6px_30px_rgba(3,5,12,0.9)] sm:text-6xl lg:text-7xl">
               CONAN AI
@@ -132,7 +133,7 @@ export function GalaxyHeroSection({
           {/* Bottom-Center CTA + Minimal Scroll Prompt */}
           <motion.div
             style={reducedMotion ? undefined : { opacity: heroCopyOpacity }}
-            className="pointer-events-auto flex flex-col items-center gap-3.5 self-center"
+            className="pointer-events-auto flex transform-gpu flex-col items-center gap-3.5 self-center will-change-opacity"
           >
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button

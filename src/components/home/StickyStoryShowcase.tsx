@@ -368,12 +368,12 @@ export function StickyStoryShowcase({
       <motion.div
         aria-hidden="true"
         style={prefersReduced ? undefined : { y: orbOneY }}
-        className="pointer-events-none absolute -left-24 top-12 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(129, 140, 248,0.09)_0%,rgba(129, 140, 248,0.03)_40%,transparent_72%)] will-change-transform"
+        className="pointer-events-none absolute -left-24 top-12 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.16)_0%,rgba(129,140,248,0.05)_40%,transparent_72%)] will-change-transform"
       />
       <motion.div
         aria-hidden="true"
         style={prefersReduced ? undefined : { y: orbTwoY }}
-        className="pointer-events-none absolute -right-24 bottom-20 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.06)_0%,rgba(139, 92, 246,0.025)_42%,transparent_72%)] will-change-transform"
+        className="pointer-events-none absolute -right-24 bottom-20 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(56,189,248,0.1)_0%,rgba(139,92,246,0.05)_42%,transparent_72%)] will-change-transform"
       />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -535,7 +535,7 @@ export function StickyStoryShowcase({
                         transformStyle: 'preserve-3d',
                       }
                 }
-                className="relative overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-[#131316] via-[#0d1326] to-[#08080a] p-7 shadow-[0_32px_80px_rgba(0,0,0,0.72)] will-change-transform"
+                className="relative overflow-hidden rounded-3xl border border-indigo-300/15 bg-gradient-to-br from-[#121c38] via-[#0d1326] to-[#060916] p-7 shadow-[0_32px_80px_rgba(0,0,0,0.72)] will-change-transform"
               >
                 {/* Top specular hairline */}
                 <div

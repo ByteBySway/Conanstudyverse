@@ -100,7 +100,7 @@ export function ConanStoryPage({
             <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#a5b4fc]">
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#a5b4fc] shadow-[0_0_8px_2px_rgba(129, 140, 248,0.5)]"
+                className="h-1.5 w-1.5 rounded-full bg-[#a5b4fc] shadow-[0_0_8px_2px_rgba(129,140,248,0.6)]"
               />
               <span>Chapter 01 · What is CONAN AI?</span>
             </div>
@@ -145,7 +145,7 @@ export function ConanStoryPage({
                 ? { transformOrigin: 'top', scaleY: 1 }
                 : { transformOrigin: 'top', scaleY: threadScaleY, opacity: beaconOpacity }
             }
-            className="pointer-events-none absolute top-4 bottom-4 left-[27px] w-px bg-gradient-to-b from-white via-[#818cf8] to-[#71717a] shadow-[0_0_10px_rgba(129, 140, 248,0.45)] will-change-transform sm:left-[35px]"
+            className="pointer-events-none absolute top-4 bottom-4 left-[27px] w-px bg-gradient-to-b from-white via-[#818cf8] to-indigo-950 shadow-[0_0_10px_rgba(129,140,248,0.55)] will-change-transform sm:left-[35px]"
           />
 
           <div className="space-y-10 sm:space-y-16">
@@ -164,7 +164,7 @@ export function ConanStoryPage({
                   <div className="relative flex justify-center pt-1.5">
                     <span
                       aria-hidden="true"
-                      className="h-3 w-3 rounded-full border border-[#818cf8]/75 bg-[#f5f7ff] shadow-[0_0_12px_3px_rgba(129, 140, 248,0.45)]"
+                      className="h-3 w-3 rounded-full border border-[#818cf8]/75 bg-[#f5f7ff] shadow-[0_0_12px_3px_rgba(129,140,248,0.55)]"
                     />
                   </div>
 

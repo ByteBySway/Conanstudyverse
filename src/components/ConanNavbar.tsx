@@ -109,7 +109,7 @@ export function ConanNavbar({
 
   return (
     <header
-      className="fixed top-0 right-0 left-0 z-40 border-b border-white/[0.08] bg-[#050814]/90 backdrop-blur-sm"
+      className="fixed top-0 right-0 left-0 z-40 border-b border-white/[0.08] bg-[#050814]/94"
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}

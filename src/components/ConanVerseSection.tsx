@@ -39,7 +39,7 @@ export function ConanVerseSection({
       <motion.div
         aria-hidden="true"
         style={reducedMotion ? undefined : { scale: glowScale }}
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_58%_44%_at_50%_50%,rgba(129, 140, 248,0.08),rgba(255,255,255,0.03)_46%,transparent_76%)] will-change-transform"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_58%_44%_at_50%_50%,rgba(99,102,241,0.14),rgba(56,189,248,0.05)_46%,transparent_76%)] will-change-transform"
       />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
