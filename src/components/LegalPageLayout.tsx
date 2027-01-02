@@ -172,7 +172,7 @@ export function LegalPageLayout({
   }, [currentView, prefersReducedMotion, toc.length]);
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#050506] text-[#fafafa]">
+    <div className="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#03050c] text-[#f5f7ff]">
       <ConanNavbar
         activeView={currentView}
         onNavigatePage={onNavigatePage}
@@ -189,7 +189,7 @@ export function LegalPageLayout({
         >
           <motion.div
             style={{ scaleX: smoothProgress, transformOrigin: '0% 50%' }}
-            className="h-full w-full bg-gradient-to-r from-[#fafafa] via-[#e5d9c3] to-zinc-500"
+            className="h-full w-full bg-gradient-to-r from-sky-400 via-indigo-400 to-violet-400"
           />
         </div>
       )}
@@ -202,7 +202,7 @@ export function LegalPageLayout({
             ? undefined
             : { y: orbY, scale: orbScale, opacity: orbOpacity }
         }
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[520px] bg-[radial-gradient(ellipse_62%_48%_at_50%_0%,rgba(229,217,195,0.11),rgba(255,255,255,0.035)_48%,transparent_78%)]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[520px] bg-[radial-gradient(ellipse_62%_48%_at_50%_0%,rgba(99,102,241,0.18),rgba(56,189,248,0.06)_48%,transparent_78%)]"
       />
 
       <main className="relative z-10 flex-1 pt-24 pb-20 sm:pt-28 sm:pb-24">
@@ -301,7 +301,7 @@ export function LegalPageLayout({
               animate={{ scaleX: 1, opacity: 1 }}
               transition={{ duration: 0.85, delay: 0.18, ease: ASTRA_EASE }}
               style={{ transformOrigin: '0% 50%' }}
-              className="mt-8 h-px w-full bg-gradient-to-r from-[#e5d9c3]/45 via-white/15 to-transparent"
+              className="mt-8 h-px w-full bg-gradient-to-r from-indigo-400/50 via-sky-400/20 to-transparent"
             />
           </motion.header>
 
@@ -333,8 +333,8 @@ export function LegalPageLayout({
                             onClick={() => setActiveTocId(item.id)}
                             className={`block rounded-lg px-2.5 py-1.5 leading-snug transition-colors duration-200 ${
                               isActive
-                                ? 'bg-[#e5d9c3]/12 font-medium text-[#e5d9c3]'
-                                : 'text-zinc-400 hover:text-white'
+                                ? 'bg-indigo-500/15 font-medium text-indigo-300'
+                                : 'text-slate-400 hover:text-white'
                             }`}
                           >
                             {item.label}

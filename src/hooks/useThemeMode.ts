@@ -37,7 +37,7 @@ export function applyUiThemeToDocument(mode: ConanUiThemeMode, animate = false):
   }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', mode === 'dark' ? '#090a0d' : '#f6f7f9');
+    metaTheme.setAttribute('content', mode === 'dark' ? '#03050c' : '#f6f7fb');
   }
   void syncNativeStatusBarTheme(mode === 'dark');
 }

@@ -141,7 +141,7 @@ export function ConanDailyDropPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#050506] text-zinc-100">
+    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#03050c] text-slate-100">
       <CosmicBackdrop />
 
       <ConanNavbar
@@ -158,12 +158,12 @@ export function ConanDailyDropPage({
           title="Daily Drop"
           rightSlot={
             <div className="flex items-center gap-3">
-              <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#d6c7ae]">
+              <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#a5b4fc]">
                 {drop ? `IST Edition · ${drop.dateKey}` : 'Today’s Challenge'}
               </span>
               {result && (
-                <div className="rounded-xl border border-[#e5d9c3]/35 bg-[#e5d9c3]/10 px-3.5 py-1.5 text-right">
-                  <p className="text-[10px] uppercase tracking-wider text-[#e5d9c3]">Done</p>
+                <div className="rounded-xl border border-[#818cf8]/35 bg-[#6366f1]/10 px-3.5 py-1.5 text-right">
+                  <p className="text-[10px] uppercase tracking-wider text-[#a5b4fc]">Done</p>
                   <p className="font-mono text-sm font-semibold tabular-nums text-white">
                     +{result.xpEarned} XP
                   </p>
@@ -176,8 +176,8 @@ export function ConanDailyDropPage({
         <div className="mx-auto max-w-4xl px-4 pb-6 sm:px-6">
 
         {loading && (
-          <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-white/[0.09] bg-[#0e0e11]">
-            <Loader2 className="h-6 w-6 animate-spin text-[#e5d9c3]" />
+          <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-white/[0.09] bg-[#0d1326]">
+            <Loader2 className="h-6 w-6 animate-spin text-[#a5b4fc]" />
           </div>
         )}
 
@@ -187,7 +187,7 @@ export function ConanDailyDropPage({
             <button
               type="button"
               onClick={() => void loadDrop()}
-              className="mt-4 min-h-[40px] cursor-pointer rounded-lg bg-[#fafafa] px-4 text-xs font-semibold text-[#09090b] hover:bg-[#e5d9c3]"
+              className="mt-4 min-h-[40px] cursor-pointer rounded-lg bg-[#f5f7ff] px-4 text-xs font-semibold text-[#050814] hover:bg-[#c7d2fe]"
             >
               Retry
             </button>
@@ -197,15 +197,15 @@ export function ConanDailyDropPage({
         {!loading && drop && (
           <div className="space-y-6">
             {/* 1. Daily Quiz */}
-            <section className="rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 sm:p-6">
+            <section className="rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 sm:p-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[#e5d9c3]">
+                <div className="flex items-center gap-2 text-[#a5b4fc]">
                   <Sparkles className="h-4 w-4" />
                   <span className="text-xs font-semibold uppercase tracking-[0.14em]">
                     1 · Daily NCERT Question
                   </span>
                 </div>
-                <span className="text-xs text-zinc-400">
+                <span className="text-xs text-slate-400">
                   {drop.quiz.classLevel} · {drop.quiz.subject}
                 </span>
               </div>
@@ -230,8 +230,8 @@ export function ConanDailyDropPage({
                           : isWrongSelected
                             ? 'border-rose-400/50 bg-rose-500/12 text-rose-100'
                             : selected
-                              ? 'border-[#e5d9c3]/70 bg-[#e5d9c3]/12 text-white'
-                              : 'border-white/[0.09] bg-white/[0.02] text-zinc-200 hover:border-white/25 hover:bg-white/[0.05]'
+                              ? 'border-[#818cf8]/70 bg-[#6366f1]/12 text-white'
+                              : 'border-white/[0.09] bg-white/[0.02] text-slate-200 hover:border-white/25 hover:bg-white/[0.05]'
                       }`}
                     >
                       <span>{opt}</span>
@@ -242,15 +242,15 @@ export function ConanDailyDropPage({
                 })}
               </div>
               {result && (
-                <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-sm leading-relaxed text-zinc-300">
+                <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-sm leading-relaxed text-slate-300">
                   {result.quizExplanation}
                 </p>
               )}
             </section>
 
             {/* 2. Brain Teaser */}
-            <section className="rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 sm:p-6">
-              <div className="mb-3 flex items-center gap-2 text-[#e5d9c3]">
+            <section className="rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 sm:p-6">
+              <div className="mb-3 flex items-center gap-2 text-[#a5b4fc]">
                 <Brain className="h-4 w-4" />
                 <span className="text-xs font-semibold uppercase tracking-[0.14em]">
                   2 · Daily Brain Teaser
@@ -277,8 +277,8 @@ export function ConanDailyDropPage({
                           : isWrongSelected
                             ? 'border-rose-400/50 bg-rose-500/12 text-rose-100'
                             : selected
-                              ? 'border-[#e5d9c3]/70 bg-[#e5d9c3]/12 text-white'
-                              : 'border-white/[0.09] bg-white/[0.02] text-zinc-200 hover:border-white/25 hover:bg-white/[0.05]'
+                              ? 'border-[#818cf8]/70 bg-[#6366f1]/12 text-white'
+                              : 'border-white/[0.09] bg-white/[0.02] text-slate-200 hover:border-white/25 hover:bg-white/[0.05]'
                       }`}
                     >
                       <span>{opt}</span>
@@ -289,7 +289,7 @@ export function ConanDailyDropPage({
                 })}
               </div>
               {result && (
-                <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-sm leading-relaxed text-zinc-300">
+                <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-sm leading-relaxed text-slate-300">
                   {result.teaserExplanation}
                 </p>
               )}
@@ -297,43 +297,43 @@ export function ConanDailyDropPage({
 
             {/* 3. Fact + 4. Mini Activity */}
             <div className="grid gap-6 md:grid-cols-2">
-              <section className="rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 sm:p-6">
+              <section className="rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 sm:p-6">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#e5d9c3]">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#a5b4fc]">
                     <Lightbulb className="h-4 w-4" />
                     3 · Quick Fact
                   </span>
-                  <span className="text-xs text-zinc-500">{drop.fact.subject}</span>
+                  <span className="text-xs text-slate-500">{drop.fact.subject}</span>
                 </div>
                 <h2 className="font-display text-lg font-semibold text-white">
                   {drop.fact.title}
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-300">{drop.fact.body}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">{drop.fact.body}</p>
               </section>
 
-              <section className="rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 sm:p-6">
+              <section className="rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 sm:p-6">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#e5d9c3]">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#a5b4fc]">
                     <Clock className="h-4 w-4" />
                     4 · Optional Mini Activity
                   </span>
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-slate-500">
                     {drop.miniActivity.targetMinutes} min · {drop.miniActivity.subjectTag}
                   </span>
                 </div>
                 <h2 className="font-display text-lg font-semibold text-white">
                   {drop.miniActivity.title}
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-300">
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">
                   {drop.miniActivity.prompt}
                 </p>
-                <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-zinc-200">
+                <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-slate-200">
                   <input
                     type="checkbox"
                     disabled={Boolean(result)}
                     checked={miniDone}
                     onChange={(e) => setMiniDone(e.target.checked)}
-                    className="h-4 w-4 rounded border-white/25 bg-[#09090b] accent-[#e5d9c3]"
+                    className="h-4 w-4 rounded border-white/25 bg-[#050814] accent-[#818cf8]"
                   />
                   <span>I tried this activity (+5 XP)</span>
                 </label>
@@ -347,23 +347,23 @@ export function ConanDailyDropPage({
             )}
 
             {unlockedBadges.length > 0 && (
-              <div className="rounded-xl border border-[#e5d9c3]/35 bg-[#e5d9c3]/10 px-4 py-3 text-sm text-[#fafafa]">
+              <div className="rounded-xl border border-[#818cf8]/35 bg-[#6366f1]/10 px-4 py-3 text-sm text-[#f5f7ff]">
                 Achievement unlocked: <strong>{unlockedBadges.join(', ')}</strong>
               </div>
             )}
 
             {/* Submit / Share bar */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 sm:flex-row sm:items-center sm:justify-between">
               {!result ? (
                 <>
-                  <p className="text-sm text-zinc-400">
+                  <p className="text-sm text-slate-400">
                     Answer both questions above to reveal explanations and claim today’s XP once.
                   </p>
                   <button
                     type="button"
                     disabled={submitting || quizChoice === null || teaserChoice === null}
                     onClick={() => void handleSubmit()}
-                    className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#fafafa] px-6 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#f5f7ff] px-6 text-sm font-semibold text-[#050814] transition-colors hover:bg-[#c7d2fe] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                     <span>Check Answers & Claim XP</span>
@@ -375,7 +375,7 @@ export function ConanDailyDropPage({
                     <button
                       type="button"
                       onClick={() => void handleCopyShare()}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#fafafa] px-4 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3]"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#f5f7ff] px-4 text-sm font-semibold text-[#050814] transition-colors hover:bg-[#c7d2fe]"
                     >
                       <Share2 className="h-4 w-4" />
                       <span>{copied ? 'Copied!' : 'Share Result'}</span>
@@ -384,14 +384,14 @@ export function ConanDailyDropPage({
                       href={buildWhatsAppShareUrl(shareText)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-sm font-medium text-zinc-100 hover:bg-white/[0.08]"
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 text-sm font-medium text-slate-100 hover:bg-white/[0.08]"
                     >
                       WhatsApp
                     </a>
                     <button
                       type="button"
                       onClick={onOpenDuel}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[#e5d9c3]/35 px-4 text-sm font-medium text-[#e5d9c3] hover:bg-[#e5d9c3]/10"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[#818cf8]/35 px-4 text-sm font-medium text-[#a5b4fc] hover:bg-[#6366f1]/10"
                     >
                       <Swords className="h-4 w-4" />
                       <span>Challenge a Friend</span>
@@ -400,7 +400,7 @@ export function ConanDailyDropPage({
                   <button
                     type="button"
                     onClick={onOpenChat}
-                    className="min-h-[44px] cursor-pointer text-sm font-medium text-zinc-300 underline-offset-4 hover:text-white hover:underline"
+                    className="min-h-[44px] cursor-pointer text-sm font-medium text-slate-300 underline-offset-4 hover:text-white hover:underline"
                   >
                     Ask CONAN AI to explain more
                   </button>
@@ -408,19 +408,19 @@ export function ConanDailyDropPage({
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-2 text-xs text-zinc-500">
+            <div className="flex items-center justify-between pt-2 text-xs text-slate-500">
               <span>Zero ads or manipulative streaks. Come back whenever you want to practice.</span>
               <button
                 type="button"
                 onClick={() => void handleReport()}
-                className="inline-flex cursor-pointer items-center gap-1.5 hover:text-zinc-300"
+                className="inline-flex cursor-pointer items-center gap-1.5 hover:text-slate-300"
               >
                 <Flag className="h-3.5 w-3.5" />
                 <span>Report issue</span>
               </button>
             </div>
             {reportNotice && (
-              <p className="text-right text-xs text-[#e5d9c3]">{reportNotice}</p>
+              <p className="text-right text-xs text-[#a5b4fc]">{reportNotice}</p>
             )}
           </div>
         )}

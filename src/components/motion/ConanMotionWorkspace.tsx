@@ -821,7 +821,7 @@ export function ConanMotionWorkspace({
   const activeScene = project?.scenes[selectedSceneIdx] || null;
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-[#050506] text-[#fafafa]">
+    <div className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-[#03050c] text-[#f5f7ff]">
       <CosmicBackdrop intensity="subtle" />
 
       <ConanNavbar
@@ -848,7 +848,7 @@ export function ConanMotionWorkspace({
           compact
           rightSlot={
             studioMode === 'character' && quota ? (
-              <span className="inline-flex items-center rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1.5 font-mono text-[11px] text-zinc-300 whitespace-nowrap">
+              <span className="inline-flex items-center rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1.5 font-mono text-[11px] text-slate-300 whitespace-nowrap">
                 {quota.dailyRemaining}/{quota.dailyLimit} left today
               </span>
             ) : undefined
@@ -861,7 +861,7 @@ export function ConanMotionWorkspace({
         <div
           role="tablist"
           aria-label="Motion studio mode"
-          className="inline-flex w-fit items-center gap-1 rounded-xl border border-white/[0.09] bg-[#0e0e11] p-1"
+          className="inline-flex w-fit items-center gap-1 rounded-xl border border-white/[0.09] bg-[#0d1326] p-1"
         >
           <button
             type="button"
@@ -874,8 +874,8 @@ export function ConanMotionWorkspace({
             }}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
               studioMode === 'explainer'
-                ? 'bg-[#fafafa] text-[#09090b] shadow-sm hover:bg-[#e5d9c3]'
-                : 'text-zinc-400 hover:text-white'
+                ? 'bg-[#f5f7ff] text-[#050814] shadow-sm hover:bg-[#c7d2fe]'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
             <Film className="h-3.5 w-3.5" aria-hidden="true" />
@@ -888,8 +888,8 @@ export function ConanMotionWorkspace({
             onClick={() => setStudioMode('character')}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
               studioMode === 'character'
-                ? 'bg-[#fafafa] text-[#09090b] shadow-sm hover:bg-[#e5d9c3]'
-                : 'text-zinc-400 hover:text-white'
+                ? 'bg-[#f5f7ff] text-[#050814] shadow-sm hover:bg-[#c7d2fe]'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
             <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
@@ -906,8 +906,8 @@ export function ConanMotionWorkspace({
             }}
             className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
               studioMode === 'open_hub'
-                ? 'bg-[#fafafa] text-[#09090b] shadow-sm hover:bg-[#e5d9c3]'
-                : 'text-zinc-400 hover:text-white'
+                ? 'bg-[#f5f7ff] text-[#050814] shadow-sm hover:bg-[#c7d2fe]'
+                : 'text-slate-400 hover:text-white'
             }`}
           >
             <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
@@ -962,12 +962,12 @@ export function ConanMotionWorkspace({
 
         {/* GENERATION PIPELINE OVERLAY CARD */}
         {isGenerating && (
-          <section className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-[#e5d9c3]/25 bg-[#0e0e11] p-6">
+          <section className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-2xl border border-[#818cf8]/25 bg-[#0d1326] p-6">
             <div className="flex items-center gap-3">
-              <Loader2 className="h-5 w-5 animate-spin text-[#e5d9c3]" aria-hidden="true" />
+              <Loader2 className="h-5 w-5 animate-spin text-[#a5b4fc]" aria-hidden="true" />
               <div>
                 <h2 className="text-base font-semibold text-white">Directing your animation...</h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-slate-400">
                   Planning scenes, mascot expressions, diagrams, and voice timing.
                 </p>
               </div>
@@ -983,16 +983,16 @@ export function ConanMotionWorkspace({
                       done
                         ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
                         : active
-                          ? 'border-[#e5d9c3]/45 bg-[#e5d9c3]/10 text-[#fafafa]'
-                          : 'border-white/[0.08] bg-white/[0.02] text-zinc-500'
+                          ? 'border-[#818cf8]/45 bg-[#6366f1]/10 text-[#f5f7ff]'
+                          : 'border-white/[0.08] bg-white/[0.02] text-slate-500'
                     }`}
                   >
                     {done ? (
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                     ) : active ? (
-                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#e5d9c3]" />
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#a5b4fc]" />
                     ) : (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-zinc-600" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-slate-600" />
                     )}
                     <span>{label}</span>
                   </div>
@@ -1006,19 +1006,19 @@ export function ConanMotionWorkspace({
         {!project && !isGenerating && (
           <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 py-4 sm:py-8">
             <div className="flex flex-col items-center text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e5d9c3]/25 bg-[#e5d9c3]/[0.06] px-3 py-1 text-xs font-medium text-[#e5d9c3]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#818cf8]/25 bg-[#6366f1]/[0.06] px-3 py-1 text-xs font-medium text-[#a5b4fc]">
                 <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>AI Animation Director</span>
               </div>
               <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl">
                 Turn any idea into an animated video.
               </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
                 Educational diagrams, funny CONAN mascot stories, and sleek brand intros — planned, voiced, previewed live, and exported to WebM.
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/[0.11] bg-[#0e0e11] p-4 shadow-xl sm:p-5">
+            <div className="rounded-2xl border border-white/[0.11] bg-[#0d1326] p-4 shadow-xl sm:p-5">
               <label htmlFor="motion-prompt" className="sr-only">
                 Animation prompt
               </label>
@@ -1038,7 +1038,7 @@ export function ConanMotionWorkspace({
                   }
                 }}
                 placeholder="Describe your animation (e.g., Explain how the human heart pumps blood, or create a funny mystery story with CONAN in a classroom)..."
-                className="conan-dark-input conan-bare-input w-full resize-none bg-transparent text-sm leading-relaxed text-white caret-[#e5d9c3] placeholder:text-zinc-500 focus:outline-none sm:text-base"
+                className="conan-dark-input conan-bare-input w-full resize-none bg-transparent text-sm leading-relaxed text-white caret-[#818cf8] placeholder:text-slate-500 focus:outline-none sm:text-base"
               />
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.09] pt-4">
@@ -1048,7 +1048,7 @@ export function ConanMotionWorkspace({
                     aria-label="Animation category"
                     value={categoryHint}
                     onChange={(e) => setCategoryHint(e.target.value as MotionCategoryPreference)}
-                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-zinc-200 focus:border-[#e5d9c3]/50 focus:outline-none"
+                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-slate-200 focus:border-[#818cf8]/50 focus:outline-none"
                   >
                     <option value="auto">Auto Category</option>
                     <option value="educational">Educational</option>
@@ -1061,7 +1061,7 @@ export function ConanMotionWorkspace({
                     aria-label="Video aspect ratio"
                     value={aspectRatio}
                     onChange={(e) => setAspectRatio(e.target.value as MotionAspectRatio)}
-                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-zinc-200 focus:border-[#e5d9c3]/50 focus:outline-none"
+                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-slate-200 focus:border-[#818cf8]/50 focus:outline-none"
                   >
                     <option value="16:9">16:9 Landscape</option>
                     <option value="9:16">9:16 Portrait</option>
@@ -1073,7 +1073,7 @@ export function ConanMotionWorkspace({
                     aria-label="2D animation style"
                     value={stylePreset}
                     onChange={(e) => setStylePreset(e.target.value as MotionStylePreset)}
-                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-zinc-200 focus:border-[#e5d9c3]/50 focus:outline-none"
+                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-slate-200 focus:border-[#818cf8]/50 focus:outline-none"
                   >
                     <option value="auto">Auto 2D Style</option>
                     <option value="flat_vector">Flat Explainer 2D</option>
@@ -1088,7 +1088,7 @@ export function ConanMotionWorkspace({
                     aria-label="Narration language"
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as 'english' | 'hinglish')}
-                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-zinc-200 focus:border-[#e5d9c3]/50 focus:outline-none"
+                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-slate-200 focus:border-[#818cf8]/50 focus:outline-none"
                   >
                     <option value="english">English</option>
                     <option value="hinglish">Hinglish</option>
@@ -1099,7 +1099,7 @@ export function ConanMotionWorkspace({
                     aria-label="Animation length"
                     value={durationPref}
                     onChange={(e) => setDurationPref(e.target.value as MotionDurationPref)}
-                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-zinc-200 focus:border-[#e5d9c3]/50 focus:outline-none"
+                    className="h-9 rounded-lg border border-white/[0.12] bg-[#141417] px-2.5 text-xs font-medium text-slate-200 focus:border-[#818cf8]/50 focus:outline-none"
                   >
                     <option value="short">Short (~25s)</option>
                     <option value="standard">Standard (~35s)</option>
@@ -1111,7 +1111,7 @@ export function ConanMotionWorkspace({
                   type="button"
                   onClick={() => void handleGenerate()}
                   disabled={isGenerating || prompt.trim().length < 6}
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#fafafa] px-5 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#f5f7ff] px-5 text-sm font-semibold text-[#050814] transition-colors hover:bg-[#c7d2fe] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>Direct Animation</span>
@@ -1132,7 +1132,7 @@ export function ConanMotionWorkspace({
                 <span className="text-sm font-semibold text-white">
                   SaaS Product Launch Film
                 </span>
-                <span className="text-xs leading-relaxed text-zinc-400">
+                <span className="text-xs leading-relaxed text-slate-400">
                   Apple/Linear-style launch with whip-pan &amp; RGB glitch transitions plus animated growth curve.
                 </span>
               </button>
@@ -1147,7 +1147,7 @@ export function ConanMotionWorkspace({
                 <span className="text-sm font-semibold text-white">
                   Cinematic AI Trailer
                 </span>
-                <span className="text-xs leading-relaxed text-zinc-400">
+                <span className="text-xs leading-relaxed text-slate-400">
                   Light-leak &amp; shutter-wipe cuts with 3D gravity field, molecular orbit, and hero reveal.
                 </span>
               </button>
@@ -1162,7 +1162,7 @@ export function ConanMotionWorkspace({
                 <span className="text-sm font-semibold text-white">
                   Human Heart — 4 Chambers &amp; Valves
                 </span>
-                <span className="text-xs leading-relaxed text-zinc-400">
+                <span className="text-xs leading-relaxed text-slate-400">
                   Sculpted 3D heart, flowing blood cells, and tracked anatomical callouts.
                 </span>
               </button>
@@ -1177,7 +1177,7 @@ export function ConanMotionWorkspace({
                 <span className="text-sm font-semibold text-white">
                   Human Heart 3D (Hinglish)
                 </span>
-                <span className="text-xs leading-relaxed text-zinc-400">
+                <span className="text-xs leading-relaxed text-slate-400">
                   Indian Hinglish narration with 3D cutaway chambers, valves, and lub-dub beat.
                 </span>
               </button>
@@ -1190,15 +1190,15 @@ export function ConanMotionWorkspace({
                   key={ex.title}
                   type="button"
                   onClick={() => void handleGenerate(ex.prompt, ex.category)}
-                  className="group flex flex-col items-start gap-2 rounded-xl border border-white/[0.09] bg-[#0e0e11] p-4 text-left transition-colors hover:border-[#e5d9c3]/40 hover:bg-[#141417]"
+                  className="group flex flex-col items-start gap-2 rounded-xl border border-white/[0.09] bg-[#0d1326] p-4 text-left transition-colors hover:border-[#818cf8]/40 hover:bg-[#141417]"
                 >
-                  <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#d6c7ae]">
+                  <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[11px] font-medium text-[#a5b4fc]">
                     {ex.tag}
                   </span>
-                  <span className="text-sm font-semibold text-white group-hover:text-[#e5d9c3]">
+                  <span className="text-sm font-semibold text-white group-hover:text-[#a5b4fc]">
                     {ex.title}
                   </span>
-                  <span className="text-xs leading-relaxed text-zinc-400">{ex.prompt}</span>
+                  <span className="text-xs leading-relaxed text-slate-400">{ex.prompt}</span>
                 </button>
               ))}
             </div>
@@ -1213,14 +1213,14 @@ export function ConanMotionWorkspace({
             {/* Saved Projects */}
             {savedProjects.length > 0 && (
               <section className="space-y-3 pt-2">
-                <h2 className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+                <h2 className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                   Saved Projects
                 </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {savedProjects.map((saved) => (
                     <div
                       key={saved.id}
-                      className="flex items-start justify-between gap-2 rounded-xl border border-white/[0.09] bg-[#0e0e11] p-3.5"
+                      className="flex items-start justify-between gap-2 rounded-xl border border-white/[0.09] bg-[#0d1326] p-3.5"
                     >
                       <button
                         type="button"
@@ -1234,10 +1234,10 @@ export function ConanMotionWorkspace({
                         }}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <p className="truncate text-sm font-semibold text-white hover:text-[#e5d9c3]">
+                        <p className="truncate text-sm font-semibold text-white hover:text-[#a5b4fc]">
                           {saved.brief.title}
                         </p>
-                        <p className="mt-1 text-[11px] text-zinc-400">
+                        <p className="mt-1 text-[11px] text-slate-400">
                           {saved.brief.category} · {saved.scenes.length} scenes · {saved.totalDurationSec}s
                         </p>
                       </button>
@@ -1245,7 +1245,7 @@ export function ConanMotionWorkspace({
                         type="button"
                         onClick={() => handleDeleteSaved(saved.id)}
                         aria-label={`Delete ${saved.brief.title}`}
-                        className="shrink-0 rounded-lg p-1.5 text-zinc-500 hover:bg-rose-500/15 hover:text-rose-300"
+                        className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -1261,17 +1261,17 @@ export function ConanMotionWorkspace({
         {project && !isGenerating && (
           <div className="flex flex-col gap-5">
             {/* Project Top Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.09] bg-[#0e0e11] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.09] bg-[#0d1326] px-4 py-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-[#e5d9c3]/[0.1] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#e5d9c3]">
+                  <span className="rounded-md bg-[#6366f1]/[0.1] px-2 py-0.5 text-[11px] font-semibold uppercase text-[#a5b4fc]">
                     {project.brief.category}
                   </span>
                   <h1 className="truncate text-base font-semibold text-white sm:text-lg">
                     {project.brief.title}
                   </h1>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-zinc-400">{project.brief.subtitle}</p>
+                <p className="mt-0.5 truncate text-xs text-slate-400">{project.brief.subtitle}</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1282,7 +1282,7 @@ export function ConanMotionWorkspace({
                     setIsPlaying(false);
                     setProject(null);
                   }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] px-3 text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white whitespace-nowrap"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] px-3 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white whitespace-nowrap"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Edit Prompt</span>
@@ -1290,7 +1290,7 @@ export function ConanMotionWorkspace({
                 <button
                   type="button"
                   onClick={handleSaveProject}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] px-3 text-xs font-medium text-zinc-200 hover:border-white/25 hover:text-white whitespace-nowrap"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.03] px-3 text-xs font-medium text-slate-200 hover:border-white/25 hover:text-white whitespace-nowrap"
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Save</span>
@@ -1299,7 +1299,7 @@ export function ConanMotionWorkspace({
                   type="button"
                   onClick={() => void handleExportVideo()}
                   disabled={isExporting}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#fafafa] px-3.5 text-xs font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3] disabled:opacity-60 whitespace-nowrap"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#f5f7ff] px-3.5 text-xs font-semibold text-[#050814] transition-colors hover:bg-[#c7d2fe] disabled:opacity-60 whitespace-nowrap"
                 >
                   {isExporting ? (
                     <>
@@ -1321,12 +1321,12 @@ export function ConanMotionWorkspace({
               {/* Left 8 cols: Canvas Preview + Playback + Timeline */}
               <div className="flex flex-col gap-3 lg:col-span-8">
                 {/* Preview Canvas Container */}
-                <div className="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-white/[0.11] bg-[#050506] p-2 sm:p-3">
+                <div className="flex w-full items-center justify-center overflow-hidden rounded-2xl border border-white/[0.11] bg-[#03050c] p-2 sm:p-3">
                   <canvas
                     ref={canvasRef}
                     width={dims.width}
                     height={dims.height}
-                    className={`rounded-xl bg-[#050506] ${
+                    className={`rounded-xl bg-[#03050c] ${
                       aspectRatio === '9:16'
                         ? 'max-h-[540px] w-auto max-w-full aspect-[9/16]'
                         : aspectRatio === '1:1'
@@ -1337,9 +1337,9 @@ export function ConanMotionWorkspace({
                 </div>
 
                 {/* Playback & Scrub Controls */}
-                <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.09] bg-[#0e0e11] p-3">
+                <div className="flex flex-col gap-2.5 rounded-xl border border-white/[0.09] bg-[#0d1326] p-3">
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">
                       {formatTime(currentTimeSec)}
                     </span>
                     <input
@@ -1355,9 +1355,9 @@ export function ConanMotionWorkspace({
                         const { sceneIndex } = findSceneAtTime(project, t);
                         setSelectedSceneIdx(sceneIndex);
                       }}
-                      className="h-1.5 flex-1 cursor-pointer accent-[#e5d9c3]"
+                      className="h-1.5 flex-1 cursor-pointer accent-[#818cf8]"
                     />
-                    <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">
                       {formatTime(project.totalDurationSec)}
                     </span>
                   </div>
@@ -1368,14 +1368,14 @@ export function ConanMotionWorkspace({
                         type="button"
                         onClick={() => handleJumpToScene(Math.max(0, selectedSceneIdx - 1), false)}
                         aria-label="Previous scene"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-zinc-300 hover:border-white/25 hover:text-white"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-slate-300 hover:border-white/25 hover:text-white"
                       >
                         <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={handleTogglePlay}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#fafafa] px-4 text-xs font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3] whitespace-nowrap"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#f5f7ff] px-4 text-xs font-semibold text-[#050814] transition-colors hover:bg-[#c7d2fe] whitespace-nowrap"
                       >
                         {isPlaying ? (
                           <>
@@ -1393,7 +1393,7 @@ export function ConanMotionWorkspace({
                         type="button"
                         onClick={() => handleJumpToScene(Math.min(project.scenes.length - 1, selectedSceneIdx + 1), false)}
                         aria-label="Next scene"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-zinc-300 hover:border-white/25 hover:text-white"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.1] text-slate-300 hover:border-white/25 hover:text-white"
                       >
                         <ChevronRight className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -1401,7 +1401,7 @@ export function ConanMotionWorkspace({
                         type="button"
                         onClick={handleReplayScene}
                         title="Replay current scene"
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/[0.1] px-2.5 text-xs text-zinc-300 hover:border-white/25 hover:text-white whitespace-nowrap"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/[0.1] px-2.5 text-xs text-slate-300 hover:border-white/25 hover:text-white whitespace-nowrap"
                       >
                         <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span className="hidden sm:inline">Replay</span>
@@ -1426,7 +1426,7 @@ export function ConanMotionWorkspace({
                               : prev,
                           );
                         }}
-                        className="h-8 rounded-lg border border-white/[0.1] bg-[#141417] px-2 text-[11px] font-medium text-zinc-200 focus:outline-none"
+                        className="h-8 rounded-lg border border-white/[0.1] bg-[#141417] px-2 text-[11px] font-medium text-slate-200 focus:outline-none"
                       >
                         <option value="flat_vector">Flat Explainer 2D</option>
                         <option value="anime_cel">Anime 2D Cel</option>
@@ -1439,7 +1439,7 @@ export function ConanMotionWorkspace({
                         aria-label="Preview aspect ratio"
                         value={aspectRatio}
                         onChange={(e) => setAspectRatio(e.target.value as MotionAspectRatio)}
-                        className="h-8 rounded-lg border border-white/[0.1] bg-[#141417] px-2 text-[11px] font-medium text-zinc-200 focus:outline-none"
+                        className="h-8 rounded-lg border border-white/[0.1] bg-[#141417] px-2 text-[11px] font-medium text-slate-200 focus:outline-none"
                       >
                         <option value="16:9">16:9</option>
                         <option value="9:16">9:16</option>
@@ -1455,7 +1455,7 @@ export function ConanMotionWorkspace({
                           lastSpokenSceneRef.current = '';
                           stopSpeech();
                         }}
-                        className="h-8 rounded-lg border border-white/[0.1] bg-[#141417] px-2 text-[11px] font-medium text-zinc-200 focus:outline-none"
+                        className="h-8 rounded-lg border border-white/[0.1] bg-[#141417] px-2 text-[11px] font-medium text-slate-200 focus:outline-none"
                       >
                         <option value="auto">Auto Cast ({voiceEngineLabel || 'HD'})</option>
                         {(voicePersonas.length > 0
@@ -1508,8 +1508,8 @@ export function ConanMotionWorkspace({
                         }
                         className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-[11px] font-medium whitespace-nowrap ${
                           voiceSettings.showSubtitles
-                            ? 'border-[#e5d9c3]/40 bg-[#e5d9c3]/10 text-[#e5d9c3]'
-                            : 'border-white/[0.1] text-zinc-400 hover:text-white'
+                            ? 'border-[#818cf8]/40 bg-[#6366f1]/10 text-[#a5b4fc]'
+                            : 'border-white/[0.1] text-slate-400 hover:text-white'
                         }`}
                       >
                         CC
@@ -1521,10 +1521,10 @@ export function ConanMotionWorkspace({
                 {/* Scene Timeline Strip */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+                    <h2 className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                       Scene Timeline ({project.scenes.length})
                     </h2>
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-[11px] text-slate-500">
                       Browser WebM export · {dims.width}×{dims.height}
                     </span>
                   </div>
@@ -1538,18 +1538,18 @@ export function ConanMotionWorkspace({
                           onClick={() => handleJumpToScene(idx, false)}
                           className={`flex min-w-[165px] max-w-[200px] shrink-0 flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
                             active
-                              ? 'border-[#e5d9c3]/60 bg-[#e5d9c3]/10 text-white'
-                              : 'border-white/[0.09] bg-[#0e0e11] text-zinc-300 hover:border-white/25'
+                              ? 'border-[#818cf8]/60 bg-[#6366f1]/10 text-white'
+                              : 'border-white/[0.09] bg-[#0d1326] text-slate-300 hover:border-white/25'
                           }`}
                         >
                           <div className="flex w-full items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wide">
-                            <span className={active ? 'text-[#e5d9c3]' : 'text-zinc-500'}>
+                            <span className={active ? 'text-[#a5b4fc]' : 'text-slate-500'}>
                               S{idx + 1} · {sc.role}
                             </span>
-                            <span className="font-mono text-zinc-400">{sc.durationSec}s</span>
+                            <span className="font-mono text-slate-400">{sc.durationSec}s</span>
                           </div>
                           <span className="line-clamp-1 text-xs font-semibold">{sc.title}</span>
-                          <span className="line-clamp-1 text-[11px] text-zinc-400">
+                          <span className="line-clamp-1 text-[11px] text-slate-400">
                             {sc.assetId !== 'none' ? sc.assetId.replace(/_/g, ' ') : sc.backgroundId.replace(/_/g, ' ')}
                           </span>
                         </button>
@@ -1562,42 +1562,42 @@ export function ConanMotionWorkspace({
               {/* Right 4 cols: Scene Inspector, Character Rig & Single-Scene Regen */}
               <aside className="flex flex-col gap-3.5 lg:col-span-4">
                 {activeScene && (
-                  <div className="rounded-2xl border border-white/[0.09] bg-[#0e0e11] p-4 space-y-4">
+                  <div className="rounded-2xl border border-white/[0.09] bg-[#0d1326] p-4 space-y-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#d6c7ae]">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#a5b4fc]">
                           Scene {activeScene.index + 1} · {activeScene.role}
                         </p>
                         <h2 className="mt-0.5 text-sm font-semibold text-white">
                           {activeScene.title}
                         </h2>
                       </div>
-                      <span className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                      <span className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-slate-300">
                         {activeScene.durationSec}s
                       </span>
                     </div>
 
                     <div className="space-y-1.5 text-xs">
-                      <p className="font-medium text-zinc-400">Narration</p>
-                      <p className="rounded-lg border border-white/[0.08] bg-[#08080a] p-2.5 leading-relaxed text-zinc-200">
+                      <p className="font-medium text-slate-400">Narration</p>
+                      <p className="rounded-lg border border-white/[0.08] bg-[#08080a] p-2.5 leading-relaxed text-slate-200">
                         {activeScene.narration}
                       </p>
                     </div>
 
                     {activeScene.dialogue.length > 0 && (
                       <div className="space-y-1.5 text-xs">
-                        <p className="font-medium text-zinc-400">Synchronized Dialogue</p>
+                        <p className="font-medium text-slate-400">Synchronized Dialogue</p>
                         <div className="space-y-1.5">
                           {activeScene.dialogue.map((line, i) => (
                             <div
                               key={i}
                               className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5"
                             >
-                              <div className="flex items-center justify-between text-[10px] font-semibold uppercase text-[#d6c7ae]">
+                              <div className="flex items-center justify-between text-[10px] font-semibold uppercase text-[#a5b4fc]">
                                 <span>{line.speaker}</span>
-                                <span className="font-mono text-zinc-500">+{line.delaySec}s · {line.emotion}</span>
+                                <span className="font-mono text-slate-500">+{line.delaySec}s · {line.emotion}</span>
                               </div>
-                              <p className="mt-0.5 text-zinc-200">{line.text}</p>
+                              <p className="mt-0.5 text-slate-200">{line.text}</p>
                             </div>
                           ))}
                         </div>
@@ -1606,32 +1606,32 @@ export function ConanMotionWorkspace({
 
                     <div className="grid grid-cols-2 gap-2 text-[11px]">
                       <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
-                        <span className="text-zinc-500">Mascot State</span>
-                        <p className="mt-0.5 font-medium text-zinc-200 capitalize">
+                        <span className="text-slate-500">Mascot State</span>
+                        <p className="mt-0.5 font-medium text-slate-200 capitalize">
                           {activeScene.mascotExpression}
                         </p>
                       </div>
                       <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
-                        <span className="text-zinc-500">Action</span>
-                        <p className="mt-0.5 font-medium text-zinc-200">
+                        <span className="text-slate-500">Action</span>
+                        <p className="mt-0.5 font-medium text-slate-200">
                           {activeScene.mascotAction.replace(/_/g, ' ')}
                         </p>
                       </div>
                       <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
-                        <span className="text-zinc-500">Scene Asset</span>
-                        <p className="mt-0.5 font-medium text-zinc-200">
+                        <span className="text-slate-500">Scene Asset</span>
+                        <p className="mt-0.5 font-medium text-slate-200">
                           {activeScene.assetId.replace(/_/g, ' ')}
                         </p>
                       </div>
                       <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
-                        <span className="text-zinc-500">Camera</span>
-                        <p className="mt-0.5 font-medium text-zinc-200">
+                        <span className="text-slate-500">Camera</span>
+                        <p className="mt-0.5 font-medium text-slate-200">
                           {activeScene.cameraMove.replace(/_/g, ' ')}
                         </p>
                       </div>
                       {activeScene.visualMode && (
                         <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
-                          <span className="text-zinc-500">Visual Engine</span>
+                          <span className="text-slate-500">Visual Engine</span>
                           <p className="mt-0.5 font-medium text-sky-300">
                             {activeScene.visualMode.replace(/_/g, ' ')}
                           </p>
@@ -1639,7 +1639,7 @@ export function ConanMotionWorkspace({
                       )}
                       {activeScene.focusTarget && (
                         <div className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2">
-                          <span className="text-zinc-500">Focus Target</span>
+                          <span className="text-slate-500">Focus Target</span>
                           <p className="mt-0.5 font-medium text-rose-200">
                             {activeScene.focusTarget.replace(/_/g, ' ')}
                           </p>
@@ -1650,14 +1650,14 @@ export function ConanMotionWorkspace({
                     {(activeScene.scenePurpose || activeScene.animationNotes) && (
                       <div className="space-y-1.5 rounded-lg border border-white/[0.08] bg-[#08080a] p-2.5 text-[11px]">
                         {activeScene.scenePurpose && (
-                          <p className="text-zinc-300">
-                            <span className="font-semibold text-zinc-500">Purpose: </span>
+                          <p className="text-slate-300">
+                            <span className="font-semibold text-slate-500">Purpose: </span>
                             {activeScene.scenePurpose}
                           </p>
                         )}
                         {activeScene.animationNotes && (
-                          <p className="text-zinc-400">
-                            <span className="font-semibold text-zinc-500">Motion: </span>
+                          <p className="text-slate-400">
+                            <span className="font-semibold text-slate-500">Motion: </span>
                             {activeScene.animationNotes}
                           </p>
                         )}
@@ -1666,7 +1666,7 @@ export function ConanMotionWorkspace({
 
                     {/* Regenerate Single Scene */}
                     <div className="space-y-2 border-t border-white/[0.09] pt-3">
-                      <label htmlFor="regen-note" className="text-[11px] font-medium text-zinc-400">
+                      <label htmlFor="regen-note" className="text-[11px] font-medium text-slate-400">
                         Regenerate just this scene
                       </label>
                       <input
@@ -1676,13 +1676,13 @@ export function ConanMotionWorkspace({
                         value={regenInstruction}
                         onChange={(e) => setRegenInstruction(e.target.value)}
                         placeholder="Optional twist (e.g., funnier reaction, zoom in)"
-                        className="h-9 w-full rounded-lg border border-white/[0.12] bg-[#08080a] px-3 text-xs text-white placeholder:text-zinc-500 focus:border-[#e5d9c3]/50 focus:outline-none"
+                        className="h-9 w-full rounded-lg border border-white/[0.12] bg-[#08080a] px-3 text-xs text-white placeholder:text-slate-500 focus:border-[#818cf8]/50 focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => void handleRegenerateCurrentScene()}
                         disabled={isRegeneratingScene}
-                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#e5d9c3]/40 bg-[#e5d9c3]/10 px-3 text-xs font-semibold text-[#e5d9c3] transition-colors hover:bg-[#e5d9c3]/20 disabled:opacity-50"
+                        className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#818cf8]/40 bg-[#6366f1]/10 px-3 text-xs font-semibold text-[#a5b4fc] transition-colors hover:bg-[#6366f1]/20 disabled:opacity-50"
                       >
                         {isRegeneratingScene ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -1696,9 +1696,9 @@ export function ConanMotionWorkspace({
                 )}
 
                 {/* Character & Quality Control Panel */}
-                <div className="rounded-2xl border border-white/[0.09] bg-[#0e0e11] p-4 space-y-3">
+                <div className="rounded-2xl border border-white/[0.09] bg-[#0d1326] p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                       CONAN Mascot &amp; QC
                     </h3>
                     {project.qcReport && (
@@ -1732,7 +1732,7 @@ export function ConanMotionWorkspace({
                     <button
                       type="button"
                       onClick={handleRunVisualQc}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#e5d9c3]/35 bg-[#e5d9c3]/10 px-3 text-[11px] font-semibold text-[#e5d9c3] hover:bg-[#e5d9c3]/20"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#818cf8]/35 bg-[#6366f1]/10 px-3 text-[11px] font-semibold text-[#a5b4fc] hover:bg-[#6366f1]/20"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Run Visual QC</span>

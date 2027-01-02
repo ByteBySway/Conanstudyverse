@@ -177,20 +177,20 @@ const ConanUniverseExperience = lazyWithRetry(() =>
 type NavigableView = PublicPageView | 'auth' | 'chat' | 'motion';
 
 function SectionSkeleton({ heightClass }: { heightClass: string }) {
-  return <div aria-hidden="true" className={`w-full bg-[#050506] ${heightClass}`} />;
+  return <div aria-hidden="true" className={`w-full bg-[#03050c] ${heightClass}`} />;
 }
 
 function NativeAppBootSplash({ label }: { label: string }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#050506] px-6 text-center text-zinc-200">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 bg-[#101012]">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#03050c] px-6 text-center text-slate-200">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-400/25 bg-[#0b1020] shadow-[0_0_24px_rgba(99,102,241,0.2)]">
         <ConanLogoMark className="h-12 w-12" />
       </div>
       <p className="font-display text-lg font-semibold tracking-[0.22em] text-white">CONAN AI</p>
       <div className="mt-4 h-0.5 w-24 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full w-1/2 animate-[conan-skeleton-sweep_1.2s_ease-in-out_infinite] rounded-full bg-[#e5d9c3]" />
+        <div className="h-full w-1/2 animate-[conan-skeleton-sweep_1.2s_ease-in-out_infinite] rounded-full bg-indigo-400" />
       </div>
-      <p className="mt-3 text-xs text-zinc-400">{label}</p>
+      <p className="mt-3 text-xs text-slate-400">{label}</p>
     </div>
   );
 }
@@ -982,7 +982,7 @@ function AppContent() {
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'user' : 'never'}>
       <SmoothScrollProvider enabled={!reducedMotion && !isNativeAndroid}>
-        <div className="min-h-[100dvh] bg-[#050506] text-[#fafafa]">
+        <div className="min-h-[100dvh] bg-[#03050c] text-[#f5f7ff]">
         <ConanNavbar
           activeView="home"
           onNavigatePage={navigateToPublicPage}
@@ -1011,7 +1011,7 @@ function AppContent() {
             />
           )}
 
-          <div className="bg-gradient-to-b from-[#070708] via-[#060607] to-[#050506]">
+          <div className="bg-gradient-to-b from-[#060918] via-[#040712] to-[#03050c]">
             <div className="conan-defer-section">
               <Suspense fallback={<SectionSkeleton heightClass="min-h-[420px]" />}>
                 <ConanHomeDashboard

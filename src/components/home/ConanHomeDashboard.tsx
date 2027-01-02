@@ -119,7 +119,7 @@ export function ConanHomeDashboard({
   };
 
   return (
-    <div className="overflow-x-clip bg-[#050506] text-zinc-100">
+    <div className="overflow-x-clip bg-[#03050c] text-slate-100">
       {/* 1. Sticky Scroll Storytelling Showcase with Parallax Glows & 3D Preview Mockup */}
       <StickyStoryShowcase
         onOpenChat={launchPrompt}
@@ -148,17 +148,17 @@ export function ConanHomeDashboard({
             className="mb-14 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
           >
             <div>
-              <p className="text-xs font-medium tracking-[0.14em] text-[#d6c7ae]">
+              <p className="text-xs font-medium tracking-[0.14em] text-[#a5b4fc]">
                 Study Workspace · Classes 6–12
               </p>
               <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-5xl">
                 Built to feel{' '}
-                <span className="bg-gradient-to-r from-[#fafafa] via-[#e5d9c3] to-[#a1a1aa] bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-[#f5f7ff] via-[#818cf8] to-[#a1a1aa] bg-clip-text text-transparent">
                   effortlessly fast.
                 </span>
               </h2>
             </div>
-            <p className="max-w-md text-sm leading-relaxed text-zinc-400 sm:text-base">
+            <p className="max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">
               Ask doubts with live step-by-step previews, flip tactile recall cards, and track real
               exam progress from one calm workspace.
             </p>
@@ -178,7 +178,7 @@ export function ConanHomeDashboard({
               className="p-6 sm:p-7 lg:col-span-6"
             >
               <div>
-                <p className="text-xs font-medium tracking-[0.1em] text-[#d6c7ae]">
+                <p className="text-xs font-medium tracking-[0.1em] text-[#a5b4fc]">
                   01. CONAN AI Companion
                 </p>
                 <h3 className="font-display mt-2 text-2xl font-semibold tracking-tight text-white">
@@ -200,7 +200,7 @@ export function ConanHomeDashboard({
               className="p-6 sm:p-7 lg:col-span-3"
             >
               <div>
-                <p className="text-xs font-medium tracking-[0.1em] text-[#d6c7ae]">
+                <p className="text-xs font-medium tracking-[0.1em] text-[#a5b4fc]">
                   02. Smart Flashcards
                 </p>
                 <h3 className="font-display mt-2 text-xl font-semibold tracking-tight text-white">
@@ -217,7 +217,7 @@ export function ConanHomeDashboard({
               className="p-6 sm:p-7 lg:col-span-3"
             >
               <div>
-                <p className="text-xs font-medium tracking-[0.1em] text-[#d6c7ae]">
+                <p className="text-xs font-medium tracking-[0.1em] text-[#a5b4fc]">
                   03. Readiness Ring
                 </p>
                 <h3 className="font-display mt-2 text-xl font-semibold tracking-tight text-white">
@@ -250,14 +250,14 @@ export function ConanHomeDashboard({
             >
               <div className="flex flex-1 flex-col justify-between">
                 <div>
-                  <p className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.1em] text-[#d6c7ae]">
+                  <p className="inline-flex items-center gap-2 text-xs font-medium tracking-[0.1em] text-[#a5b4fc]">
                     <Swords className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>CONAN DUEL · 60-Second Arena</span>
                   </p>
                   <h3 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-white">
                     Challenge a classmate on identical questions
                   </h3>
-                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-zinc-400">
+                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-400">
                     Pick your class, subject, and difficulty. Share a link on WhatsApp — 5
                     questions, fair server-verified speed scoring up to 600 points.
                   </p>
@@ -281,18 +281,18 @@ export function ConanHomeDashboard({
                 <button
                   type="button"
                   onClick={onOpenStudyZone}
-                  className="group flex h-full w-full cursor-pointer flex-col justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+                  className="group flex h-full w-full cursor-pointer flex-col justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8]"
                 >
                   <div>
-                    <BookOpen className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+                    <BookOpen className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
                     <h3 className="font-display mt-4 text-lg font-semibold tracking-tight text-white">
                       Study Zone
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
                       NCERT &amp; CBSE guides for Classes 6–12, curated quizzes, and Motion notes.
                     </p>
                   </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#e5d9c3] transition-colors group-hover:text-white">
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#a5b4fc] transition-colors group-hover:text-white">
                     <span>Explore</span>
                     <ArrowRight
                       className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
@@ -309,18 +309,18 @@ export function ConanHomeDashboard({
                 <button
                   type="button"
                   onClick={onOpenDailyDrop}
-                  className="group flex h-full w-full cursor-pointer flex-col justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+                  className="group flex h-full w-full cursor-pointer flex-col justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8]"
                 >
                   <div>
-                    <Sparkles className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+                    <Sparkles className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
                     <h3 className="font-display mt-4 text-lg font-semibold tracking-tight text-white">
                       Daily Drop
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
                       1 quiz, 1 brain teaser, 1 science fact, and a 2-minute recall drill.
                     </p>
                   </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#e5d9c3] transition-colors group-hover:text-white">
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#a5b4fc] transition-colors group-hover:text-white">
                     <span>Play today</span>
                     <ArrowRight
                       className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
@@ -337,18 +337,18 @@ export function ConanHomeDashboard({
                 <button
                   type="button"
                   onClick={() => onOpenDuel()}
-                  className="group flex h-full w-full cursor-pointer flex-col justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+                  className="group flex h-full w-full cursor-pointer flex-col justify-between text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8]"
                 >
                   <div>
-                    <Brain className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+                    <Brain className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
                     <h3 className="font-display mt-4 text-lg font-semibold tracking-tight text-white">
                       Brain Games
                     </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
+                    <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
                       Quick-fire Logic &amp; GK duels built to sharpen clarity and speed.
                     </p>
                   </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#e5d9c3] transition-colors group-hover:text-white">
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#a5b4fc] transition-colors group-hover:text-white">
                     <span>Start duel</span>
                     <ArrowRight
                       className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
@@ -372,10 +372,10 @@ export function ConanHomeDashboard({
             <BentoSpotlightCard variants={bentoItemVariants} className="p-6">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 font-display text-base font-semibold tracking-tight text-white">
-                  <Trophy className="h-4 w-4 text-[#d6c7ae]" aria-hidden="true" />
+                  <Trophy className="h-4 w-4 text-[#a5b4fc]" aria-hidden="true" />
                   <span>Community Highlights</span>
                 </h3>
-                <span className="text-[11px] text-zinc-400">Live records</span>
+                <span className="text-[11px] text-slate-400">Live records</span>
               </div>
 
               {summary && summary.recentHighlights.length > 0 ? (
@@ -387,25 +387,25 @@ export function ConanHomeDashboard({
                     >
                       <div className="min-w-0">
                         <p className="truncate font-medium text-white">{item.winnerName}</p>
-                        <p className="truncate text-[11px] text-zinc-400">
+                        <p className="truncate text-[11px] text-slate-400">
                           {item.classLevel} · {item.subject}
                         </p>
                       </div>
-                      <span className="font-mono-tabular ml-2 font-semibold text-[#e5d9c3]">
+                      <span className="font-mono-tabular ml-2 font-semibold text-[#a5b4fc]">
                         {item.topScore}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="mt-4 text-xs leading-relaxed text-zinc-400">
+                <p className="mt-4 text-xs leading-relaxed text-slate-400">
                   No completed duels recorded yet. Create the first challenge and claim the opening
                   spot here.
                 </p>
               )}
 
               {summary && (
-                <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-4 text-xs text-zinc-400">
+                <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-4 text-xs text-slate-400">
                   <div>
                     <span className="font-mono-tabular text-lg font-semibold text-white">
                       {summary.totalDuelsCompleted}
@@ -425,7 +425,7 @@ export function ConanHomeDashboard({
             {/* Recent Activity */}
             <BentoSpotlightCard variants={bentoItemVariants} className="p-6">
               <h3 className="flex items-center gap-2 font-display text-base font-semibold tracking-tight text-white">
-                <Clock className="h-4 w-4 text-[#d6c7ae]" aria-hidden="true" />
+                <Clock className="h-4 w-4 text-[#a5b4fc]" aria-hidden="true" />
                 <span>Recent Activity</span>
               </h3>
               {profile && profile.recentActivity.length > 0 ? (
@@ -433,12 +433,12 @@ export function ConanHomeDashboard({
                   {profile.recentActivity.slice(0, 3).map((act, idx) => (
                     <div key={`${act.refId}_${idx}`} className="py-2.5 text-xs first:pt-0 last:pb-0">
                       <p className="font-medium text-white">{act.title}</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">{act.summary}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{act.summary}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="mt-4 text-xs leading-relaxed text-zinc-400">
+                <p className="mt-4 text-xs leading-relaxed text-slate-400">
                   Your completed duels and Daily Drops appear here automatically once you start
                   practicing.
                 </p>
@@ -451,19 +451,19 @@ export function ConanHomeDashboard({
                 <div>
                   <div className="flex items-center justify-between">
                     <h3 className="flex items-center gap-2 font-display text-base font-semibold tracking-tight text-white">
-                      <Award className="h-4 w-4 text-[#d6c7ae]" aria-hidden="true" />
+                      <Award className="h-4 w-4 text-[#a5b4fc]" aria-hidden="true" />
                       <span>Achievements &amp; XP</span>
                     </h3>
-                    <span className="font-mono-tabular text-xs text-[#e5d9c3]">
+                    <span className="font-mono-tabular text-xs text-[#a5b4fc]">
                       {profile?.xp ?? 0} XP
                     </span>
                   </div>
-                  <p className="mt-2 text-xs text-zinc-400">
+                  <p className="mt-2 text-xs text-slate-400">
                     {profile
                       ? `${profile.displayName} · ${profile.achievements.length} of ${profile.availableAchievements.length} badges unlocked`
                       : 'Earn honest XP for real completed duels and daily challenges.'}
                   </p>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-zinc-300">
+                  <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-slate-300">
                     {(profile?.achievements.length
                       ? profile.achievements.slice(0, 3).map((a) => a.title)
                       : ['First Duel', 'First Victory', 'Daily Drop Completed']
@@ -472,11 +472,11 @@ export function ConanHomeDashboard({
                       return (
                         <span key={label} className="inline-flex items-center gap-2.5">
                           {i > 0 && (
-                            <span aria-hidden="true" className="text-zinc-600">
+                            <span aria-hidden="true" className="text-slate-600">
                               ·
                             </span>
                           )}
-                          <span className={unlocked ? 'font-medium text-[#e5d9c3]' : 'text-zinc-400'}>
+                          <span className={unlocked ? 'font-medium text-[#a5b4fc]' : 'text-slate-400'}>
                             {label}
                           </span>
                         </span>
@@ -488,9 +488,9 @@ export function ConanHomeDashboard({
                 <button
                   type="button"
                   onClick={onOpenPrivacy}
-                  className="mt-6 inline-flex cursor-pointer items-center gap-1.5 self-start text-[11px] text-zinc-400 transition-colors hover:text-zinc-200"
+                  className="mt-6 inline-flex cursor-pointer items-center gap-1.5 self-start text-[11px] text-slate-400 transition-colors hover:text-slate-200"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#d6c7ae]" aria-hidden="true" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#a5b4fc]" aria-hidden="true" />
                   <span>Student-safe privacy &amp; DPDP Act controls</span>
                 </button>
               </div>

@@ -81,26 +81,26 @@ const STORY_CHAPTERS: readonly StoryChapter[] = [
 function RevisionPreviewMockup() {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span className="text-[#e5d9c3]">Physics · Electricity</span>
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <span className="text-[#a5b4fc]">Physics · Electricity</span>
         <span>Chapter Summary</span>
       </div>
       <h4 className="font-display text-xl font-semibold tracking-tight text-white">
         Ohm’s Law &amp; Series Circuits
       </h4>
-      <div className="space-y-2.5 text-sm text-zinc-300">
+      <div className="space-y-2.5 text-sm text-slate-300">
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
-          <p className="font-mono-tabular text-xs font-semibold text-[#e5d9c3]">
+          <p className="font-mono-tabular text-xs font-semibold text-[#a5b4fc]">
             V = I · R &nbsp;&nbsp;|&nbsp;&nbsp; R_eq = R₁ + R₂ + R₃
           </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-zinc-300">
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
             In a series loop, current stays identical through every resistor while voltage divides
             proportionally to resistance.
           </p>
         </div>
-        <div className="rounded-xl border border-[#d6c7ae]/25 bg-[#e5d9c3]/[0.05] p-3.5">
-          <p className="text-xs font-semibold text-[#e5d9c3]">Exam Trap</p>
-          <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+        <div className="rounded-xl border border-[#a5b4fc]/25 bg-[#6366f1]/[0.05] p-3.5">
+          <p className="text-xs font-semibold text-[#a5b4fc]">Exam Trap</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-300">
             Always convert mA to Amperes (÷ 1000) before substituting into V = I × R.
           </p>
         </div>
@@ -108,15 +108,15 @@ function RevisionPreviewMockup() {
       <div className="grid grid-cols-3 gap-2 border-t border-white/[0.08] pt-3.5 text-center text-xs">
         <div>
           <p className="font-mono-tabular text-sm font-semibold text-white">P = VI</p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">Power</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">Power</p>
         </div>
         <div>
           <p className="font-mono-tabular text-sm font-semibold text-white">H = I²Rt</p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">Heating</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">Heating</p>
         </div>
         <div>
           <p className="font-mono-tabular text-sm font-semibold text-white">1 kWh</p>
-          <p className="mt-0.5 text-[11px] text-zinc-400">3.6 × 10⁶ J</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">3.6 × 10⁶ J</p>
         </div>
       </div>
     </div>
@@ -128,8 +128,8 @@ function FlashcardPreviewMockup() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span className="text-[#e5d9c3]">Active Recall · Sample Deck</span>
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <span className="text-[#a5b4fc]">Active Recall · Sample Deck</span>
         <span>Tap card to flip</span>
       </div>
       <div className="perspective-1200">
@@ -139,7 +139,7 @@ function FlashcardPreviewMockup() {
           whileHover={{ scale: 1.015 }}
           whileTap={{ scale: 0.985 }}
           transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-          className="relative min-h-[210px] w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5d9c3]"
+          className="relative min-h-[210px] w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#818cf8]"
         >
           <motion.div
             animate={{ rotateY: flipped ? 180 : 0 }}
@@ -147,27 +147,27 @@ function FlashcardPreviewMockup() {
             className="preserve-3d relative min-h-[210px] w-full"
           >
             <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-xl border border-white/[0.12] bg-[#141417] p-5">
-              <span className="text-xs text-[#d6c7ae]">Mathematics · Coordinate Geometry</span>
+              <span className="text-xs text-[#a5b4fc]">Mathematics · Coordinate Geometry</span>
               <p className="font-display text-xl font-semibold tracking-tight text-white [text-wrap:balance]">
                 What is the Distance Formula between A(x₁, y₁) and B(x₂, y₂)?
               </p>
-              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
-                <RotateCw className="h-3.5 w-3.5 text-[#d6c7ae]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                <RotateCw className="h-3.5 w-3.5 text-[#a5b4fc]" aria-hidden="true" />
                 <span>Click to reveal answer</span>
               </span>
             </div>
-            <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-xl border border-[#e5d9c3]/35 bg-[#161512] p-5">
-              <span className="text-xs text-[#e5d9c3]">Verified Answer</span>
+            <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-xl border border-[#818cf8]/35 bg-[#161512] p-5">
+              <span className="text-xs text-[#a5b4fc]">Verified Answer</span>
               <div>
                 <p className="font-mono-tabular text-base font-semibold text-white">
                   d = √[(x₂ − x₁)² + (y₂ − y₁)²]
                 </p>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-300">
+                <p className="mt-2 text-xs leading-relaxed text-slate-300">
                   Derived directly from the Pythagoras theorem on the right triangle formed by the
                   x and y differences.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#e5d9c3]">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#a5b4fc]">
                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Click to flip back</span>
               </span>
@@ -190,8 +190,8 @@ function ReadinessPreviewMockup() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span className="text-[#e5d9c3]">Illustrative Preview</span>
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <span className="text-[#a5b4fc]">Illustrative Preview</span>
         <span>Class 10 Boards</span>
       </div>
       <div className="flex items-center gap-5">
@@ -203,7 +203,7 @@ function ReadinessPreviewMockup() {
               cy="56"
               r={radius}
               fill="none"
-              stroke="#e5d9c3"
+              stroke="#818cf8"
               strokeWidth="9"
               strokeLinecap="round"
               strokeDasharray={c}
@@ -214,14 +214,14 @@ function ReadinessPreviewMockup() {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="font-display font-mono-tabular text-2xl font-semibold text-white">84%</span>
-            <span className="text-[11px] text-zinc-400">Sample</span>
+            <span className="text-[11px] text-slate-400">Sample</span>
           </div>
         </div>
         <div className="min-w-0 flex-1 space-y-2.5">
           {rows.map((r) => (
             <div key={r.name}>
               <div className="flex justify-between gap-2 text-xs">
-                <span className="truncate text-zinc-300">{r.name}</span>
+                <span className="truncate text-slate-300">{r.name}</span>
                 <span className="font-mono-tabular text-white">{r.score}%</span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
@@ -230,14 +230,14 @@ function ReadinessPreviewMockup() {
                   animate={{ scaleX: r.score / 100 }}
                   transition={{ duration: 0.75, ease: CONAN_EASE }}
                   style={{ transformOrigin: 'left center' }}
-                  className="h-full w-full rounded-full bg-gradient-to-r from-[#fafafa] to-[#d6c7ae]"
+                  className="h-full w-full rounded-full bg-gradient-to-r from-[#f5f7ff] to-[#a5b4fc]"
                 />
               </div>
             </div>
           ))}
         </div>
       </div>
-      <p className="border-t border-white/[0.08] pt-3.5 text-xs text-zinc-400">
+      <p className="border-t border-white/[0.08] pt-3.5 text-xs text-slate-400">
         Next focus suggestion: practice 5 balanced redox reactions to push Chemistry past 85%.
       </p>
     </div>
@@ -247,28 +247,28 @@ function ReadinessPreviewMockup() {
 function DuelPreviewMockup({ onOpenDuel }: { onOpenDuel: () => void }) {
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span className="text-[#e5d9c3]">CONAN DUEL · 5 Questions</span>
+      <div className="flex items-center justify-between text-xs text-slate-400">
+        <span className="text-[#a5b4fc]">CONAN DUEL · 5 Questions</span>
         <span className="font-mono-tabular">60s round</span>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-xl border border-[#e5d9c3]/30 bg-[#e5d9c3]/[0.06] p-4">
-          <p className="text-xs text-[#e5d9c3]">Player A</p>
+        <div className="rounded-xl border border-[#818cf8]/30 bg-[#6366f1]/[0.06] p-4">
+          <p className="text-xs text-[#a5b4fc]">Player A</p>
           <p className="font-display font-mono-tabular mt-1 text-2xl font-semibold text-white">540</p>
-          <p className="mt-1 text-[11px] text-zinc-400">5/5 accurate · fast bonus</p>
+          <p className="mt-1 text-[11px] text-slate-400">5/5 accurate · fast bonus</p>
         </div>
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <p className="text-xs text-zinc-300">Player B</p>
-          <p className="font-display font-mono-tabular mt-1 text-2xl font-semibold text-zinc-200">480</p>
-          <p className="mt-1 text-[11px] text-zinc-400">4/5 accurate · live link</p>
+          <p className="text-xs text-slate-300">Player B</p>
+          <p className="font-display font-mono-tabular mt-1 text-2xl font-semibold text-slate-200">480</p>
+          <p className="mt-1 text-[11px] text-slate-400">4/5 accurate · live link</p>
         </div>
       </div>
-      <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3 text-xs text-zinc-300">
+      <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3 text-xs text-slate-300">
         <span>Illustrative match format</span>
         <button
           type="button"
           onClick={onOpenDuel}
-          className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[#e5d9c3] hover:text-white"
+          className="inline-flex cursor-pointer items-center gap-1 font-semibold text-[#a5b4fc] hover:text-white"
         >
           <Swords className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Host live match</span>
@@ -362,18 +362,18 @@ export function StickyStoryShowcase({
       ref={sectionRef}
       id="how-conan-helps"
       aria-label="How CONAN AI guides your study journey"
-      className="relative overflow-x-clip bg-[#050506] py-24 text-zinc-100 sm:py-32"
+      className="relative overflow-x-clip bg-[#03050c] py-24 text-slate-100 sm:py-32"
     >
       {/* Pure radial-gradient parallax glows (zero blur-3xl filter overhead) */}
       <motion.div
         aria-hidden="true"
         style={prefersReduced ? undefined : { y: orbOneY }}
-        className="pointer-events-none absolute -left-24 top-12 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(229,217,195,0.09)_0%,rgba(229,217,195,0.03)_40%,transparent_72%)] will-change-transform"
+        className="pointer-events-none absolute -left-24 top-12 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgba(129, 140, 248,0.09)_0%,rgba(129, 140, 248,0.03)_40%,transparent_72%)] will-change-transform"
       />
       <motion.div
         aria-hidden="true"
         style={prefersReduced ? undefined : { y: orbTwoY }}
-        className="pointer-events-none absolute -right-24 bottom-20 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.06)_0%,rgba(214,199,174,0.025)_42%,transparent_72%)] will-change-transform"
+        className="pointer-events-none absolute -right-24 bottom-20 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.06)_0%,rgba(139, 92, 246,0.025)_42%,transparent_72%)] will-change-transform"
       />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -385,16 +385,16 @@ export function StickyStoryShowcase({
           transition={{ duration: 0.55, ease: CONAN_EASE }}
           className="max-w-2xl"
         >
-          <p className="text-xs font-medium tracking-[0.14em] text-[#d6c7ae]">
+          <p className="text-xs font-medium tracking-[0.14em] text-[#a5b4fc]">
             How CONAN AI works
           </p>
           <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-5xl">
             Every study session,{' '}
-            <span className="bg-gradient-to-r from-[#fafafa] via-[#e5d9c3] to-[#a1a1aa] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#f5f7ff] via-[#818cf8] to-[#a1a1aa] bg-clip-text text-transparent">
               calm and structured.
             </span>
           </h2>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
             Scroll through the four stages students use most—from first doubt to final exam
             readiness.
           </p>
@@ -410,8 +410,8 @@ export function StickyStoryShowcase({
                 onClick={() => setActiveIndex(idx)}
                 className={`min-h-[42px] cursor-pointer whitespace-nowrap rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
                   activeIndex === idx
-                    ? 'border-[#e5d9c3]/45 bg-[#e5d9c3]/12 text-white'
-                    : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
+                    ? 'border-[#818cf8]/45 bg-[#6366f1]/12 text-white'
+                    : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-slate-200'
                 }`}
               >
                 {ch.number}. {ch.kicker.split(' ')[0]}
@@ -419,7 +419,7 @@ export function StickyStoryShowcase({
             ))}
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0e0e11] p-5">
+          <div className="mt-5 overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0d1326] p-5">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeChapter.id}
@@ -435,7 +435,7 @@ export function StickyStoryShowcase({
               <h3 className="font-display text-lg font-semibold tracking-tight text-white">
                 {activeChapter.title}
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
                 {activeChapter.description}
               </p>
               <TactileShimmerButton
@@ -467,16 +467,16 @@ export function StickyStoryShowcase({
                     isActive ? 'opacity-100' : 'opacity-45 hover:opacity-75'
                   }`}
                 >
-                  <p className="text-xs font-medium tracking-[0.12em] text-[#d6c7ae]">
+                  <p className="text-xs font-medium tracking-[0.12em] text-[#a5b4fc]">
                     {chapter.number}. {chapter.kicker}
                   </p>
                   <h3 className="font-display mt-3 max-w-md text-3xl font-semibold leading-tight tracking-tight text-white [text-wrap:balance]">
                     {chapter.title}
                   </h3>
-                  <p className="mt-4 max-w-md text-base leading-relaxed text-zinc-300/90">
+                  <p className="mt-4 max-w-md text-base leading-relaxed text-slate-300/90">
                     {chapter.description}
                   </p>
-                  <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                  <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                     {chapter.highlights.map((item, i) => (
                       <span key={item} className="inline-flex items-center gap-3">
                         {i > 0 && <span aria-hidden="true">·</span>}
@@ -512,14 +512,14 @@ export function StickyStoryShowcase({
               <motion.div
                 aria-hidden="true"
                 style={prefersReduced ? undefined : { y: badgeTopY }}
-                className="pointer-events-none absolute -right-5 -top-6 z-20 rounded-xl border border-white/[0.12] bg-[#111114]/96 px-3.5 py-2 text-xs text-zinc-200 shadow-xl will-change-transform"
+                className="pointer-events-none absolute -right-5 -top-6 z-20 rounded-xl border border-white/[0.12] bg-[#0d1326]/96 px-3.5 py-2 text-xs text-slate-200 shadow-xl will-change-transform"
               >
-                <span className="text-[#e5d9c3]">Classes 6–12</span> · NCERT
+                <span className="text-[#a5b4fc]">Classes 6–12</span> · NCERT
               </motion.div>
               <motion.div
                 aria-hidden="true"
                 style={prefersReduced ? undefined : { y: badgeBottomY }}
-                className="pointer-events-none absolute -bottom-6 -left-5 z-20 rounded-xl border border-white/[0.12] bg-[#111114]/96 px-3.5 py-2 text-xs text-zinc-200 shadow-xl will-change-transform"
+                className="pointer-events-none absolute -bottom-6 -left-5 z-20 rounded-xl border border-white/[0.12] bg-[#0d1326]/96 px-3.5 py-2 text-xs text-slate-200 shadow-xl will-change-transform"
               >
                 English · Hindi · Hinglish
               </motion.div>
@@ -535,16 +535,16 @@ export function StickyStoryShowcase({
                         transformStyle: 'preserve-3d',
                       }
                 }
-                className="relative overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-[#131316] via-[#0e0e11] to-[#08080a] p-7 shadow-[0_32px_80px_rgba(0,0,0,0.72)] will-change-transform"
+                className="relative overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-[#131316] via-[#0d1326] to-[#08080a] p-7 shadow-[0_32px_80px_rgba(0,0,0,0.72)] will-change-transform"
               >
                 {/* Top specular hairline */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#e5d9c3]/50 to-transparent"
+                  className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#818cf8]/50 to-transparent"
                 />
 
                 {/* Chapter indicator bar */}
-                <div className="mb-6 flex items-center justify-between border-b border-white/[0.08] pb-4 text-xs text-zinc-400">
+                <div className="mb-6 flex items-center justify-between border-b border-white/[0.08] pb-4 text-xs text-slate-400">
                   <span className="font-medium text-white">
                     {activeChapter.number}. {activeChapter.kicker}
                   </span>
@@ -557,7 +557,7 @@ export function StickyStoryShowcase({
                         aria-label={`Preview chapter ${ch.number}: ${ch.kicker}`}
                         className={`h-1.5 cursor-pointer rounded-full transition-all duration-300 ${
                           idx === activeIndex
-                            ? 'w-7 bg-gradient-to-r from-[#fafafa] to-[#d6c7ae]'
+                            ? 'w-7 bg-gradient-to-r from-[#f5f7ff] to-[#a5b4fc]'
                             : 'w-2 bg-white/15 hover:bg-white/30'
                         }`}
                       />

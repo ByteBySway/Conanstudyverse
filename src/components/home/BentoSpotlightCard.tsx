@@ -52,7 +52,7 @@ export function BentoSpotlightCard({
       ref={cardRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className={`conan-bento-spotlight relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0d0d10] ${className}`}
+      className={`conan-bento-spotlight relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#0b1020] ${className}`}
       {...rest}
     >
       <div className="relative z-10 flex h-full w-full flex-col">{children}</div>
@@ -81,8 +81,8 @@ export function TactileShimmerButton({
 }: TactileShimmerButtonProps) {
   const baseStyles =
     variant === 'primary'
-      ? 'bg-[#fafafa] text-[#09090b] shadow-[0_10px_28px_rgba(0,0,0,0.45)] border border-white/80 hover:bg-[#e5d9c3] hover:border-[#e5d9c3]'
-      : 'bg-white/[0.04] text-zinc-100 border border-white/[0.12] hover:bg-white/[0.08] hover:border-white/25';
+      ? 'bg-[#f5f7ff] text-[#050814] shadow-[0_10px_28px_rgba(0,0,0,0.45)] border border-white/80 hover:bg-[#c7d2fe] hover:border-[#818cf8]'
+      : 'bg-white/[0.04] text-slate-100 border border-white/[0.12] hover:bg-white/[0.08] hover:border-white/25';
 
   return (
     <motion.button
@@ -90,7 +90,7 @@ export function TactileShimmerButton({
       whileHover={{ scale: 1.025 }}
       whileTap={{ scale: 0.975 }}
       transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-      className={`group relative inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3] ${baseStyles} ${alwaysShimmer ? 'conan-shimmer-active' : ''} ${className}`}
+      className={`group relative inline-flex min-h-[46px] cursor-pointer items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8] ${baseStyles} ${alwaysShimmer ? 'conan-shimmer-active' : ''} ${className}`}
       {...rest}
     >
       {variant === 'primary' && (

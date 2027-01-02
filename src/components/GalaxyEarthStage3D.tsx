@@ -283,7 +283,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
         : Math.min(window.devicePixelRatio || 1, 2);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050506);
+    scene.background = new THREE.Color(0x03050c);
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 160);
     let camZRange = computeResponsiveCameraZ(width / height, isMobileViewport);
@@ -422,9 +422,9 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
 
     const palette = [
       new THREE.Color(0xffffff),
-      new THREE.Color(0xe4e4e7),
-      new THREE.Color(0xe5d9c3),
-      new THREE.Color(0xd4d4d8),
+      new THREE.Color(0xc7d2fe),
+      new THREE.Color(0x93c5fd),
+      new THREE.Color(0xc4b5fd),
     ];
 
     for (let i = 0; i < starCount; i++) {
@@ -761,10 +761,10 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     return (
       <div
         aria-hidden="true"
-        className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#050506]"
+        className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#03050c]"
       >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(229,217,195,0.09),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(212,212,216,0.07),transparent_54%),radial-gradient(circle_at_50%_48%,rgba(244,244,245,0.08),transparent_62%)]" />
-        <div className="relative h-56 w-56 rounded-full border border-white/15 bg-[radial-gradient(circle_at_34%_30%,#e4e4e7_0%,#52525b_30%,#18181b_66%,#050506_100%)] shadow-[0_0_80px_rgba(229,217,195,0.16)] sm:h-72 sm:w-72" />
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(99,102,241,0.18),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(56,189,248,0.12),transparent_54%),radial-gradient(circle_at_50%_48%,rgba(139,92,246,0.12),transparent_62%)]" />
+        <div className="relative h-56 w-56 rounded-full border border-indigo-300/25 bg-[radial-gradient(circle_at_34%_30%,#60a5fa_0%,#2563eb_30%,#0f1b4c_66%,#03050c_100%)] shadow-[0_0_80px_rgba(99,102,241,0.32)] sm:h-72 sm:w-72" />
       </div>
     );
   }
@@ -773,7 +773,7 @@ export const GalaxyEarthStage3D = memo(function GalaxyEarthStage3D({
     <div
       ref={mountRef}
       aria-hidden="true"
-      className="h-full w-full select-none bg-[#050506]"
+      className="h-full w-full select-none bg-[#03050c]"
     />
   );
 });

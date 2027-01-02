@@ -9,7 +9,7 @@ interface CosmicBackdropProps {
 }
 
 /**
- * Lightweight obsidian starfield with subtle champagne-platinum ambient lighting.
+ * Lightweight cosmic navy starfield with blue-violet nebula ambient lighting.
  * Pure CSS gradients (zero WebGL, zero per-star DOM nodes) so EVERY device—including
  * low-cost Android phones—renders the exact same atmosphere and twinkle smoothly at 60fps.
  */
@@ -25,32 +25,32 @@ export function CosmicBackdrop({
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none ${posClass} z-0 overflow-hidden bg-[#050506] ${className}`}
+      className={`pointer-events-none ${posClass} z-0 overflow-hidden bg-[#03050c] ${className}`}
     >
-      {/* Obsidian architectural depth glow with subtle champagne-silver illumination */}
+      {/* Deep cosmic depth glow with indigo-violet & soft sky-blue illumination */}
       <div
         className={`absolute inset-0 ${glowOpacity}`}
         style={{
           backgroundImage: [
-            'radial-gradient(ellipse 68% 46% at 50% -8%, rgba(229, 217, 195, 0.12), transparent 68%)',
-            'radial-gradient(ellipse 46% 36% at 14% 28%, rgba(212, 212, 216, 0.065), transparent 64%)',
-            'radial-gradient(ellipse 44% 38% at 86% 64%, rgba(229, 217, 195, 0.06), transparent 66%)',
-            'linear-gradient(180deg, #09090b 0%, #050506 58%, #08080a 100%)',
+            'radial-gradient(ellipse 68% 46% at 50% -8%, rgba(99, 102, 241, 0.22), transparent 68%)',
+            'radial-gradient(ellipse 46% 36% at 14% 28%, rgba(56, 189, 248, 0.11), transparent 64%)',
+            'radial-gradient(ellipse 44% 38% at 86% 64%, rgba(139, 92, 246, 0.13), transparent 66%)',
+            'linear-gradient(180deg, #060918 0%, #03050c 58%, #050814 100%)',
           ].join(', '),
         }}
       />
 
       {/* Crisp static star layer (tiled radial gradients, zero layout cost) */}
       <div
-        className="absolute inset-0 opacity-65"
+        className="absolute inset-0 opacity-70"
         style={{
           backgroundImage: [
-            'radial-gradient(1px 1px at 24px 36px, rgba(250,250,250,0.72), transparent)',
-            'radial-gradient(1.2px 1.2px at 142px 94px, rgba(229,217,195,0.62), transparent)',
-            'radial-gradient(1px 1px at 88px 176px, rgba(244,244,245,0.5), transparent)',
-            'radial-gradient(1.4px 1.4px at 228px 148px, rgba(212,212,216,0.58), transparent)',
-            'radial-gradient(1px 1px at 312px 62px, rgba(250,250,250,0.56), transparent)',
-            'radial-gradient(1px 1px at 264px 238px, rgba(229,217,195,0.44), transparent)',
+            'radial-gradient(1px 1px at 24px 36px, rgba(245,247,255,0.78), transparent)',
+            'radial-gradient(1.2px 1.2px at 142px 94px, rgba(165,180,252,0.72), transparent)',
+            'radial-gradient(1px 1px at 88px 176px, rgba(196,181,253,0.58), transparent)',
+            'radial-gradient(1.4px 1.4px at 228px 148px, rgba(147,197,253,0.68), transparent)',
+            'radial-gradient(1px 1px at 312px 62px, rgba(245,247,255,0.6), transparent)',
+            'radial-gradient(1px 1px at 264px 238px, rgba(165,180,252,0.52), transparent)',
           ].join(', '),
           backgroundSize: '340px 260px',
         }}
@@ -59,13 +59,13 @@ export function CosmicBackdrop({
       {/* Gentle twinkling accent stars (active on ALL devices; static only for prefers-reduced-motion) */}
       {!liteEffects && (
         <div
-          className="absolute inset-0 animate-[conan-star-drift_7s_ease-in-out_infinite] opacity-45 will-change-[opacity]"
+          className="absolute inset-0 animate-[conan-star-drift_7s_ease-in-out_infinite] opacity-50 will-change-[opacity]"
           style={{
             backgroundImage: [
-              'radial-gradient(1.4px 1.4px at 66px 58px, rgba(250,250,250,0.86), transparent)',
-              'radial-gradient(1.5px 1.5px at 196px 42px, rgba(229,217,195,0.72), transparent)',
-              'radial-gradient(1.2px 1.2px at 128px 212px, rgba(244,244,245,0.68), transparent)',
-              'radial-gradient(1.5px 1.5px at 292px 186px, rgba(214,199,174,0.74), transparent)',
+              'radial-gradient(1.4px 1.4px at 66px 58px, rgba(255,255,255,0.9), transparent)',
+              'radial-gradient(1.5px 1.5px at 196px 42px, rgba(129,140,248,0.82), transparent)',
+              'radial-gradient(1.2px 1.2px at 128px 212px, rgba(125,211,252,0.76), transparent)',
+              'radial-gradient(1.5px 1.5px at 292px 186px, rgba(196,181,253,0.8), transparent)',
             ].join(', '),
             backgroundSize: '380px 300px',
           }}

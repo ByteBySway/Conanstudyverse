@@ -12,10 +12,10 @@ function CosmicEarthFallback() {
   return (
     <div
       aria-hidden="true"
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#050506]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-[#03050c]"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(229,217,195,0.09),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(212,212,216,0.07),transparent_54%),radial-gradient(circle_at_50%_46%,rgba(244,244,245,0.08),transparent_64%)]" />
-      <div className="relative h-56 w-56 rounded-full border border-white/15 bg-[radial-gradient(circle_at_34%_30%,#e4e4e7_0%,#52525b_30%,#18181b_66%,#050506_100%)] shadow-[0_0_80px_rgba(229,217,195,0.16)] sm:h-72 sm:w-72" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_28%,rgba(99,102,241,0.18),transparent_52%),radial-gradient(ellipse_at_78%_70%,rgba(56,189,248,0.12),transparent_54%),radial-gradient(circle_at_50%_46%,rgba(139,92,246,0.12),transparent_64%)]" />
+      <div className="relative h-56 w-56 rounded-full border border-indigo-300/25 bg-[radial-gradient(circle_at_34%_30%,#60a5fa_0%,#2563eb_30%,#0f1b4c_66%,#03050c_100%)] shadow-[0_0_80px_rgba(99,102,241,0.32)] sm:h-72 sm:w-72" />
     </div>
   );
 }
@@ -85,7 +85,7 @@ export function GalaxyHeroSection({
       id="top"
       ref={stageRef}
       aria-label="CONAN AI Cosmic Hero"
-      className="relative h-[125vh] min-h-[680px] w-full bg-[#050506] sm:h-[155vh] sm:min-h-[960px]"
+      className="relative h-[125vh] min-h-[680px] w-full bg-[#03050c] sm:h-[155vh] sm:min-h-[960px]"
     >
       <div className="sticky top-0 h-[100svh] min-h-[580px] w-full overflow-hidden">
         {/* Centered Full-Screen 3D Galaxy + Realistic Illuminated Earth (lazy-loaded so hero paints immediately) */}
@@ -104,10 +104,10 @@ export function GalaxyHeroSection({
           )}
         </div>
 
-        {/* Deep obsidian radial vignette framing the Earth and sharpening hero contrast */}
+        {/* Deep space radial vignette framing the Earth and sharpening hero contrast */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_24%,rgba(5,5,6,0.56)_72%,rgba(5,5,6,0.95)_100%)]"
+          className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_24%,rgba(3,5,12,0.56)_72%,rgba(3,5,12,0.95)_100%)]"
         />
 
         {/* Minimal, Clean Hero Copy & Single Prominent CTA */}
@@ -138,7 +138,7 @@ export function GalaxyHeroSection({
               <button
                 type="button"
                 onClick={onGoWithConan}
-                className="group relative inline-flex min-h-[54px] items-center gap-2.5 overflow-hidden rounded-full border border-white/30 bg-[#fafafa] px-8 py-3.5 text-base font-semibold text-[#09090b] shadow-[0_10px_40px_rgba(255,255,255,0.16)] transition-all duration-150 hover:scale-[1.02] hover:bg-[#e5d9c3] hover:shadow-[0_12px_48px_rgba(229,217,195,0.28)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5d9c3] sm:px-9 whitespace-nowrap"
+                className="group relative inline-flex min-h-[54px] items-center gap-2.5 overflow-hidden rounded-full border border-indigo-200/35 bg-[#f5f7ff] px-8 py-3.5 text-base font-semibold text-[#050814] shadow-[0_10px_40px_rgba(99,102,241,0.34)] transition-all duration-150 hover:scale-[1.02] hover:bg-indigo-100 hover:shadow-[0_12px_48px_rgba(129,140,248,0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400 sm:px-9 whitespace-nowrap"
               >
                 <span>Try CONAN AI Free</span>
                 <ChevronRight
@@ -151,7 +151,7 @@ export function GalaxyHeroSection({
                 <button
                   type="button"
                   onClick={onOpenMotion}
-                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-white/20 bg-[#0d0d10]/85 px-6 py-3.5 text-sm font-semibold text-zinc-100 transition-colors hover:border-[#d6c7ae]/60 hover:bg-[#17171b] hover:text-white sm:text-base whitespace-nowrap"
+                  className="inline-flex min-h-[54px] items-center gap-2 rounded-full border border-indigo-300/25 bg-[#0b1020]/85 px-6 py-3.5 text-sm font-semibold text-slate-100 transition-colors hover:border-indigo-400/60 hover:bg-[#141c34] hover:text-white sm:text-base whitespace-nowrap"
                 >
                   <span>Motion</span>
                 </button>
@@ -162,10 +162,10 @@ export function GalaxyHeroSection({
               type="button"
               onClick={onOpenStory}
               style={reducedMotion ? undefined : { opacity: scrollPromptOpacity }}
-              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-400"
             >
               <span>Scroll to see how it works</span>
-              <ArrowDown className="h-3.5 w-3.5 text-[#d6c7ae]" aria-hidden="true" />
+              <ArrowDown className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
             </motion.button>
           </motion.div>
         </div>

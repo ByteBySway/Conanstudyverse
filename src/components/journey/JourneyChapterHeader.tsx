@@ -33,10 +33,10 @@ export function JourneyChapterHeader({
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 sm:flex-row sm:items-end sm:justify-between sm:px-6">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#d6c7ae]">
+          <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-indigo-300">
             <span
               aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#e5d9c3] shadow-[0_0_8px_2px_rgba(229,217,195,0.5)]"
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400 shadow-[0_0_8px_2px_rgba(129,140,248,0.65)]"
             />
             <span className="font-mono">{chapter.chapterTag}</span>
           </div>
@@ -49,7 +49,7 @@ export function JourneyChapterHeader({
             {heading}
           </h1>
 
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-zinc-400">
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-400">
             {line}
           </p>
         </div>

@@ -28,7 +28,7 @@ export function ConanStudyZonePage({
   const { transitionTo } = useJourneyTransition();
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#050506] text-zinc-100">
+    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#03050c] text-slate-100">
       <CosmicBackdrop />
 
       <ConanNavbar
@@ -44,7 +44,7 @@ export function ConanStudyZonePage({
           chapterId="study"
           title="Study Zone"
           rightSlot={
-            <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#d6c7ae]">
+            <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#a5b4fc]">
               Classes 6–12 · NCERT &amp; CBSE
             </span>
           }
@@ -56,12 +56,12 @@ export function ConanStudyZonePage({
             <button
               type="button"
               onClick={onOpenChat}
-              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 text-left transition-colors hover:border-[#e5d9c3]/40"
+              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 text-left transition-colors hover:border-[#818cf8]/40"
             >
-              <MessageSquare className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+              <MessageSquare className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
               <div className="mt-4">
                 <h2 className="font-display text-base font-semibold text-white">Open Chat</h2>
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-xs text-slate-400">
                   Step-by-step NCERT, Maths &amp; Science help.
                 </p>
               </div>
@@ -70,12 +70,12 @@ export function ConanStudyZonePage({
             <button
               type="button"
               onClick={() => transitionTo(onOpenDailyDrop)}
-              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 text-left transition-colors hover:border-[#e5d9c3]/40"
+              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 text-left transition-colors hover:border-[#818cf8]/40"
             >
-              <Sparkles className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+              <Sparkles className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
               <div className="mt-4">
                 <h2 className="font-display text-base font-semibold text-white">Daily Drop</h2>
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-xs text-slate-400">
                   Daily quiz, brain teaser, and quick fact.
                 </p>
               </div>
@@ -84,12 +84,12 @@ export function ConanStudyZonePage({
             <button
               type="button"
               onClick={() => transitionTo(onOpenDuel)}
-              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#e5d9c3]/30 bg-[#141310]/95 p-5 text-left transition-colors hover:border-[#e5d9c3]/60"
+              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[#818cf8]/30 bg-[#141310]/95 p-5 text-left transition-colors hover:border-[#818cf8]/60"
             >
-              <Swords className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+              <Swords className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
               <div className="mt-4">
                 <h2 className="font-display text-base font-semibold text-white">Duel</h2>
-                <p className="mt-1 text-xs text-zinc-300">
+                <p className="mt-1 text-xs text-slate-300">
                   5-question live battles with friends.
                 </p>
               </div>
@@ -98,12 +98,12 @@ export function ConanStudyZonePage({
             <button
               type="button"
               onClick={onOpenMotion}
-              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 text-left transition-colors hover:border-[#e5d9c3]/40"
+              className="flex cursor-pointer flex-col justify-between rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 text-left transition-colors hover:border-[#818cf8]/40"
             >
-              <Film className="h-5 w-5 text-[#e5d9c3]" aria-hidden="true" />
+              <Film className="h-5 w-5 text-[#a5b4fc]" aria-hidden="true" />
               <div className="mt-4">
                 <h2 className="font-display text-base font-semibold text-white">Motion</h2>
-                <p className="mt-1 text-xs text-zinc-400">
+                <p className="mt-1 text-xs text-slate-400">
                   Turn chapters into 2D animated explainers.
                 </p>
               </div>
@@ -119,7 +119,7 @@ export function ConanStudyZonePage({
               <button
                 type="button"
                 onClick={() => transitionTo(() => onNavigatePage('ai-quiz-generator'))}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#e5d9c3] transition-colors hover:border-white/25 hover:text-white"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 text-xs font-medium text-[#a5b4fc] transition-colors hover:border-white/25 hover:text-white"
               >
                 <span>AI Quiz Generator</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -131,19 +131,19 @@ export function ConanStudyZonePage({
                   key={guide.slug}
                   type="button"
                   onClick={() => transitionTo(() => onNavigatePage(guide.slug))}
-                  className="group cursor-pointer rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 text-left transition-colors hover:border-[#e5d9c3]/40"
+                  className="group cursor-pointer rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 text-left transition-colors hover:border-[#818cf8]/40"
                 >
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-2 font-display text-base font-semibold text-white">
-                      <BookOpen className="h-4 w-4 text-[#d6c7ae]" aria-hidden="true" />
+                      <BookOpen className="h-4 w-4 text-[#a5b4fc]" aria-hidden="true" />
                       Class {guide.classNumber}
                     </span>
                     <ArrowUpRight
-                      className="h-4 w-4 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#e5d9c3]"
+                      className="h-4 w-4 text-slate-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#a5b4fc]"
                       aria-hidden="true"
                     />
                   </div>
-                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-zinc-400">
+                  <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-slate-400">
                     {guide.seoDescription}
                   </p>
                 </button>

@@ -14,10 +14,10 @@ export function ConanSiteFooter({
   onNavigatePage,
 }: ConanSiteFooterProps) {
   const linkClass =
-    'text-sm text-zinc-400 transition-colors hover:text-white';
+    'text-sm text-slate-400 transition-colors hover:text-white';
 
   return (
-    <footer className="border-t border-white/[0.09] bg-[#050506] text-zinc-400">
+    <footer className="border-t border-white/[0.08] bg-[#03050c] text-slate-400">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}
@@ -251,7 +251,7 @@ export function ConanSiteFooter({
                 e.preventDefault();
                 onNavigatePage('dpdp-compliance');
               }}
-              className="mt-3 inline-block text-xs font-medium text-[#e5d9c3] underline underline-offset-4 hover:text-white"
+              className="mt-3 inline-block text-xs font-medium text-indigo-300 underline underline-offset-4 hover:text-white"
             >
               Exercise Your Data Rights
             </a>
@@ -285,11 +285,11 @@ export function ConanVisionFooter({
   onOpenWorkspace,
 }: ConanVisionFooterProps) {
   return (
-    <div id="vision" className="relative overflow-hidden border-t border-white/[0.08] bg-[#050506]">
+    <div id="vision" className="relative overflow-hidden border-t border-white/[0.08] bg-[#03050c]">
       <section aria-labelledby="vision-heading" className="relative py-24 sm:py-32">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_45%,rgba(229,217,195,0.06),rgba(255,255,255,0.02)_42%,transparent_75%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_50%_at_50%_45%,rgba(99,102,241,0.14),rgba(56,189,248,0.05)_42%,transparent_75%)]"
         />
 
         <div className="relative mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
@@ -306,7 +306,7 @@ export function ConanVisionFooter({
               Start learning with CONAN AI.
             </h2>
 
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-zinc-400 sm:text-base">
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-400 sm:text-base">
               Ask your first question by text, voice, photo, or PDF — free to start.
             </p>
 
@@ -314,7 +314,7 @@ export function ConanVisionFooter({
               <button
                 type="button"
                 onClick={onOpenWorkspace}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-[#fafafa] px-6 py-2.5 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#e5d9c3] whitespace-nowrap"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-[#f5f7ff] px-6 py-2.5 text-sm font-semibold text-[#050814] shadow-[0_8px_28px_rgba(99,102,241,0.28)] transition-colors hover:bg-indigo-100 whitespace-nowrap"
               >
                 Try CONAN AI Free
               </button>
@@ -324,14 +324,14 @@ export function ConanVisionFooter({
                   e.preventDefault();
                   onNavigatePage('class-10-cbse-study-resources');
                 }}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-white/[0.14] bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-indigo-300/20 bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-indigo-400/45 hover:text-white whitespace-nowrap"
               >
                 Explore Study Resources
               </a>
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-white/30 hover:text-white whitespace-nowrap"
               >
                 <ArrowUp className="h-4 w-4" aria-hidden="true" />
                 <span>Back to Top</span>

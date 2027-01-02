@@ -146,26 +146,26 @@ export function JourneyTransitionProvider({ children }: { children: ReactNode })
           className="pointer-events-none fixed inset-0 z-[90] overflow-hidden"
         >
           {flight.lite ? (
-            <div className="absolute inset-0 animate-[conan-lite-fade_220ms_ease-out_forwards] bg-[#070708]" />
+            <div className="absolute inset-0 animate-[conan-lite-fade_220ms_ease-out_forwards] bg-[#050814]" />
           ) : (
             <>
-              {/* Obsidian veil that lets the next page emerge cleanly out of the light */}
-              <div className="absolute inset-0 animate-[conan-journey-veil_620ms_cubic-bezier(0.22,1,0.36,1)_forwards] bg-[#050506]" />
+              {/* Deep cosmic veil that lets the next page emerge cleanly out of the light */}
+              <div className="absolute inset-0 animate-[conan-journey-veil_620ms_cubic-bezier(0.22,1,0.36,1)_forwards] bg-[#03050c]" />
 
-              {/* Expanding champagne-platinum light bloom centred where the spark lands */}
+              {/* Expanding blue-violet light bloom centred where the spark lands */}
               <div
                 className="absolute h-28 w-28 animate-[conan-journey-bloom_620ms_cubic-bezier(0.22,1,0.36,1)_forwards] rounded-full will-change-[transform,opacity]"
                 style={{
                   left: `${flight.toX}px`,
                   top: `${flight.toY}px`,
                   background:
-                    'radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(229,217,195,0.48) 28%, rgba(212,212,216,0.16) 54%, transparent 72%)',
+                    'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(129,140,248,0.6) 28%, rgba(139,92,246,0.22) 54%, transparent 72%)',
                 }}
               />
 
-              {/* Single crisp ivory travelling point of light */}
+              {/* Single crisp white-indigo travelling point of light */}
               <div
-                className="absolute h-2.5 w-2.5 animate-[conan-journey-beacon_620ms_cubic-bezier(0.22,1,0.36,1)_forwards] rounded-full bg-white shadow-[0_0_16px_5px_rgba(229,217,195,0.7),0_0_32px_10px_rgba(255,255,255,0.28)] will-change-[transform,opacity]"
+                className="absolute h-2.5 w-2.5 animate-[conan-journey-beacon_620ms_cubic-bezier(0.22,1,0.36,1)_forwards] rounded-full bg-white shadow-[0_0_16px_5px_rgba(129,140,248,0.85),0_0_32px_10px_rgba(56,189,248,0.35)] will-change-[transform,opacity]"
                 style={{
                   left: `${flight.toX}px`,
                   top: `${flight.toY}px`,

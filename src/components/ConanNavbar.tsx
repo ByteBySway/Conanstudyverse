@@ -20,7 +20,7 @@ function ActiveLightDot() {
   return (
     <span
       aria-hidden="true"
-      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#e5d9c3] shadow-[0_0_8px_2px_rgba(229,217,195,0.6)]"
+      className="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400 shadow-[0_0_8px_2px_rgba(129,140,248,0.7)]"
     />
   );
 }
@@ -96,20 +96,20 @@ export function ConanNavbar({
   const navLinkClasses = (isActive: boolean) =>
     `min-h-[44px] inline-flex items-center gap-2 text-[13px] lg:text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
       isActive
-        ? 'text-white underline underline-offset-8 decoration-[#d6c7ae]'
-        : 'text-zinc-400 hover:text-white'
+        ? 'text-white underline underline-offset-8 decoration-indigo-400'
+        : 'text-slate-400 hover:text-white'
     }`;
 
   const mobileLinkClasses = (isActive: boolean) =>
     `flex min-h-[44px] items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
       isActive
-        ? 'border border-[#d6c7ae]/35 bg-[#e5d9c3]/10 font-semibold text-white'
-        : 'text-zinc-200 hover:bg-white/[0.06] hover:text-white'
+        ? 'border border-indigo-400/35 bg-indigo-500/15 font-semibold text-white'
+        : 'text-slate-200 hover:bg-white/[0.06] hover:text-white'
     }`;
 
   return (
     <header
-      className="fixed top-0 right-0 left-0 z-40 border-b border-white/[0.09] bg-[#070708]/92 backdrop-blur-sm"
+      className="fixed top-0 right-0 left-0 z-40 border-b border-white/[0.08] bg-[#050814]/90 backdrop-blur-sm"
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
@@ -198,7 +198,7 @@ export function ConanNavbar({
           <button
             type="button"
             onClick={handleOpenChatClick}
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/25 bg-[#fafafa] px-3.5 py-2 text-[13px] font-semibold text-[#09090b] shadow-[0_6px_24px_rgba(255,255,255,0.12)] transition-all duration-150 hover:bg-[#e5d9c3] sm:min-h-[44px] sm:px-5 sm:text-sm whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-indigo-200/30 bg-[#f5f7ff] px-3.5 py-2 text-[13px] font-semibold text-[#050814] shadow-[0_6px_24px_rgba(99,102,241,0.28)] transition-all duration-150 hover:bg-indigo-100 sm:min-h-[44px] sm:px-5 sm:text-sm whitespace-nowrap shrink-0"
           >
             <span>Open Chat</span>
             <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
@@ -209,7 +209,7 @@ export function ConanNavbar({
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-zinc-200 transition-colors hover:border-white/30 hover:text-white md:hidden"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 text-slate-200 transition-colors hover:border-indigo-400/40 hover:text-white md:hidden"
           >
             {mobileMenuOpen ? (
               <X className="h-4 w-4" aria-hidden="true" />
@@ -224,7 +224,7 @@ export function ConanNavbar({
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-t border-white/10 bg-[#070708]/98 px-3 py-3 md:hidden"
+          className="border-t border-white/10 bg-[#050814]/98 px-3 py-3 md:hidden"
         >
           <div className="flex flex-col space-y-1 text-sm">
             <a

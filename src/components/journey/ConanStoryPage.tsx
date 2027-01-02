@@ -81,7 +81,7 @@ export function ConanStoryPage({
   };
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#050506] text-[#fafafa]">
+    <div className="relative min-h-dvh w-full overflow-x-clip bg-[#03050c] text-[#f5f7ff]">
       <CosmicBackdrop />
 
       <ConanNavbar
@@ -97,10 +97,10 @@ export function ConanStoryPage({
         {/* Intro + Skip control */}
         <section className="mx-auto max-w-4xl px-4 pt-6 pb-10 sm:px-6 sm:pt-10 sm:pb-14">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#d6c7ae]">
+            <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.22em] text-[#a5b4fc]">
               <span
                 aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full bg-[#e5d9c3] shadow-[0_0_8px_2px_rgba(229,217,195,0.5)]"
+                className="h-1.5 w-1.5 rounded-full bg-[#a5b4fc] shadow-[0_0_8px_2px_rgba(129, 140, 248,0.5)]"
               />
               <span>Chapter 01 · What is CONAN AI?</span>
             </div>
@@ -108,7 +108,7 @@ export function ConanStoryPage({
             <button
               type="button"
               onClick={handleSkipToChat}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:bg-white/[0.08] hover:text-white"
             >
               <span>Skip</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -119,7 +119,7 @@ export function ConanStoryPage({
             A quiet place to figure things out, step by step.
           </h1>
 
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-zinc-400 sm:text-base">
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
             Scroll at your own pace through five short scenes. Everything you see here is built and
             working right inside CONAN AI today.
           </p>
@@ -145,7 +145,7 @@ export function ConanStoryPage({
                 ? { transformOrigin: 'top', scaleY: 1 }
                 : { transformOrigin: 'top', scaleY: threadScaleY, opacity: beaconOpacity }
             }
-            className="pointer-events-none absolute top-4 bottom-4 left-[27px] w-px bg-gradient-to-b from-white via-[#e5d9c3] to-[#71717a] shadow-[0_0_10px_rgba(229,217,195,0.45)] will-change-transform sm:left-[35px]"
+            className="pointer-events-none absolute top-4 bottom-4 left-[27px] w-px bg-gradient-to-b from-white via-[#818cf8] to-[#71717a] shadow-[0_0_10px_rgba(129, 140, 248,0.45)] will-change-transform sm:left-[35px]"
           />
 
           <div className="space-y-10 sm:space-y-16">
@@ -164,21 +164,21 @@ export function ConanStoryPage({
                   <div className="relative flex justify-center pt-1.5">
                     <span
                       aria-hidden="true"
-                      className="h-3 w-3 rounded-full border border-[#e5d9c3]/75 bg-[#fafafa] shadow-[0_0_12px_3px_rgba(229,217,195,0.45)]"
+                      className="h-3 w-3 rounded-full border border-[#818cf8]/75 bg-[#f5f7ff] shadow-[0_0_12px_3px_rgba(129, 140, 248,0.45)]"
                     />
                   </div>
 
                   {/* Scene Card */}
-                  <div className="min-w-0 rounded-2xl border border-white/[0.09] bg-[#0e0e11]/95 p-5 sm:p-8">
+                  <div className="min-w-0 rounded-2xl border border-white/[0.09] bg-[#0d1326]/95 p-5 sm:p-8">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#d6c7ae]">
+                      <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.2em] text-[#a5b4fc]">
                         <span>Scene {scene.index}</span>
-                        <span aria-hidden="true" className="text-zinc-600">
+                        <span aria-hidden="true" className="text-slate-600">
                           ·
                         </span>
                         <span>{scene.eyebrow}</span>
                       </div>
-                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-[#e5d9c3]">
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-[#a5b4fc]">
                         <Icon className="h-4 w-4" aria-hidden="true" />
                       </span>
                     </div>
@@ -187,11 +187,11 @@ export function ConanStoryPage({
                       {scene.title}
                     </h2>
 
-                    <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+                    <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
                       {scene.body}
                     </p>
 
-                    <p className="mt-4 font-mono text-xs text-zinc-400">
+                    <p className="mt-4 font-mono text-xs text-slate-400">
                       {scene.detail}
                     </p>
                   </div>

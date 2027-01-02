@@ -108,25 +108,25 @@ export function LiveTypingPromptDemo({
     <div className="mt-6 flex flex-1 flex-col justify-between gap-4">
       {/* Live auto-typing preview window */}
       <div className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#08080a] p-4">
-        <div className="flex items-center justify-between gap-3 text-[11px] text-zinc-400">
-          <span className="truncate font-medium text-[#d6c7ae]">{activeSample.subject}</span>
+        <div className="flex items-center justify-between gap-3 text-[11px] text-slate-400">
+          <span className="truncate font-medium text-[#a5b4fc]">{activeSample.subject}</span>
           <button
             type="button"
             onClick={() => onLaunchSample(activeSample.q)}
-            className="shrink-0 whitespace-nowrap font-medium text-zinc-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+            className="shrink-0 whitespace-nowrap font-medium text-slate-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8]"
           >
             Try this prompt
           </button>
         </div>
 
-        <div className="mt-2.5 flex min-h-[26px] items-center text-sm font-medium text-zinc-100">
+        <div className="mt-2.5 flex min-h-[26px] items-center text-sm font-medium text-slate-100">
           <span className="truncate">{typedText || '\u00A0'}</span>
           {!prefersReduced && !showAnswer && !isFocused && (
             <motion.span
               aria-hidden="true"
               animate={{ opacity: [1, 0, 1] }}
               transition={{ duration: 0.75, repeat: Infinity }}
-              className="ml-0.5 inline-block h-4 w-[2px] shrink-0 bg-[#e5d9c3]"
+              className="ml-0.5 inline-block h-4 w-[2px] shrink-0 bg-[#a5b4fc]"
             />
           )}
         </div>
@@ -139,12 +139,12 @@ export function LiveTypingPromptDemo({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={prefersReduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-              className="mt-3 rounded-lg border border-[#e5d9c3]/22 bg-[#e5d9c3]/[0.05] p-3"
+              className="mt-3 rounded-lg border border-[#818cf8]/22 bg-[#6366f1]/[0.05] p-3"
             >
-              <p className="font-mono-tabular text-xs font-semibold text-[#e5d9c3]">
+              <p className="font-mono-tabular text-xs font-semibold text-[#a5b4fc]">
                 {activeSample.formula}
               </p>
-              <div className="mt-1.5 space-y-1 text-xs leading-relaxed text-zinc-300">
+              <div className="mt-1.5 space-y-1 text-xs leading-relaxed text-slate-300">
                 {activeSample.steps.map((line) => (
                   <p key={line}>{line}</p>
                 ))}
@@ -156,7 +156,7 @@ export function LiveTypingPromptDemo({
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.6 }}
               exit={{ opacity: 0 }}
-              className="mt-3 flex min-h-[76px] items-center rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 text-xs text-zinc-500"
+              className="mt-3 flex min-h-[76px] items-center rounded-lg border border-white/[0.05] bg-white/[0.015] px-3 text-xs text-slate-500"
             >
               Preparing step-by-step NCERT derivation…
             </motion.div>
@@ -174,7 +174,7 @@ export function LiveTypingPromptDemo({
           onChange={(e) => onPromptChange(e.target.value)}
           placeholder="Ask about Ohm’s law, quadratic roots, or photosynthesis…"
           aria-label="Ask CONAN AI a study question"
-          className="conan-dark-input min-h-[48px] flex-1 rounded-xl border border-white/[0.12] bg-[#070709] px-4 text-sm text-white outline-none transition-colors placeholder:text-zinc-500 focus:border-[#e5d9c3]/60"
+          className="conan-dark-input min-h-[48px] flex-1 rounded-xl border border-white/[0.12] bg-[#070709] px-4 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-[#818cf8]/60"
         />
         <TactileShimmerButton type="submit" alwaysShimmer className="min-h-[48px] shrink-0 px-6">
           <span>Ask CONAN</span>
@@ -246,7 +246,7 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
           whileTap={prefersReduced ? undefined : { scale: 0.985 }}
           transition={{ type: 'spring', stiffness: 300, damping: 25 }}
           aria-label={`${card.front}. ${flipped ? 'Showing answer' : 'Tap to flip for answer'}`}
-          className="relative h-full min-h-[196px] w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5d9c3]"
+          className="relative h-full min-h-[196px] w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#818cf8]"
         >
           <motion.div
             animate={{ rotateY: flipped ? 180 : 0 }}
@@ -254,9 +254,9 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
             className="preserve-3d relative h-full min-h-[196px] w-full"
           >
             {/* Front face */}
-            <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-xl border border-white/[0.12] bg-gradient-to-br from-[#16161a] via-[#101013] to-[#0a0a0c] p-5">
-              <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                <span className="text-[#d6c7ae]">{card.meta}</span>
+            <div className="backface-hidden absolute inset-0 flex flex-col justify-between rounded-xl border border-white/[0.12] bg-gradient-to-br from-[#121a30] via-[#101013] to-[#070b18] p-5">
+              <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <span className="text-[#a5b4fc]">{card.meta}</span>
                 <span className="font-mono-tabular">
                   {index + 1} / {FLASHCARD_DECK.length}
                 </span>
@@ -264,15 +264,15 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
               <p className="font-display text-lg font-semibold leading-snug tracking-tight text-white [text-wrap:balance]">
                 {card.front}
               </p>
-              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
-                <RotateCw className="h-3.5 w-3.5 text-[#d6c7ae]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                <RotateCw className="h-3.5 w-3.5 text-[#a5b4fc]" aria-hidden="true" />
                 <span>{card.hint}</span>
               </span>
             </div>
 
             {/* Back face */}
-            <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-xl border border-[#e5d9c3]/35 bg-gradient-to-br from-[#1c1a16] via-[#141310] to-[#0c0b09] p-5">
-              <div className="flex items-center justify-between text-[11px] text-[#e5d9c3]">
+            <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-xl border border-[#818cf8]/35 bg-gradient-to-br from-[#1c1a16] via-[#141310] to-[#0c0b09] p-5">
+              <div className="flex items-center justify-between text-[11px] text-[#a5b4fc]">
                 <span>Answer</span>
                 <span className="font-mono-tabular">
                   {index + 1} / {FLASHCARD_DECK.length}
@@ -282,9 +282,9 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
                 <p className="font-mono-tabular text-xs font-semibold text-white">
                   {card.backFormula}
                 </p>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-300">{card.backBody}</p>
+                <p className="mt-2 text-xs leading-relaxed text-slate-300">{card.backBody}</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#e5d9c3]/85">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#a5b4fc]/85">
                 <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Tap to flip back</span>
               </span>
@@ -300,7 +300,7 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
             type="button"
             onClick={() => handleStep(-1)}
             aria-label="Previous flashcard"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-zinc-300 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8]"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -308,7 +308,7 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
             type="button"
             onClick={() => handleStep(1)}
             aria-label="Next flashcard"
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-zinc-300 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5d9c3]"
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#818cf8]"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -317,7 +317,7 @@ export function FlashcardDeckDemo({ onOpenStudyZone }: { onOpenStudyZone: () => 
         <button
           type="button"
           onClick={onOpenStudyZone}
-          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#e5d9c3] transition-colors hover:text-white"
+          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#a5b4fc] transition-colors hover:text-white"
         >
           <span>Full Study Zone</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -412,8 +412,8 @@ export function ExamScoreRingDemo({
           >
             <defs>
               <linearGradient id="conan-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fafafa" />
-                <stop offset="100%" stopColor="#d6c7ae" />
+                <stop offset="0%" stopColor="#f5f7ff" />
+                <stop offset="100%" stopColor="#a5b4fc" />
               </linearGradient>
             </defs>
             <circle
@@ -443,7 +443,7 @@ export function ExamScoreRingDemo({
             <span className="font-display font-mono-tabular text-2xl font-semibold text-white">
               {displayNum}%
             </span>
-            <span className="text-[11px] text-zinc-400">
+            <span className="text-[11px] text-slate-400">
               {hasRealProgress ? 'Next tier' : 'Preview'}
             </span>
           </div>
@@ -453,8 +453,8 @@ export function ExamScoreRingDemo({
           {breakdown.map((row) => (
             <div key={row.label} className="space-y-1">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate text-zinc-300">{row.label}</span>
-                <span className="font-mono-tabular shrink-0 text-zinc-100">{row.value}</span>
+                <span className="truncate text-slate-300">{row.label}</span>
+                <span className="font-mono-tabular shrink-0 text-slate-100">{row.value}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
                 <motion.div
@@ -463,7 +463,7 @@ export function ExamScoreRingDemo({
                   viewport={{ once: true, amount: 0.25 }}
                   transition={{ duration: 0.85, ease: CONAN_EASE }}
                   style={{ transformOrigin: 'left center' }}
-                  className="h-full w-full rounded-full bg-gradient-to-r from-[#fafafa] to-[#d6c7ae]"
+                  className="h-full w-full rounded-full bg-gradient-to-r from-[#f5f7ff] to-[#a5b4fc]"
                 />
               </div>
             </div>
@@ -474,7 +474,7 @@ export function ExamScoreRingDemo({
       <button
         type="button"
         onClick={onAction}
-        className="inline-flex cursor-pointer items-center gap-1.5 self-start whitespace-nowrap text-xs font-semibold text-[#e5d9c3] transition-colors hover:text-white"
+        className="inline-flex cursor-pointer items-center gap-1.5 self-start whitespace-nowrap text-xs font-semibold text-[#a5b4fc] transition-colors hover:text-white"
       >
         <span>{hasRealProgress ? 'Boost your score today' : 'Start today’s Daily Drop'}</span>
         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

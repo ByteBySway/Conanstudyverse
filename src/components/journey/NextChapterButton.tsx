@@ -29,10 +29,10 @@ export function NextChapterButton({
     >
       <div className="flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center">
         <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-[#d6c7ae]">
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-indigo-300">
             {next.id === 'home' ? 'Journey Complete' : `Continue from ${current.label}`}
           </p>
-          <p className="mt-1 text-sm text-zinc-400">
+          <p className="mt-1 text-sm text-slate-400">
             {captionOverride ?? next.storyLine}
           </p>
         </div>
@@ -40,11 +40,11 @@ export function NextChapterButton({
         <button
           type="button"
           onClick={() => onNavigateNext(next.id, next.path)}
-          className="group inline-flex min-h-[48px] shrink-0 items-center gap-2.5 rounded-full border border-white/25 bg-[#fafafa] px-6 py-3 text-sm font-semibold text-[#09090b] shadow-[0_8px_28px_rgba(255,255,255,0.12)] transition-all duration-150 hover:scale-[1.02] hover:bg-[#e5d9c3] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#e5d9c3] whitespace-nowrap"
+          className="group inline-flex min-h-[48px] shrink-0 items-center gap-2.5 rounded-full border border-indigo-200/35 bg-[#f5f7ff] px-6 py-3 text-sm font-semibold text-[#050814] shadow-[0_8px_28px_rgba(99,102,241,0.28)] transition-all duration-150 hover:scale-[1.02] hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400 whitespace-nowrap"
         >
           <span
             aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-[#09090b] transition-transform duration-150 group-hover:scale-125"
+            className="h-2 w-2 rounded-full bg-indigo-600 transition-transform duration-150 group-hover:scale-125"
           />
           <span>{labelOverride ?? next.ctaLabel}</span>
           <ArrowRight
